@@ -1,6 +1,7 @@
 # oshbx
 
-[![CI](https://img.shields.io/github/actions/workflow/status/chadsr/oshbx/ci.yml?style=flat-square)](https://github.com/chadsr/oshbx/actions/workflows/ci.yml)
+[![CI](https://github.com/chadsr/oshbx/actions/workflows/ci.yml/badge.svg)](https://github.com/chadsr/oshbx/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 **An AI coding agent for one git repository, in an OpenShell sandbox.**
