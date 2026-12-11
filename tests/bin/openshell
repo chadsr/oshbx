@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# Mock OpenShell CLI backed by $OSHBX_TEST_ROOT (sandbox fs) and $OSHBX_TEST_SBOX (state markers).
+set -euo pipefail
+root="${OSHBX_TEST_ROOT:?}"
+sbox="${OSHBX_TEST_SBOX:?}"
+
+not_found() {
+  echo "Error:   × code: 'Some requested entity was not found', message: \"sandbox not found\"" >&2
+  exit 1
+}
+run() {
+  local -a args=()
+  local a
+  for a in "$@"; do
+    a="${a//\/sandbox\//$root/}"
+    [[ "$a" != /sandbox ]] || a="$root"
+    args+=("$a")
+  done
+  "${args[@]}"
+}
+leaks() {
+  local fd
+  for fd in 7 8 9; do
+    (: >&"$fd") 2>/dev/null && echo "LEAK: descriptor ${fd} is open: openshell $*" >>"$MOCK_LOG"
+  done
+  if [[ " $* " != *" --no-login-shell "* && "$1 $2" == "sandbox exec" ]]; then return 0; fi
+  [[ "$(readlink -- /proc/self/fd/0 2>/dev/null)" == /dev/null ]] ||
+    echo "LEAK: standard input is open: openshell $*" >>"$MOCK_LOG"
+}
+leaks "$@"
+cmd=$1 sub=$2
+shift 2
+case "$cmd $sub" in
+"sandbox exec")
+  logged=()
+  skip=0
+  for a in "$@"; do
+    if ((skip)); then
+      skip=0
+      logged+=("<text>")
+    else
+      [[ "$a" != -c ]] || skip=1
+      logged+=("$a")
+    fi
+  done
+  printf 'openshell %s %s %s\n' "$cmd" "$sub" "${logged[*]}" >>"$MOCK_LOG"
+  ;;
+"sandbox create" | "sandbox provider" | "sandbox upload" | "sandbox download" | "sandbox list")
+  printf 'openshell %s %s %s\n' "$cmd" "$sub" "$*" >>"$MOCK_LOG"
+  ;;
+*) printf 'openshell %s %s %s\n' "$cmd" "$sub" "${1:-}" >>"$MOCK_LOG" ;;
+esac
+
+case "$cmd $sub" in
+"sandbox get")
+  [[ -z "${MOCK_SANDBOX_GET_FAIL:-}" ]] || {
+    echo "$MOCK_SANDBOX_GET_FAIL" >&2
+    exit 1
+  }
+  [[ -e "$sbox/$1" ]] || not_found
+  phase=Ready
+  [[ -z "${MOCK_SANDBOX_START_FAIL:-}" && ! -e "$sbox/$1.stopped" ]] || phase=Stopped
+  [[ ! -e "$sbox/$1.error" ]] || phase=Error
+  if [[ "${2:-}" == -o && "${3:-}" == json ]]; then
+    jq -n --arg name "$1" --arg phase "$phase" --arg notes "$(cat "$sbox/$1.annotations" 2>/dev/null)" \
+      '{name: $name, phase: $phase,
+        annotations: ($notes | [split("\n")[] | select(length > 0) | split("=") |
+          {(.[0]): (.[1:] | join("="))}] | add // {})}'
+    exit 0
+  fi
+  echo "Name: $1"
+  echo "Phase: $phase"
+  ;;
+"provider get") [[ -e "$sbox/provider-$1" ]] ;;
+"sandbox stop")
+  [[ -e "$sbox/$1" ]] || not_found
+  rm -f -- "$sbox/$1.error"
+  touch "$sbox/$1.stopped"
+  [[ -z "${MOCK_SANDBOX_STOP_FAIL:-}" ]] || {
+    echo "Error: mock openshell: cannot stop $1" >&2
+    exit 1
+  }
+  ;;
+"sandbox start")
+  rm -f -- "$sbox/$1.stopped"
+  [[ -z "${MOCK_SANDBOX_START_FAIL:-}" && ! -e "$sbox/$1.error" ]] || {
+    [[ -z "${MOCK_SANDBOX_START_FAIL:-}" || "$MOCK_SANDBOX_START_FAIL" == 1 ]] ||
+      echo "Error: mock openshell: $MOCK_SANDBOX_START_FAIL" >&2
+    exit 1
+  }
+  ;;
+"sandbox delete")
+  rm -f -- "$sbox/$1" "$sbox/$1.stopped" "$sbox/$1.error" "$sbox/$1.annotations"
+  rm -rf -- "$root"
+  mkdir -p -- "$root"
+  ;;
+"policy lint")
+  cp -- "$1" "$sbox/policy.yaml"
+  [[ -z "${MOCK_POLICY_LINT_FAIL:-}" ]] || {
+    echo "Error: mock openshell: the policy is not valid: $MOCK_POLICY_LINT_FAIL" >&2
+    exit 1
+  }
+  ;;
+"profile lint" | "profile import" | "profile update" | "profile describe" | "profile export")
+  [[ -n "${MOCK_PROFILES:-}" ]] || {
+    echo "mock openshell: unsupported: $cmd $sub $*" >&2
+    exit 2
+  }
+  [[ "$sub" != describe || "${MOCK_PROFILES:-}" != import ]] || exit 1
+  [[ "$sub" != export ]] || printf 'resource_version: 1\n'
+  if [[ "$sub" == import || "$sub" == update ]]; then
+    while ((${#})); do
+      [[ "$1" != -f ]] || cp -- "$2" "$sbox/profile-$sub-$(awk '/^id:/{print $2; exit}' "$2").yaml"
+      shift
+    done
+  fi
+  ;;
+"provider update" | "provider create")
+  prov=$1
+  while (($#)); do
+    [[ "$1" != --name ]] || prov=$2
+    [[ "$1" != --credential ]] || printf '  %s=%s\n' "$2" "${!2}" >>"$MOCK_LOG"
+    shift
+  done
+  touch "$sbox/provider-$prov"
+  [[ "$sub" != update || -z "${MOCK_PROVIDER_UPDATE_FAIL:-}" ]]
+  ;;
+"sandbox provider")
+  [[ "$1" == status && "$2" != "${MOCK_PROVIDER_STATUS_FAIL:-}" ]] || {
+    echo "Error:   × provider readiness wait did not complete; inspect the reported outcome" >&2
+    exit 1
+  }
+  ;;
+"sandbox list")
+  [[ -z "${MOCK_SANDBOX_LIST_FAIL:-}" ]] || exit 1
+  for a in "$@"; do
+    [[ -n "$a" ]] || {
+      echo "Error: unexpected argument '' found" >&2
+      exit 2
+    }
+  done
+  page=""
+  for a in "$@"; do [[ "$a" != --page-token=* ]] || page=x; done
+  if [[ -n "$page" && -n "${MOCK_SANDBOX_LIST_PAGE2:-}" ]]; then
+    printf '%s\n' "$MOCK_SANDBOX_LIST_PAGE2"
+  else printf '%s\n' "${MOCK_SANDBOX_LIST:-}"; fi
+  ;;
+"sandbox create")
+  [[ -z "${MOCK_SANDBOX_CREATE_FAIL:-}" ]] || {
+    echo "Error: mock openshell: cannot create the sandbox" >&2
+    exit 1
+  }
+  notes=()
+  while (($#)); do
+    case "$1" in
+    --name)
+      name=$2
+      shift 2
+      ;;
+    --annotation)
+      notes+=("$2")
+      shift 2
+      ;;
+    *) shift ;;
+    esac
+  done
+  [[ -z "${MOCK_SANDBOX_CREATE_WAIT:-}" ]] || sleep 2
+  touch "$sbox/$name"
+  printf '%s\n' "${notes[@]}" >"$sbox/$name.annotations"
+  ;;
+"sandbox exec")
+  wd=()
+  while [[ "${1:-}" != -- ]]; do
+    case "$1" in
+    --workdir)
+      wd=("${2//\/sandbox\//$root/}")
+      shift 2
+      ;;
+    -*) shift ;;
+    *)
+      name=$1
+      shift
+      ;;
+    esac
+  done
+  shift
+  [[ -e "$sbox/$name" ]] || not_found
+  ((${#wd[@]})) && cd -- "${wd[0]}"
+  if [[ -n "${MOCK_EXEC_SAY:-}" && "$1" == sh ]]; then
+    { { yes "$MOCK_EXEC_SAY" || true; } | head -n "${MOCK_EXEC_SAY_REPEAT:-1}"; } >&2
+    [[ "${5:-}" != snap ]] || { { yes "$MOCK_EXEC_SAY" || true; } | head -n "${MOCK_EXEC_SAY_REPEAT:-1}"; }
+  fi
+  [[ -z "${MOCK_EXEC_FAIL:-}" || "$1" != sh || "${5:-}" != "$MOCK_EXEC_FAIL" ]] || {
+    echo "cannot $5" >&2
+    exit 42
+  }
+  [[ -z "${MOCK_TREE_SAY:-}" || "${5:-}" != tree ]] || printf '%s\n' "$MOCK_TREE_SAY"
+  run "$@"
+  [[ -z "${MOCK_SYNC_LINK:-}" || "${5:-}" != snap ]] ||
+    ln -sfn -- "$MOCK_SYNC_LINK" "${6//\/sandbox\//$root/}/.oshbx-sync-out/changes"
+  [[ -z "${MOCK_SYNC_HEAD:-}" || "${5:-}" != snap ]] ||
+    cp -- "$MOCK_SYNC_HEAD" "${6//\/sandbox\//$root/}/.oshbx-sync-out/.oshbx-sync-head"
+  [[ -z "${MOCK_SYNC_PACK:-}" || "${5:-}" != snap ]] ||
+    cp -- "$MOCK_SYNC_PACK" "${6//\/sandbox\//$root/}/.oshbx-sync-out/worktree.pack"
+  ;;
+"sandbox upload")
+  local_=$(readlink -f -- "$2")
+  dest="${3//\/sandbox\//$root/}"
+  if [[ -d "$local_" && "$local_" == "$PWD" ]]; then
+    mkdir -p -- "$dest"
+    leave=()
+    [[ -z "${MOCK_UPLOAD_SKIP:-}" ]] || leave=(--exclude="./$MOCK_UPLOAD_SKIP")
+    (cd -- "$local_" && tar --exclude=./.git "${leave[@]}" -cf - .) | tar -C "$dest" -xf -
+  elif [[ -d "$local_" ]]; then
+    mkdir -p -- "$dest"
+    cp -R -- "$local_" "$dest/"
+  else
+    cp -- "$local_" "$dest/"
+  fi
+  ;;
+"sandbox download")
+  remote="${2//\/sandbox\//$root/}"
+  mkdir -p -- "${3%/*}"
+  cp -R -- "$remote" "$3"
+  ;;
+*)
+  echo "mock openshell: unsupported: $cmd $sub $*" >&2
+  exit 2
+  ;;
+esac

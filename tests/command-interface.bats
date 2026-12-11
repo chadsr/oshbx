@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# shellcheck shell=bats
+load 'test_helper'
+setup() { common_setup; }
+
+two_agents() {
+  local d="$BATS_TEST_TMPDIR/$1"
+  configured "$1"
+  git -C "$d" commit -q --allow-empty -m init
+  use_bundled base alpine
+  stub_agent claude claude
+  stub_agent opencode opencode
+  agent_binary claude 'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  agent_binary opencode 'printf "%s %s" opencode "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  printf '%s\n' "$d"
+}
+
+@test "command-interface: Usage — An option elsewhere — with no configuration at all, the usage names every command" {
+  local err="$BATS_TEST_TMPDIR/err"
+  run bash -c 'cd -- "$1" && bash "$2" --force 2>"$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$err"
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output ''
+  run grep -c 'usage: oshbx' "$err"
+  assert_success
+  assert_output 1
+  local c
+  for c in 'oshbx \[dir\]' 'oshbx <agent> \[dir\]' 'push|pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' \
+    'oshbx setup' 'oshbx ls' 'oshbx halt' 'oshbx diagnose'; do
+    run grep -q -- "$c" "$err"
+    assert_success
+  done
+}
+
+@test "command-interface: Usage — oshbx through a link — a link to the entry point, and a link to that link, find the libraries" {
+  local bin="$BATS_TEST_TMPDIR/bin" link="$BATS_TEST_TMPDIR/oshbx"
+  mkdir "$bin"
+  ln -s "$OSHBX" "$link"
+  ln -s "$link" "$bin/oshbx"
+  run "$bin/oshbx" --force
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx halt | oshbx diagnose'
+}
+
+@test "command-interface: Command set — A repository command without a directory — oshbx push acts on the repository of the current directory" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a pkg/b
+  run bash -c 'cd -- "$1/pkg" && bash "$2" push' _ "$d" "$OSHBX"
+  assert_success
+  run grep "^base_tree=" "$OSHBX_STATE_DIR/$(sb_name "$d").env"
+  assert_success
+  assert_output --regexp '^base_tree=[0-9a-f]{40}$'
+}
+
+@test "command-interface: Command set — A repository command with a directory — oshbx push ../other acts on the repository that contains it" {
+  local d="$BATS_TEST_TMPDIR/proj" o="$BATS_TEST_TMPDIR/other"
+  project proj a
+  project other b
+  run bash -c 'cd -- "$1" && bash "$2" push ../other' _ "$d" "$OSHBX"
+  assert_success
+  run grep "^base_tree=" "$OSHBX_STATE_DIR/$(sb_name "$o").env"
+  assert_success
+  assert_output --regexp '^base_tree=[0-9a-f]{40}$'
+}
+
+@test "command-interface: Command set — A command that needs no repository — ls, halt, setup and diagnose run outside any git repository, and resolve no directory" {
+  local cmd
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  for cmd in ls halt setup diagnose; do
+    run bash -c 'cd -- "$1" && bash "$2" "$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$cmd"
+    case "$cmd" in
+    ls | halt) assert_success ;;
+    esac
+    refute_output --partial 'not a git repository'
+  done
+  run bash -c 'cd -- "$1" && bash "$2" setup' _ "$BATS_TEST_TMPDIR" "$OSHBX"
+  assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles"
+}
+
+@test "command-interface: Usage — An option elsewhere — oshbx --force and oshbx push --force are the usage, to stderr, with status 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  run oshbx "$d" push --force
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'usage: oshbx'
+  run oshbx "$d" stop --anyway
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'usage: oshbx'
+  run oshbx "$d" pull "$d" "$d"
+  assert_failure
+  assert_output --partial 'usage: oshbx'
+}
+
+@test "command-interface: The agent word — An agent is named — oshbx claude starts a session of the claude agent for the current directory" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj
+  run oshbx "$d" claude
+  assert_success
+  assert_equal "claude $OSHBX_TEST_ROOT/proj" "$(cat "$OSHBX_TEST_ROOT/ran")"
+  run grep "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj -- claude$" "$MOCK_LOG"
+  assert_success
+}
+
+@test "command-interface: A word that names no agent is a directory — A path — a first word that names no agent is the directory, and the default agent runs there" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  stub_agent a a
+  agent_binary a 'true'
+  mkdir -p -- "$d/inner"
+  printf 'x\n' >"$d/inner/x"
+  run bash -c 'cd -- "$1" && bash "$2" ./inner' _ "$d" "$OSHBX"
+  assert_success
+  run grep "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj/inner -- a$" "$MOCK_LOG"
+  assert_success
+}
+
+@test "command-interface: Command names win over agents — An agent named like a command — an agent directory named pull stops oshbx, which runs nothing" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$OSHBX_CFG/agents/pull"
+  printf '# shellcheck shell=bash\noshbx_agent whatever\n' >"$OSHBX_CFG/agents/pull/plugin.sh"
+  forget_calls
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the agent pull is named like a command"
+  assert_output --partial "$OSHBX_CFG/agents/pull"
+  run cat "$MOCK_LOG"
+  assert_output ''
+}
+
+@test "command-interface: Command names win over agents — An agent named sync — an agent directory named sync stops oshbx: the lock of its session would be the lock of every sync" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$OSHBX_CFG/agents/sync"
+  printf '# shellcheck shell=bash\noshbx_agent whatever\n' >"$OSHBX_CFG/agents/sync/plugin.sh"
+  forget_calls
+  run oshbx "$d" sync
+  assert_failure
+  assert_output --partial 'no agent is called sync'
+  assert_output --partial "$OSHBX_CFG/agents/sync"
+  run cat "$MOCK_LOG"
+  assert_output ''
+}
+
+@test "command-interface: An agent wins over a directory — The agent runs — an agent that is on wins over a directory of its name" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj
+  mkdir -p -- "$d/claude"
+  printf 'x\n' >"$d/claude/x"
+  run oshbx "$d" claude
+  assert_success
+  assert_equal "claude $OSHBX_TEST_ROOT/proj" "$(cat "$OSHBX_TEST_ROOT/ran")"
+  run grep -c -- " --workdir /sandbox/proj -- claude" "$MOCK_LOG"
+  assert_success
+  assert_output 1
+}
+
+@test "command-interface: An agent wins over a directory — The directory is opened — oshbx ./claude runs the default agent for the repository of that directory" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj
+  printf 'agent=claude\n' >"$OSHBX_CFG/config"
+  mkdir -p -- "$d/claude"
+  printf 'x\n' >"$d/claude/x"
+  run oshbx "$d" ./claude
+  assert_success
+  assert_equal "claude $OSHBX_TEST_ROOT/proj/claude" "$(cat "$OSHBX_TEST_ROOT/ran")"
+  run grep "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj/claude -- claude$" "$MOCK_LOG"
+  assert_success
+}
+
+@test "command-interface: Directory resolution — Run from a subdirectory — the whole repository is synced, and the agent starts in the sandbox's copy of the subdirectory" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  stub_agent a a
+  use_bundled base alpine
+  agent_binary a 'true'
+  mkdir -p -- "$d/pkg/sub"
+  printf 'b\n' >"$d/pkg/sub/b"
+  printf 'a\n' >"$d/a"
+  git -C "$d" add -A
+  git -C "$d" commit -qm files
+  run bash -c 'cd -- "$1/pkg/sub" && bash "$2"' _ "$d" "$OSHBX"
+  assert_success
+  run grep "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj/pkg/sub -- a$" "$MOCK_LOG"
+  assert_success
+  assert_file_exists "$(sb "$d")/a"
+  assert_file_exists "$(sb "$d")/pkg/sub/b"
+}
+
+@test "command-interface: Session exit status — The agent fails — the pull at exit runs, and oshbx exits with the status of the agent" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  printf 'a\n' >"$d/a"
+  git -C "$d" add a
+  git -C "$d" commit -qm a
+  agent_binary a 'echo agent >>"$PWD/a"; exit 3'
+  run oshbx "$d"
+  assert_equal 3 "$status"
+  assert_file_contains "$d/a" agent
+}
+
+@test "command-interface: Usage — A word too many — a word after ls, halt, setup or diagnose is the usage, and so is a second directory" {
+  local c
+  local -a words=()
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  for c in 'ls some-directory' 'halt some-directory' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
+    read -r -a words <<<"$c"
+    run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
+    assert_failure
+    assert_output --partial 'usage: oshbx'
+  done
+  assert_not_called 'openshell'
+}

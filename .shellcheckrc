@@ -1,0 +1,4 @@
+external-sources=true
+# Tests frequently write single-quoted shell snippets for stub scripts.
+disable=SC2016
+source-path=SCRIPTDIR

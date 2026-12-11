@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Mock Docker CLI storing image markers (label then id) and volume markers under $OSHBX_TEST_SBOX.
+set -euo pipefail
+
+sbox="${OSHBX_TEST_SBOX:?}"
+images="$sbox/images" volumes="$sbox/volumes"
+printf 'docker %s\n' "$*" >>"$MOCK_LOG"
+
+case "$1 ${2:-}" in
+"build "*)
+  tag="" base="" label=""
+  ctx="${!#}"
+  for ((i = 2; i < ${#}; i++)); do
+    case "${!i}" in
+    -t)
+      j=$((i + 1))
+      tag="${!j}"
+      ;;
+    --build-arg)
+      j=$((i + 1))
+      [[ "${!j}" != BASE=* ]] || base="${!j#BASE=}"
+      ;;
+    --label)
+      j=$((i + 1))
+      [[ "${!j}" != oshbx.inputs=* ]] || label="${!j#oshbx.inputs=}"
+      ;;
+    esac
+  done
+  find "$ctx" -mindepth 1 -maxdepth 1 -printf 'docker build context: %f\n' >>"$MOCK_LOG"
+  if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" && -e "$ctx/$MOCK_DOCKER_BUILD_FAIL" ]]; then
+    echo "mock docker: the build of ${tag} fails" >&2
+    exit 1
+  fi
+  mkdir -p -- "$images"
+  [[ "${MOCK_DOCKER_BUILD_WAIT:-}" != "$tag" ]] || sleep 2
+  n="$(cat "$images/.n" 2>/dev/null || echo 0)"
+  n=$((n + 1))
+  echo "$n" >"$images/.n"
+  [[ -n "$label" ]] || label="$([[ -z "$base" ]] || sed -n 1p "$images/$base")"
+  printf '%s\nsha256:%s\n' "$label" "$n" >"$images/$tag"
+  ;;
+"image inspect")
+  fmt="" image="${3:-}"
+  [[ "${3:-}" != -f ]] || {
+    fmt="$4"
+    image="$5"
+  }
+  [[ -f "$images/$image" ]] || {
+    echo "Error: No such image: $image" >&2
+    exit 1
+  }
+  if [[ -z "$fmt" ]]; then
+    cat "$images/$image"
+  elif [[ "$fmt" == *oshbx.inputs* ]]; then
+    sed -n 1p "$images/$image"
+  elif [[ "$fmt" == '{{.Id}}' ]]; then
+    sed -n 2p "$images/$image"
+  elif [[ "$fmt" == *Config.User* ]]; then
+    printf '%s\n' "${MOCK_IMAGE_USER:-1000}"
+  else
+    echo "mock docker: unsupported: image inspect -f $fmt" >&2
+    exit 2
+  fi
+  ;;
+"image rm"*)
+  for arg in "${@:3}"; do rm -f -- "$images/$arg"; done
+  ;;
+"volume rm"*)
+  for arg in "${@:2}"; do
+    if [[ "${MOCK_VOLUME_RM_FAIL_ONCE:-}" == "$arg" && ! -e "$sbox/.volume-rm-failed" ]]; then
+      : >"$sbox/.volume-rm-failed"
+      echo "Error response from daemon: remove $arg: volume is in use" >&2
+      exit 1
+    fi
+    rm -f -- "$volumes/$arg"
+  done
+  ;;
+"volume ls"*)
+  [[ "${3:-}" == --quiet ]] || {
+    echo "mock docker: unsupported: $*" >&2
+    exit 2
+  }
+  for f in "$volumes"/*; do [[ ! -e "$f" ]] || printf '%s\n' "${f##*/}"; done | LC_ALL=C sort
+  ;;
+"run "*)
+  if [[ " $* " == *" --entrypoint /bin/chown "* ]]; then
+    [[ -z "${MOCK_CHOWN_FAIL:-}" ]] || {
+      echo "mock docker: chown fails" >&2
+      exit 1
+    }
+  elif [[ -n "${MOCK_IMAGE_VERIFY_FAIL:-}" ]]; then
+    [[ "$MOCK_IMAGE_VERIFY_FAIL" != 1 ]] || exit 1
+    for arg in "$@"; do
+      [[ "$arg" != "$MOCK_IMAGE_VERIFY_FAIL" ]] || exit 1
+    done
+  fi
+  ;;
+"volume inspect") [[ -e "$volumes/${!#}" ]] || exit 1 ;;
+"volume create")
+  mkdir -p -- "$volumes"
+  : >"$volumes/${!#}"
+  ;;
+"info"*) ;;
+*)
+  echo "mock docker: unsupported: $*" >&2
+  exit 2
+  ;;
+esac

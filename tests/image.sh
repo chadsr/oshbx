@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Build the sandbox image chain with real Docker and smoke-test all tools and sandbox.sh without network.
+set -euo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+((${#})) || set -- alpine
+cleanup() {
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^oshbx-check:$$-" |
+    xargs -r docker image rm -f >/dev/null || true
+}
+trap cleanup EXIT
+
+stages() {
+  local dir
+  echo "$root/bases/$1"
+  for dir in "$root"/agents/*/image "$root"/plugins/*/image; do
+    [[ ! -d "$dir" ]] || echo "$dir"
+  done | LC_ALL=C sort
+}
+
+sandbox_text() {
+  local f
+  for f in "$root"/agents/*/sandbox.sh "$root"/plugins/*/sandbox.sh; do [[ ! -f "$f" ]] || cat "$f"; done
+  cat "$root/lib/oshbx/sandbox.sh"
+}
+
+build() {
+  local -a arg=()
+  [[ -z "${2:-}" ]] || arg=(--build-arg "BASE=$2")
+  docker build --progress=plain "${arg[@]}" -t "$3" "$1"
+}
+
+for base; do
+  prev=
+  n=0
+  while IFS= read -r dir; do
+    n=$((n + 1))
+    tag="oshbx-check:$$-$n"
+    echo "==> ${dir#"$root"/}"
+    build "$dir" "$prev" "$tag"
+    [[ -z "$prev" ]] || docker image rm -f "$prev" >/dev/null
+    prev=$tag
+  done < <(stages "$base")
+  docker run --rm --network none "$tag" sh -c '
+    for d in . .config .cache .local .local/share .local/state; do
+      [ -w "$HOME/$d" ] || { echo "ERROR: not writable by the user of the image: $HOME/$d" >&2; exit 1; }
+    done'
+  user="$(docker image inspect -f '{{.Config.User}}' "$tag")"
+  [[ "$user" =~ ^[0-9]+(:[0-9]+)?$ ]] || {
+    echo "ERROR: the user of the image is '${user}', not a number: set USER in the base or the last layer" >&2
+    exit 1
+  }
+  docker run --rm --network none "$tag" sh -c '
+    for d in /etc/opencode /etc/claude-code; do
+      [ -d "$d" ] || { echo "ERROR: missing: $d" >&2; exit 1; }
+      [ "$(stat -c %u "$d")" = 0 ] && [ ! -w "$d" ] ||
+        { echo "ERROR: the user of the image can change $d" >&2; exit 1; }
+    done'
+  for tool in git opencode claude mise openspec; do
+    echo "==> $tool --version"
+    docker run --rm --network none "$tag" "$tool" --version
+  done
+  echo "==> the sandbox side, under the sh of the image"
+  for format in sha1 sha256; do
+    out="$(sandbox_text | docker run --rm -i --network none "$tag" sh -c '
+      cat >/tmp/oshbx-sandbox.sh
+      sh -n /tmp/oshbx-sandbox.sh || exit 1
+      mkdir /tmp/repo && cd /tmp/repo && git init -q --object-format="$1" .
+      git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+      text="$(cat /tmp/oshbx-sandbox.sh)"
+      sh -c "$text" oshbx has-checkout "$PWD"
+      sh -c "$text" oshbx tree "$PWD"
+      sh -c "$text" oshbx marker hello && sh -c "$text" oshbx marker-read
+      mkdir /sandbox/.oshbx-sync && git bundle create /sandbox/.oshbx-sync/repo.bundle HEAD
+      mkdir /tmp/copy && sh -c "$text" oshbx prepare /tmp/copy main FETCH_HEAD "$1" &&
+        git -C /tmp/copy rev-parse --show-object-format HEAD' oshbx "$format")"
+    id='[0-9a-f]{40}'
+    [[ "$format" == sha1 ]] || id='[0-9a-f]{64}'
+    want="^yes"$'\n'"$id"$'\n'"hello"$'\n'"$format"$'\n'"$id"'$'
+    [[ "$out" =~ $want ]] ||
+      {
+        echo "ERROR: the sandbox side did not run as expected under the sh of the image, for a repository in the" \
+          "$format form:" >&2
+        echo "$out" >&2
+        exit 1
+      }
+  done
+done

@@ -1,0 +1,85 @@
+  mise_tools:
+    name: The hosts mise downloads tools from
+    endpoints:
+      # Scoped release tags (e.g. @biomejs/biome) use %2F in URLs.
+      - host: mise-versions.jdx.dev
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+        allow_encoded_slash: true
+      - host: mise.jdx.dev
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: tuf-repo-cdn.sigstore.dev
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      # Every policy referencing github.com must agree on allow_encoded_slash.
+      - host: github.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+        allow_encoded_slash: true
+      - host: codeload.github.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: '*.githubusercontent.com'
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: files.pythonhosted.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+        allow_encoded_slash: true
+      - host: dl.google.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: nodejs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: unofficial-builds.nodejs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: sh.rustup.rs
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: static.rust-lang.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /usr/local/bin/mise

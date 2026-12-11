@@ -1,0 +1,8 @@
+# Keep read_only on one line so oshbx can append read-only mount targets to it.
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /etc, /proc, /var/log, /dev/urandom]
+  read_write: [/tmp, /dev/null]
+landlock:
+  compatibility: hard_requirement
+version: 1

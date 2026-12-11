@@ -1,0 +1,102 @@
+amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
+
+fail_fast = false
+
+steps = new Mapping {
+  ["biome"] = (Builtins.biome) {
+    glob = List("**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.json", "**/*.jsonc")
+  }
+  ["check-added-large-files"] = Builtins.check_added_large_files
+  ["check-case-conflict"] = Builtins.check_case_conflict
+  ["check-executables-have-shebangs"] = Builtins.check_executables_have_shebangs
+  ["check-merge-conflict"] = Builtins.check_merge_conflict
+  ["check-symlinks"] = Builtins.check_symlinks
+  ["destroyed-symlinks"] = Builtins.destroyed_symlinks
+  ["detect-private-key"] = Builtins.detect_private_key
+  ["editorconfig-checker"] = Builtins.editorconfig_checker
+  ["end-of-file-fixer"] = Builtins.newlines
+  ["hadolint"] = Builtins.hadolint
+  // Require @sha256 digests on external FROM and COPY --from refs (skip ${BASE} and local build stages).
+  ["image-digests"] = new Step {
+    glob = List("bases/*/Dockerfile", "agents/*/image/Dockerfile", "plugins/*/image/Dockerfile")
+    check =
+      #"""
+      for f in {{files}}; do
+        awk -v f="$f" '
+          toupper($1) == "FROM" { ref = $2; if (toupper($3) == "AS") stage[$4] = 1 }
+          toupper($1) == "COPY" {
+            for (i = 2; i < NF; i++) {
+              if ($i == "--from") { ref = $(i + 1) } else if (index($i, "--from=") == 1) { ref = substr($i, 8) }
+            }
+          }
+          ref != "" && ref != "${BASE}" && !(ref in stage) {
+            p = index(ref, "@sha256:")
+            hex = substr(ref, p + 8)
+            if (p == 0 || hex !~ /^[0-9a-f]+$/ || length(hex) != 64) {
+              print f ":" NR ": names an image without a digest: " ref
+              bad = 1
+            }
+          }
+          ref = ""
+          END { exit bad }
+        ' "$f" || exit 1
+      done
+      """#
+  }
+  ["jactionlint"] = Builtins.jactionlint
+  ["mise"] = Builtins.mise
+  ["mixed-line-ending"] = Builtins.mixed_line_ending
+  // Wrap network.yaml fragments under version/network_policies before passing to openshell policy lint.
+  ["openshell-policy"] = new Step {
+    glob = List("bases/*/policy.yaml", "agents/*/network.yaml", "plugins/*/network.yaml")
+    check =
+      #"""
+      for f in {{files}}; do
+        case "$f" in
+        bases/*/policy.yaml)
+          openshell policy lint "$f" || exit 1
+          ;;
+        *)
+          t="$(mktemp -d)/policy.yaml"
+          { printf 'version: 1\nnetwork_policies:\n'; cat "$f"; } >"$t"
+          openshell policy lint "$t"
+          rc=$?
+          rm -rf -- "$(dirname -- "$t")"
+          [ "$rc" = 0 ] || exit 1
+          ;;
+        esac
+      done
+      """#
+  }
+  ["pkl-format"] = Builtins.pkl_format
+  ["rumdl-format"] = Builtins.rumdl_format
+  ["shellcheck"] = Builtins.shellcheck
+  ["shfmt"] = Builtins.shfmt
+  // shellharden misparses quoted heredocs inside bats files.
+  ["shellharden"] = (Builtins.shellharden) {
+    apply_check_diff = false
+    exclude = List("**/*.bats")
+    fix = "shellharden --check {{files}}"
+  }
+  ["taplo-format"] = Builtins.taplo_format
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["typos"] = (Builtins.typos) {
+    apply_check_diff = false
+    fix = "typos --force-exclude {{files}}"
+  }
+  // network.yaml fragments are intentionally two-space indented; yamlfmt would strip the indent.
+  ["yamlfmt"] = (Builtins.yamlfmt) {
+    exclude = List("**/network.yaml")
+  }
+  ["zizmor"] = Builtins.zizmor
+}
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["check-conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+}

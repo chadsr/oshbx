@@ -1,0 +1,49 @@
+# shellcheck shell=bash
+
+link() {
+  local name=$1 remedy=$2
+  shift 2
+  if "$@" >/dev/null 2>&1; then
+    printf 'ok    %s\n' "$name"
+  else
+    printf 'FAIL  %s: %s\n' "$name" "$remedy"
+    return 1
+  fi
+}
+
+diagnose() {
+  local profile id
+  DIAG_FAILED=0
+  # Bypass profiles() so diagnose keeps reporting all failures.
+  mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
+  link "openshell CLI" "install the OpenShell CLI (the README of oshbx names what it needs on the host)" \
+    command -v openshell || DIAG_FAILED=1
+  link "the OpenShell gateway" "is the gateway running? systemctl --user status openshell-gateway" \
+    osx sandbox list -o json || DIAG_FAILED=1
+  link "docker" "is Docker running?" docker info || DIAG_FAILED=1
+  if ((${#PROFILE_FILES[@]} == 0)); then
+    echo "FAIL  profiles: none in ${PROFILES_DIR}; copy a provider profile there and run 'oshbx setup'"
+    DIAG_FAILED=1
+  elif profiles_current; then
+    echo "ok    profiles, as last set up"
+  else
+    echo "FAIL  profiles: run 'oshbx setup'"
+    DIAG_FAILED=1
+  fi
+  for profile in "${PROFILE_FILES[@]}"; do
+    id="$(profile_id "$profile")"
+    link "provider ${id}" "run 'oshbx setup'" osx provider get "$id" || DIAG_FAILED=1
+  done
+  if ((${#OSHBX_AGENTS[@]} == 0)); then
+    echo "FAIL  agent: none is on; put one into ${OSHBX_CFG}/agents" \
+      "(the agents/ of the oshbx repository has the bundled ones)"
+    DIAG_FAILED=1
+  else
+    echo "ok    agents: ${OSHBX_AGENTS[*]}"
+  fi
+  if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "ok    image"
+  else echo "pending image: built at the next oshbx"; fi
+  run_hook diagnose
+  ((DIAG_FAILED == 0)) || echo "a link failed: fix it, then run oshbx diagnose again"
+}
