@@ -3,7 +3,7 @@
 biome = "2.6.9"
 editorconfig-checker = "4.0.2"
 hadolint = "2.16.1"
-hk = "2.16.0"
+hk = "latest"
 jactionlint = "2.7.1"
 jq = "1.8.2"
 pkl = "0.33.1"

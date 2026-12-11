@@ -146,7 +146,7 @@ provenance = "github-attestations"
 [[tools.hk]]
 version = "2.16.0"
 backend = "packslip:github.com/jdx/hk"
-specifiers = ["2.16.0"]
+specifiers = ["latest"]
 unsupported_platforms = ["macos-x64"]
 
 [tools.hk."platforms.linux-arm64"]
