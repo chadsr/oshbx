@@ -24,8 +24,8 @@ jobs:
       - run: hk check --all
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  test:
-    name: Test
+  test-unit:
+    name: Test (unit)
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,8 +48,8 @@ jobs:
           disable_search: true
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-  image:
-    name: Image
+  test-image:
+    name: Test (image)
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
