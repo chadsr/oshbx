@@ -374,7 +374,14 @@ interrupted_pull() {
     echo 'trap -p INT TERM HUP >"$probe"'
   } >"$tree/oshbx"
   ln -s "${OSHBX%/*}/lib/oshbx" "$tree/lib/oshbx"
-  probe_oc() { (cd -- "$1" && probe="$probe" bash "$tree/oshbx" pull); }
+  probe_oc() {
+    # Reset SIGINT to default so trap can register it under bats --jobs, which starts workers with SIGINT ignored.
+    (
+      cd -- "$1" && probe="$probe" exec python3 -c 'import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
+    )
+  }
   run probe_oc "$d"
   assert_success
   assert_file_contains "$d/a" agent

@@ -43,13 +43,29 @@ jobs:
         with:
           bats-version: 1.14.0
           detik-install: false
-      - run: /home/linuxbrew/.linuxbrew/bin/brew install kcov
-      - run: /home/linuxbrew/.linuxbrew/bin/kcov --include-path=oshbx,lib/oshbx "$PWD/coverage" bats --recursive --print-output-on-failure tests
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kcov-cache
+        with:
+          path: |
+            /home/linuxbrew/.linuxbrew/Cellar
+            /home/linuxbrew/.linuxbrew/opt
+            /home/linuxbrew/.linuxbrew/lib
+            /home/linuxbrew/.linuxbrew/bin/kcov
+          key: kcov-${{ runner.os }}-${{ runner.arch }}-v1
+      - if: steps.kcov-cache.outputs.cache-hit != 'true'
+        run: /home/linuxbrew/.linuxbrew/bin/brew install kcov
+      - run: |
+          set -o pipefail
+          mkdir -p coverage
+          find tests -name '*.bats' -printf '%s\t%p\n' | sort -rn | cut -f2- |
+            parallel --will-cite --tagstring '{/.}' -j "$(nproc)" \
+              /home/linuxbrew/.linuxbrew/bin/kcov --include-path=oshbx,lib/oshbx \
+              "$PWD/coverage/{#}" bats --print-output-on-failure {}
         env:
           BATS_LIB_PATH: ${{ steps.bats.outputs.lib-path }}
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: coverage/bats.*/cobertura.xml
+          files: coverage/*/bats.*/cobertura.xml
           disable_search: true
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
