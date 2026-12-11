@@ -1,0 +1,27 @@
+  opencode_models:
+    name: The models OpenCode lists
+    endpoints:
+      - host: models.opencode.ai
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /usr/local/bin/opencode
+  opencode_installs:
+    name: The packages OpenCode installs
+    endpoints:
+      # Scoped npm packages use %2F; every policy referencing this host must match allow_encoded_slash.
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+        allow_encoded_slash: true
+      - host: github.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /usr/local/bin/opencode

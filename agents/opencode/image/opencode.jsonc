@@ -1,0 +1,40 @@
+// Sandbox-wide OpenCode config (root-owned). Put user provider/MCP config in ~/.config/opencode/opencode.jsonc.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["/etc/opencode/sandbox.AGENTS.md"],
+  "permissions": [
+    // Plugin mounts and openspec stores live outside the repo checkout.
+    {
+      "action": "external_directory",
+      "effect": "allow",
+      "resource": "*"
+    }
+  ],
+  "policies": [
+    // Deny host-copied MCP servers by default until explicitly allowed.
+    {
+      "action": "mcp.use",
+      "effect": "deny",
+      "resource": "*"
+    }
+  ]
+  // Example provider (key supplied by an OpenShell profile)
+  // "provider": {
+  //   "zai-coding-plan": {
+  //     "env": ["ZAI_CODING_PLAN_API_KEY"],
+  //     "settings": { "apiKey": "{env:ZAI_CODING_PLAN_API_KEY}" }
+  //   }
+  // }
+  // Example MCP server and allow policy (host must also be allowed in network.yaml)
+  // "mcp": {
+  //   "servers": {
+  //     "docs": {
+  //       "type": "remote",
+  //       "url": "https://mcp.example.com/mcp",
+  //       "headers": { "Authorization": "Bearer {env:DOCS_TOKEN}" },
+  //       "oauth": false
+  //     }
+  //   }
+  // }
+  // "policies": [{ "action": "mcp.use", "effect": "allow", "resource": "docs" }]
+}

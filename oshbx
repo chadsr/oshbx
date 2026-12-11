@@ -1,0 +1,402 @@
+#!/usr/bin/env bash
+# Run an AI coding agent in an OpenShell sandbox and merge its work back.
+
+set -euo pipefail
+
+OPENSHELL_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/openshell"
+PROFILES_DIR="$OPENSHELL_CFG/profiles"
+OSHBX_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
+LIB="$(dirname "$(readlink -f "$0")")/lib/oshbx"
+# shellcheck source=lib/oshbx/lifecycle.sh
+source "$LIB/lifecycle.sh"
+# shellcheck source=lib/oshbx/sync.sh
+source "$LIB/sync.sh"
+# shellcheck source=lib/oshbx/setup.sh
+source "$LIB/setup.sh"
+# shellcheck source=lib/oshbx/pull.sh
+source "$LIB/pull.sh"
+# shellcheck source=lib/oshbx/plugin.sh
+source "$LIB/plugin.sh"
+# shellcheck source=lib/oshbx/diagnose.sh
+source "$LIB/diagnose.sh"
+# POSIX sh library sent as text on every sandbox call.
+SANDBOX_LIB="$LIB/sandbox.sh"
+# Changing this forces existing sandboxes to be replaced on next start.
+LAYOUT="layers-1"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync"
+# Built-in commands; agents cannot share these names.
+COMMANDS="push pull stop rebuild discard setup ls halt diagnose"
+# Final tag shared by all sandboxes on this machine.
+IMAGE="oshbx-sandbox"
+
+WORK=""
+REBUILD=0
+CFG_AGENT="" CFG_BASE=""
+AGENT=""
+SANDBOX_NAME="" STATE="" CONFLICTS=""
+BASE="" BASE_DIR="" POLICY="" IMAGE_USER=""
+INPUTS="" MARKER="" STAGE_N=0 IMAGE_UNCHECKED=""
+CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=() TMP_TAGS=() BUILD_CACHE=()
+# Exposed to secret hooks during oshbx setup.
+PROFILE_ID=""
+# Extra checkouts as tab-separated "plugin\tid\thost\tsandbox" entries.
+CHECKOUTS=()
+GONE=""
+# Non-empty once the sandbox is known to exist so EXIT only stops existing ones.
+SANDBOX_UP=""
+STEP_PID=""
+declare -A OSHBX_AGENT_CMD=() OSHBX_DIR=() OSHBX_MOUNT_BY=() OSHBX_PERSIST_BY=() OSHBX_SUFFIX_BY=()
+OSHBX_AGENTS=() OSHBX_PLUGINS=() OSHBX_SANDBOX_SH=() OSHBX_MOUNTS=() OSHBX_PERSIST=()
+# Synced directories mounted as dedicated volumes.
+OSHBX_SYNCED=()
+
+log() { printf '==> %s\n' "$*"; }
+die() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+# Strip control characters, C1 included, regardless of locale.
+clean() { LC_ALL=C sed -e $'s/\t/ /g' -e 's/[[:cntrl:]]/?/g' -e $'s/\302[\200-\237]/?/g'; }
+is_id() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
+usage() {
+  echo "usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir]" \
+    "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx halt | oshbx diagnose" >&2
+  exit 1
+}
+# Use a file rather than a variable because extra-checkout pulls run in subshells.
+keep_work() { touch -- "$WORK/keep"; }
+cleanup() {
+  if [[ -n "${IMAGE_UNCHECKED:-}" ]]; then docker image rm "$IMAGE" >/dev/null 2>&1 || true; fi
+  if ((${#TMP_TAGS[@]})) && command -v docker >/dev/null; then
+    docker image rm "${TMP_TAGS[@]}" >/dev/null 2>&1 || true
+  fi
+  [[ -z "$WORK" || -e "$WORK/keep" ]] || rm -rf -- "$WORK"
+}
+trap cleanup EXIT
+
+work_dir() {
+  if [[ -z "$WORK" ]]; then
+    # Resolve TMPDIR to an absolute path so relative values never land inside the repo.
+    local t="${TMPDIR:-/tmp}"
+    TMPDIR="$(cd -- "$t" 2>/dev/null && pwd)" || die "TMPDIR names no directory: ${t}"
+    # shellcheck disable=SC2174  # the mode applies to the leaf only
+    mkdir -p -m 700 -- "${TMPDIR}/oshbx"
+    # mktemp protects the leaf only, so the parent must be owned by us and not writable by others.
+    [[ -O "${TMPDIR}/oshbx" && "$(stat -c %a -- "${TMPDIR}/oshbx")" =~ ^[0-7][0145][0145]$ ]] ||
+      die "${TMPDIR}/oshbx belongs to another user or is writable by others"
+    WORK="$(mktemp -d "${TMPDIR}/oshbx/work.XXXXXX")"
+  fi
+}
+
+state() { sed -n "s/^$1=//p" "${2:-$STATE}"; }
+save_state() {
+  printf 'dir=%s\ntarget=%s\nbranch=%s\nhost_head=%s\nbase_tree=%s\n' "$PWD" "$TARGET" "$1" "$2" "$3" \
+    >"$STATE.tmp" && mv -f -- "$STATE.tmp" "$STATE"
+}
+
+read_config() {
+  local file="$OSHBX_CFG/config" line
+  [[ -f "$file" ]] || return 0
+  CFG_AGENT="$(sed -E 's/[[:space:]]+(#.*)?$//' <<<"$(state agent "$file")")"
+  CFG_BASE="$(sed -E 's/[[:space:]]+(#.*)?$//' <<<"$(state base "$file")")"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ ^[[:space:]]*([#[:space:]]|$) ]] && continue
+    [[ "$line" =~ ^([a-z][a-z0-9-]*)= ]] ||
+      die "not a setting in ${file}: '${line}' (one setting a line, as key=value)"
+    line="${BASH_REMATCH[1]}"
+    [[ "$line" == agent || "$line" == base ]] || die "unknown setting ${line} in ${file}: the settings are agent=," \
+      "the agent a session without an agent word runs, and base=, the base image"
+  done <"$file"
+}
+
+default_agent() {
+  local a list=""
+  ((${#OSHBX_AGENTS[@]})) ||
+    die "no agent is on: put one into ${OSHBX_CFG}/agents (the agents/ of the oshbx repository has the bundled ones)"
+  if [[ -n "$CFG_AGENT" ]]; then
+    [[ -n "${OSHBX_AGENT_CMD[$CFG_AGENT]+x}" ]] ||
+      die "the ${CFG_AGENT} agent that config names is not on: put it into ${OSHBX_CFG}/agents, or change agent= in" \
+        "${OSHBX_CFG}/config"
+    AGENT="$CFG_AGENT"
+  elif ((${#OSHBX_AGENTS[@]} == 1)); then
+    AGENT="${OSHBX_AGENTS[0]}"
+  else
+    for a in "${OSHBX_AGENTS[@]}"; do list+=$'\n  oshbx '"$a"; done
+    die "two agents or more are on and config names none:" \
+      "$list"$'\n  '"Name one with agent= in ${OSHBX_CFG}/config, or run oshbx <agent>"
+  fi
+}
+
+# Held during sync operations; sessions release fd 7 while the agent runs.
+sync_lock() {
+  local i
+  mkdir -p -- "$STATE_DIR"
+  # Braces scope 2>/dev/null to the open; redirecting exec directly would silence the shell.
+  { exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"; } 2>/dev/null ||
+    die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
+  for ((i = 0; i < 60; i++)); do
+    flock -n 7 && return 0
+    sleep 1
+  done
+  return 1
+}
+# Held for the entire session (fd 9); acquired under the sync lock.
+session_lock() {
+  mkdir -p -- "$STATE_DIR"
+  { exec 9>"$STATE_DIR/$SANDBOX_NAME.$AGENT.lock"; } 2>/dev/null ||
+    die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
+  flock -n 9 || die "a session of the ${AGENT} agent is already running for this repository: one session per agent"
+}
+
+# Close stdin and lock fds so child processes never inherit locks or steal input.
+osx() { openshell "$@" </dev/null 7>&- 8>&- 9>&-; }
+sx() { osx sandbox exec --no-login-shell "$SANDBOX_NAME" "$@"; }
+# Cap sandbox stderr at 2 MiB and sanitize both streams against untrusted output.
+rsh() {
+  local rc=0
+  [[ -n "$WORK" ]] || work_dir
+  (
+    ulimit -f 2048
+    sx -- sh -c "$SANDBOX_TEXT" oshbx "$@" 2>"$WORK/sandbox.err"
+  ) | clean || rc="${PIPESTATUS[0]}"
+  clean <"$WORK/sandbox.err" >&2
+  return "$rc"
+}
+up() { osx sandbox upload "$SANDBOX_NAME" "$@"; }
+down() { osx sandbox download "$SANDBOX_NAME" "$@"; }
+
+finish() {
+  local status=$?
+  # Ignore signals so the exit pull cannot be cut short.
+  trap : INT TERM HUP
+  # Release the session lock first so a new session queues on sync_lock until pull completes.
+  exec 9>&-
+  # Wait for any concurrent oshbx pull; leave the sandbox running if that pull still holds the lock.
+  if sync_lock; then
+    pull_all || echo "ERROR: the work is still in sandbox ${SANDBOX_NAME}: retry with 'oshbx pull ${TOP}'" >&2
+    session_runs || stop_sandbox
+  else
+    echo "ERROR: an oshbx pull of ${TOP} did not end within a minute; the work is still in sandbox ${SANDBOX_NAME}:" \
+      "retry with 'oshbx pull ${TOP}'. The sandbox is left running for the pull that holds the lock: stop it with" \
+      "'oshbx stop ${TOP}' once that pull has ended" >&2
+  fi
+  cleanup
+  exit "$status"
+}
+
+# Run an external command in the background so signals kill it and invoke cleanup callback $1.
+step() {
+  local after=$1 rc=0
+  shift
+  "$@" </dev/null 7>&- 8>&- 9>&- &
+  STEP_PID=$!
+  trap '{ kill -s TERM "$STEP_PID" 2>/dev/null || true; wait "$STEP_PID" 2>/dev/null || true; "$after"; exit 1; }' \
+    TERM HUP INT
+  wait "$STEP_PID" || rc=$?
+  trap - TERM HUP INT
+  STEP_PID=""
+  return "$rc"
+}
+
+sandbox_list() {
+  local page token=""
+  local -a opt=()
+  while :; do
+    page="$(osx sandbox list -o json "${opt[@]}")" || return 1
+    jq -e . <<<"$page" >/dev/null || return 1
+    jq -c '.sandboxes[]?' <<<"$page"
+    token="$(jq -r '.next_page_token // empty' <<<"$page")"
+    [[ "$token" != "" ]] || return 0
+    opt=("--page-token=$token")
+  done
+}
+
+list_sandboxes() {
+  local list name repo agents agent
+  local filter='select(.annotations["oshbx-repo"]) | "\(.name)\t\(.annotations["oshbx-repo"])"'
+  mkdir -p -- "$STATE_DIR"
+  # Read first so an unreachable gateway fails rather than printing an empty list.
+  list="$(sandbox_list)" || die "the OpenShell gateway does not answer"
+  while IFS=$'\t' read -r name repo; do
+    [[ -n "$name" ]] || continue
+    SANDBOX_NAME=$name
+    agents=""
+    if [[ -d "$OSHBX_CFG/agents" ]]; then
+      for agent in "$OSHBX_CFG/agents"/*; do
+        [[ -d "$agent" ]] || continue
+        agent="${agent##*/}"
+        agent_runs "$agent" && agents+=" ${agent}"
+      done
+    fi
+    printf '%s\t%s\t%s\n' "$name" "$repo" "${agents# }"
+  done < <(jq -r "$filter" <<<"$list")
+}
+
+# OpenShell restarts previously running sandboxes at boot; stop any without active sessions.
+halt() {
+  local list name i
+  mkdir -p -- "$STATE_DIR"
+  # At boot the gateway may still be starting.
+  for ((i = 0; ; i++)); do
+    list="$(sandbox_list 2>/dev/null)" && break
+    ((i < 30)) || die "the OpenShell gateway does not answer"
+    sleep 1
+  done
+  while read -r name; do
+    SANDBOX_NAME="$name"
+    SANDBOX_UP=1
+    # Skip sandboxes currently held by another sync command.
+    exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"
+    flock -n 7 || {
+      exec 7>&-
+      continue
+    }
+    session_runs || stop_sandbox
+    exec 7>&-
+  done < <(jq -r 'select(.annotations["oshbx-repo"] and .phase != "Stopped") | .name' <<<"$list")
+}
+
+refuse_under_session() {
+  local who
+  who="$(running_agents | paste -sd' ' -)"
+  die "not $1: a session of ${who} runs on ${SANDBOX_NAME}. Only oshbx pull runs alongside a session;" \
+    "wait for it to end"
+}
+
+CMD=session
+case "${1:-}" in
+push | pull | stop | rebuild | discard | setup | ls | halt | diagnose)
+  CMD=$1
+  shift
+  ;;
+-*) usage ;;
+esac
+if [[ "$CMD" == pull && "${1:-}" == --force ]]; then
+  FORCE=1
+  shift
+elif [[ "$CMD" != session && "${1:-}" == -* ]]; then usage; fi
+if [[ "$CMD" != session ]]; then ((${#} <= 1)) || usage; fi
+case "$CMD" in ls | halt | setup | diagnose) ((${#} == 0)) || usage ;; esac
+
+# Run before load_plugins so ls and halt work without any config.
+if [[ "$CMD" == ls ]]; then
+  list_sandboxes
+  exit 0
+fi
+if [[ "$CMD" == halt ]]; then
+  halt
+  exit 0
+fi
+
+load_plugins
+SANDBOX_TEXT="$(sandbox_text)" || die "cannot read $SANDBOX_LIB"
+read_config
+BASE="${CFG_BASE:-alpine}"
+
+if [[ "$CMD" == diagnose ]]; then
+  diagnose
+  exit "$DIAG_FAILED"
+fi
+
+if [[ "$CMD" == setup ]]; then
+  profiles
+  setup
+  exit 0
+fi
+
+if [[ -n "${1:-}" && -n "${OSHBX_AGENT_CMD[$1]+x}" ]]; then
+  AGENT=$1
+  shift
+fi
+[[ "${1:-}" != -* ]] || usage
+((${#} <= 1)) || usage
+REPO_DIR="${1:-$PWD}"
+TOP="$(git -C "$REPO_DIR" rev-parse --show-toplevel 2>/dev/null)" ||
+  die "not a git repository: ${REPO_DIR} (oshbx needs git to carry commits back)"
+[[ "$TOP" != "$HOME" && "$TOP" != "/" ]] || die "refusing to sandbox '${TOP}' (run oshbx from a directory of a project)"
+[[ "$(git -C "$REPO_DIR" rev-parse --is-shallow-repository)" == false ]] ||
+  die "shallow clone ${TOP}: run 'git fetch --unshallow' first (a bundle cannot carry cut history)"
+[[ "$(git -C "$REPO_DIR" config --type=bool core.autocrlf 2>/dev/null)" != true ]] ||
+  die "core.autocrlf is on in ${TOP}, so oshbx cannot tell an edit from a conversion of line endings. Set it to false" \
+    "or input, and check the files out anew"
+[[ "$CMD" == rebuild ]] || git -C "$REPO_DIR" rev-parse -q --verify HEAD >/dev/null ||
+  die "no commits in ${TOP}: run 'git commit --allow-empty -m init' first (oshbx syncs the sandbox against a commit)"
+REPO_BASE="$(basename -- "$TOP")"
+REPO_BASE="$(printf '%s' "$REPO_BASE" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9-' '-' | sed -E 's/^-+//; s/-+$//')"
+[[ -n "$REPO_BASE" ]] || REPO_BASE="repo"
+TARGET="/sandbox/${REPO_BASE}"
+# Stay under the gateway's 19-char limit (osb- + 5 chars + - + 8-char hash = 18); prefix is stable for volumes.
+REPO_BASE="$(printf '%s' "${REPO_BASE:0:5}" | sed -E 's/-+$//')"
+SANDBOX_NAME="osb-${REPO_BASE}-$(printf '%s' "$TOP" | sha1sum | cut -c1-8)"
+STATE="$STATE_DIR/$SANDBOX_NAME.env"
+CONFLICTS="$STATE_DIR/$SANDBOX_NAME.conflicts"
+PREFIX="$(git -C "$REPO_DIR" rev-parse --show-prefix)"
+cd -- "$TOP"
+
+case "$CMD" in
+push | pull | rebuild | discard)
+  sync_lock || die "another oshbx command has held this repository's sync lock for a minute: try again when it is done"
+  if [[ "$CMD" == pull ]]; then
+    trap 'session_runs || stop_sandbox; cleanup' EXIT
+    pull_all
+  else
+    session_runs && refuse_under_session "${CMD}ing"
+    trap 'stop_sandbox; cleanup' EXIT
+    if [[ "$CMD" == rebuild ]]; then
+      # Validate that a default agent is selectable even though rebuild runs no agent.
+      default_agent
+      AGENT=""
+      REBUILD=1
+      # Populate OSHBX_SYNCED so the rebuilt sandbox mounts all synced directories.
+      checkouts_find
+      reconcile
+    elif [[ "$CMD" == discard ]]; then
+      discard
+    else
+      checkouts_find
+      "${CMD}_all"
+    fi
+  fi
+  ;;
+stop)
+  sync_lock || die "another oshbx command has held this repository's sync lock for a minute: try again when it is done"
+  session_runs && refuse_under_session "stopping"
+  if [[ ! -f "$STATE" ]]; then
+    log "not pulled (no state file for ${SANDBOX_NAME})"
+  elif conflicts_pending; then
+    log "not pulled: ${#OPEN[@]} conflict(s) of the last pull of ${SANDBOX_NAME} are unresolved (git status shows" \
+      "them). 'oshbx pull ${TOP}' brings what the sandbox holds since, once they are"
+  else
+    pull_all || die "not stopping ${SANDBOX_NAME}: the pull failed and its work would stay inside"
+  fi
+  stop_sandbox
+  ;;
+session)
+  [[ -n "$AGENT" ]] || default_agent
+  # Reject a duplicate session immediately before waiting on sync_lock.
+  agent_runs "$AGENT" &&
+    die "a session of the ${AGENT} agent is already running for this repository: one session per agent"
+  sync_lock || die "another oshbx command has held this repository's sync lock for a minute: try again when it is done"
+  session_lock
+  checkouts_find
+  run_hook session_pre "$AGENT" "${OSHBX_PLUGINS[@]}"
+  trap 'others_run || stop_sandbox; cleanup' EXIT
+  if others_run; then
+    # Pull existing agents' work before joining without overwriting it with a push.
+    log "joining the session of $(running_agents "$AGENT" | paste -sd' ' -) on ${SANDBOX_NAME}"
+    pull_all || die "not joining: the pull failed. Run 'oshbx pull ${TOP}' and try again"
+    join_check
+  else
+    reconcile
+    push_all
+  fi
+  # Release sync_lock so oshbx pull works during the session; keep fd 9 out of the child.
+  exec 7>&-
+  mapfile -t agent_cmd <<<"${OSHBX_AGENT_CMD[$AGENT]}"
+  workdir="$TARGET/$PREFIX"
+  # Ensure workdir exists in the sandbox in case it was empty or gitignored.
+  sx -- mkdir -p "$workdir"
+  trap finish EXIT
+  openshell sandbox exec "$SANDBOX_NAME" --workdir "${workdir%/}" -- "${agent_cmd[@]}" 9>&-
+  ;;
+esac

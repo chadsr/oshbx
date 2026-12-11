@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "customManagers": [
+    {
+      "autoReplaceStringTemplate": "releases/download/v{{newValue}}/hk@{{newValue}}#/",
+      "customType": "regex",
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "jdx/hk",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "managerFilePatterns": ["/^hk\\.pkl$/"],
+      "matchStrings": [
+        "releases/download/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/hk@\\d+\\.\\d+\\.\\d+#/"
+      ]
+    }
+  ],
+  "extends": ["config:best-practices", "schedule:weekly"],
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "packageRules": [
+    {
+      "groupName": "mise tools",
+      "matchManagers": ["mise"]
+    },
+    {
+      "groupName": "sandbox images",
+      "matchFileNames": ["bases/**", "agents/*/image/**", "plugins/*/image/**"]
+    },
+    {
+      "groupName": "hk",
+      "matchDepNames": ["hk", "jdx/hk"]
+    }
+  ]
+}

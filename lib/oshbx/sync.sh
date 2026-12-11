@@ -1,0 +1,330 @@
+# shellcheck shell=bash
+
+gone() {
+  GONE=$1
+  echo "ERROR: ${SANDBOX_NAME}:${TARGET} is gone: its unsynced changes are lost" >&2
+  rm -f -- "$CONFLICTS"
+  # Keep the project's state file empty so oshbx still knows the sandbox; remove extra-checkout ones.
+  if [[ "$1" == checkout && "$STATE" != "$STATE_DIR/$SANDBOX_NAME.env" ]]; then
+    rm -f -- "$STATE"
+  else
+    save_state "" "" ""
+  fi
+}
+
+unknown_sandbox() {
+  die "${SANDBOX_NAME} exists, but oshbx has no state file for it: nothing was $1." \
+    "Run 'oshbx discard ${TOP}' to keep a copy of what its project checkout holds under a ref and to forget it," \
+    "then run oshbx again"
+}
+
+unknown_or_gone() {
+  local rc=0
+  work_dir
+  sandbox_info >/dev/null || rc=$?
+  ((rc == 0)) && unknown_sandbox "$1"
+  return "$rc"
+}
+
+# Stage tracked and non-ignored files into $WORK/upload, copying nested repos as plain files without .git.
+stage_upload() {
+  rm -rf -- "$WORK/upload"
+  mkdir -p -- "$WORK/upload"
+  stage_dir "$PWD" ""
+}
+
+# Filter NUL-separated paths from stdin to real subdirectories under $1 (git lists nested repos by dir alone).
+own_repos() {
+  local f
+  while IFS= read -r -d '' f; do
+    f="${f%/}"
+    [[ -d "$1/$f" && ! -L "$1/$f" ]] || continue
+    printf '%s\0' "$f"
+  done
+}
+
+stage_dir() {
+  local dir=$1 rel=$2 f
+  local -a listed=() repos=()
+  mapfile -d '' -t listed < <(git -C "$dir" ls-files -z --cached --others --exclude-standard)
+  mapfile -d '' -t repos < <(git -C "$dir" ls-files -z --cached --others --exclude-standard | own_repos "$dir")
+  mkdir -p -- "$WORK/upload/$rel"
+  # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays; keep symlinks.
+  (cd -- "$dir" && { while IFS= read -r -d '' f; do
+    [[ -z "$f" || (-d "$f" && ! -L "$f") || (! -e "$f" && ! -L "$f") ]] || printf './%s\0' "$f"
+  done < <(printf '%s\0' "${listed[@]}"); } | tar --null -cf - -T -) | tar -C "$WORK/upload/$rel" -xf - ||
+    die "cannot copy the files of ${dir} for the upload"
+  while IFS= read -r -d '' f; do
+    [[ -n "$f" ]] || continue
+    if [[ -e "$dir/$f/.git" ]]; then
+      stage_dir "$dir/$f" "${rel:+$rel/}$f"
+    else
+      if ! {
+        mkdir -p -- "$WORK/upload/$rel/$f" &&
+          tar -C "$dir/$f" --exclude=.git -cf - . | tar -C "$WORK/upload/$rel/$f" -xf -
+      }; then die "cannot copy ${dir}/${f} for the upload"; fi
+    fi
+  done < <(printf '%s\0' "${repos[@]}")
+}
+
+push() {
+  local old head branch base commit range=() deleted=() rc=0 k v
+  work_dir
+  start_sandbox || rc=$?
+  if ((rc == 2)); then
+    gone sandbox
+    echo "run 'oshbx ${TOP}' to create it again" >&2
+    return 1
+  fi
+  ((rc == 0)) || die "cannot start ${SANDBOX_NAME} to push into it (run 'oshbx ${TOP}' first)"
+  if [[ -f "$STATE" ]]; then
+    pull || die "not pushing: the pull failed"
+    conflicts_pending && die "not pushing: resolve the conflicts of the pull first"
+    old="$(state host_head)"
+    # Clear state before overwriting the sandbox so a failed push is never used as a pull base.
+    save_state "" "" ""
+  else
+    old=""
+  fi
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  head="$(git rev-parse HEAD)"
+  # Disable rename detection so staged renames delete the old path before uploading the new one.
+  mapfile -d '' -t deleted < <(git diff --name-only -z --no-renames --diff-filter=D HEAD)
+  log "push $PWD -> $SANDBOX_NAME:$TARGET ($branch at $head)"
+  if sx -- git -C "$TARGET" cat-file -e "${head}^{commit}" 2>/dev/null; then
+    commit="$head"
+  else
+    range=()
+    [[ -n "$old" ]] && sx -- git -C "$TARGET" cat-file -e "${old}^{commit}" 2>/dev/null && range=("^$old")
+    git bundle create "$WORK/repo.bundle" HEAD "${range[@]}"
+    sx -- mkdir -p /sandbox/.oshbx-sync
+    up "$WORK/repo.bundle" /sandbox/.oshbx-sync --no-git-ignore
+    commit=FETCH_HEAD
+  fi
+  rsh prepare "$TARGET" "$branch" "$commit" "$(git rev-parse --show-object-format)"
+  ((${#deleted[@]})) && sx --workdir "$TARGET" -- rm -rf -- "${deleted[@]}"
+  stage_upload
+  # OpenShell refuses uploading an empty directory.
+  if [[ -n "$(ls -A "$WORK/upload")" ]]; then (cd -- "$WORK/upload" && up . "$TARGET" --no-git-ignore); fi
+  # Run all push_clean hooks before any push_post so plugins cannot delete each other's installs.
+  if [[ -z "${SKIP_PUSH_HOOKS:-}" ]]; then
+    run_hook push_clean
+    run_hook push_post
+  fi
+  base="$(rsh tree "$TARGET")"
+  is_id "$base" ||
+    die "cannot read the tree of ${SANDBOX_NAME}:${TARGET} (it printed no tree id). Remove the sandbox with" \
+      "'openshell sandbox delete ${SANDBOX_NAME}' and run oshbx again"
+  push_check "$base"
+  for k in user.name user.email; do
+    if v="$(git config "$k")" && [[ -n "$v" ]]; then sx -- git -C "$TARGET" config "$k" "$v"; fi
+  done
+  save_state "$branch" "$head" "$base"
+  log "pushed: $branch at $head"
+}
+
+# Warn about files omitted or altered by upload, ignoring clean-filtered paths that differ on disk.
+push_check() {
+  local host rec path
+  local -a skipped=() changed=()
+  local -A there=() filters=()
+  host="$(snap_tree)" || return 0
+  [[ "$host" != "$1" ]] || return 0
+  # Query ls-tree in the sandbox because the host does not hold the sandbox's tree object.
+  sx -- git -C "$TARGET" ls-tree -r -z "$1" >"$WORK/there" 2>/dev/null || return 0
+  while IFS= read -r -d '' rec; do there["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done <"$WORK/there"
+  while IFS= read -r -d '' rec; do
+    path="${rec#*$'\t'}"
+    [[ "${there[$path]-}" == "${rec%%$'\t'*}" ]] || skipped+=("$path")
+  done < <(git ls-tree -r -z "$host")
+  ((${#skipped[@]})) || return 0
+  while IFS= read -r -d '' path; do filters["$path"]=x; done < <(filtered_paths < <(printf '%s\0' "${skipped[@]}"))
+  for path in "${skipped[@]}"; do [[ -n "${filters[$path]-}" ]] || changed+=("$path"); done
+  ((${#changed[@]})) || return 0
+  echo "WARNING: ${SANDBOX_NAME} does not hold these as they are here (the upload left them out or changed them)" >&2
+  printf '  %s\n' "${changed[@]:0:20}" | clean >&2
+  ((${#changed[@]} <= 20)) || echo "  and $((${#changed[@]} - 20)) more" >&2
+}
+
+discard() {
+  local st dir target rc=0 r left
+  work_dir
+  start_sandbox || rc=$?
+  if ((rc == 2)); then
+    GONE=sandbox
+    synced_volumes_rm
+    echo "${SANDBOX_NAME} is gone: there was nothing left to keep" >&2
+    left="$(docker volume ls --quiet 2>/dev/null | grep "^${SANDBOX_NAME}-" || true)"
+    left="${left//$'\n'/ }"
+    [[ -z "$left" ]] || echo "the volumes of its agents stay; remove them with 'docker volume rm' when you want" \
+      "that: ${left}" >&2
+  elif ((rc != 0)); then
+    echo "WARNING: ${SANDBOX_NAME} does not start: its work cannot be kept, and is dropped" >&2
+  else
+    log "keeping what ${SANDBOX_NAME} still holds"
+    keep_tree || echo "  ${TARGET}: its tree cannot be read; it is not kept" >&2
+    for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
+      [[ -f "$st" ]] || continue
+      dir="$(state dir "$st")"
+      rc=0
+      target="$(checkout_target "$st")" || rc=$?
+      ((rc != 2)) || continue
+      if ((rc != 0)); then
+        echo "  ${st##*/}: its tree is not kept" >&2
+        continue
+      fi
+      r=0
+      in_checkout "$dir" "$st" "$target" keep_tree || r=$?
+      ((r == 0)) || echo "  ${st##*/}: its tree cannot be read (is ${dir} still a checkout?); it is not kept" >&2
+    done
+  fi
+  rm -f -- "$CONFLICTS" "$STATE_DIR/$SANDBOX_NAME."*.env "$STATE_DIR/$SANDBOX_NAME."*.conflicts
+  if ((rc == 2)); then
+    rm -f -- "$STATE"
+  else
+    save_state "" "" ""
+  fi
+  log "discarded: the next oshbx starts ${SANDBOX_NAME} from your working tree"
+}
+
+# Run a command for an extra checkout ($1 host, $2 state, $3 target); returns 2 missing, 3 locked, 4 sandbox gone.
+in_checkout() (
+  local id="${2#"$STATE_DIR/$SANDBOX_NAME."}" rc
+  # Lock per plugin and id since multiple sandboxes can share the same extra checkout.
+  { exec 8>"$STATE_DIR/${id%.env}.lock"; } 2>/dev/null ||
+    die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
+  flock -n 8 || {
+    echo "ERROR: checkout ${id%.env} is being synced by another oshbx session; try again when it is done" >&2
+    exit 3
+  }
+  [[ -e "$1/.git" ]] || exit 2
+  cd -- "$1" || exit 2
+  local STATE="$2" CONFLICTS="${2%.env}.conflicts" SKIP_PUSH_HOOKS=1
+  local TARGET="$3"
+  shift 3
+  "$@"
+  rc=$?
+  [[ "$GONE" == sandbox ]] && exit 4
+  exit "$rc"
+)
+
+checkouts_find() {
+  local name out rc=0 top id host target
+  CHECKOUTS=()
+  # Create WORK before running hooks in subshells so they share the parent's scratch dir.
+  work_dir
+  for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
+    [[ "$(type -t "${name//-/_}_checkouts")" == function ]] || continue
+    out="$(capture_hook "$name" checkouts)" || rc=$?
+    if ((rc != 0)); then
+      echo "WARNING: the checkouts hook of plugin ${name} failed (exit ${rc}); its checkouts are not synced" >&2
+      rc=0
+      continue
+    fi
+    while IFS=$'\t' read -r id host target; do
+      [[ -n "$id" ]] || continue
+      top="$(git -C "$host" rev-parse --show-toplevel 2>/dev/null)" || top=""
+      if [[ -z "$top" ]]; then
+        echo "WARNING: checkout ${id} of plugin ${name} is not a git checkout at ${host}; it is not synced" >&2
+        continue
+      fi
+      checkout_ok "$name" "$id" "$top" "$target" || continue
+      CHECKOUTS+=("$(printf '%s\t%s\t%s\t%s' "$name" "$id" "$top" "$target")")
+    done <<<"$out"
+  done
+  synced_mounts
+}
+
+# Mount every synced directory on its own volume so the sandbox user cannot rename or remove it.
+synced_mounts() {
+  local c name id host target
+  OSHBX_SYNCED=("$TARGET")
+  OSHBX_PLUGIN=oshbx persist_add "$TARGET" checkout
+  for c in "${CHECKOUTS[@]}"; do
+    IFS=$'\t' read -r name id host target <<<"$c"
+    OSHBX_SYNCED+=("$target")
+    OSHBX_PLUGIN=oshbx persist_add "$target" "checkout.$name.$id"
+  done
+}
+
+checkout_ok() {
+  local c
+  if [[ ! "$2" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]; then
+    echo "WARNING: checkout $2 of plugin $1 is not synced: its id is not a letter or digit, then letters," \
+      "digits and -" >&2
+    return 1
+  fi
+  # Must sit directly under /sandbox/ (unmovable mount point) without commas (used in oshbx-sync annotation).
+  if [[ ! "$4" =~ ^/sandbox/[^/,]+$ || "$4" == */. || "$4" == */.. ]]; then
+    echo "WARNING: checkout $2 of plugin $1 is not synced: $4 is not a directory directly below /sandbox/" >&2
+    return 1
+  fi
+  if [[ "$4" == "$TARGET" || "$4" == "$TARGET/"* || "$3" == "$TOP" || "$3" == "$TOP/"* ]]; then
+    echo "WARNING: checkout $2 of plugin $1 overlaps the project (host $3, sandbox $4); it is not synced" >&2
+    return 1
+  fi
+  for c in "${CHECKOUTS[@]}"; do
+    if [[ "${c##*$'\t'}" == "$4" ]]; then
+      echo "WARNING: checkout $2 of plugin $1 is not synced: ${4} is the sandbox directory of another checkout" >&2
+      return 1
+    fi
+  done
+}
+
+# Print target dir from state file $1; returns 2 for an empty state file, 1 if target= is missing.
+checkout_target() {
+  local t
+  [[ -s "$1" ]] || return 2
+  t="$(state target "$1")"
+  [[ -n "$t" ]] || {
+    echo "ERROR: ${1##*/} names no sandbox directory (no target= line): it is from an older version." \
+      "Pull with that one, or delete the file to drop what the sandbox holds of that checkout" >&2
+    return 1
+  }
+  printf '%s\n' "$t"
+}
+
+push_all() {
+  local c plugin id host target rc
+  if [[ ! -f "$STATE" ]]; then
+    rc=0
+    unknown_or_gone "pushed into it" || rc=$?
+    ((rc == 2)) || return 1
+  fi
+  # Replace the sandbox if a newly declared synced directory lacks a volume mount.
+  rc=0
+  unmounted_synced >/dev/null || rc=$?
+  ((rc != 0)) || reconcile
+  push
+  for c in "${CHECKOUTS[@]}"; do
+    IFS=$'\t' read -r plugin id host target <<<"$c"
+    in_checkout "$host" "$STATE_DIR/$SANDBOX_NAME.$plugin-$id.env" "$target" push
+  done
+  run_hook push_all_post
+}
+
+pull_all() {
+  local st dir target rc status=0
+  # Create WORK in the parent so extra-checkout subshells do not leak their own scratch dirs.
+  work_dir
+  pull || status=1
+  for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
+    [[ -f "$st" ]] || continue
+    rc=0
+    target="$(checkout_target "$st")" || rc=$?
+    ((rc != 2)) || continue
+    ((rc == 0)) || {
+      status=1
+      continue
+    }
+    dir="$(state dir "$st")"
+    rc=0
+    in_checkout "$dir" "$st" "$target" pull || rc=$?
+    if ((rc == 2)); then
+      echo "WARNING: cannot pull ${st##*/}: its host checkout ${dir} is gone; the work stays in ${SANDBOX_NAME}" >&2
+    fi
+    if ((rc == 4)); then GONE=sandbox; fi
+    ((rc == 0 || rc == 4)) || status=1
+  done
+  return "$status"
+}

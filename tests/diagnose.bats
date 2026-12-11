@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# shellcheck shell=bats
+load 'test_helper'
+setup() { common_setup; }
+
+@test "diagnose: Every link is checked — All in place — each line says ok and the exit status is 0" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  run oshbx "$d" rebuild
+  assert_success
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    openshell CLI'
+  assert_line 'ok    the OpenShell gateway'
+  assert_line 'ok    docker'
+  assert_line 'ok    profiles, as last set up'
+  assert_line 'ok    provider one'
+  assert_line 'ok    provider two'
+  assert_line 'ok    agents: a'
+  assert_line 'ok    image'
+  assert_equal 8 "${#lines[@]}"
+  assert_equal '' "$(grep -v '^ok    ' <<<"$output")"
+}
+
+@test "diagnose: Each failure names its fix — Links missing — a line for Docker and for the provider names its fix, and the exit status is 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -- "$OSHBX_TEST_SBOX/provider-two"
+  mkdir -p -- "$BATS_TEST_TMPDIR/bin"
+  {
+    echo '#!/usr/bin/env bash'
+    echo '[[ "${1:-}" != info ]] || { echo "Cannot connect to the Docker daemon" >&2; exit 1; }'
+    printf 'exec "%s" "$@"\n' "$TESTS_DIR/bin/docker"
+  } >"$BATS_TEST_TMPDIR/bin/docker"
+  chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line 'FAIL  docker: is Docker running?'
+  assert_line "FAIL  provider two: run 'oshbx setup'"
+  assert_line 'ok    provider one'
+  assert_line 'a link failed: fix it, then run oshbx diagnose again'
+}
+
+@test "diagnose: It goes on after a failure — The CLI is missing — the other links are still checked and reported" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  command() {
+    [[ "$*" != "-v openshell" ]] || return 1
+    builtin command "$@"
+  }
+  openshell() { return 127; }
+  export -f command openshell
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line 'FAIL  openshell CLI: install the OpenShell CLI (the README of oshbx names what it needs on the host)'
+  assert_line 'FAIL  the OpenShell gateway: is the gateway running? systemctl --user status openshell-gateway'
+  assert_line 'ok    docker'
+  assert_line 'ok    profiles, as last set up'
+  assert_line "FAIL  provider one: run 'oshbx setup'"
+  assert_line "FAIL  provider two: run 'oshbx setup'"
+  assert_line 'ok    agents: a'
+  assert_line 'pending image: built at the next oshbx'
+}
+
+@test "diagnose: The profiles — Changed since the setup — oshbx diagnose fails on the profiles and says to run oshbx setup" {
+  local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  ready proj
+  printf 'id: one\nenv_vars: [A_KEY]\n' >"$cfg/one.yaml"
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line "FAIL  profiles: run 'oshbx setup'"
+  rm -- "$cfg/one.yaml" "$cfg/two.yaml"
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line "FAIL  profiles: none in ${cfg}; copy a provider profile there and run 'oshbx setup'"
+}
+
+@test "diagnose: A missing image is pending — No image yet — the image line says it is pending, and that line is no failure" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'pending image: built at the next oshbx'
+  refute_output --partial 'FAIL'
+  refute_output --partial 'a link failed'
+}
+
+@test "diagnose: No agent on — None on — it reports the failure, names the agents folder, and the exit status is 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/agents"
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line "FAIL  agent: none is on; put one into $OSHBX_CFG/agents (the agents/ of the oshbx repository has the bundled ones)"
+  refute_output --partial 'ok    agents'
+}
+
+@test "diagnose: No credential in the output — A set-up machine — the output does not contain the value a plugin holds" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  write_plugin mine <<'PLUGIN'
+mine_secret() { echo s3cret-value; }
+mine_diagnose() { link "the credential of mine" "unlock the store" test -n "$(mine_secret)" || DIAG_FAILED=1; }
+PLUGIN
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    the credential of mine'
+  refute_output --partial s3cret-value
+}
+
+@test "diagnose: The checks of agents and plugins — A plugin's link — a failure a plugin reports ends oshbx diagnose with status 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  write_plugin mine <<'PLUGIN'
+mine_diagnose() { link "the tool of mine" "install it, the page of mine says how" command -v tool-of-mine || DIAG_FAILED=1; }
+PLUGIN
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line 'FAIL  the tool of mine: install it, the page of mine says how'
+  assert_line 'a link failed: fix it, then run oshbx diagnose again'
+  agent_binary tool-of-mine 'true'
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    the tool of mine'
+}
+
+@test "diagnose: README start here — on a machine never set up, oshbx setup then oshbx diagnose ends with every link ok" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -f -- "$OSHBX_TEST_SBOX"/provider-* "$OSHBX_STATE_DIR/profiles.sha256"
+  export MOCK_PROFILES=known
+  run oshbx "$d" setup
+  assert_success
+  assert_output --partial '==> provider create: one'
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    profiles, as last set up'
+  assert_line 'ok    provider one'
+  assert_line 'ok    provider two'
+  refute_output --partial 'FAIL'
+}

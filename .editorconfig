@@ -1,0 +1,23 @@
+# http://editorconfig.org
+root = true
+
+[*]
+indent_style = space
+indent_size = 2
+tab_width = 2
+end_of_line = lf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+max_line_length = 120
+
+# Formatters cannot wrap long strings in these files.
+[*.{json,jsonc,yaml,yml,toml}]
+max_line_length = off
+
+[mise*.lock]
+max_line_length = off
+
+# Digests, URLs, and spec-derived test names cannot be wrapped.
+[{**/Dockerfile,**/*.bats,*.bats}]
+max_line_length = off

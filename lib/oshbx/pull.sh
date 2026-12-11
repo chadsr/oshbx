@@ -1,0 +1,871 @@
+# shellcheck shell=bash
+
+pull_fail() {
+  echo "ERROR: cannot read the changes in ${SANDBOX_NAME}:${TARGET} (step: $1); nothing was pulled from it." \
+    "'oshbx discard ${TOP}' keeps a copy of what the sandbox holds under a ref, when its checkout can still be read" >&2
+  return 1
+}
+
+# Download snap output into $out and parse $now, $c, and $ff (1 download failed, 2 non-plain file, 3 bad head).
+fetch() {
+  out="$WORK/out"
+  rm -rf -- "$out"
+  down "$TARGET/.oshbx-sync-out" "$out" || return 1
+  sx -- rm -rf -- "$TARGET/.oshbx-sync-out" || return 1
+  # Reject symlinks or special files from the untrusted sandbox output directory.
+  [[ -z "$(find "$out" ! -type d ! -type f -print -quit)" ]] || return 2
+  { read -r now c && read -r ff || true; } <"$out/.oshbx-sync-head" || return 3
+  is_id "$now" && is_id "$c" || return 3
+}
+
+# Snapshot the working tree in a scratch index without touching the real index, flattening nested repos.
+snap_tree() (
+  local link tree gitdir
+  local -a repos=() excl=()
+  gitdir="$(git rev-parse --absolute-git-dir)" || return 1
+  GIT_INDEX_FILE="$WORK/snap" git read-tree HEAD || return 1
+  mapfile -d '' -t repos < <(git ls-files -z --cached --others --exclude-standard | own_repos .)
+  for link in "${repos[@]}"; do excl+=(":(exclude,literal)$link"); done
+  # Remove gitlinks first because git add skips paths beneath them.
+  for link in "${repos[@]}"; do
+    GIT_INDEX_FILE="$WORK/snap" git --literal-pathspecs update-index --force-remove -- "$link" || return 1
+  done
+  while IFS= read -r -d '' link; do
+    GIT_INDEX_FILE="$WORK/snap" git --literal-pathspecs update-index --force-remove -- "$link" || return 1
+  done < <(GIT_INDEX_FILE="$WORK/snap" git ls-files -s -z | grep -z '^160000 ' | cut -z -f2- || true)
+  GIT_INDEX_FILE="$WORK/snap" git -c core.autocrlf=false -c advice.addEmbeddedRepo=false add -A -- . "${excl[@]}" ||
+    return 1
+  for link in "${repos[@]}"; do
+    tree="$(own_tree "$link" 0 "$gitdir")" || return 1
+    GIT_INDEX_FILE="$WORK/snap" git read-tree --prefix="$link/" "$tree" || return 1
+  done
+  GIT_INDEX_FILE="$WORK/snap" git write-tree
+)
+
+# Snapshot nested repo $1 via a temp git dir $WORK/own-$2 and pack its objects into $3 (mirrors sandbox.sh).
+own_tree() (
+  local dir=$1 gitdir="$WORK/own-$2" parent=$3 n=0 link tree
+  local -a repos=() excl=()
+  rm -rf -- "${gitdir:?}"
+  git --git-dir="$gitdir" init -q --object-format="$(git rev-parse --show-object-format)" || return 1
+  own() { git --git-dir="$gitdir" --work-tree="$dir" -c core.autocrlf=false -c advice.addEmbeddedRepo=false "$@"; }
+  mapfile -d '' -t repos < <(own ls-files -z --others --exclude-standard | own_repos "$dir")
+  for link in "${repos[@]}"; do excl+=(":(exclude,literal)$link"); done
+  own add -A -- . "${excl[@]}" || return 1
+  for link in "${repos[@]}"; do
+    tree="$(own_tree "$dir/$link" $((n + 1)) "$gitdir")" || return 1
+    n=$((n + 1))
+    own read-tree --prefix="$link/" "$tree" || return 1
+  done
+  tree="$(own write-tree)" || return 1
+  printf '%s\n' "$tree" | git --git-dir="$gitdir" pack-objects -q --revs --stdout |
+    git --git-dir="$parent" index-pack --stdin >/dev/null || return 1
+  rm -rf -- "${gitdir:?}"
+  printf '%s\n' "$tree"
+)
+
+# Emit NUL-separated "mode object\tpath" records; avoid ls-tree --format which quotes tabs even with -z.
+entries() { git -C "${2:-.}" ls-tree -r -z "$1" | sed -z -E 's/^([0-7]+) [a-z]+ ([0-9a-f]+)\t/\1 \2\t/'; }
+
+head_entries() {
+  local tree=$1 dir="${2:-.}" rec e path link sha
+  entries "$tree" "$dir"
+  while IFS= read -r -d '' rec; do
+    link="${rec#*$'\t'}"
+    sha="${rec%%$'\t'*}"
+    [[ -e "$dir/$link/.git" ]] || continue
+    while IFS=$'\t' read -r -d '' e path; do printf '%s\t%s/%s\0' "$e" "$link" "$path"; done \
+      < <(head_entries "${sha#160000 }" "$dir/$link" 2>/dev/null)
+  done < <(entries "$tree" "$dir" | grep -z '^160000 ' || true)
+}
+
+tracked_paths() {
+  local dir="${1:-.}" link p
+  git -C "$dir" ls-files -z
+  while IFS= read -r -d '' link; do
+    [[ ! -e "$dir/$link/.git" ]] ||
+      while IFS= read -r -d '' p; do printf '%s/%s\0' "$link" "$p"; done < <(tracked_paths "$dir/$link")
+  done < <(git -C "$dir" ls-files -s -z | grep -z '^160000 ' | cut -z -f2- || true)
+}
+
+filtered_paths() {
+  local path value
+  while IFS= read -r -d '' path; do
+    IFS= read -r -d '' _
+    IFS= read -r -d '' value
+    [[ "$value" == unspecified || "$value" == unset ]] || printf '%s\0' "$path"
+  done < <(git check-attr --stdin -z filter)
+}
+
+# List paths added from $1 to $2 that are ignored here, skipping nested repos governed by their own rules.
+ignored_additions() {
+  local path
+  while IFS= read -r -d '' path; do
+    repo_above "$path" >/dev/null || printf '%s\0' "$path"
+  done < <(git diff --name-only -z --no-renames --diff-filter=A "$1" "$2") | git check-ignore -z --stdin || true
+}
+
+# Three-way merge of $2 and $3 on base $1 into $WORK/merge and $WORK/messages (1 conflicts, 2 error).
+merge_tree() {
+  local ours=$2 theirs=$3 c rc=0
+  local -a opt=()
+  [[ "$(git merge-tree -h 2>&1)" == *--write-tree* ]] ||
+    {
+      echo "ERROR: oshbx pull needs git 2.38 or newer (git merge-tree --write-tree)" >&2; return 2
+    }
+  if [[ "$(git merge-tree -h 2>&1)" == *"merge-base <tree-ish>"* ]]; then
+    opt=("--merge-base=$1")
+  else
+    # Git 2.38 and 2.39 lack --merge-base; synthesize temporary commits with a dummy identity.
+    c=$(git -c user.name=oshbx -c user.email=oshbx@invalid commit-tree "$1") &&
+      ours=$(git -c user.name=oshbx -c user.email=oshbx@invalid commit-tree "$ours" -p "$c") &&
+      theirs=$(git -c user.name=oshbx -c user.email=oshbx@invalid commit-tree "$theirs" -p "$c") || return 2
+  fi
+  git merge-tree -z --no-messages --write-tree "${opt[@]}" "$ours" "$theirs" >"$WORK/merge" 2>"$WORK/merge.err" ||
+    rc=$?
+  ((rc == 0 || rc == 1)) || {
+    clean <"$WORK/merge.err" >&2
+    return 2
+  }
+  # Use C locale so non-UTF-8 paths never make grep treat output as binary.
+  git merge-tree --write-tree "${opt[@]}" "$ours" "$theirs" 2>/dev/null | sed -n '/^$/,$p' |
+    LC_ALL=C grep -v '^Auto-merging' | clean >"$WORK/messages" || true
+  return "$rc"
+}
+
+# Populate BACK[path] (kept, filtered, undone) for paths where the host version must be preserved.
+undone() {
+  local base=$1 now=$2 path b h o n bm bo hm ho om oo nm no
+  local -a changed=()
+  local -A moved=() idx=()
+  BACK=()
+  # Track renames so git carries host edits to the new path instead of flagging deletion as undone.
+  while IFS= read -r -d '' n; do
+    [[ "$n" == [RC]* ]] || continue
+    IFS= read -r -d '' path
+    moved["$path"]=x
+    IFS= read -r -d '' n
+    RENAMED["$n"]="$path"
+  done < <(git diff -z --name-status --diff-filter=RC -M "$base" "$now")
+  while IFS= read -r -d '' path; do idx["$path"]=x; done < <(tracked_paths)
+  FILTERED=()
+  mapfile -d '' -t changed < <(git diff --name-only -z --no-renames "$base" "$now")
+  ((${#changed[@]})) || return 0
+  while IFS= read -r -d '' path; do FILTERED["$path"]=x; done < <(filtered_paths < <(printf '%s\0' "${changed[@]}"))
+  for path in "${changed[@]}"; do
+    b="${E_B[$path]-}" h="${E_H[$path]-}" o="${E_O[$path]-}" n="${E_N[$path]-}"
+    bm="${b%% *}" bo="${b#* }" hm="${h%% *}" ho="${h#* }" om="${o%% *}" oo="${o#* }" nm="${n%% *}" no="${n#* }"
+    if [[ ("${path##*/}" == .gitignore || "${path##*/}" == .gitattributes) && "$o" != "$n" ]] &&
+      ! repo_above "$path" >/dev/null; then
+      BACK["$path"]=kept
+    elif [[ -z "$n" ]]; then
+      # Sandbox deleted a path that held uncommitted host work.
+      [[ -n "$b" && -n "$o" && -z "${moved[$path]-}" ]] || continue
+      if [[ -z "$h" || -z "${idx[$path]-}" ]] || [[ "$bm" != "$hm" && "$om" != "$hm" ]] ||
+        [[ "$bo" != "$ho" && "$oo" != "$ho" ]]; then BACK["$path"]=undone; fi
+    elif [[ -n "$b" && -n "${FILTERED[$path]-}" ]] && ! repo_above "$path" >/dev/null; then
+      # Keep host version because the sandbox lacks the clean filter; newly added files still pass through.
+      BACK["$path"]=filtered
+    elif [[ -n "${b}${h}" ]]; then
+      # Sandbox reverted uncommitted host work back to its committed state.
+      if [[ "$bm" != "$hm" && "$om" != "$hm" && "$nm" == "$hm" ]] ||
+        [[ "$bo" != "$ho" && "$oo" != "$ho" && "$no" == "$ho" ]]; then BACK["$path"]=undone; fi
+    fi
+  done
+}
+
+# Write update-index --index-info stage records to $1 for conflicts and BACK entries, skipping nameref $2.
+write_stages() {
+  local -n skip=$2
+  local rec path last="" e
+  local -A seen=()
+  {
+    while IFS= read -r -d '' rec; do
+      [[ "$rec" == *$'\t'* ]] || continue
+      path="${rec#*$'\t'}"
+      [[ -z "${skip[$path]-}" ]] || continue
+      [[ "$path" == "$last" ]] || {
+        printf '0 %s\t%s\0' "$ZERO" "$path"
+        last="$path"
+      }
+      printf '%s\0' "$rec"
+      seen["$path"]=x
+    done <"$WORK/merge"
+    for path in "${!BACK[@]}"; do
+      [[ -z "${seen[$path]-}" && -z "${skip[$path]-}" ]] || continue
+      printf '0 %s\t%s\0' "$ZERO" "$path"
+      for e in "${E_B[$path]:-} 1" "${E_O[$path]:-} 2" "${E_N[$path]:-} 3"; do
+        [[ "$e" != " "* ]] || continue
+        printf '%s\t%s\0' "$e" "$path"
+      done
+      seen["$path"]=x
+    done
+  } >"$1"
+}
+
+set_entry() {
+  if [[ -n "$3" ]]; then
+    GIT_INDEX_FILE="$WORK/$1" git update-index --add --cacheinfo "${3// /,},$2"
+  else
+    GIT_INDEX_FILE="$WORK/$1" git --literal-pathspecs update-index --force-remove -- "$2"
+  fi
+}
+
+link_above() {
+  local dir=$1
+  while [[ "$dir" == */* ]]; do
+    dir="${dir%/*}"
+    [[ ! -L "$dir" ]] || {
+      echo "$dir"
+      return 0
+    }
+  done
+  return 1
+}
+
+repo_dirs() {
+  local p
+  REPO_DIRS=()
+  while IFS= read -r -d '' p; do
+    [[ "$p" == "" ]] || REPO_DIRS["$p"]=x
+  done < <(
+    git ls-files -s -z | grep -z '^160000 ' | cut -z -f2- || true
+    git ls-files -z --cached --others --exclude-standard | own_repos .
+  )
+}
+
+repo_above() {
+  local dir=$1
+  while [[ "$dir" == */* ]]; do
+    dir="${dir%/*}"
+    [[ -z "${REPO_DIRS[$dir]-}" ]] || {
+      printf '%s\n' "$dir"
+      return 0
+    }
+  done
+  return 1
+}
+
+as_before() {
+  if [[ -L "$1" || -L "$2" ]]; then
+    [[ -L "$1" && -L "$2" ]] && [[ "$(readlink -- "$1")" == "$(readlink -- "$2")" ]]
+  elif [[ -d "$1" ]]; then
+    diff -r -- "$1" "$2" >/dev/null 2>&1
+  else
+    cmp -s -- "$1" "$2"
+  fi
+}
+
+# Check unresolved conflicts into OPEN and set PULLING if the prior pull was interrupted.
+conflicts_pending() {
+  local rec path after="" final recorded
+  local -A A=() F=() unmerged=()
+  local -a all=() left=()
+  OPEN=()
+  PULLING=""
+  [[ -f "$CONFLICTS" ]] || return 1
+  if [[ "$(head -n 1 "$CONFLICTS")" == pulling=1 ]]; then
+    PULLING=x
+    return 1
+  fi
+  recorded="$(sed -n 's/^r=//p' "$CONFLICTS")"
+  mapfile -d '' -t all < <(tail -n +3 "$CONFLICTS")
+  while IFS= read -r -d '' rec; do unmerged["${rec#*$'\t'}"]=x; done < <(git ls-files -u -z)
+  for path in "${all[@]:0:recorded}"; do
+    [[ -n "${unmerged[$path]-}" ]] && left+=("$path")
+  done
+  if ((${#all[@]} > recorded)); then
+    final="$(sed -n 's/^final=//p' "$CONFLICTS")"
+    if [[ -n "$final" ]]; then
+      while IFS= read -r -d '' rec; do F["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$final")
+    fi
+    after="$(snap_tree)" || left=("${left[@]}" "${all[@]:recorded}")
+    if [[ -n "$after" ]]; then
+      while IFS= read -r -d '' rec; do A["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$after")
+      for path in "${all[@]:recorded}"; do
+        [[ -n "${A[$path]-}" && "${A[$path]}" == "${F[$path]-}" ]] && left+=("$path")
+      done
+    fi
+  fi
+  ((${#left[@]})) || {
+    rm -f -- "$CONFLICTS"
+    return 1
+  }
+  OPEN=("${left[@]}")
+}
+
+resolve_hint() {
+  echo "  keep yours:         git checkout --ours -- <file> && git reset -q -- <file>" >&2
+  echo "  keep yours, when yours deleted it: git rm -- <file>" >&2
+  echo "  take the sandbox's: git checkout --theirs -- <file> && git add <file>" >&2
+  # Use sed rather than cut because filenames may contain tabs.
+  local take="git ls-files -u -z | sed -z 's/^[^\\t]*\\t//' | sort -zu | xargs -0r"
+  printf "  all of them, the sandbox's: %s git checkout --theirs --\n" "$take" >&2
+  printf "                          then the same with 'git add --' in place of 'git checkout --theirs --'\n" >&2
+  echo "  a file git status does not show keeps its staged version: edit it, or take one side with" >&2
+  echo "    git restore --source=refs/oshbx-sync/${SANDBOX_NAME}.host --worktree -- <file>  (yours;" >&2
+  echo "    the sandbox's: --source=refs/oshbx-sync/${SANDBOX_NAME}.sandbox)" >&2
+  echo "  a file inside a repository of its own is in no index here: edit it, or take a side with" >&2
+  echo "    git show refs/oshbx-sync/${SANDBOX_NAME}.host:<file> > <file>   (the sandbox's:" \
+    "${SANDBOX_NAME}.sandbox)" >&2
+  echo "  yours as it was before the pull: refs/oshbx-sync/${SANDBOX_NAME}.host; the sandbox's:" \
+    "${SANDBOX_NAME}.sandbox; what the merge wrote: ${SANDBOX_NAME}.merged" >&2
+}
+
+index_free() {
+  local s
+  for s in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD REBASE_HEAD; do
+    git rev-parse -q --verify "$s" >/dev/null 2>&1 && return 1
+  done
+  [[ -z "$(git ls-files -u)" ]]
+}
+
+# True when any path is both staged and modified on disk (a mixed reset would lose the staged version).
+half_staged() {
+  local st
+  st="$(git status --porcelain=v1)" || return 0
+  grep -qE '^[MADRCTU][MDTU] ' <<<"$st"
+}
+
+pull_refused() {
+  rm -f -- "$CONFLICTS"
+  echo "ERROR: nothing was applied: $*. The state is unchanged and the pull is offered again" | clean >&2
+  return 1
+}
+
+pull() {
+  local base head0 branch0 have now="" c ff="" out="" tip ref parked rc=0 ours="" cur="" prev="" merged final goal
+  local from after err pending=0 late="" kept=""
+  local off="" traps path rec e link repo free="" bad="" half=0 p want
+  local -a paths=() lost=() wrong=() left=() changed=() left_dirs=()
+  local -A E_B=() E_H=() E_O=() E_N=() E_A=() E_F=() E_C=() E_P=() E_R=() BACK=() SKIP=() IDX=() HENT=() CONF=()
+  local -A E_T=() IGNORED=() E_M=() RENAMED=() SPARSE=() FILTERED=() REPO_DIRS=() DELETED=()
+  local -A EDITED=()
+  ZERO=0000000000000000000000000000000000000000000000000000000000000000
+  [[ "$(git rev-parse --show-object-format)" == sha256 ]] || ZERO=${ZERO:0:40}
+  if [[ ! -f "$STATE" ]]; then
+    rc=0
+    unknown_or_gone "pulled from it" || rc=$?
+    ((rc != 2)) && return 1
+    log "nothing to pull (no state file for ${SANDBOX_NAME})"
+    return
+  fi
+  if [[ -z "$(state base_tree)" ]]; then
+    log "nothing to pull (nothing was pushed into ${SANDBOX_NAME})"
+    return
+  fi
+  work_dir
+  if conflicts_pending; then
+    echo "ERROR: nothing was pulled: ${#OPEN[@]} conflict(s) of the last pull of ${SANDBOX_NAME} are unresolved (git" \
+      "status shows them):" >&2
+    printf '  %s\n' "${OPEN[@]}" | clean >&2
+    resolve_hint
+    return 1
+  fi
+  start_sandbox || rc=$?
+  if ((rc == 2)); then
+    gone sandbox
+    return
+  fi
+  if ((rc != 0)); then
+    pull_fail start
+    return
+  fi
+  have="$(rsh has-checkout "$TARGET" 2>/dev/null)" || true
+  case "$have" in
+  yes) ;;
+  no)
+    gone checkout
+    return
+    ;;
+  *)
+    pull_fail has-checkout
+    return
+    ;;
+  esac
+  base="$(state base_tree)"
+  is_id "$base" || {
+    echo "ERROR: the state file of ${SANDBOX_NAME} holds no tree id (base_tree): nothing was pulled. 'oshbx discard" \
+      "${TOP}' keeps a copy of what the sandbox holds under a ref" >&2
+    return 1
+  }
+  head0="$(state host_head)"
+  branch0="$(state branch)"
+  # Check every step explicitly because set -e is inactive when pull runs under if or ||.
+  rsh snap "$TARGET" "$base" "$head0" "$branch0" "$(git rev-parse --show-object-format)" || pull_fail snap || return
+  fetch || rc=$?
+  case $rc in
+  1) pull_fail download || return ;;
+  2) pull_fail "not plain files in .oshbx-sync-out" || return ;;
+  3) pull_fail head || return ;;
+  esac
+  if [[ "$now" == "$base" && "$c" == "$head0" ]]; then
+    log "nothing to pull"
+    [[ -z "$PULLING" ]] || rm -f -- "$CONFLICTS"
+    return
+  fi
+  [[ "$(git merge-tree -h 2>&1)" == *--write-tree* ]] ||
+    {
+      echo "ERROR: oshbx pull needs git 2.38 or newer (git merge-tree --write-tree); nothing was pulled" >&2
+      return 1
+    }
+  [[ -f "$out/worktree.pack" ]] || pull_fail pack || return
+  git index-pack --stdin <"$out/worktree.pack" >/dev/null 2>"$WORK/err" || {
+    clean <"$WORK/err" >&2
+    pull_fail pack || return
+  }
+  { git cat-file -e "$now^{tree}" && git cat-file -e "$base^{tree}"; } 2>/dev/null || pull_fail trees || return
+  tip="$c"
+  ref=""
+  if [[ -f "$out/repo.bundle" ]]; then
+    git fetch -q "$out/repo.bundle" HEAD 2>>"$WORK/err" || {
+      clean <"$WORK/err" >&2
+      pull_fail fetch || return
+    }
+    [[ ! -s "$WORK/err" ]] || clean <"$WORK/err" >&2
+    # Read FETCH_HEAD rather than the bundle header list, which the sandbox controls.
+    tip="$(git rev-parse FETCH_HEAD)" || pull_fail head || return
+    # Keep the plain ref for earlier parked commits unless the new tip descends from them.
+    ref="refs/oshbx-sync/$SANDBOX_NAME"
+    if parked="$(git rev-parse -q --verify "$ref" 2>/dev/null)" &&
+      ! git merge-base --is-ancestor "$parked" "$tip" 2>/dev/null; then
+      ref+="-${tip:0:7}"
+    fi
+  fi
+  git merge-base --is-ancestor "$head0" "$tip" 2>/dev/null || off=x
+  if [[ -n "$off" && -z "${FORCE:-}" ]]; then
+    echo "ERROR: nothing was applied: the sandbox is at ${tip:0:7}, not on top of ${head0:0:7} (a reset, a checkout" \
+      "or an amended commit there)" >&2
+    echo "  'oshbx pull --force ${TOP}' applies its tree with the same protection and keeps its commits in" \
+      "refs/oshbx-sync/${SANDBOX_NAME}; 'oshbx discard ${TOP}' drops its work" >&2
+    return 1
+  fi
+  cur="$(snap_tree)" || {
+    echo "ERROR: cannot read the working tree as git sees it (git add failed on a file it cannot read?); nothing" \
+      "was applied" >&2
+    return 1
+  }
+  # Check before applying so edits to staged files during pull do not look half-staged.
+  half_staged && half=1
+  ours="$cur"
+  if [[ -n "$PULLING" ]]; then
+    ours="$(git rev-parse -q --verify "refs/oshbx-sync/$SANDBOX_NAME.host" 2>/dev/null)" || ours=""
+    if ! { is_id "$ours" && git cat-file -e "$ours^{tree}" 2>/dev/null; }; then
+      echo "WARNING: the interrupted pull left no tree to go on from; merging on the working tree as it is now" >&2
+      ours="$cur"
+    fi
+  fi
+  git update-ref --create-reflog "refs/oshbx-sync/$SANDBOX_NAME.host" "$ours" &&
+    git update-ref --create-reflog "refs/oshbx-sync/$SANDBOX_NAME.sandbox" "$now" || pull_fail refs || return
+  printf 'pulling=1\n' >"$CONFLICTS"
+  # Verify state file writability before modifying the working tree.
+  save_state "$branch0" "$head0" "$base" || {
+    rm -f -- "$CONFLICTS"
+    echo "ERROR: cannot write the state file ${STATE}: nothing was pulled, the work is still in ${SANDBOX_NAME}" >&2
+    return 1
+  }
+  log "pull from ${SANDBOX_NAME}:${TARGET}"
+  clean <"$out/changes" | sed 's/^/  /'
+  if [[ -n "$off" ]]; then
+    echo "  applied as asked (--force): the sandbox is at ${tip:0:7}, not on top of ${head0:0:7}"
+  fi
+  if [[ -n "$ref" ]]; then git update-ref "$ref" "$tip" || pull_fail "park ${ref#refs/}" || return; fi
+  merge_tree "$base" "$ours" "$now"
+  rc=$?
+  if ((rc == 2)); then
+    rm -f -- "$CONFLICTS"
+    echo "ERROR: git could not merge the sandbox's tree onto yours; nothing was applied and the pull is offered" \
+      "again" >&2
+    return 1
+  fi
+  IFS= read -r -d '' merged <"$WORK/merge" || merged=""
+  is_id "$merged" || {
+    rm -f -- "$CONFLICTS"
+    echo "ERROR: git merge-tree printed no tree; nothing was applied and the pull is offered again" >&2
+    return 1
+  }
+  while IFS= read -r -d '' rec; do E_B["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$base")
+  while IFS= read -r -d '' rec; do E_H["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(head_entries "${head0}^{tree}")
+  repo_dirs
+  while IFS= read -r -d '' rec; do E_O["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$ours")
+  while IFS= read -r -d '' rec; do E_N["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$now")
+  undone "$base" "$now"
+  final="$merged"
+  if ((${#BACK[@]})); then
+    GIT_INDEX_FILE="$WORK/final" git read-tree "$merged" || bad=x
+    for path in "${!BACK[@]}"; do
+      set_entry final "$path" "${E_O[$path]-}" || bad=x
+    done
+    final="$(GIT_INDEX_FILE="$WORK/final" git write-tree)" || bad=x
+    [[ -z "$bad" ]] || {
+      rm -f -- "$CONFLICTS"
+      echo "ERROR: cannot build the tree to apply; nothing was applied and the pull is offered again" >&2
+      # Diagnose file/directory clashes between kept host paths and the merged tree.
+      while IFS= read -r -d '' rec; do E_M["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$merged")
+      for path in "${!BACK[@]}"; do
+        p="$path"
+        while [[ "$p" == */* ]]; do
+          p="${p%/*}"
+          [[ -z "${E_M[$p]-}" ]] || echo "  ${path}, kept here, is inside ${p}, which the sandbox made a file"
+        done
+        for p in "${!E_M[@]}"; do
+          [[ "$p" != "$path/"* ]] || echo "  ${path}, kept here, is a file where the sandbox made a directory"
+        done
+      done | clean >&2
+      return 1
+    }
+  fi
+  while IFS= read -r -d '' rec; do E_F["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$final")
+  prev=""
+  if [[ -n "$PULLING" ]]; then
+    prev="$(git rev-parse -q --verify "refs/oshbx-sync/$SANDBOX_NAME.merged" 2>/dev/null)" &&
+      git cat-file -e "$prev^{tree}" 2>/dev/null || prev=""
+  fi
+  git update-ref --create-reflog "refs/oshbx-sync/$SANDBOX_NAME.merged" "$final" || pull_fail refs || return
+  # When resuming an interrupted pull, apply only paths not already at the previous merged state.
+  from="$ours"
+  goal="$final"
+  if [[ "$ours" != "$cur" ]]; then
+    while IFS= read -r -d '' rec; do E_C["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$cur")
+    if [[ -n "$prev" ]]; then
+      while IFS= read -r -d '' rec; do E_P["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$prev")
+      GIT_INDEX_FILE="$WORK/from" git read-tree "$ours" || bad=x
+      mapfile -d '' -t changed < <(git diff --name-only -z --no-renames "$ours" "$prev")
+      # Remove deleted entries before adding replacements so file/dir type flips succeed in the index.
+      for path in "${changed[@]}"; do
+        [[ "${E_C[$path]-}" == "${E_P[$path]-}" && -z "${E_P[$path]-}" ]] || continue
+        set_entry from "$path" "" || bad=x
+      done
+      for path in "${changed[@]}"; do
+        [[ "${E_C[$path]-}" == "${E_P[$path]-}" && -n "${E_P[$path]-}" ]] || continue
+        set_entry from "$path" "${E_P[$path]}" || bad=x
+      done
+      from="$(GIT_INDEX_FILE="$WORK/from" git write-tree)" || bad=x
+      [[ -z "$bad" ]] || {
+        rm -f -- "$CONFLICTS"
+        echo "ERROR: cannot build the tree to apply from; nothing was applied and the pull is offered again" >&2
+        return 1
+      }
+    fi
+  fi
+  while IFS= read -r -d '' rec; do E_R["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$from")
+  if [[ "$ours" != "$cur" ]]; then
+    GIT_INDEX_FILE="$WORK/goal" git read-tree "$from" || bad=x
+    mapfile -d '' -t changed < <(git diff --name-only -z --no-renames "$from" "$final")
+    for path in "${changed[@]}"; do
+      [[ "${E_C[$path]-}" != "${E_F[$path]-}" && -z "${E_F[$path]-}" ]] || continue
+      [[ "${E_C[$path]-}" == "${E_R[$path]-}" ]] || EDITED["$path"]=x
+      set_entry goal "$path" "" || bad=x
+    done
+    for path in "${changed[@]}"; do
+      [[ "${E_C[$path]-}" != "${E_F[$path]-}" && -n "${E_F[$path]-}" ]] || continue
+      [[ "${E_C[$path]-}" == "${E_R[$path]-}" ]] || EDITED["$path"]=x
+      set_entry goal "$path" "${E_F[$path]}" || bad=x
+    done
+    goal="$(GIT_INDEX_FILE="$WORK/goal" git write-tree)" || bad=x
+    [[ -z "$bad" ]] || {
+      rm -f -- "$CONFLICTS"
+      echo "ERROR: cannot build the tree to apply; nothing was applied and the pull is offered again" >&2
+      return 1
+    }
+  fi
+  # Drop uncommitted ignored additions, but let committed ones arrive and track them for post-write checks.
+  while IFS= read -r -d '' rec; do E_T["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "${c}^{tree}")
+  GIT_INDEX_FILE="$WORK/goal" git read-tree "$goal" || bad=x
+  while IFS= read -r -d '' path; do
+    if [[ -n "${E_T[$path]-}" ]]; then
+      IGNORED["$path"]=x
+    else
+      # Dropping a rename onto an ignored path would lose merged host edits.
+      [[ -z "${RENAMED[$path]-}" ]] || {
+        rm -f -- "$CONFLICTS"
+        echo "ERROR: nothing was applied: the sandbox moved ${RENAMED[$path]} to ${path}, which is ignored here, so" \
+          "pulling it would drop your ${RENAMED[$path]}. Commit it there, or stop ignoring ${path} here, and pull" \
+          "again; 'oshbx discard ${TOP}' keeps a copy of what the sandbox holds under a ref" | clean >&2
+        return 1
+      }
+      left+=("$path")
+      set_entry goal "$path" "" || bad=x
+    fi
+  done < <(ignored_additions "$from" "$goal")
+  if ((${#left[@]})); then
+    goal="$(GIT_INDEX_FILE="$WORK/goal" git write-tree)" || bad=x
+    printf '  not pulled (ignored here): %s\n' "${left[@]}" | clean
+    [[ -z "$bad" ]] || {
+      rm -f -- "$CONFLICTS"
+      echo "ERROR: cannot build the tree to apply; nothing was applied and the pull is offered again" >&2
+      return 1
+    }
+  fi
+  git diff --binary --no-renames --full-index "$from" "$goal" >"$WORK/pull.patch" || {
+    rm -f -- "$CONFLICTS"
+    echo "ERROR: cannot write the merge as a patch; nothing was applied and the pull is offered again" >&2
+    return 1
+  }
+  mapfile -d '' -t paths < <(git diff --name-only -z --no-renames "$from" "$goal")
+  while IFS= read -r -d '' path; do SPARSE["${path:2}"]=x; done < <(git ls-files -t -z | grep -z '^S ' || true)
+  for path in "${paths[@]}"; do [[ -n "${E_F[$path]-}" ]] || DELETED["$path"]=x; done
+  for path in "${paths[@]}"; do
+    # Block writes into .git (e.g. hooks) or through existing host symlinks.
+    if [[ "$path" == .git || "$path" == .git/* || "$path" == */.git || "$path" == */.git/* ]]; then
+      rm -f -- "$CONFLICTS"
+      echo "ERROR: nothing was applied: ${path} is under .git, which a pull never writes. The state is unchanged and" \
+        "the pull is offered again; 'oshbx discard ${TOP}' drops the work of the sandbox" | clean >&2
+      return 1
+    fi
+    if link="$(link_above "$path")"; then
+      rm -f -- "$CONFLICTS"
+      echo "ERROR: nothing was applied: ${path} would be written through the link ${link}. Remove the link here" \
+        "(git rm -- ${link}) and pull again; the state is unchanged and the pull is offered again" | clean >&2
+      return 1
+    fi
+    if repo="$(repo_above "$path")" && [[ ! -e "$repo/.git" ]]; then
+      pull_refused "${repo} is a submodule that is not checked out here, and the merge would write ${path} under it." \
+        "Take the submodule out of the index here (git rm --cached -- ${repo}), or drop the work of the sandbox" \
+        "with 'oshbx discard ${TOP}'"
+      return 1
+    fi
+    if [[ -n "${SPARSE[$path]-}" ]]; then
+      pull_refused "${path} is left out by the sparse checkout here. Run 'git sparse-checkout disable' and pull again"
+      return 1
+    fi
+    if [[ -z "${E_R[$path]-}" && (-e "$path" || -L "$path") && ! -d "$path" ]]; then
+      pull_refused "${path} is in the way: it is ignored here, so it is in no tree the merge is built on, and the" \
+        "sandbox made a file of it. Move it away, or add it to the repository, and pull again"
+      return 1
+    fi
+    if [[ -d "$path" && ! -L "$path" && -n "${E_F[$path]-}" ]]; then
+      left_dirs=()
+      while IFS= read -r -d '' e; do
+        [[ -n "${DELETED[$e]-}" ]] || left_dirs+=("$e")
+      done < <(find "$path" -mindepth 1 \( -type f -o -type l \) -print0)
+      if ((${#left_dirs[@]})); then
+        pull_refused "${path} is a directory here that still holds ${left_dirs[*]} after the merge, and the sandbox" \
+          "made a file of it. Move them out of ${path}, and pull again"
+        return 1
+      fi
+    fi
+  done
+  if ((${#paths[@]})); then
+    # Back up affected paths before git apply so failures can roll back; clear stale backups from earlier pulls.
+    rm -rf -- "$WORK/before"
+    for path in "${paths[@]}"; do
+      if [[ -e "$path" || -L "$path" ]] &&
+        ! { mkdir -p -- "$WORK/before/$(dirname -- "$path")" && cp -pRP -- "$path" "$WORK/before/$path"; }; then
+        rm -f -- "$CONFLICTS"
+        echo "ERROR: cannot copy ${path} aside to write the merge (no space left?): nothing was applied. The state is" \
+          "unchanged and the pull is offered again" | clean >&2
+        return 1
+      fi
+    done
+    # Defer signals across apply and rollback so files are never left partially written.
+    traps="$(trap -p INT TERM HUP)"
+    trap : INT TERM HUP
+    if ! err="$(git -c core.autocrlf=false apply --check --whitespace=nowarn "$WORK/pull.patch" 2>&1)"; then
+      trap - INT TERM HUP
+      eval "$traps"
+      rm -f -- "$CONFLICTS"
+      echo "ERROR: nothing was applied: git cannot write the merge into the working tree (a file changed since the" \
+        "pull began, or one it may not write). The state is unchanged and the pull is offered again; yours from" \
+        "before the pull: refs/oshbx-sync/${SANDBOX_NAME}.host" >&2
+      [[ -z "$PULLING" ]] ||
+        echo "  a file you changed after the interrupted pull keeps its change: restore it from before the pull" \
+          "(git restore --source=refs/oshbx-sync/${SANDBOX_NAME}.host --worktree -- <file>) or as the" \
+          "interrupted pull wrote it (--source=refs/oshbx-sync/${SANDBOX_NAME}.merged), pull, and make the" \
+          "change again" >&2
+      clean <<<"$err" | sed 's/^/  /' >&2
+      return 1
+    fi
+    if ! err="$(git -c core.autocrlf=false apply --whitespace=nowarn "$WORK/pull.patch" 2>&1)"; then
+      for path in "${paths[@]}"; do
+        [[ -e "$WORK/before/$path" || -L "$WORK/before/$path" ]] || rm -f -- "$path" 2>/dev/null || true
+      done
+      for path in "${paths[@]}"; do
+        [[ -e "$WORK/before/$path" || -L "$WORK/before/$path" ]] || continue
+        # Skip intact paths so a full disk cannot lose an untouched file during restore.
+        as_before "$path" "$WORK/before/$path" && continue
+        { rm -f -- "$path" 2>/dev/null || rmdir -- "$path" 2>/dev/null; } &&
+          mkdir -p -- "$(dirname -- "$path")" && cp -pRP -- "$WORK/before/$path" "$path" || true
+      done
+      # Verify after all copies finish because a later file restore may complete an earlier directory.
+      for path in "${paths[@]}"; do
+        if [[ -e "$WORK/before/$path" || -L "$WORK/before/$path" ]] && ! as_before "$path" "$WORK/before/$path"; then
+          lost+=("$path")
+        fi
+      done
+      rm -f -- "$CONFLICTS"
+      trap - INT TERM HUP
+      eval "$traps"
+      if ((${#lost[@]} == 0)); then
+        echo "ERROR: git apply stopped on an error or was interrupted (no space left?). The files are back as they" \
+          "were, the state is unchanged and the pull is offered again" >&2
+      else
+        keep_work
+        echo "ERROR: git apply stopped on an error or was interrupted (no space left?). The state is unchanged and" \
+          "the pull is offered again; not put back as they were (git status shows them): ${lost[*]}." \
+          "Their copies from before are in ${WORK}/before" | clean >&2
+      fi
+      clean <<<"$err" | LC_ALL=C grep -E '^(error|fatal): ' | sed 's/^/  /' >&2 || true
+      return 1
+    fi
+    trap - INT TERM HUP
+    eval "$traps"
+    # Verify written files match the merged tree (paths edited mid-recovery only need to have changed).
+    if after="$(snap_tree)"; then
+      while IFS= read -r -d '' rec; do E_A["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$after")
+      for path in "${paths[@]}"; do
+        if [[ -z "${EDITED[$path]-}" ]]; then
+          have="${E_A[$path]-}"
+          want="${E_F[$path]-}"
+          if [[ -n "${IGNORED[$path]-}" || -n "${FILTERED[$path]-}" ]]; then
+            # Ignored or filtered paths are absent or transformed in snap_tree; hash disk contents directly.
+            if [[ -L "$path" ]]; then
+              have="$(printf '%s' "$(readlink -- "$path")" | git hash-object --stdin)"
+            elif [[ -n "${FILTERED[$path]-}" ]]; then
+              have="$(git -c core.autocrlf=false hash-object --no-filters -- "$path" 2>/dev/null)"
+            else have="$(git -c core.autocrlf=false hash-object -- "$path" 2>/dev/null)"; fi
+            want="${want#* }"
+          fi
+          [[ "$have" == "$want" ]] || wrong+=("$path")
+        elif [[ "${E_A[$path]-}" == "${E_C[$path]-}" ]]; then
+          wrong+=("$path")
+        fi
+      done
+    else
+      echo "WARNING: cannot check the written files (git cannot read the working tree); meant to write:" \
+        "refs/oshbx-sync/${SANDBOX_NAME}.merged" >&2
+    fi
+  fi
+  if ((${#wrong[@]})); then
+    echo "ERROR: not as the merge meant to write them (a filter, or something wrote them meanwhile): ${wrong[*]}." \
+      "Meant: refs/oshbx-sync/${SANDBOX_NAME}.merged; yours from before: refs/oshbx-sync/${SANDBOX_NAME}.host." \
+      "The state is unchanged and the pull is offered again" | clean >&2
+    return 1
+  fi
+  if [[ -f "$out/repo.bundle" ]]; then
+    # Allow HEAD == $tip in case an interrupted pull already fast-forwarded before stopping.
+    if [[ -n "$ff" && ("$(git rev-parse HEAD)" == "$head0" || "$(git rev-parse HEAD)" == "$tip") &&
+      "$(git rev-parse --abbrev-ref HEAD)" == "$branch0" ]] && ! git rev-parse -q --verify MERGE_HEAD >/dev/null &&
+      ! git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && ! git rev-parse -q --verify REVERT_HEAD >/dev/null &&
+      ((half == 0)) && git merge-base --is-ancestor "$head0" "$tip" && git reset -q "$tip"; then
+      echo "  fast-forward $branch0 to $tip"
+    else
+      echo "  $branch0 not fast-forwarded (a merge is in progress, the branch moved since launch, a file is both" \
+        "staged and modified here, or the sandbox's commits sit elsewhere). Commits kept in ${ref#refs/}:" \
+        "git merge ${ref#refs/}. Changes applied uncommitted"
+    fi
+  elif [[ "$(git rev-parse HEAD)" != "$tip" ]]; then
+    echo "  no new commits in the sandbox (it is at $(clean <<<"$tip")): $branch0 keeps its commit"
+  fi
+  while IFS= read -r -d '' rec; do
+    [[ "$rec" == *$'\t'* ]] || continue
+    CONF["${rec#*$'\t'}"]=x
+  done <"$WORK/merge"
+  for path in "${!BACK[@]}"; do CONF["$path"]=x; done
+  if ((${#CONF[@]})); then
+    if index_free; then
+      free=x
+      while IFS= read -r -d '' rec; do HENT["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries HEAD)
+      while IFS= read -r -d '' rec; do
+        e="${rec%%$'\t'*}"
+        IDX["${rec#*$'\t'}"]="${e% *}"
+      done < <(git ls-files -s -z)
+    fi
+    # Skip recording stages over a user's merge, nested repos, or unique staged versions.
+    for path in "${!CONF[@]}"; do
+      if [[ -z "$free" ]]; then
+        SKIP["$path"]=x
+      elif repo_above "$path" >/dev/null; then
+        SKIP["$path"]=x
+      elif [[ -n "${IDX[$path]-}" && "${IDX[$path]}" != "${HENT[$path]-}" &&
+        "${IDX[$path]}" != "${E_O[$path]-}" ]]; then
+        SKIP["$path"]=x
+      fi
+    done
+    # Run after fast-forward because git reset rebuilds the index.
+    write_stages "$WORK/stages" SKIP
+    if [[ -s "$WORK/stages" ]] && ! git update-index -z --index-info <"$WORK/stages" 2>"$WORK/err"; then
+      clean <"$WORK/err" >&2
+      printf 'pulling=1\n' >"$CONFLICTS"
+      echo "ERROR: git could not write its index (locked by a git command of yours, or by a stale lock): the changes" \
+        "are applied, but the conflicts are not recorded yet. Pull again when it can: that pull goes on from where" \
+        "this one stopped" >&2
+      return 1
+    fi
+    # Store index-recorded conflicts first, then unrecorded non-BACK conflicts (BACK entries are already kept as ours).
+    pending=$((${#CONF[@]} - ${#SKIP[@]}))
+    {
+      printf 'final=%s\nr=%s\n' "$final" "$pending"
+      for path in "${!CONF[@]}"; do
+        [[ -n "${SKIP[$path]-}" ]] || printf '%s\0' "$path"
+      done
+      for path in "${!SKIP[@]}"; do
+        if [[ -n "${BACK[$path]-}" ]]; then kept+=" ${path}"; else
+          printf '%s\0' "$path"
+          pending=$((pending + 1))
+          late+=" ${path}"
+        fi
+      done
+    } >"$CONFLICTS"
+  else
+    rm -f -- "$CONFLICTS"
+  fi
+  sed 's/^/  /' "$WORK/messages"
+  for path in "${!BACK[@]}"; do
+    if [[ "${BACK[$path]}" == kept ]]; then
+      echo "CONFLICT (kept yours): ${path} decides what oshbx carries; the sandbox's version is in stage 3"
+    elif [[ "${BACK[$path]}" == filtered ]]; then
+      echo "CONFLICT (kept yours): ${path} goes through the clean filter here, which the sandbox does not have;" \
+        "the sandbox's version is in stage 3"
+    elif [[ -n "${E_N[$path]-}" ]]; then
+      echo "CONFLICT (undone): the sandbox set ${path} back to its committed state; yours is kept"
+    else
+      echo "CONFLICT (undone): the sandbox deleted ${path}, which holds work you had not committed; yours is kept"
+    fi
+  done | clean
+  if ((pending)); then
+    echo "${pending} conflict(s); git status shows them. oshbx refuses to pull, push or start until they are resolved:"
+    resolve_hint
+    [[ -z "$late" ]] ||
+      echo "  not in the index (a staged version was kept, a merge of your own is in progress, or the file is inside" \
+        "a repository of its own):${late}" | clean >&2
+  fi
+  [[ -z "$kept" ]] ||
+    echo "  not in the index, and kept as yours, so nothing is left to you about:${kept}" | clean >&2
+  # Record sandbox tip as the next pull's base even when commits were parked.
+  save_state "$branch0" "$tip" "$now" || {
+    # Mark interrupted so the next pull resumes from .host instead of re-applying over written files.
+    printf 'pulling=1\n' >"$CONFLICTS"
+    echo "ERROR: cannot write the state file ${STATE}: the changes are applied, but the old state remains and offers" \
+      "them again at the next pull. Keep the state file while the sandbox has newer work" >&2
+    return 1
+  }
+  rsh anchor "$TARGET" "$now" ||
+    echo "WARNING: ${SANDBOX_NAME} does not keep the tree of this pull under a ref: a git gc in it can make the" \
+      "next pull fail" >&2
+  log "done: state file updated"
+}
+
+# Save the sandbox's worktree under a refs/oshbx-sync/*.discarded-* ref before discarding.
+keep_tree() {
+  local base head0 branch0 now="" c ff="" out="" ref fmt
+  local empty
+  empty="$(git hash-object -t tree --stdin </dev/null)"
+  base=$empty head0=$empty branch0=""
+  if [[ -f "$STATE" ]]; then
+    base="$(state base_tree)"
+    [[ -n "$base" ]] || return 0
+    is_id "$base" || base=$empty
+    head0="$(state host_head)"
+    branch0="$(state branch)"
+  fi
+  # Fall back to diffing against the empty tree if git gc pruned the saved base in the sandbox.
+  fmt="$(git rev-parse --show-object-format)"
+  rsh snap "$TARGET" "$base" "$head0" "$branch0" "$fmt" ||
+    rsh snap "$TARGET" "$empty" "$empty" "" "$fmt" || return 1
+  fetch || return 1
+  [[ -s "$out/worktree.pack" ]] || return 0
+  git index-pack --stdin <"$out/worktree.pack" >/dev/null 2>&1 || return 1
+  ref="refs/oshbx-sync/$SANDBOX_NAME.discarded-$(date +%Y%m%d-%H%M%S)"
+  git update-ref "$ref" "$now" && echo "  ${TARGET}: its tree is kept in ${ref}"
+}

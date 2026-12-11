@@ -1,0 +1,156 @@
+# shellcheck shell=bash
+
+load_plugins() {
+  local kind dir
+  OSHBX_AGENTS=() OSHBX_PLUGINS=() OSHBX_SANDBOX_SH=()
+  for kind in agents plugins; do
+    dir="$OSHBX_CFG/$kind"
+    [[ -d "$dir" ]] || continue
+    while IFS= read -r -d '' dir; do
+      load_plugin "$kind" "$dir" "${dir##*/}"
+    done < <(find "$dir" -mindepth 1 -maxdepth 1 \( -type d -o -type l \) -print0 | LC_ALL=C sort -z)
+  done
+}
+
+load_plugin() {
+  local kind=$1 dir=$2 name=$3
+  [[ ! -L "$dir" || -e "$dir" ]] ||
+    die "${kind}/${name} is a link whose target is gone: ${dir} -> $(readlink -- "$dir")" \
+      "(put the directory it points to back, or remove the link)"
+  [[ -d "$dir" ]] || die "${kind}/${name} is not a directory: ${dir}"
+  [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] ||
+    die "not a name for a plugin: ${kind}/${name} (a lowercase letter, then lowercase letters, digits and -)"
+  [[ "$kind" != agents || " $COMMANDS " != *" $name "* ]] ||
+    die "the agent ${name} is named like a command: rename its directory ${dir}" \
+      "so that 'oshbx ${name}' stays a command"
+  [[ "$kind" != agents || "$name" != sync ]] ||
+    die "no agent is called sync: rename its directory ${dir}" \
+      "(the lock of a session of it would be the lock of every sync)"
+  [[ -f "$dir/plugin.sh" ]] || die "the ${kind%s} ${name} has no plugin.sh in ${dir}"
+  OSHBX_KIND="${kind%s}"
+  OSHBX_PLUGIN=$name
+  OSHBX_PLUGIN_DIR=$dir
+  OSHBX_DIR["$name"]=$dir
+  # shellcheck source=/dev/null
+  source "$dir/plugin.sh"
+  [[ ! -f "$dir/sandbox.sh" ]] || OSHBX_SANDBOX_SH+=("$dir/sandbox.sh")
+  if [[ "$kind" == agents ]]; then
+    [[ -n "${OSHBX_AGENT_CMD[$name]+x}" ]] ||
+      die "the agent ${name} does not say what a session of it runs in the sandbox:" \
+        "its plugin.sh in ${dir} must call oshbx_agent CMD [ARG...]"
+    OSHBX_AGENTS+=("$name")
+  else
+    OSHBX_PLUGINS+=("$name")
+  fi
+}
+
+oshbx_agent() {
+  [[ "$OSHBX_KIND" == agent ]] ||
+    die "the plugin ${OSHBX_PLUGIN} calls oshbx_agent: only an agent says what its session runs in the sandbox"
+  ((${#})) || die "oshbx_agent: the command the session of ${OSHBX_PLUGIN} runs is missing"
+  [[ -z "${OSHBX_AGENT_CMD[$OSHBX_PLUGIN]+x}" ]] ||
+    die "the agent ${OSHBX_PLUGIN} says twice what its session runs in the sandbox: oshbx_agent is called once"
+  OSHBX_AGENT_CMD["$OSHBX_PLUGIN"]="$(join_words "$@")"
+}
+# Reject characters that break mount JSON; pattern stays in a variable because quotes inside [[ ]] break parsing.
+dir_ok() {
+  local re=$'^/[^[:space:]"\'[:cntrl:]]+$'
+  [[ "$1" =~ $re ]]
+}
+name_ok() { [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; }
+
+oshbx_mount() {
+  local m
+  [[ (${#} == 2 || (${#} == 3 && "${3:-}" == ro)) ]] || die "oshbx_mount: VOLUME DIR [ro]"
+  name_ok "$1" || die "oshbx_mount: not a name for a volume: '${1}'" \
+    "(a letter or digit, then letters, digits, . _ and -)"
+  dir_ok "$2" ||
+    die "oshbx_mount: not a directory a volume can go at: '${2}' (an absolute path without blanks or quotes)"
+  for m in "${OSHBX_MOUNTS[@]}"; do
+    [[ "${m#* }" != "$2 "* ]] ||
+      die "oshbx_mount: ${2} is mounted already: ${OSHBX_MOUNT_BY[$2]} and ${OSHBX_PLUGIN} both mount a volume there"
+  done
+  OSHBX_MOUNTS+=("$1 $2 ${3:-rw}")
+  OSHBX_MOUNT_BY["$2"]=$OSHBX_PLUGIN
+}
+persist_add() {
+  local p
+  ((${#} == 2)) || die "oshbx_persist: DIR SUFFIX"
+  name_ok "$2" || die "oshbx_persist: not a name for a volume suffix: '${2}'" \
+    "(a letter or digit, then letters, digits, . _ and -)"
+  dir_ok "$1" ||
+    die "oshbx_persist: not a directory a volume can go at: '${1}' (an absolute path without blanks or quotes)"
+  for p in "${OSHBX_PERSIST[@]}"; do
+    [[ "$p" != "$2 $1" && "$p" != *" $1" && "$p" != "$2 "* ]] || {
+      [[ -z "${OSHBX_PERSIST_BY[$1]+x}" ]] ||
+        die "oshbx_persist: ${1} is persisted already: ${OSHBX_PERSIST_BY[$1]} and ${OSHBX_PLUGIN} both declare it"
+      die "oshbx_persist: the volume suffix ${2} is taken: ${OSHBX_SUFFIX_BY[$2]} and ${OSHBX_PLUGIN} both use it"
+    }
+  done
+  OSHBX_PERSIST+=("$2 $1")
+  OSHBX_PERSIST_BY["$1"]=$OSHBX_PLUGIN
+  OSHBX_SUFFIX_BY["$2"]=$OSHBX_PLUGIN
+}
+oshbx_persist() {
+  [[ "${2:-}" != checkout && "${2:-}" != checkout.* ]] ||
+    die "oshbx_persist: a suffix '${2}' that is checkout or starts with checkout. is oshbx's own, for the volumes" \
+      "of the directories it syncs"
+  persist_add "$@"
+}
+is_synced() { [[ "$1" == checkout\ * || "$1" == checkout.*\ * ]]; }
+
+oshbx_runs() {
+  local cmd="${1:-$OSHBX_PLUGIN}"
+  docker run --rm --network none "$IMAGE" "$cmd" --version >/dev/null ||
+    die "${cmd} --version does not run in ${IMAGE}, with no network. The tag is removed, and the next oshbx builds" \
+      "the image again"
+}
+# Copy host dir $1 (or named entries ${@:4}) into sandbox $3/$2, following symlinks.
+oshbx_copy_in() {
+  local src=$1 name=$2 dest=$3 entry
+  [[ -d "$src" ]] || return 0
+  work_dir
+  rm -rf -- "$WORK/copy-in" && mkdir -p -- "$WORK/copy-in/$name" || return 1
+  if ((${#} > 3)); then
+    for entry in "${@:4}"; do
+      [[ -e "$src/$entry" ]] || continue
+      cp_follow "$src" "$entry" "$WORK/copy-in/$name" || return 1
+    done
+  else
+    cp_follow "$src" . "$WORK/copy-in/$name" || return 1
+  fi
+  [[ -n "$(find "$WORK/copy-in/$name" -type f -print -quit)" ]] || return 0
+  sx -- mkdir -p "$dest" && up "$WORK/copy-in/$name" "$dest" --no-git-ignore
+}
+
+# Fragments define functions only; sandbox.sh enables set -e and dispatches.
+sandbox_text() { cat "${OSHBX_SANDBOX_SH[@]}" "$SANDBOX_LIB"; }
+
+# Call sites must not run inside if/|| so a failing hook aborts under set -e.
+run_hook() {
+  local hook=$1 name fn
+  shift
+  ((${#})) || set -- "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"
+  for name in "$@"; do
+    fn="${name//-/_}_$hook"
+    [[ "$(type -t "$fn")" == function ]] || continue
+    OSHBX_PLUGIN=$name
+    # shellcheck disable=SC2034
+    OSHBX_PLUGIN_DIR="${OSHBX_DIR[$name]}"
+    "$fn"
+  done
+}
+
+# Runs in a subshell (set -e off when captured) so hooks return status instead of calling die.
+capture_hook() (
+  local name=$1
+  OSHBX_PLUGIN=$name
+  # shellcheck disable=SC2034
+  OSHBX_PLUGIN_DIR="${OSHBX_DIR[$name]}"
+  "${name//-/_}_$2" "${@:3}"
+)
+
+join_words() {
+  local IFS=$'\n'
+  printf '%s' "$*"
+}

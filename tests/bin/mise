@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+for arg in "$@"; do printf 'mise %s\n' "$arg" >>"$MOCK_LOG"; done
+[[ -z "${MOCK_MISE_FAIL:-}" ]] || exit 1
