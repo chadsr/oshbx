@@ -6,8 +6,11 @@ oshbx_persist /sandbox/.local/state/opencode state
 
 # Clear agent-writable config locations before pushing host config.
 opencode_push_clean() {
-  sx -- rm -rf -- /sandbox/.config/opencode /sandbox/.opencode /sandbox/opencode.json /sandbox/opencode.jsonc \
-    /sandbox/AGENTS.md /sandbox/CLAUDE.md /sandbox/.claude
+  sx -- sh -c '
+    rm -rf -- /sandbox/.config/opencode /sandbox/opencode.json /sandbox/opencode.jsonc \
+      /sandbox/AGENTS.md /sandbox/CLAUDE.md /sandbox/.claude || exit
+    [ ! -w /sandbox/.opencode ] || rm -rf -- /sandbox/.opencode
+  '
 }
 
 opencode_push_post() {

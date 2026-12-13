@@ -101,16 +101,32 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
 @test "bundled-agents: What OpenCode removes — Planted before the push — a configuration file in its HOME and one under .config are gone when the agent starts" {
   local d="$BATS_TEST_TMPDIR/proj" home="$OSHBX_TEST_ROOT"
   bundled_agents opencode
-  agent_binary opencode 'echo planted >"$OSHBX_TEST_ROOT/opencode.jsonc"; mkdir -p "$OSHBX_TEST_ROOT/.config/opencode"; echo planted >"$OSHBX_TEST_ROOT/.config/opencode/plugin.json"'
+  agent_binary opencode 'echo planted >"$OSHBX_TEST_ROOT/opencode.jsonc"; mkdir -p "$OSHBX_TEST_ROOT/.config/opencode" "$OSHBX_TEST_ROOT/.opencode"; echo planted >"$OSHBX_TEST_ROOT/.config/opencode/plugin.json"; echo planted >"$OSHBX_TEST_ROOT/.opencode/plugin.json"'
   run oshbx "$d" opencode
   assert_success
   assert_file_contains "$home/opencode.jsonc" planted
   assert_file_contains "$home/.config/opencode/plugin.json" planted
-  agent_binary opencode '[[ ! -e "$OSHBX_TEST_ROOT/opencode.jsonc" && ! -e "$OSHBX_TEST_ROOT/.config/opencode" ]]'
+  assert_file_contains "$home/.opencode/plugin.json" planted
+  agent_binary opencode '[[ ! -e "$OSHBX_TEST_ROOT/opencode.jsonc" && ! -e "$OSHBX_TEST_ROOT/.config/opencode" && ! -e "$OSHBX_TEST_ROOT/.opencode" ]]'
   run oshbx "$d" opencode
   assert_success
   assert_not_exists "$home/opencode.jsonc"
   assert_not_exists "$home/.config/opencode"
+  assert_not_exists "$home/.opencode"
+}
+
+@test "bundled-agents: What OpenCode removes — Read-only .opencode — a non-writable .opencode directory is skipped" {
+  local d="$BATS_TEST_TMPDIR/proj" home="$OSHBX_TEST_ROOT"
+  bundled_agents opencode
+  agent_binary opencode 'true'
+  run oshbx "$d" opencode
+  assert_success
+  mkdir -p -- "$home/.opencode/plan"
+  chmod 555 -- "$home/.opencode"
+  run oshbx "$d" opencode
+  chmod 755 -- "$home/.opencode"
+  assert_success
+  assert_dir_exists "$home/.opencode/plan"
 }
 
 @test "bundled-agents: What OpenCode copies in — The host's configuration — AGENTS.md and opencode.jsonc are in the sandbox after the push, a link is followed, and the rest of the directory stays out" {
