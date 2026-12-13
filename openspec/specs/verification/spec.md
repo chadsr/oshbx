@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the repository checks itself: one lint command, a test suite that never touches the real tools of the developer, and a run against a real gateway by hand.
+How the repository checks itself: one lint command, and a test suite that never touches the real tools of the developer.
 
 ## Requirements
 
@@ -77,17 +77,3 @@ The development tools SHALL be pinned in a mise configuration with a lock file.
 
 - **WHEN** `mise install` runs
 - **THEN** it installs exactly the pinned versions and nothing else
-
-### Requirement: A run against a real gateway
-
-The repository SHALL ship `tests/real.sh`, run by hand against a real gateway and Docker on a scratch repository in git's SHA-256 object format. It SHALL create the sandbox, push, play the agent, pull, and check that the work arrived. It SHALL remove what it made.
-
-#### Scenario: It passes
-
-- **WHEN** `tests/real.sh` runs on a set-up machine
-- **THEN** it prints `real sandbox: ok`, and no sandbox, volume or state file of it remains
-
-#### Scenario: A second agent joins
-
-- **WHEN** `tests/real.sh` runs with two agents on
-- **THEN** it starts a session of the second agent in the running sandbox, and that session sees the edit of the first

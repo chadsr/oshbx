@@ -107,28 +107,3 @@ policy_lint_step() {
   assert_file_exists "$ROOT/mise.ci.lock"
   assert_file_matches "$ROOT/mise.ci.lock" '^\[\[tools\."github:ai-openshell/openshell"\]\]$'
 }
-
-@test "verification: A run against a real gateway — It passes — the script makes the sandbox, pushes, plays the agent, pulls, checks, and removes what it made" {
-  local real="$ROOT/tests/real.sh"
-  [[ -x "$real" ]]
-  assert_file_matches "$real" '^#!/usr/bin/env bash$'
-  assert_file_contains "$real" 'oshbx "$repo" rebuild'
-  assert_file_contains "$real" 'oshbx "$repo" push'
-  assert_file_contains "$real" 'openshell sandbox exec "$name"'
-  assert_file_contains "$real" 'oshbx "$repo" pull'
-  assert_file_contains "$real" 'grep -qx agent "$repo/a"'
-  assert_file_contains "$real" 'openshell sandbox delete "$name"'
-  assert_file_contains "$real" 'docker volume ls'
-  assert_file_contains "$real" 'rm -rf -- "$scratch"'
-  run grep -c 'real sandbox: ok' "$real"
-  assert_output 1
-}
-
-@test "verification: A run against a real gateway — A second agent joins — the script starts a session of a second agent in the running sandbox, which sees the edit of the first" {
-  local real="$ROOT/tests/real.sh"
-  assert_file_contains "$real" 'oshbx "$repo" second'
-  assert_file_contains "$real" 'joining the session of first'
-  assert_file_contains "$real" 'grep -qx first a'
-  assert_file_contains "$real" '== Ready'
-  assert_file_contains "$real" '== Stopped'
-}
