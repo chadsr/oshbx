@@ -33,7 +33,7 @@ WORK=""
 REBUILD=0
 CFG_AGENT="" CFG_BASE=""
 AGENT=""
-SANDBOX_NAME="" STATE="" CONFLICTS=""
+SANDBOX_NAME="" STATE="" CONFLICTS="" SESSION_LOCK=""
 BASE="" BASE_DIR="" POLICY="" IMAGE_USER=""
 INPUTS="" MARKER="" STAGE_N=0 IMAGE_UNCHECKED=""
 CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=() TMP_TAGS=() BUILD_CACHE=()
@@ -66,6 +66,11 @@ usage() {
 # Use a file rather than a variable because extra-checkout pulls run in subshells.
 keep_work() { touch -- "$WORK/keep"; }
 cleanup() {
+  if [[ -n "$SESSION_LOCK" ]]; then
+    rm -f -- "$SESSION_LOCK"
+    SESSION_LOCK=""
+    exec 9>&-
+  fi
   if [[ -n "${IMAGE_UNCHECKED:-}" ]]; then docker image rm "$IMAGE" >/dev/null 2>&1 || true; fi
   if ((${#TMP_TAGS[@]})) && command -v docker >/dev/null; then
     docker image rm "${TMP_TAGS[@]}" >/dev/null 2>&1 || true
@@ -142,10 +147,19 @@ sync_lock() {
 }
 # Held for the entire session (fd 9); acquired under the sync lock.
 session_lock() {
+  local lock
   mkdir -p -- "$STATE_DIR"
-  { exec 9>"$STATE_DIR/$SANDBOX_NAME.$AGENT.lock"; } 2>/dev/null ||
+  # Sweep stale lock files from crashed sessions while holding sync_lock.
+  for lock in "$STATE_DIR/$SANDBOX_NAME."*.lock; do
+    [[ -f "$lock" && "$lock" != "$STATE_DIR/$SANDBOX_NAME.sync.lock" ]] || continue
+    lock_held "$lock" || rm -f -- "$lock"
+  done
+  SESSION_LOCK="$STATE_DIR/$SANDBOX_NAME.$AGENT.$$.lock"
+  { exec 9>"$SESSION_LOCK"; } 2>/dev/null || {
+    SESSION_LOCK=""
     die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
-  flock -n 9 || die "a session of the ${AGENT} agent is already running for this repository: one session per agent"
+  }
+  flock -n 9 || die "cannot lock ${SESSION_LOCK}"
 }
 
 # Close stdin and lock fds so child processes never inherit locks or steal input.
@@ -170,7 +184,11 @@ finish() {
   # Ignore signals so the exit pull cannot be cut short.
   trap : INT TERM HUP
   # Release the session lock first so a new session queues on sync_lock until pull completes.
-  exec 9>&-
+  if [[ -n "$SESSION_LOCK" ]]; then
+    rm -f -- "$SESSION_LOCK"
+    SESSION_LOCK=""
+    exec 9>&-
+  fi
   # Wait for any concurrent oshbx pull; leave the sandbox running if that pull still holds the lock.
   if sync_lock; then
     pull_all || echo "ERROR: the work is still in sandbox ${SANDBOX_NAME}: retry with 'oshbx pull ${TOP}'" >&2
@@ -373,9 +391,6 @@ stop)
   ;;
 session)
   [[ -n "$AGENT" ]] || default_agent
-  # Reject a duplicate session immediately before waiting on sync_lock.
-  agent_runs "$AGENT" &&
-    die "a session of the ${AGENT} agent is already running for this repository: one session per agent"
   sync_lock || die "another oshbx command has held this repository's sync lock for a minute: try again when it is done"
   session_lock
   checkouts_find
@@ -383,7 +398,7 @@ session)
   trap 'others_run || stop_sandbox; cleanup' EXIT
   if others_run; then
     # Pull existing agents' work before joining without overwriting it with a push.
-    log "joining the session of $(running_agents "$AGENT" | paste -sd' ' -) on ${SANDBOX_NAME}"
+    log "joining the session of $(running_agents "$SESSION_LOCK" | paste -sd' ' -) on ${SANDBOX_NAME}"
     pull_all || die "not joining: the pull failed. Run 'oshbx pull ${TOP}' and try again"
     join_check
   else

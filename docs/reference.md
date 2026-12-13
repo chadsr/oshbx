@@ -89,8 +89,8 @@ In order, a session:
 1. Runs the agent, in the directory that was named.
 1. Pulls, whatever the exit status of the agent was.
 
-The sandbox is stopped when the last session on it ends. There is one session
-per agent and repository: a second is refused at once.
+The sandbox is stopped when the last session on it ends. Additional sessions
+(of the same agent or another) join the running sandbox.
 
 While a session runs, `oshbx push`, `oshbx stop`, `oshbx rebuild` and
 `oshbx discard` are refused, since each would overwrite or delete what the
@@ -103,13 +103,13 @@ with `oshbx pull` meanwhile, and with the pull at the end of the session.
 
 ### Working side by side
 
-Start a second agent while the first runs, with `oshbx claude` from another
-terminal of the repository: it joins. A session that joins pulls the work of
-the running agents first, uploads nothing, and starts its agent in the same
-sandbox, on the same tree. It stops instead when the image would be built
-again or the sandbox would be replaced: a session that joins never rebuilds nor
-replaces anything. It stops too when its pull fails. In both cases the sandbox
-is left to the session that runs.
+Start a second session while the first runs, with `oshbx` or `oshbx claude`
+from another terminal of the repository: it joins. A session that joins pulls
+the work of the running sessions first, uploads nothing, and starts its agent in
+the same sandbox, on the same tree. It stops instead when the image would be
+built again or the sandbox would be replaced: a session that joins never
+rebuilds nor replaces anything. It stops too when its pull fails. In both cases
+the sandbox is left to the session that runs.
 
 Each session pulls when it ends. The sandbox stays up until the last one is
 gone.
@@ -231,7 +231,7 @@ offers it again. A pull that was interrupted is finished by the next
 | `<sandbox>.conflicts`          | The conflicts of the last pull that are unresolved, or a pull cut short  |
 | `<sandbox>.<plugin>-<id>.conflicts` | The same, for an extra checkout                                     |
 | `<sandbox>.sync.lock`          | Held by every command for its run                                        |
-| `<sandbox>.<agent>.lock`       | Held by a session for as long as it runs                                 |
+| `<sandbox>.<agent>.<pid>.lock` | Held by a session for as long as it runs                                 |
 | `<plugin>-<id>.lock`           | Held while an extra checkout is synced                                   |
 | `profiles.sha256`              | The profiles, as last set up                                             |
 

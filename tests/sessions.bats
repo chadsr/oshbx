@@ -131,35 +131,68 @@ PLUGIN
   assert_not_called 'openshell sandbox stop'
 }
 
-@test "sessions: The session lock — A session runs — <sandbox>.claude.lock is held for as long as the agent runs" {
-  local d="$BATS_TEST_TMPDIR/proj" lock="$OSHBX_STATE_DIR/lock-probe"
+@test "sessions: The session lock — A session runs — <sandbox>.claude.<pid>.lock is held for as long as the agent runs, and removed when it ends" {
+  local d="$BATS_TEST_TMPDIR/proj" lock="$OSHBX_STATE_DIR/lock-probe" name
   two_agents
-  PROBE_LOCK="$OSHBX_STATE_DIR/$(sb_name "$d").claude.lock"
-  export PROBE_LOCK PROBE_OUT="$lock"
-  agent_binary claude 'if (exec 9>"$PROBE_LOCK"; flock -n 9); then echo free >"$PROBE_OUT"; else echo held >"$PROBE_OUT"; fi'
+  name="$(sb_name "$d")"
+  touch "$OSHBX_STATE_DIR/$name.claude.999999.lock"
+  PROBE_PREFIX="$OSHBX_STATE_DIR/$name.claude."
+  export PROBE_PREFIX PROBE_OUT="$lock"
+  agent_binary claude '
+    shopt -s nullglob
+    locks=("${PROBE_PREFIX}"*.lock)
+    if ((${#locks[@]} == 1)) && ! (exec 9<"${locks[0]}"; flock -s -n 9); then echo held >"$PROBE_OUT"; else echo "bad:${#locks[@]}" >"$PROBE_OUT"; fi
+  '
   run oshbx "$d" claude
   assert_success
   assert_equal held "$(cat "$lock")"
-  (
-    exec 9>"$PROBE_LOCK"
-    flock -n 9
-  )
+  assert_not_exists "$OSHBX_STATE_DIR/$name.claude.999999.lock"
+  run compgen -G "$OSHBX_STATE_DIR/$name.claude.*.lock"
+  assert_failure
 }
 
-@test "sessions: One session per agent — The same agent twice — oshbx refuses at once, and nothing is synced" {
-  local d="$BATS_TEST_TMPDIR/proj"
+@test "sessions: Multiple sessions of the same agent — The same agent twice — oshbx joins the running sandbox, makes no second upload, and only the last exit stops it" {
+  local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log" name
   two_agents
-  export SECOND="$BATS_TEST_TMPDIR/second.log"
-  agent_binary claude 'cd -- "$HOST_DIR" && bash "$HOST_OSHBX" claude >"$SECOND" 2>&1; echo "second: $?"'
-  export HOST_DIR="$d" HOST_OSHBX="$OSHBX"
+  name="$(sb_name "$d")"
+  agent_binary claude '
+    if [[ ! -e "$OSHBX_TEST_ROOT/first-up" ]]; then
+      echo first >>"$PWD/a"
+      touch "$OSHBX_TEST_ROOT/first-up"
+      '"$(await_go "$OSHBX_TEST_ROOT/first-go")"'
+      [[ -e from-second ]] && touch "$OSHBX_TEST_ROOT/saw-second"
+    else
+      touch from-second "$OSHBX_TEST_ROOT/second-up"
+    fi
+  '
   forget_calls
+  start_session "$d" claude "$log"
+  wait_for "$OSHBX_TEST_ROOT/first-up"
   run oshbx "$d" claude
   assert_success
-  assert_output --partial 'second: 1'
-  run cat "$SECOND"
-  assert_output --partial 'a session of the claude agent is already running for this repository'
+  assert_output --partial "joining the session of claude on $name"
+  assert_output --partial '==> pull from'
+  assert_file_contains "$d/a" first
+  assert_file_exists "$OSHBX_TEST_ROOT/second-up"
+  assert_not_exists "$OSHBX_TEST_SBOX/$name.stopped"
   run grep -c 'openshell sandbox upload .* \. /sandbox/proj ' "$MOCK_LOG"
   assert_output 1
+  # Verify a same-agent join refuses a layout change without stopping the running session or leaving its lock behind.
+  echo stale >"$OSHBX_TEST_ROOT/.oshbx-layout"
+  run oshbx "$d" claude
+  assert_failure
+  assert_output --partial 'the sandbox would be replaced'
+  assert_output --partial "a session of claude runs on $name"
+  assert_not_exists "$OSHBX_TEST_SBOX/$name.stopped"
+  touch "$OSHBX_TEST_ROOT/first-go"
+  wait_session "$SESSION_PID"
+  assert_equal 0 "$SESSION_STATUS"
+  assert_file_exists "$OSHBX_TEST_ROOT/saw-second"
+  assert_file_exists "$OSHBX_TEST_SBOX/$name.stopped"
+  run grep -c '^openshell sandbox stop' "$MOCK_LOG"
+  assert_output 1
+  run cat "$log"
+  refute_output --partial 'ERROR'
 }
 
 @test "sessions: oshbx pull runs alongside a session — Work comes back meanwhile — the work of the agent comes back, the sandbox stays up, and the pull at exit brings the rest" {

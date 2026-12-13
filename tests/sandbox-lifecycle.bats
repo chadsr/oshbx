@@ -317,7 +317,7 @@ $(mount_entry "$n-checkout.p.s" /sandbox/store)" "$(mounts)"
   assert_success
   touch "$DECLARE"
   forget_calls
-  exec 9>"$OSHBX_STATE_DIR/$(sb_name "$d").a.lock"
+  exec 9>"$OSHBX_STATE_DIR/$(sb_name "$d").a.1.lock"
   flock 9
   run oshbx "$d" b
   exec 9>&-
@@ -706,7 +706,7 @@ PLUGIN
 
 @test "sandbox-lifecycle: Halt — One with a session — that one is left running and the others are stopped" {
   mkdir -p -- "$OSHBX_STATE_DIR"
-  exec 9>"$OSHBX_STATE_DIR/e.claude.lock"
+  exec 9>"$OSHBX_STATE_DIR/e.claude.1.lock"
   flock 9
   export MOCK_SANDBOX_LIST='{"sandboxes":[
   {"name":"a","annotations":{"oshbx-repo":"/a"},"phase":"Ready"},
@@ -772,13 +772,15 @@ PLUGIN
 
 @test "sandbox-lifecycle: Listing sandboxes — A session — the third field of its line is the agent, and stays empty for the other" {
   mkdir -p -- "$OSHBX_STATE_DIR" "$OSHBX_CFG/agents/claude"
-  exec 9>"$OSHBX_STATE_DIR/a.claude.lock"
+  exec 8>"$OSHBX_STATE_DIR/a.claude.1.lock"
+  flock 8
+  exec 9>"$OSHBX_STATE_DIR/a.claude.2.lock"
   flock 9
   export MOCK_SANDBOX_LIST='{"sandboxes":[
   {"name":"a","annotations":{"oshbx-repo":"/a"}},
   {"name":"b","annotations":{"oshbx-repo":"/b"}}]}'
   run oshbx "$BATS_TEST_TMPDIR" ls
-  exec 9>&-
+  exec 8>&- 9>&-
   assert_success
   assert_line --index 0 "$(printf 'a\t/a\tclaude')"
   assert_line --index 1 "$(printf 'b\t/b\t')"

@@ -303,31 +303,39 @@ stop_sandbox() {
     echo "WARNING: ${SANDBOX_NAME} is not stopped: run 'openshell sandbox stop ${SANDBOX_NAME}'" >&2
 }
 
-# List agents with active locks on this sandbox, optionally excluding $1.
+# List agents with active locks on this sandbox, optionally excluding lock path $1.
 running_agents() {
-  local lock
+  local lock agent
+  local -A seen=()
   [[ -d "$STATE_DIR" ]] || return 0
   for lock in "$STATE_DIR/$SANDBOX_NAME."*.lock; do
     [[ -f "$lock" && "$lock" != "$STATE_DIR/$SANDBOX_NAME.sync.lock" ]] || continue
-    lock_held "$lock" || continue
-    lock="${lock##*/}"
-    lock="${lock#"$SANDBOX_NAME."}"
-    lock="${lock%.lock}"
     [[ -z "${1:-}" || "$lock" != "$1" ]] || continue
-    printf '%s\n' "$lock"
+    lock_held "$lock" || continue
+    agent="${lock##*/}"
+    agent="${agent#"$SANDBOX_NAME."}"
+    agent="${agent%.lock}"
+    agent="${agent%%.*}"
+    [[ -z "${seen[$agent]+x}" ]] || continue
+    seen["$agent"]=1
+    printf '%s\n' "$agent"
   done
   return 0
 }
 
 lock_held() { (
-  exec 9>"$1"
-  ! flock -n 9
+  { exec 9<"$1"; } 2>/dev/null || exit 1
+  ! flock -s -n 9
 ); }
 agent_runs() {
-  [[ -f "$STATE_DIR/$SANDBOX_NAME.$1.lock" ]] && lock_held "$STATE_DIR/$SANDBOX_NAME.$1.lock"
+  local lock
+  for lock in "$STATE_DIR/$SANDBOX_NAME.$1.lock" "$STATE_DIR/$SANDBOX_NAME.$1."*.lock; do
+    [[ -f "$lock" ]] && lock_held "$lock" && return 0
+  done
+  return 1
 }
 session_runs() { [[ -n "$(running_agents)" ]]; }
-others_run() { [[ -n "$(running_agents "$AGENT")" ]]; }
+others_run() { [[ -n "$(running_agents "$SESSION_LOCK")" ]]; }
 
 # Start the sandbox if not Ready; returns 2 when missing.
 start_sandbox() {
@@ -509,7 +517,7 @@ join_check() {
 
 join_refused() {
   local who
-  who="$(running_agents "$AGENT" | paste -sd' ' -)"
+  who="$(running_agents "$SESSION_LOCK" | paste -sd' ' -)"
   die "$*, and a session of ${who} runs on ${SANDBOX_NAME}: a session that joins never rebuilds nor replaces." \
     "End that session, then start yours again"
 }

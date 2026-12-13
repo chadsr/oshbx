@@ -69,21 +69,21 @@ Every command SHALL hold the sync lock, `<sandbox>.sync.lock`, for its whole run
 
 ### Requirement: The session lock
 
-A session SHALL hold the lock `<sandbox>.<agent>.lock` for its whole life. It SHALL take it under the sync lock, so that a session which waits holds no lock of its own and is not taken for one that runs.
+A session SHALL hold the lock `<sandbox>.<agent>.<pid>.lock` for its whole life, and remove it when it ends. It SHALL take it under the sync lock, so that a session which waits holds no lock of its own and is not taken for one that runs. Stale unlocked session lock files SHALL be swept under the sync lock.
 
 #### Scenario: A session runs
 
 - **WHEN** a session of the agent `claude` runs
-- **THEN** `<sandbox>.claude.lock` is held for as long as the agent runs
+- **THEN** `<sandbox>.claude.<pid>.lock` is held for as long as the agent runs, and removed when it ends
 
-### Requirement: One session per agent
+### Requirement: Multiple sessions of the same agent
 
-A second session of the same agent on the same repository SHALL be refused at once, and the message SHALL say that a session of that agent is already running.
+A second session of the same agent on the same repository SHALL join the running sandbox under the same rules as another agent: it pulls without uploading, never rebuilds nor replaces, and leaves the sandbox up while the first session still runs.
 
 #### Scenario: The same agent twice
 
 - **WHEN** `oshbx claude` runs while a session of the `claude` agent runs on that repository
-- **THEN** oshbx refuses at once and nothing is synced
+- **THEN** oshbx pulls, makes no upload, starts the second `claude` session in the same sandbox, and only the last session out stops the sandbox
 
 ### Requirement: oshbx pull runs alongside a session
 
@@ -105,7 +105,7 @@ A second session of the same agent on the same repository SHALL be refused at on
 
 ### Requirement: Joining a running sandbox
 
-A session that finds a session of another agent running on the sandbox SHALL join it: it pulls, then starts its agent in the same sandbox. It SHALL NOT upload the tree again, so the edits of the running agent stay. When it stops before its agent runs, the sandbox SHALL be left to the session that runs.
+A session that finds another session running on the sandbox SHALL join it: it pulls, then starts its agent in the same sandbox. It SHALL NOT upload the tree again, so the edits of the running session stay. When it stops before its agent runs, the sandbox SHALL be left to the session that runs.
 
 #### Scenario: Side by side
 
