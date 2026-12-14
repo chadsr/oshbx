@@ -42,7 +42,7 @@ sandbox holds: `openspec store register`.
 ## The layer
 
 `openspec` is the npm package `@fission-ai/openspec`, installed at a pinned
-version, run by a Node.js 22 of the official image. Node.js is built for one
+version, run by a Node.js of the official image. Node.js is built for one
 libc, so the layer keeps the node that runs on the base, and fails the build
 naming the base when neither does. After the image is built,
 `openspec --version` runs in it with no network.

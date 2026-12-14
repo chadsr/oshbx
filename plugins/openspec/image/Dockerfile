@@ -17,8 +17,7 @@ COPY --from=package /package/node_modules /usr/local/lib/node_modules
 COPY --chmod=755 openspec.sh /usr/local/bin/openspec
 RUN --mount=type=bind,from=package,source=/usr/local/bin/node,target=/tmp/node-musl \
     --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/tmp/node-glibc \
-    if /tmp/node-musl --version >/dev/null 2>&1; then node=/tmp/node-musl; \
-    elif /tmp/node-glibc --version >/dev/null 2>&1; then node=/tmp/node-glibc; \
-    else echo "ERROR: the layer of the openspec plugin has no node for this base: $(. /etc/os-release && echo "$ID $VERSION_ID"). Node.js 22 is built for x86_64 and aarch64 Linux with glibc or musl" >&2; exit 1; fi \
-    && cp "$node" /usr/local/bin/node
+    for candidate in /tmp/node-musl /tmp/node-glibc; do \
+      cp "$candidate" /usr/local/bin/node && /usr/local/bin/node --version && break; \
+    done || { echo "ERROR: the layer of the openspec plugin has no node for this base: $(. /etc/os-release && echo "$ID $VERSION_ID"). Node.js is built for x86_64 and aarch64 Linux with glibc or musl" >&2; exit 1; }
 USER 1000
