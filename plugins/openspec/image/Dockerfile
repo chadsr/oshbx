@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 ARG BASE
 # Install the JS package once and pick the matching musl or glibc node binary for BASE.
-FROM node:22-alpine@sha256:9b3daf9d7e9859e656fbee474011092d9235b866b0f845f6da7134b799d05518 AS package
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS package
 WORKDIR /package
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-FROM node:22-trixie-slim@sha256:6f138b2427f117f27aa0fedc7bc6bec5b8f028607358adb015545218ba75e15e AS node-glibc
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS node-glibc
 
 FROM ${BASE}
 USER root
