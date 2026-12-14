@@ -1,11 +1,11 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 ARG BASE
 FROM ${BASE}
 USER root
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
 # Upstream image ships a musl binary (alpine base only).
-COPY --from=ghcr.io/anomalyco/opencode:2.5.0@sha256:4d08817c271938d26ddfdc7cf8fd59e5b8b4bc02819e9107caf23215e25cf5a8 /usr/local/bin/opencode /usr/local/bin/opencode
+COPY --from=ghcr.io/anomalyco/opencode:2.5.1@sha256:74533198ef795e10c1c9ba5379cf3df6c4ca7368574560c5cddfb0d926803f7e /usr/local/bin/opencode /usr/local/bin/opencode
 # Root-owned under /etc so the sandbox user cannot modify it.
 COPY opencode.jsonc sandbox.AGENTS.md /etc/opencode/
 ENV OPENCODE_DISABLE_AUTOUPDATE=1
