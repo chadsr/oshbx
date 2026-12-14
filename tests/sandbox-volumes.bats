@@ -194,3 +194,82 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_SBOX/volumes/$n-checkout"
   assert_file_contains "$MOCK_LOG" "^docker volume create --label openshell.ai/sandbox-attachable=true --label openshell.ai/sandbox-attachable-workspace=default $n-checkout$"
 }
+
+@test "sandbox-volumes: The volumes oshbx prune removes — Without --volumes — the volumes of its checkouts are removed after the delete, and those of its agents stay and are named" {
+  local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
+  project proj a
+  use_bundled plugin docker
+  name="$(sb_name "$d")"
+  mkdir -p -- "$vols"
+  touch "$vols/$name-checkout" "$vols/$name-checkout.mine-one" "$vols/$name-data"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_not_exists "$vols/$name-checkout"
+  assert_not_exists "$vols/$name-checkout.mine-one"
+  assert_file_exists "$vols/$name-data"
+  assert_output --partial "the volumes of its agents stay; remove them with 'docker volume rm' when you want that: $name-data"
+  awk '/^openshell sandbox delete/{p = 1} /^docker volume rm/{exit !p}' "$MOCK_LOG"
+}
+
+@test "sandbox-volumes: Waiting for a volume to come free — The container of the pruned sandbox — a checkout volume still in use is tried again until it is gone" {
+  local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
+  project proj a
+  use_bundled plugin docker
+  name="$(sb_name "$d")"
+  mkdir -p -- "$vols"
+  touch "$vols/$name-checkout"
+  export MOCK_VOLUME_RM_FAIL_ONCE="$name-checkout"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_not_exists "$vols/$name-checkout"
+  run grep -c "^docker volume rm $name-checkout\$" "$MOCK_LOG"
+  assert_output 2
+}
+
+@test "sandbox-volumes: The volumes oshbx prune removes — With --volumes — the volumes of deleted and of gone sandboxes are removed; those of the sandboxes that stay, and mounted ones, are kept" {
+  local d="$BATS_TEST_TMPDIR/proj" live="$BATS_TEST_TMPDIR/live" p l g n m list vols="$OSHBX_TEST_SBOX/volumes" v
+  project proj a
+  use_bundled plugin docker
+  made_sandbox "$live"
+  # Made since the list was read: one has its state file, one is still being made and only holds its lock.
+  made_sandbox "$BATS_TEST_TMPDIR/new"
+  p="$(sb_name "$d")" l="$(sb_name "$live")" g="$(sb_name "$BATS_TEST_TMPDIR/gone")" \
+    n="$(sb_name "$BATS_TEST_TMPDIR/new")" m="$(sb_name "$BATS_TEST_TMPDIR/making")"
+  # Gone: its state is left, OpenShell no longer has it.
+  made_sandbox "$BATS_TEST_TMPDIR/gone"
+  rm -- "$OSHBX_TEST_SBOX/$g"
+  mkdir -p -- "$vols"
+  touch "$vols/$p-checkout" "$vols/$p-data" "$vols/$g-checkout" "$vols/$g-state" "$vols/$l-data" "$vols/shared-tools" \
+    "$vols/$n-data" "$vols/$m-checkout"
+  exec 8>"$OSHBX_STATE_DIR/$m.sync.lock"
+  flock 8
+  list="$(jq -nc --arg p "$p" --arg d "$d" --arg l "$l" --arg live "$live" \
+    '{sandboxes:[{name:$p,annotations:{"oshbx-repo":$d},phase:"Stopped"},{name:$l,annotations:{"oshbx-repo":$live},phase:"Ready"}]}')"
+  export MOCK_SANDBOX_LIST="$list"
+  run oshbx "$BATS_TEST_TMPDIR" prune --volumes
+  exec 8>&-
+  assert_success
+  assert_output --partial "==> pruned: $p ($d)"
+  assert_output --partial "==> forgotten: $g (its sandbox is gone)"
+  refute_output --partial 'stay'
+  for v in "$p-checkout" "$p-data" "$g-checkout" "$g-state"; do assert_not_exists "$vols/$v"; done
+  for v in "$l-data" "$n-data" "$m-checkout" shared-tools; do assert_file_exists "$vols/$v"; done
+}
+
+@test "sandbox-volumes: The volumes oshbx prune removes — With --volumes — with nothing to prune, every volume stays" {
+  local live="$BATS_TEST_TMPDIR/live" l vols="$OSHBX_TEST_SBOX/volumes"
+  project proj a
+  use_bundled plugin docker
+  made_sandbox "$live"
+  l="$(sb_name "$live")"
+  mkdir -p -- "$vols"
+  touch "$vols/$l-checkout" "$vols/$l-data"
+  listed "$live" "$live" Ready
+  run oshbx "$BATS_TEST_TMPDIR" prune --volumes
+  assert_success
+  assert_output --partial '==> nothing to prune'
+  assert_file_exists "$vols/$l-checkout"
+  assert_file_exists "$vols/$l-data"
+}

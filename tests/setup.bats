@@ -312,7 +312,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "setup: Sandboxes of other tools are left alone — A sandbox that is not ours — setup does not ask it to confirm an update, and halt does not stop it" {
+@test "setup: Sandboxes of other tools are left alone — A sandbox that is not ours — setup does not ask it to confirm an update, halt does not stop it, and prune does not delete it" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   sandboxes
@@ -327,6 +327,11 @@ PLUGIN
   assert_success
   assert_line '==> sandbox stop: up'
   refute_output --partial 'sandbox stop: theirs'
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  refute_output --partial theirs
+  assert_not_called 'openshell sandbox delete'
 }
 
 @test "setup: The profiles — A block list — a profile whose env_vars is a block list, as openshell profile export writes it, is asked for its credential" {

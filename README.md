@@ -103,13 +103,14 @@ in `config`, or the sole enabled agent.
 | `oshbx stop [dir]`         | Pull, then stop the sandbox                                 |
 | `oshbx rebuild [dir]`      | Rebuild the image and recreate the sandbox                  |
 | `oshbx discard [dir]`      | Remove the sandbox, saving unpulled changes under a git ref |
+| `oshbx prune [--volumes]`  | Delete stopped sandboxes that hold no unsynced work         |
 | `oshbx setup`              | Configure OpenShell profiles and providers                  |
 | `oshbx ls`                 | List oshbx sandboxes                                        |
 | `oshbx halt`               | Stop all idle sandboxes                                     |
 | `oshbx diagnose`           | Check host, gateway, profile, and config prerequisites      |
 | `oshbx --version` (`-v`)   | Print the oshbx version                                     |
 
-The last five commands do not take a directory.
+The last six commands do not take a directory.
 
 ## Sessions
 
@@ -156,6 +157,7 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
 | End-of-session pull failed                     | Changes stay in the sandbox. Run `oshbx pull <dir>` to retry                         |
 | Command refused while another session is open  | Wait for the session to exit, or run `oshbx pull <dir>` alongside it                 |
 | A provider profile changed                     | Run `oshbx setup`                                                                    |
+| Stopped sandboxes pile up                      | Run `oshbx prune --volumes`; any that holds unsynced work is kept and named          |
 
 ## Uninstall
 
@@ -163,11 +165,13 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
 > Deleting a sandbox discards unpulled changes. Run `oshbx pull <dir>` first for
 > any repository with unsynced work.
 
-1. Remove sandboxes and their Docker volumes. Re-run the second line if a volume
-   is still releasing.
+1. Remove sandboxes and their Docker volumes. `oshbx prune --volumes` keeps a
+   sandbox that holds unsynced work; the first line deletes those too. Re-run
+   the last line if a volume is still releasing.
 
    ```sh
    for name in $(oshbx ls | cut -f1); do openshell sandbox delete "$name"; done
+   oshbx prune --volumes
    docker volume ls -q | grep '^osb-' | xargs -r docker volume rm
    ```
 

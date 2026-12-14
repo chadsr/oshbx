@@ -65,9 +65,9 @@ built_once() {
   t1="$(tag_of "${lines[1]}")"
   t2="$(tag_of "${lines[2]}")"
   assert_matches "${lines[0]}" "^docker build --no-cache -t $base \\S+$"
-  assert_matches "${lines[1]}" "^docker build --no-cache --build-arg BASE=$base -t oshbx-tmp-[0-9]+-1 \\S+$"
-  assert_matches "${lines[2]}" "^docker build --no-cache --build-arg BASE=$t1 -t oshbx-tmp-[0-9]+-2 \\S+$"
-  assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox \\S+$"
+  assert_matches "${lines[1]}" "^docker build --no-cache --build-arg BASE=$base --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-1 \\S+$"
+  assert_matches "${lines[2]}" "^docker build --no-cache --build-arg BASE=$t1 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-2 \\S+$"
+  assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox \\S+$"
 }
 
 @test "sandbox-image: What a base holds — A new sandbox — the base alone gives bash, git and HOME=/sandbox, and git runs in it with no network" {
@@ -161,7 +161,7 @@ built_once() {
   assert_success
   label="$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   assert_matches "$label" '^[0-9a-f]{12}$'
-  assert_file_matches "$MOCK_LOG" "^docker build --no-cache --build-arg BASE=oshbx-base:[0-9a-f]{12} --label oshbx.inputs=$label -t oshbx-sandbox "
+  assert_file_matches "$MOCK_LOG" "^docker build --no-cache --build-arg BASE=oshbx-base:[0-9a-f]{12} --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=$label -t oshbx-sandbox "
   run oshbx "$d" rebuild
   assert_equal "$label" "$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   printf 'x' >>"$OSHBX_CFG/agents/a/image/a-marker"
@@ -221,7 +221,7 @@ built_once() {
   assert_success
   run builds
   assert_equal 1 "${#lines[@]}"
-  assert_matches "${lines[0]}" "^docker build --build-arg BASE=$base --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox "
+  assert_matches "${lines[0]}" "^docker build --build-arg BASE=$base --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox "
   printf 'x' >>"$OSHBX_CFG/bases/alpine/Dockerfile"
   forget_calls
   run oshbx "$d"

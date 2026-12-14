@@ -74,8 +74,9 @@ another status: most end with a message that starts with `ERROR:` and says
 what to do; a push whose own step fails, as an upload, ends with the status of
 that step, after what the CLI printed. `oshbx push` needs the sandbox that a
 session or a rebuild made. Without one it says to run `oshbx <dir>`, which
-makes it. `oshbx setup`, `oshbx ls`, `oshbx halt`, `oshbx diagnose`, and
-`oshbx --version` (`-v`) take no directory: a word after them prints the usage.
+makes it. `oshbx setup`, `oshbx ls`, `oshbx prune [--volumes]`, `oshbx halt`,
+`oshbx diagnose`, and `oshbx --version` (`-v`) take no directory: a word after
+them prints the usage.
 
 In order, a session:
 
@@ -327,6 +328,13 @@ of oshbx that no session uses. OpenShell starts again every sandbox that ran
 when its gateway stopped, so `oshbx halt` belongs in a script that runs at
 boot.
 
+`oshbx prune` deletes every sandbox of oshbx that is stopped, that no session
+or command uses, and whose checkouts are as the last push or pull left them.
+A sandbox that holds unsynced work, that cannot be read or that has no state
+file is kept and named, with the command that deals with it. The state of a
+sandbox OpenShell no longer lists is removed. `--volumes` also removes the
+volumes its agents persisted.
+
 ## The image
 
 Every sandbox runs the same image, the Docker tag `oshbx-sandbox`: the base,
@@ -435,8 +443,7 @@ each extra checkout. The suffix `checkout`, and every suffix that starts with
 `checkout.`, is refused to an agent or a plugin. Each sandbox gets these
 volumes anew, so that nothing of a former checkout survives in them, and
 `oshbx discard` of a sandbox that is gone removes them. The volumes of the
-agents and plugins are never removed by oshbx: one left behind is removed
-with `docker volume rm`.
+agents and plugins are removed only by `oshbx prune --volumes`.
 
 The volumes reach OpenShell via a volume-capable driver plugin (such as
 `plugins/docker`, which needs `allow_driver_config = true` in the gateway).
@@ -489,7 +496,8 @@ Driver plugins may also define optional `<name>_driver_*` hooks
 (`driver_preflight`, `driver_image_build`, `driver_image_stale`,
 `driver_image_id`, `driver_image_run`, `driver_image_cleanup`,
 `driver_volumes_prepare`, `driver_volumes_rm_synced`,
-`driver_volumes_leftover`, `driver_marker_fragment`, `driver_create_args`);
+`driver_volumes_rm_orphans`, `driver_volumes_leftover`, `driver_marker_fragment`,
+`driver_create_args`);
 see `plugins/docker/plugin.sh`.
 
 The hooks. oshbx calls each one that is defined: the agents first, then the
@@ -531,7 +539,7 @@ What a hook can read:
 | `TOP`                             | The top level of the repository, on the host                                |
 | `TARGET`                          | Its directory in the sandbox                                                |
 | `PREFIX`                          | The directory of the session, inside the repository                         |
-| `CMD`                             | The command: `session`, `push`, `pull`, `stop`, `rebuild`, `discard`, `setup` or `diagnose` |
+| `CMD`                             | The command: `session`, `push`, `pull`, `stop`, `rebuild`, `discard`, `prune`, `setup` or `diagnose` |
 | `AGENT`                           | The agent of a session; empty for every other command                       |
 | `STATE`, `STATE_DIR`              | The state file of the checkout being synced, and its folder                 |
 | `WORK`                            | The scratch directory, once `work_dir` ran                                  |

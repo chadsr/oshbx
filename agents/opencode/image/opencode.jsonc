@@ -1,4 +1,4 @@
-// Sandbox-wide OpenCode config (root-owned). Put user provider/MCP config in ~/.config/opencode/opencode.jsonc.
+// Sandbox-wide OpenCode config (root-owned). A layer puts provider and MCP config in /etc/opencode/opencode.json.
 {
   "$schema": "https://opencode.ai/config.json",
   "instructions": ["/etc/opencode/sandbox.AGENTS.md"],
@@ -11,7 +11,7 @@
     }
   ],
   "policies": [
-    // Deny host-copied MCP servers by default until explicitly allowed.
+    // Denies every MCP server. To allow one, a layer appends an mcp.use allow below.
     {
       "action": "mcp.use",
       "effect": "deny",
@@ -25,7 +25,7 @@
   //     "settings": { "apiKey": "{env:ZAI_CODING_PLAN_API_KEY}" }
   //   }
   // }
-  // Example MCP server and allow policy (host must also be allowed in network.yaml)
+  // Example MCP server and allow policy for a layer (host must also be allowed in network.yaml)
   // "mcp": {
   //   "servers": {
   //     "docs": {

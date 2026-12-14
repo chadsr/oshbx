@@ -193,7 +193,7 @@ PLUGIN
   assert_not_called '^docker build'
 }
 
-@test "configuration: Commands that need no agent — A stop with no agent — the stop runs, and so do push, pull and discard" {
+@test "configuration: Commands that need no agent — A stop with no agent — the stop runs, and so do push, pull, discard and prune" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   for CMD in stop push pull discard; do
@@ -201,6 +201,10 @@ PLUGIN
     assert_success
   done
   assert_file_exists "$OSHBX_TEST_SBOX/$(sb_name "$d").stopped"
+  listed proj "$d"
+  run oshbx "$d" prune
+  assert_success
+  assert_output --partial "==> pruned: $(sb_name "$d")"
 }
 
 @test "configuration: Locations resolve through the XDG variables — Variables set away from the defaults — oshbx reads its configuration and writes its state only there" {

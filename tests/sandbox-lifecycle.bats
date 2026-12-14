@@ -745,6 +745,214 @@ PLUGIN
   assert_equal 31 "$(grep -c '^openshell sandbox list' "$MOCK_LOG")"
 }
 
+@test "sandbox-lifecycle: Prune — Nothing to lose — a stopped sandbox whose checkouts are as the last sync left them is deleted with its state" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_line "==> sandbox start: $name"
+  assert_line "==> pruned: $name ($d)"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.env"
+  assert_not_exists "$OSHBX_TEST_SBOX/$name"
+  assert_file_contains "$MOCK_LOG" "^openshell sandbox exec --no-login-shell $name -- sh -c <text> oshbx unsynced /sandbox/proj$"
+}
+
+@test "sandbox-lifecycle: Prune — Unsynced work — a sandbox whose checkout differs from its last sync is skipped, and the message names the two ways out" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  echo agent >>"$(sb "$d")/a"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: it holds unsynced work or cannot be read"
+  assert_output --partial "Run 'oshbx pull $d'"
+  assert_output --partial "'openshell sandbox delete $name'"
+  assert_line '==> nothing to prune'
+  assert_not_called 'openshell sandbox delete'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+  oshbx "$d" pull
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "==> pruned: $name ($d)"
+}
+
+@test "sandbox-lifecycle: Prune — Unsynced work — work in an extra checkout keeps the sandbox" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj a
+  declared_store
+  oshbx "$d" push
+  name="$(sb_name "$d")"
+  echo agent >>"$OSHBX_TEST_ROOT/mine-one/s.md"
+  listed proj "$d"
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: it holds unsynced work or cannot be read"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Prune — Unsynced work — an extra checkout whose state file names no sandbox directory keeps the sandbox" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj a
+  declared_store
+  oshbx "$d" push
+  name="$(sb_name "$d")"
+  sed -i '/^target=/d' "$OSHBX_STATE_DIR/$name.mine-one.env"
+  listed proj "$d"
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: it holds unsynced work or cannot be read"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Prune — Nothing was pushed — a sandbox nothing was pushed into is deleted without being started" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  made_sandbox "$d"
+  name="$(sb_name "$d")"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output "==> pruned: $name ($d)"
+  assert_not_called 'openshell sandbox start'
+  assert_not_called 'openshell sandbox exec'
+  assert_not_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
+@test "sandbox-lifecycle: Prune — Not stopped — a sandbox in another phase is skipped, and the message names the phase" {
+  local name
+  name="$(sb_name "$BATS_TEST_TMPDIR/proj")"
+  listed proj "$BATS_TEST_TMPDIR/proj" Ready
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output "skipped: $name: it is Ready, not Stopped (oshbx halt stops it)
+==> nothing to prune"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Prune — A session — a sandbox a session uses is skipped, and the message names the agents" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  exec 9>"$OSHBX_STATE_DIR/$name.claude.1.lock"
+  flock 9
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  exec 9>&-
+  assert_success
+  assert_output --partial "skipped: $name: a session of claude runs on it"
+  assert_not_called 'openshell sandbox delete'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
+@test "sandbox-lifecycle: Prune — Being synced — a sandbox whose sync lock is held is left alone" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  made_sandbox "$d"
+  name="$(sb_name "$d")"
+  exec 7>"$OSHBX_STATE_DIR/$name.sync.lock"
+  flock 7
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  exec 7>&-
+  assert_success
+  assert_output --partial "skipped: $name: another oshbx command syncs it"
+  assert_not_called 'openshell sandbox delete'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
+@test "sandbox-lifecycle: Prune — An unknown sandbox — a sandbox without a state file is skipped, and the message names the two ways out" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  name="$(sb_name "$d")"
+  touch "$OSHBX_TEST_SBOX/$name"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: oshbx has no state file for it"
+  assert_output --partial "'oshbx discard $d'"
+  assert_output --partial "'openshell sandbox delete $name'"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Prune — It does not start — a sandbox that does not start is skipped, and the message says to delete it by hand" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  export MOCK_SANDBOX_START_FAIL=1
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: it does not start"
+  assert_output --partial "'openshell sandbox delete $name'"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Prune forgets a sandbox that is gone — A sandbox that is gone — the state of a sandbox OpenShell no longer lists is removed, and oshbx says so" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  rm -- "$OSHBX_TEST_SBOX/$name"
+  touch "$OSHBX_STATE_DIR/$name.mine-a.env" "$OSHBX_STATE_DIR/$name.conflicts"
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output "==> forgotten: $name (its sandbox is gone)"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.env"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.mine-a.env"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.conflicts"
+}
+
+@test "sandbox-lifecycle: Prune forgets a sandbox that is gone — It is still there — a sandbox missing from the list but not gone keeps its state" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output '==> nothing to prune'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
+@test "sandbox-lifecycle: Prune — A second page — the sandboxes of both pages are pruned" {
+  local d="$BATS_TEST_TMPDIR/proj" o="$BATS_TEST_TMPDIR/other" page1 page2
+  made_sandbox "$d"
+  made_sandbox "$o"
+  page1="{\"sandboxes\":[{\"name\":\"$(sb_name "$d")\",\"annotations\":{\"oshbx-repo\":\"$d\"},\"phase\":\"Stopped\"}],\"next_page_token\":\"more\"}"
+  page2="{\"sandboxes\":[{\"name\":\"$(sb_name "$o")\",\"annotations\":{\"oshbx-repo\":\"$o\"},\"phase\":\"Stopped\"}]}"
+  export MOCK_SANDBOX_LIST="$page1" MOCK_SANDBOX_LIST_PAGE2="$page2"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "==> pruned: $(sb_name "$d") ($d)"
+  assert_output --partial "==> pruned: $(sb_name "$o") ($o)"
+}
+
+@test "sandbox-lifecycle: Prune — The gateway does not answer — oshbx stops and says so, and nothing is touched" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  export MOCK_SANDBOX_LIST_FAIL=1
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_failure
+  assert_output 'ERROR: the OpenShell gateway does not answer'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
+@test "sandbox-lifecycle: Prune — A delete that fails — oshbx warns with the command to run, keeps the state, and exits with 1" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  made_sandbox "$d"
+  name="$(sb_name "$d")"
+  export MOCK_SANDBOX_DELETE_FAIL=1
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial "WARNING: $name is not deleted: run 'openshell sandbox delete $name'"
+  assert_output --partial 'could not be pruned'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
 @test "sandbox-lifecycle: Listing sandboxes — Sandbox and checkout — oshbx ls prints one line for each, with the top level of its checkout as the second field" {
   export MOCK_SANDBOX_LIST='{"sandboxes":[
   {"name":"a","annotations":{"oshbx-repo":"/a"}},

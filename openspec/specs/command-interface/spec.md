@@ -8,7 +8,7 @@ The words on the oshbx command line: which are commands, which name an agent, wh
 
 ### Requirement: Command set
 
-oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [dir]`; `push`, `pull`, `pull --force`, `stop`, `rebuild` and `discard`, each with `[dir]`; and `setup`, `ls`, `halt` and `diagnose`, without one.
+oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [dir]`; `push`, `pull`, `pull --force`, `stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt` and `diagnose`, without one.
 
 #### Scenario: A repository command without a directory
 
@@ -22,16 +22,21 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 
 #### Scenario: A command that needs no repository
 
-- **WHEN** `oshbx ls`, `oshbx halt`, `oshbx setup` or `oshbx diagnose` runs outside any git repository
+- **WHEN** `oshbx ls`, `oshbx halt`, `oshbx prune`, `oshbx setup` or `oshbx diagnose` runs outside any git repository
 - **THEN** the command runs and no directory is resolved
 
 ### Requirement: Usage
 
-An option SHALL print the usage to stderr and exit with status 1. The options oshbx accepts are `--force`, after `pull` alone, and `-v` or `--version`, alone. The usage SHALL name every command, with `pull --force` apart. `ls`, `halt`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
+An option SHALL print the usage to stderr and exit with status 1. The options oshbx accepts are `--force`, after `pull` alone, `--volumes`, after `prune` alone, and `-v` or `--version`, alone. The usage SHALL name every command, with `pull --force` and `prune --volumes` apart. `ls`, `halt`, `prune`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
+
+#### Scenario: The option of prune
+
+- **WHEN** `oshbx prune --volumes` runs
+- **THEN** the sandboxes are pruned with their volumes
 
 #### Scenario: An option elsewhere
 
-- **WHEN** `oshbx --force` or `oshbx push --force` runs
+- **WHEN** `oshbx --force`, `oshbx push --force`, `oshbx --volumes` or `oshbx push --volumes` runs
 - **THEN** the usage is printed to stderr and the exit status is 1
 
 #### Scenario: oshbx through a link
@@ -41,7 +46,7 @@ An option SHALL print the usage to stderr and exit with status 1. The options os
 
 #### Scenario: A word too many
 
-- **WHEN** `oshbx ls` is given a word, or a command with `[dir]` a second one
+- **WHEN** `oshbx ls` or `oshbx prune --volumes` is given a word, or a command with `[dir]` a second one
 - **THEN** the usage is printed to stderr and the exit status is 1
 
 ### Requirement: The agent word

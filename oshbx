@@ -26,7 +26,7 @@ SANDBOX_LIB="$LIB/sandbox.sh"
 LAYOUT="layers-1"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync"
 # Built-in commands; agents cannot share these names.
-COMMANDS="push pull stop rebuild discard setup ls halt diagnose"
+COMMANDS="push pull stop rebuild discard prune setup ls halt diagnose"
 # Final tag shared by all sandboxes on this machine.
 IMAGE="oshbx-sandbox"
 
@@ -63,7 +63,7 @@ clean() { LC_ALL=C sed -e $'s/\t/ /g' -e 's/[[:cntrl:]]/?/g' -e $'s/\302[\200-\2
 is_id() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
 usage() {
   echo "usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir]" \
-    "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx halt | oshbx diagnose" >&2
+    "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose" >&2
   exit 1
 }
 version() {
@@ -317,7 +317,7 @@ refuse_under_session() {
 
 CMD=session
 case "${1:-}" in
-push | pull | stop | rebuild | discard | setup | ls | halt | diagnose)
+push | pull | stop | rebuild | discard | prune | setup | ls | halt | diagnose)
   CMD=$1
   shift
   ;;
@@ -331,9 +331,12 @@ esac
 if [[ "$CMD" == pull && "${1:-}" == --force ]]; then
   FORCE=1
   shift
+elif [[ "$CMD" == prune && "${1:-}" == --volumes ]]; then
+  PRUNE_VOLUMES=1
+  shift
 elif [[ "$CMD" != session && "${1:-}" == -* ]]; then usage; fi
 if [[ "$CMD" != session ]]; then ((${#} <= 1)) || usage; fi
-case "$CMD" in ls | halt | setup | diagnose) ((${#} == 0)) || usage ;; esac
+case "$CMD" in ls | halt | setup | diagnose | prune) ((${#} == 0)) || usage ;; esac
 
 # Run before load_plugins so ls and halt work without any config.
 if [[ "$CMD" == ls ]]; then
@@ -358,6 +361,11 @@ fi
 if [[ "$CMD" == setup ]]; then
   profiles
   setup
+  exit 0
+fi
+
+if [[ "$CMD" == prune ]]; then
+  prune
   exit 0
 fi
 

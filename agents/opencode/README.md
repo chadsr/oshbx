@@ -35,8 +35,9 @@ image, read before the configuration of the user (`opencode debug config` lists
 the sources). It names the instructions file, lets the agent read outside the
 checkout (where the plugins mount what they bring), and denies the agent every
 MCP server. It holds no provider and no MCP server: both are comments in it,
-to copy into `~/.config/opencode/opencode.jsonc` on the host with what they
-need, such as the policy that allows the server.
+for a layer to copy into `/etc/opencode/opencode.json`. The layer also appends
+the server's `mcp.use` allow to the `policies` of this file: OpenCode ignores
+it anywhere else.
 
 The copy that goes in is the file of the host as it is. Keep keys out of it:
 name a variable instead, as the examples do.
@@ -57,6 +58,7 @@ for the binaries that may reach it: add `/usr/local/bin/opencode` to the
 ## Customizing
 
 Layer personal tools, `/etc/opencode/opencode.json`, `sandbox.AGENTS.md`
-appends, and extra `network.yaml` hosts in a separate plugin (for example
+appends, the `mcp.use` allow in `/etc/opencode/opencode.jsonc`, and extra
+`network.yaml` hosts in a separate plugin (for example
 `~/.config/oshbx/plugins/local/`, no `plugin.sh` needed) so `agents/opencode`
 can stay symlinked to upstream.

@@ -141,6 +141,24 @@ unsynced() {
   [[ "$have" != "$(state base_tree)"$'\n'"$(state host_head)" ]]
 }
 
+# True when the project checkout or an extra checkout holds unsynced work or cannot be read.
+holds_work() {
+  local st dir sdir rc
+  unsynced && return 0
+  for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
+    [[ -f "$st" ]] || continue
+    rc=0
+    sdir="$(checkout_target "$st")" || rc=$?
+    # An empty state file says nothing was pushed into that checkout.
+    ((rc != 2)) || continue
+    ((rc == 0)) || return 0
+    rc=0
+    in_checkout "$(state dir "$st")" "$st" "$sdir" unsynced || rc=$?
+    ((rc == 1)) || return 0
+  done
+  return 1
+}
+
 recreate_sandbox() {
   local st dir sdir rc
   if [[ ! -f "$STATE" ]]; then

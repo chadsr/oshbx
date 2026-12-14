@@ -210,6 +210,121 @@ in_checkout() (
   exit "$rc"
 )
 
+# Delete the sandbox $SANDBOX_NAME ($1 its repository on the host, $2 its phase) unless it is in use or holds work.
+prune_one() (
+  local top=$1 phase=${2:-Unknown} st rc=0 pushed=""
+  trap '[[ -z "$SANDBOX_UP" ]] || stop_sandbox' EXIT
+  { exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"; } 2>/dev/null ||
+    die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
+  flock -n 7 || {
+    echo "skipped: ${SANDBOX_NAME}: another oshbx command syncs it; run 'oshbx prune' again once it is done" >&2
+    exit 0
+  }
+  session_runs && {
+    echo "skipped: ${SANDBOX_NAME}: a session of $(running_agents | paste -sd' ' -) runs on it" >&2
+    exit 0
+  }
+  [[ "$phase" == Stopped ]] || {
+    echo "skipped: ${SANDBOX_NAME}: it is ${phase}, not Stopped (oshbx halt stops it)" >&2
+    exit 0
+  }
+  STATE="$STATE_DIR/$SANDBOX_NAME.env"
+  if [[ ! -f "$STATE" ]]; then
+    echo "skipped: ${SANDBOX_NAME}: oshbx has no state file for it, so it cannot say what it holds. Run" \
+      "'oshbx discard ${top}' to keep that, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
+    exit 0
+  fi
+  # Nothing was pushed into it, so it cannot hold work that is not on the host.
+  for st in "$STATE" "$STATE_DIR/$SANDBOX_NAME".*.env; do
+    [[ -f "$st" ]] && pushed+="$(state base_tree "$st")"
+  done
+  if [[ -n "$pushed" ]]; then
+    TARGET="$(state target)"
+    start_sandbox || rc=$?
+    if ((rc == 2)); then
+      GONE=sandbox
+    elif ((rc != 0)); then
+      echo "skipped: ${SANDBOX_NAME}: it does not start, so oshbx cannot say what it holds. Delete it with" \
+        "'openshell sandbox delete ${SANDBOX_NAME}' once nothing in it is needed" >&2
+      exit 0
+    elif holds_work; then
+      echo "skipped: ${SANDBOX_NAME}: it holds unsynced work or cannot be read. Run 'oshbx pull ${top}' to bring" \
+        "the work back, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
+      exit 0
+    fi
+  fi
+  if [[ "$GONE" != sandbox ]]; then
+    osx sandbox delete "$SANDBOX_NAME" >/dev/null || {
+      echo "WARNING: ${SANDBOX_NAME} is not deleted: run 'openshell sandbox delete ${SANDBOX_NAME}'" >&2
+      exit 1
+    }
+    GONE=sandbox
+  fi
+  forget_state
+  printf '%s\n' "$SANDBOX_NAME" >>"$WORK/pruned"
+  log "pruned: ${SANDBOX_NAME} (${top})"
+)
+
+# Remove the state of $SANDBOX_NAME and the volumes of its checkouts.
+forget_state() {
+  rm -f -- "$STATE_DIR/$SANDBOX_NAME".*
+  if driver_has driver_volumes_rm_synced; then driver_call driver_volumes_rm_synced; fi
+  if driver_has driver_volumes_leftover && [[ -z "${PRUNE_VOLUMES:-}" ]]; then
+    driver_call driver_volumes_leftover
+  fi
+}
+
+# Forget a sandbox that is no longer listed: nothing of it can be read.
+forget_gone() (
+  local rc=0
+  { exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"; } 2>/dev/null ||
+    die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
+  flock -n 7 || exit 0
+  # The list was read before the loop, so a sandbox made since is still there: forget only what OpenShell lacks.
+  sandbox_info >/dev/null || rc=$?
+  ((rc == 2)) || exit "$rc"
+  forget_state
+  printf '%s\n' "$SANDBOX_NAME" >>"$WORK/pruned"
+  log "forgotten: ${SANDBOX_NAME} (its sandbox is gone)"
+)
+
+# Delete the stopped sandboxes that nobody uses and that hold no work; forget the sandboxes that are gone.
+prune() {
+  local list names name phase repo st failed=0
+  local filter='select(.annotations["oshbx-repo"]) | "\(.name)\t\(.phase // "Unknown")\t\(.annotations["oshbx-repo"])"'
+  mkdir -p -- "$STATE_DIR"
+  work_dir
+  : >"$WORK/pruned"
+  list="$(sandbox_list)" || die "the OpenShell gateway does not answer"
+  names="$(jq -r '.name // empty' <<<"$list")"
+  while IFS=$'\t' read -r name phase repo; do
+    SANDBOX_NAME=$name
+    prune_one "$repo" "$phase" || failed=$((failed + 1))
+  done < <(jq -r "$filter" <<<"$list")
+  for st in "$STATE_DIR"/osb-*.env; do
+    [[ -f "$st" ]] || continue
+    name="$(basename -- "$st" .env)"
+    [[ "$name" =~ ^osb-[a-z0-9-]{1,5}-[0-9a-f]{8}$ ]] || continue
+    grep -qx -F -- "$name" <<<"$names" && continue
+    SANDBOX_NAME=$name
+    forget_gone || failed=$((failed + 1))
+  done
+  if [[ -n "${PRUNE_VOLUMES:-}" ]] && driver_has driver_volumes_rm_orphans; then
+    # A sandbox being made has volumes before it is listed or has state, so keep what a command holds the lock of.
+    names="$(grep -v -x -F -f "$WORK/pruned" <<<"$names" || true)"
+    for st in "$STATE_DIR"/osb-*.env "$STATE_DIR"/osb-*.sync.lock; do
+      [[ -f "$st" ]] || continue
+      [[ "$st" != *.sync.lock ]] || lock_held "$st" || continue
+      name="${st##*/}"
+      [[ "$st" != *.sync.lock ]] || name="${name%.sync.lock}"
+      names+=$'\n'"${name%.env}"
+    done
+    driver_call driver_volumes_rm_orphans <<<"$names"
+  fi
+  [[ -s "$WORK/pruned" ]] || log "nothing to prune"
+  ((failed == 0)) || die "${failed} sandbox(es) could not be pruned: the warnings above say what to do"
+}
+
 checkouts_find() {
   local name out rc=0 top id host target
   CHECKOUTS=()

@@ -156,6 +156,14 @@ assert_not_called() {
 }
 forget_calls() { : >"$MOCK_LOG"; }
 
+# Make OpenShell list the sandbox of $1 alone: annotated with repository $2, in phase $3.
+listed() {
+  local list
+  list="$(jq -nc --arg name "$(sb_name "$1")" --arg repo "${2:-$1}" --arg phase "${3:-Stopped}" \
+    '{sandboxes:[{name: $name, annotations:{"oshbx-repo": $repo}, phase: $phase}]}')"
+  export MOCK_SANDBOX_LIST="$list"
+}
+
 calls() { grep -E "$1" "$MOCK_LOG"; }
 # Extended regex assertion (bats-file assert_file_contains uses basic regex).
 assert_file_matches() {

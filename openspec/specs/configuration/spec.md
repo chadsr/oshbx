@@ -123,7 +123,7 @@ When two agents or more are on and none is named, a session or a `rebuild` SHALL
 
 ### Requirement: Commands that need no agent
 
-`pull`, `push`, `stop`, `discard`, `setup`, `ls` and `halt` SHALL run with no agent on.
+`pull`, `push`, `stop`, `discard`, `prune`, `setup`, `ls` and `halt` SHALL run with no agent on.
 
 #### Scenario: A stop with no agent
 

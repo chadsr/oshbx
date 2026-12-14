@@ -36,7 +36,8 @@ docker_stage_build() {
   stage="$WORK/stage-$DOCKER_STAGE_N"
   mkdir -- "$stage"
   cp_follow "$dir" . "$stage" || die "cannot copy the files of ${dir} into the build: make them readable"
-  [[ -z "$on" ]] || args+=(--build-arg "BASE=$on")
+  # Layers get BASE only from oshbx, so BuildKit's check on the empty default of ARG BASE is a false positive.
+  [[ -z "$on" ]] || args+=(--build-arg "BASE=$on" --build-arg "BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom")
   [[ "$tag" != "$IMAGE" ]] || args+=(--label "oshbx.inputs=$INPUTS")
   step true docker build "${DOCKER_BUILD_CACHE[@]}" "${args[@]}" -t "$tag" "$stage" || {
     docker_rm_tmp_tags
@@ -152,10 +153,37 @@ docker_driver_volumes_prepare() {
 }
 
 docker_driver_volumes_rm_synced() {
-  local v
-  while IFS= read -r v; do docker volume rm "$v" >/dev/null 2>&1 || true; done < <(
-    docker volume ls --quiet 2>/dev/null | grep -E "^${SANDBOX_NAME}-checkout(\.|$)"
-  )
+  local -a v=()
+  mapfile -t v < <(docker volume ls --quiet 2>/dev/null | grep -E "^${SANDBOX_NAME}-checkout(\.|$)")
+  ((${#v[@]} == 0)) || docker_volumes_rm "${v[@]}"
+}
+
+# Remove every volume oshbx made whose sandbox is not named on stdin.
+docker_driver_volumes_rm_orphans() {
+  local -a keep=() v=()
+  local name
+  mapfile -t keep
+  while IFS= read -r name; do
+    [[ "$name" =~ ^(osb-[a-z0-9-]{1,5}-[0-9a-f]{8})- ]] || continue
+    [[ " ${keep[*]} " != *" ${BASH_REMATCH[1]} "* ]] || continue
+    v+=("$name")
+  done < <(docker volume ls --quiet 2>/dev/null)
+  ((${#v[@]} == 0)) || docker_volumes_rm "${v[@]}"
+}
+
+# A deleted sandbox's container may release its volumes a moment later.
+docker_volumes_rm() {
+  local -a try=("$@") left=()
+  local i v
+  for ((i = 0; i < 30 && ${#try[@]}; i++)); do
+    left=()
+    for v in "${try[@]}"; do docker volume rm "$v" >/dev/null 2>&1 || left+=("$v"); done
+    try=("${left[@]}")
+    if ((${#try[@]})); then sleep 1; fi
+  done
+  if ((${#try[@]})); then
+    echo "WARNING: volumes still in use: ${try[*]}; remove them with 'docker volume rm' when nothing uses them" >&2
+  fi
 }
 
 docker_driver_volumes_leftover() {

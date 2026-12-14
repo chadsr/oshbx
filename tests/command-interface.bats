@@ -27,7 +27,7 @@ two_agents() {
   assert_output 1
   local c
   for c in 'oshbx \[dir\]' 'oshbx <agent> \[dir\]' 'push|pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' \
-    'oshbx setup' 'oshbx ls' 'oshbx halt' 'oshbx diagnose'; do
+    'oshbx setup' 'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose'; do
     run grep -q -- "$c" "$err"
     assert_success
   done
@@ -41,7 +41,7 @@ two_agents() {
   run "$bin/oshbx" --force
   assert_failure
   assert_equal 1 "$status"
-  assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx halt | oshbx diagnose'
+  assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose'
 }
 
 @test "command-interface: Command set — A repository command without a directory — oshbx push acts on the repository of the current directory" {
@@ -65,13 +65,13 @@ two_agents() {
   assert_output --regexp '^base_tree=[0-9a-f]{40}$'
 }
 
-@test "command-interface: Command set — A command that needs no repository — ls, halt, setup and diagnose run outside any git repository, and resolve no directory" {
+@test "command-interface: Command set — A command that needs no repository — ls, halt, prune, setup and diagnose run outside any git repository, and resolve no directory" {
   local cmd
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  for cmd in ls halt setup diagnose; do
+  for cmd in ls halt prune setup diagnose; do
     run bash -c 'cd -- "$1" && bash "$2" "$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$cmd"
     case "$cmd" in
-    ls | halt) assert_success ;;
+    ls | halt | prune) assert_success ;;
     esac
     refute_output --partial 'not a git repository'
   done
@@ -203,14 +203,32 @@ two_agents() {
   assert_file_contains "$d/a" agent
 }
 
-@test "command-interface: Usage — A word too many — a word after ls, halt, setup or diagnose is the usage, and so is a second directory" {
+@test "command-interface: Usage — A word too many — a word after ls, halt, prune, setup or diagnose is the usage, and so is a second directory" {
   local c
   local -a words=()
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  for c in 'ls some-directory' 'halt some-directory' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
+  for c in 'ls some-directory' 'halt some-directory' 'prune some-directory' 'prune --volumes extra' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
     read -r -a words <<<"$c"
     run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
     assert_failure
+    assert_output --partial 'usage: oshbx'
+  done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: Usage — The option of prune — oshbx prune --volumes prunes with the volumes, and --volumes after anything else is the usage" {
+  local c
+  local -a words=()
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  run oshbx "$BATS_TEST_TMPDIR" prune --volumes
+  assert_success
+  assert_output '==> nothing to prune'
+  forget_calls
+  for c in '--volumes' 'push --volumes' 'pull --force --volumes' 'prune --volumes --volumes'; do
+    read -r -a words <<<"$c"
+    run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
+    assert_failure
+    assert_equal 1 "$status"
     assert_output --partial 'usage: oshbx'
   done
   assert_not_called 'openshell'

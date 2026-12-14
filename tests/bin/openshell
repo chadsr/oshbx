@@ -90,6 +90,10 @@ case "$cmd $sub" in
   }
   ;;
 "sandbox delete")
+  [[ -z "${MOCK_SANDBOX_DELETE_FAIL:-}" ]] || {
+    echo "Error: mock openshell: cannot delete $1" >&2
+    exit 1
+  }
   rm -f -- "$sbox/$1" "$sbox/$1.stopped" "$sbox/$1.error" "$sbox/$1.annotations"
   rm -rf -- "$root"
   mkdir -p -- "$root"
