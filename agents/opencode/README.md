@@ -53,3 +53,10 @@ the registries it installs the packages of its MCP servers and plugins from.
 The host of the models is not here. A provider profile of OpenShell names it,
 for the binaries that may reach it: add `/usr/local/bin/opencode` to the
 `binaries` of your profile, as `examples/profiles/zai-coding-plan.yaml` shows.
+
+## Customizing
+
+Layer personal tools, `/etc/opencode/opencode.json`, `sandbox.AGENTS.md`
+appends, and extra `network.yaml` hosts in a separate plugin (for example
+`~/.config/oshbx/plugins/local/`, no `plugin.sh` needed) so `agents/opencode`
+can stay symlinked to upstream.

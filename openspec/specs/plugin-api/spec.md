@@ -8,12 +8,12 @@ How an agent or a plugin extends oshbx: the directory it lives in, what it may d
 
 ### Requirement: Anatomy of an agent or plugin
 
-An agent or plugin SHALL be a directory with a `plugin.sh`. It MAY hold a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer, a `network.yaml` with network rules, and a `README.md`.
+An agent SHALL be a directory with a `plugin.sh`. A plugin SHALL be a directory with at least one of `plugin.sh`, `sandbox.sh`, `image/` or `network.yaml`. Either MAY hold a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer, a `network.yaml` with network rules, and a `README.md`.
 
 #### Scenario: The minimum
 
-- **WHEN** a directory holds only `plugin.sh`
-- **THEN** it loads, and no layer is built for it
+- **WHEN** a plugin directory holds only `plugin.sh`, or only `image/` or `network.yaml`
+- **THEN** it loads, and a layer is built only when `image/` is present
 
 #### Scenario: Everything
 
@@ -63,7 +63,7 @@ Functions and globals of a plugin SHALL start with its name, and its hooks SHALL
 
 ### Requirement: Declarations
 
-While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`, `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`. A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two. A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx, which names the value.
+While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`, `oshbx_driver`, `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`. Only a plugin MAY call `oshbx_driver`, and at most one driver plugin SHALL be on. A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two. A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx, which names the value.
 
 #### Scenario: A directory persisted twice
 
@@ -229,7 +229,7 @@ The entry point and the core SHALL name no agent and no tool: what is specific t
 #### Scenario: The test suite checks it
 
 - **WHEN** the test suite runs
-- **THEN** it fails when the entry point or a core file names `opencode` or `claude`
+- **THEN** it fails when the entry point or a core file names `opencode`, `claude` or `docker`
 
 ### Requirement: No isolation between plugins
 

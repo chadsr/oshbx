@@ -570,6 +570,7 @@ PLUGIN
 @test "sandbox-lifecycle: Discard of a sandbox that is gone — Gone — oshbx says there was nothing left to keep, and removes its state file" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
+  use_bundled plugin docker
   name="$(sb_name "$d")"
   rm "$OSHBX_TEST_SBOX/$name"
   mkdir -p -- "$OSHBX_TEST_SBOX/volumes"

@@ -58,7 +58,7 @@ Every executable file SHALL have a shebang.
 
 ### Requirement: What oshbx needs on the host
 
-The README SHALL state what oshbx needs on the host: Linux with GNU coreutils and findutils, bash 4.4 or newer, util-linux for `flock`, git 2.38 or newer, `jq`, Docker, the `openshell` CLI with its gateway, and `allow_driver_config = true` in the configuration of the gateway.
+The README SHALL state what oshbx needs on the host: Linux with GNU coreutils and findutils, bash 4.4 or newer, util-linux for `flock`, git 2.38 or newer, `jq`, the `openshell` CLI with its gateway, and (when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
 
 #### Scenario: The requirements in the README
 

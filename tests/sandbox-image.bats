@@ -130,7 +130,7 @@ built_once() {
   printf 'base=alpin\n' >"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial "the base alpin is not in $OSHBX_CFG/bases: the bases there are alpine other."
+  assert_output --partial "the base alpin is not in $OSHBX_CFG/bases or $ROOT/bases: the bases there are alpine other."
   assert_output --partial "base= in $OSHBX_CFG/config"
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox delete'

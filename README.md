@@ -11,10 +11,10 @@ agents per git repository.**
 [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) ·
 [Reference](docs/reference.md)
 
-oshbx wraps the `openshell` CLI and Docker to build a sandbox image and network
-policy from your enabled agents and plugins, push your git working tree into a
-per-repository sandbox, launch a coding agent inside it, and merge its changes
-back uncommitted.
+oshbx wraps the `openshell` CLI (and optionally Docker via `plugins/docker`) to
+build a sandbox image and network policy, push your git working tree into a
+per-repository sandbox, launch a coding agent, and merge its changes back
+uncommitted.
 
 - **One sandbox per repository**, shared across enabled agents, with a checkout
   mounted where pulls read it.
@@ -27,18 +27,16 @@ back uncommitted.
 
 - Linux with GNU coreutils and findutils
 - bash 4.4+, util-linux (`flock`)
-- git 2.38+, `jq`, Docker
+- git 2.38+, `jq`
 - The `openshell` CLI and gateway
   ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
+- Docker and `allow_driver_config = true` in the configuration of the gateway
+  (`gateway.toml`) when using `plugins/docker`
 
 ```sh
 url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh
 curl -LsSf "$url" | sh
 ```
-
-> [!IMPORTANT]
-> Set `allow_driver_config = true` in the configuration of the gateway
-> (`gateway.toml`).
 
 ## Installation
 
@@ -49,15 +47,16 @@ curl -LsSf "$url" | sh
    mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
    ```
 
-1. Symlink a base image, agents, and plugins into `~/.config/oshbx/`.
+1. Symlink agents and plugins into `~/.config/oshbx/` (bundled `bases/alpine`
+   is used by default unless overridden in `~/.config/oshbx/bases/`).
 
    ```sh
    src=~/.local/share/oshbx
    cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
-   mkdir -p "$cfg/oshbx/agents" "$cfg/oshbx/plugins" "$cfg/oshbx/bases" "$cfg/openshell/profiles"
+   mkdir -p "$cfg/oshbx/agents" "$cfg/oshbx/plugins" "$cfg/openshell/profiles"
 
    ln -s "$src/agents/opencode" "$cfg/oshbx/agents/"
-   ln -s "$src/bases/alpine" "$cfg/oshbx/bases/"
+   ln -s "$src/plugins/docker" "$cfg/oshbx/plugins/"
    ln -s "$src/plugins/pass" "$cfg/oshbx/plugins/"
    ```
 
@@ -75,11 +74,11 @@ curl -LsSf "$url" | sh
    oshbx setup && oshbx diagnose
    ```
 
-| Type    | Bundled                                                                                                                                    |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Agents  | [opencode](agents/opencode/README.md), [claude](agents/claude/README.md)                                                                   |
-| Plugins | [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
-| Base    | `alpine`                                                                                                                                   |
+| Type    | Bundled                                                                                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agents  | [opencode](agents/opencode/README.md), [claude](agents/claude/README.md)                                                                                                    |
+| Plugins | [docker](plugins/docker/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
+| Base    | `alpine`                                                                                                                                                                    |
 
 Works as a dotfiles git submodule too. Update with `git pull`.
 
@@ -123,11 +122,9 @@ The last five commands do not take a directory.
 ## Writing a plugin
 
 Agents and plugins live in `agents/` and `plugins/` under
-`${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`. Each directory contains a
-`plugin.sh` with declarations and `<name>_<hook>` functions (agents also
-register a command), and may include an `image/` Dockerfile layer,
-`network.yaml` policy rules, and a `sandbox.sh` helper. See `plugins/skills`
-and `plugins/pass` for minimal examples.
+`${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`. Agents require `plugin.sh`;
+plugins need at least one of `plugin.sh`, `image/`, `network.yaml`, or
+`sandbox.sh`. See `plugins/skills`, `plugins/pass`, and `plugins/docker`.
 
 Hooks run in order, with agents first and then plugins.
 

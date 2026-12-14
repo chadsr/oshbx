@@ -134,6 +134,7 @@ ready() {
   fi
   stub_agent a
   use_bundled base alpine
+  use_bundled plugin docker
 }
 assembled_policy() { echo "$OSHBX_TEST_SBOX/policy.yaml"; }
 state_of() { sed -n "s/^$2=//p" "$OSHBX_STATE_DIR/$(sb_name "$1").env"; }

@@ -38,7 +38,7 @@ PLUGIN
   run bash -c 'find "$1" -mindepth 1 -maxdepth 2 -type d | LC_ALL=C sort' _ "$OSHBX_CFG"
   assert_success
   assert_equal "$(printf '%s\n' "$OSHBX_CFG/agents" "$OSHBX_CFG/agents/opencode" "$OSHBX_CFG/bases" \
-    "$OSHBX_CFG/bases/alpine" "$OSHBX_CFG/plugins" "$OSHBX_CFG/plugins/mise")" "$output"
+    "$OSHBX_CFG/bases/alpine" "$OSHBX_CFG/plugins" "$OSHBX_CFG/plugins/docker" "$OSHBX_CFG/plugins/mise")" "$output"
 }
 
 @test "configuration: Every directory is on — Turned off by removal — a plugin removed from the folder is not loaded by the next run" {
@@ -284,4 +284,103 @@ PLUGIN
   run oshbx "$d"
   assert_success
   assert_equal claude "$(cat "$OSHBX_TEST_ROOT/ran")"
+}
+
+@test "configuration: Bundled base fallback: alpine resolves from bundled bases, and a user base overrides it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/bases"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build --no-cache '
+  mkdir -p -- "$OSHBX_CFG/bases"
+  ln -s "$BATS_TEST_TMPDIR/gone" "$OSHBX_CFG/bases/alpine"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'bases/alpine is a link whose target is gone'
+  rm -- "$OSHBX_CFG/bases/alpine"
+  cp -R -- "$ROOT/bases/alpine" "$OSHBX_CFG/bases/alpine"
+  : >"$OSHBX_CFG/bases/alpine/user-alpine-marker"
+  forget_calls
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build context: user-alpine-marker$'
+}
+
+@test "configuration: Driverless mode: from= and template= work without a driver plugin or docker" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
+  cat >>"$OSHBX_CFG/agents/a/plugin.sh" <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/a data
+PLUGIN
+  agent_binary a 'true'
+  # Hide docker from PATH to prove core needs no docker binary.
+  eval 'command() { [[ "$1 $2" != "-v docker" ]] || return 1; builtin command "$@"; }'
+  export -f command
+
+  # Without a driver plugin and without from=/template=, rebuild and diagnose fail clearly.
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'no compute driver plugin is on and config sets neither from= nor template='
+  run oshbx "$d" diagnose
+  assert_failure
+  assert_output --partial 'FAIL  driver:'
+
+  # With image layers and no builder driver, rebuild names image layers.
+  mkdir -p -- "$OSHBX_CFG/plugins/layered/image"
+  printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/layered/image/Dockerfile"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'image layers require a driver plugin that builds images'
+  rm -rf -- "$OSHBX_CFG/plugins/layered"
+
+  # Setting both from= and template= fails at config read time.
+  printf 'from=ghcr.io/example/sandbox:latest\ntemplate=my-tmpl\n' >"$OSHBX_CFG/config"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'from= and template= cannot both be set'
+
+  # With from= set, oshbx_mount still fails without a volume driver.
+  printf 'from=ghcr.io/example/sandbox:latest\n' >"$OSHBX_CFG/config"
+  write_plugin mnt <<'PLUGIN'
+oshbx_mount shared-vol /mnt/shared ro
+PLUGIN
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'external volume mounts (oshbx_mount) require a driver plugin that supports volumes'
+  rm -rf -- "$OSHBX_CFG/plugins/mnt"
+
+  # With from= set (and oshbx_persist present), diagnose and session succeed with zero docker calls and no --driver-config-json.
+  forget_calls
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    sandbox source: from ghcr.io/example/sandbox:latest'
+  assert_not_called '^docker '
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" "^openshell sandbox create --detach --from ghcr.io/example/sandbox:latest "
+  assert_not_called 'openshell sandbox create .*--driver-config-json'
+  assert_not_called '^docker '
+
+  printf 'template=my-tmpl\n' >"$OSHBX_CFG/config"
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" "^openshell sandbox create --detach --template my-tmpl "
+  assert_not_called '^docker '
+}
+
+@test "configuration: Driverless mode: template= with plugins/docker is refused before anything is deleted" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  printf 'template=my-tmpl\n' >"$OSHBX_CFG/config"
+  run oshbx "$d" diagnose
+  assert_failure
+  assert_output --partial 'FAIL  template: template= cannot be used with plugins/docker'
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'template= cannot be used with plugins/docker'
+  assert_not_called 'openshell sandbox delete'
 }

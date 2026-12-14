@@ -8,7 +8,7 @@
 
 ### Requirement: Every link is checked
 
-`oshbx diagnose` SHALL check, each on its own line: the OpenShell CLI, the gateway, Docker, the profiles, the provider of each profile, that an agent is on, and the image.
+`oshbx diagnose` SHALL check, each on its own line: the OpenShell CLI, the gateway, the profiles, the provider of each profile, that an agent is on, and the sandbox source (`from=` or `template=`) or active driver plugin. When `plugins/docker` is on, its `diagnose` hook SHALL check Docker and the sandbox image.
 
 #### Scenario: All in place
 

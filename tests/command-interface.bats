@@ -8,6 +8,7 @@ two_agents() {
   configured "$1"
   git -C "$d" commit -q --allow-empty -m init
   use_bundled base alpine
+  use_bundled plugin docker
   stub_agent claude claude
   stub_agent opencode opencode
   agent_binary claude 'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'

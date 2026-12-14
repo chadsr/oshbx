@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The plugins that ship with oshbx, each knowing one tool: the tools of a repository through mise, the OpenSpec store a repository declares, the credentials in pass, and the skills of the host.
+The plugins that ship with oshbx, each knowing one tool: the Docker compute driver, the tools of a repository through mise, the OpenSpec store a repository declares, the credentials in pass, and the skills of the host.
 
 ## Requirements
 
@@ -14,6 +14,15 @@ Each bundled plugin SHALL have a README that names what it needs on the host and
 
 - **WHEN** the README of a bundled plugin is read
 - **THEN** it names what the plugin needs on the host and in the sandbox, and what it declares
+
+### Requirement: The Docker driver plugin
+
+The `docker` plugin SHALL declare itself with `oshbx_driver`, build local image chains with Docker, manage Docker volumes and `--driver-config-json` mounts, and check the Docker daemon and sandbox image in `oshbx diagnose`.
+
+#### Scenario: Optional Docker driver
+
+- **WHEN** `plugins/docker` is not on and `config` sets `from=` or `template=`
+- **THEN** oshbx creates and runs sandboxes without invoking `docker` or passing `--driver-config-json`
 
 ### Requirement: The mise layer
 

@@ -502,14 +502,14 @@ PLUGIN
 @test "plugin-api: The core names no tool — The test suite checks it — it fails when the entry point or a core file names a tool" {
   local lib copy
   lib="${OSHBX%/*}/lib/oshbx"
-  run grep -n -E '\<(opencode|claude)\>' "$OSHBX" "$lib"/*.sh
+  run grep -in -E '\<(opencode|claude|docker)\>' "$OSHBX" "$lib"/*.sh
   assert_failure
   assert_output ''
   copy="$BATS_TEST_TMPDIR/lib"
   mkdir -p -- "$copy"
   cp -- "$lib"/*.sh "$copy/"
   echo 'x=claude' >>"$copy/sync.sh"
-  run grep -n -E '\<(opencode|claude)\>' "$copy"/sync.sh
+  run grep -in -E '\<(opencode|claude|docker)\>' "$copy"/sync.sh
   assert_success
   assert_output --partial 'claude'
 }
@@ -592,4 +592,42 @@ PLUGIN
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "oshbx_persist: a suffix 'checkout.mine' that is checkout or starts with checkout. is oshbx's own"
+}
+
+@test "plugin-api: Optional plugin.sh: a plugin with only image/ or network.yaml loads, and an empty plugin dir fails" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  mkdir -p -- "$OSHBX_CFG/plugins/local/image"
+  printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/local/image/Dockerfile"
+  : >"$OSHBX_CFG/plugins/local/image/local-marker"
+  printf '  local_docs:\n    name: local docs\n    endpoints: []\n    binaries: []\n' \
+    >"$OSHBX_CFG/plugins/local/network.yaml"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build context: local-marker$'
+  assert_file_contains "$(assembled_policy)" '^  local_docs:$'
+  mkdir -p -- "$OSHBX_CFG/plugins/empty"
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the plugin empty in $OSHBX_CFG/plugins/empty has no plugin.sh, image/, network.yaml or sandbox.sh"
+}
+
+@test "plugin-api: Compute driver: an agent cannot declare a driver, and two driver plugins fail naming both" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$OSHBX_CFG/agents/bad"
+  printf '# shellcheck shell=bash\noshbx_agent bad\noshbx_driver\n' >"$OSHBX_CFG/agents/bad/plugin.sh"
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial 'the agent bad calls oshbx_driver: only a plugin can provide a compute driver'
+  rm -rf -- "$OSHBX_CFG/agents/bad"
+  write_plugin drv-one <<'PLUGIN'
+oshbx_driver
+PLUGIN
+  write_plugin drv-two <<'PLUGIN'
+oshbx_driver
+PLUGIN
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial 'two driver plugins are on: drv-one and drv-two both call oshbx_driver'
 }

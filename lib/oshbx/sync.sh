@@ -148,17 +148,18 @@ push_check() {
 }
 
 discard() {
-  local st dir target rc=0 r left
+  local st dir target rc=0 r
   work_dir
   start_sandbox || rc=$?
   if ((rc == 2)); then
     GONE=sandbox
-    synced_volumes_rm
+    if driver_has driver_volumes_rm_synced; then
+      driver_call driver_volumes_rm_synced
+    fi
     echo "${SANDBOX_NAME} is gone: there was nothing left to keep" >&2
-    left="$(docker volume ls --quiet 2>/dev/null | grep "^${SANDBOX_NAME}-" || true)"
-    left="${left//$'\n'/ }"
-    [[ -z "$left" ]] || echo "the volumes of its agents stay; remove them with 'docker volume rm' when you want" \
-      "that: ${left}" >&2
+    if driver_has driver_volumes_leftover; then
+      driver_call driver_volumes_leftover
+    fi
   elif ((rc != 0)); then
     echo "WARNING: ${SANDBOX_NAME} does not start: its work cannot be kept, and is dropped" >&2
   else

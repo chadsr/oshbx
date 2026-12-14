@@ -20,7 +20,6 @@ diagnose() {
     command -v openshell || DIAG_FAILED=1
   link "the OpenShell gateway" "is the gateway running? systemctl --user status openshell-gateway" \
     osx sandbox list -o json || DIAG_FAILED=1
-  link "docker" "is Docker running?" docker info || DIAG_FAILED=1
   if ((${#PROFILE_FILES[@]} == 0)); then
     echo "FAIL  profiles: none in ${PROFILES_DIR}; copy a provider profile there and run 'oshbx setup'"
     DIAG_FAILED=1
@@ -41,9 +40,16 @@ diagnose() {
   else
     echo "ok    agents: ${OSHBX_AGENTS[*]}"
   fi
-  if docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    echo "ok    image"
-  else echo "pending image: built at the next oshbx"; fi
+  if [[ -n "$CFG_FROM" ]]; then
+    echo "ok    sandbox source: from ${CFG_FROM}"
+  elif [[ -n "$CFG_TEMPLATE" ]]; then
+    echo "ok    sandbox source: template ${CFG_TEMPLATE}"
+  elif ! driver_has driver_image_build; then
+    echo "FAIL  driver: no compute driver plugin is on and config sets neither from= nor template=; put a driver" \
+      "plugin into ${OSHBX_CFG}/plugins (the plugins/ of the oshbx repository has one), or set from= or template=" \
+      "in ${OSHBX_CFG}/config"
+    DIAG_FAILED=1
+  fi
   run_hook diagnose
   ((DIAG_FAILED == 0)) || echo "a link failed: fix it, then run oshbx diagnose again"
 }

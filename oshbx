@@ -6,7 +6,8 @@ set -euo pipefail
 OPENSHELL_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/openshell"
 PROFILES_DIR="$OPENSHELL_CFG/profiles"
 OSHBX_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
-LIB="$(dirname "$(readlink -f "$0")")/lib/oshbx"
+OSHBX_ROOT="$(dirname "$(readlink -f "$0")")"
+LIB="$OSHBX_ROOT/lib/oshbx"
 # shellcheck source=lib/oshbx/lifecycle.sh
 source "$LIB/lifecycle.sh"
 # shellcheck source=lib/oshbx/sync.sh
@@ -31,12 +32,13 @@ IMAGE="oshbx-sandbox"
 
 WORK=""
 REBUILD=0
-CFG_AGENT="" CFG_BASE=""
+CFG_AGENT="" CFG_BASE="" CFG_FROM="" CFG_TEMPLATE=""
 AGENT=""
 SANDBOX_NAME="" STATE="" CONFLICTS="" SESSION_LOCK=""
-BASE="" BASE_DIR="" POLICY="" IMAGE_USER=""
-INPUTS="" MARKER="" STAGE_N=0 IMAGE_UNCHECKED=""
-CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=() TMP_TAGS=() BUILD_CACHE=()
+BASE="" BASE_DIR="" POLICY=""
+# shellcheck disable=SC2034  # read by driver plugins and image_built hooks
+INPUTS="" MARKER=""
+CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=()
 # Exposed to secret hooks during oshbx setup.
 PROFILE_ID=""
 # Extra checkouts as tab-separated "plugin\tid\thost\tsandbox" entries.
@@ -47,6 +49,7 @@ SANDBOX_UP=""
 STEP_PID=""
 declare -A OSHBX_AGENT_CMD=() OSHBX_DIR=() OSHBX_MOUNT_BY=() OSHBX_PERSIST_BY=() OSHBX_SUFFIX_BY=()
 OSHBX_AGENTS=() OSHBX_PLUGINS=() OSHBX_SANDBOX_SH=() OSHBX_MOUNTS=() OSHBX_PERSIST=()
+OSHBX_DRIVER=""
 # Synced directories mounted as dedicated volumes.
 OSHBX_SYNCED=()
 
@@ -65,7 +68,7 @@ usage() {
 }
 version() {
   # Rewritten by git archive (.gitattributes); checkouts keep the placeholder.
-  local v='$Format:%(describe)$' root="${LIB%/lib/oshbx}"
+  local v='$Format:%(describe)$' root="$OSHBX_ROOT"
   if [[ "$v" == '$'Format:* ]]; then
     [[ -e "$root/.git" ]] || {
       echo unknown
@@ -83,9 +86,8 @@ cleanup() {
     SESSION_LOCK=""
     exec 9>&-
   fi
-  if [[ -n "${IMAGE_UNCHECKED:-}" ]]; then docker image rm "$IMAGE" >/dev/null 2>&1 || true; fi
-  if ((${#TMP_TAGS[@]})) && command -v docker >/dev/null; then
-    docker image rm "${TMP_TAGS[@]}" >/dev/null 2>&1 || true
+  if driver_has driver_image_cleanup; then
+    driver_call driver_image_cleanup || true
   fi
   [[ -z "$WORK" || -e "$WORK/keep" ]] || rm -rf -- "$WORK"
 }
@@ -116,14 +118,22 @@ read_config() {
   [[ -f "$file" ]] || return 0
   CFG_AGENT="$(sed -E 's/[[:space:]]+(#.*)?$//' <<<"$(state agent "$file")")"
   CFG_BASE="$(sed -E 's/[[:space:]]+(#.*)?$//' <<<"$(state base "$file")")"
+  CFG_FROM="$(sed -E 's/[[:space:]]+(#.*)?$//' <<<"$(state from "$file")")"
+  CFG_TEMPLATE="$(sed -E 's/[[:space:]]+(#.*)?$//' <<<"$(state template "$file")")"
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^[[:space:]]*([#[:space:]]|$) ]] && continue
     [[ "$line" =~ ^([a-z][a-z0-9-]*)= ]] ||
       die "not a setting in ${file}: '${line}' (one setting a line, as key=value)"
     line="${BASH_REMATCH[1]}"
-    [[ "$line" == agent || "$line" == base ]] || die "unknown setting ${line} in ${file}: the settings are agent=," \
-      "the agent a session without an agent word runs, and base=, the base image"
+    case "$line" in
+    agent | base | from | template) ;;
+    *)
+      die "unknown setting ${line} in ${file}: the settings are agent=, base=, from= and template="
+      ;;
+    esac
   done <"$file"
+  [[ -z "$CFG_FROM" || -z "$CFG_TEMPLATE" ]] ||
+    die "from= and template= cannot both be set in ${file}"
 }
 
 default_agent() {
@@ -393,6 +403,7 @@ push | pull | rebuild | discard)
       # Validate that a default agent is selectable even though rebuild runs no agent.
       default_agent
       AGENT=""
+      # shellcheck disable=SC2034  # read by driver_image_build
       REBUILD=1
       # Populate OSHBX_SYNCED so the rebuilt sandbox mounts all synced directories.
       checkouts_find

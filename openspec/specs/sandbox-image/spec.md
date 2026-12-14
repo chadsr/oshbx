@@ -44,7 +44,7 @@ A base SHALL leave the XDG variables unset. The persisted folders are mounted at
 
 ### Requirement: The base
 
-oshbx SHALL ship one base, `alpine`, and SHALL build on it when `config` names no base. `base=` in `config` SHALL name a base of `bases/`, one of the user's own included.
+oshbx SHALL ship one base, `alpine`, and SHALL build on it when `config` names no base. `base=` in `config` SHALL resolve from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/bases/` first and fall back to the repository's bundled `bases/`.
 
 #### Scenario: The default
 

@@ -6,11 +6,25 @@ cp_follow() {
     find -L "./$2" -type f -print0 | xargs -0 -r cp --parents -t "$3")
 }
 
+resolve_base() {
+  local user_base="$OSHBX_CFG/bases/$BASE"
+  if [[ -L "$user_base" && ! -e "$user_base" ]]; then
+    die "bases/${BASE} is a link whose target is gone: ${user_base} -> $(readlink -- "$user_base")" \
+      "(put the directory it points to back, or remove the link)"
+  fi
+  if [[ -d "$user_base" ]]; then
+    BASE_DIR="$user_base"
+  elif [[ -d "$OSHBX_ROOT/bases/$BASE" ]]; then
+    BASE_DIR="$OSHBX_ROOT/bases/$BASE"
+  else
+    die "the base ${BASE} is not in ${OSHBX_CFG}/bases or ${OSHBX_ROOT}/bases: the bases there are$(bases_there)." \
+      "Copy one into ${OSHBX_CFG}/bases, or name one that is with base= in ${OSHBX_CFG}/config"
+  fi
+}
+
 chain_stages() {
   local name
-  BASE_DIR="$OSHBX_CFG/bases/$BASE"
-  [[ -d "$BASE_DIR" ]] || die "the base ${BASE} is not in ${OSHBX_CFG}/bases: the bases there are$(bases_there)." \
-    "Copy one there from the bases/ of the oshbx repository, or name one that is with base= in ${OSHBX_CFG}/config"
+  resolve_base
   [[ -f "$BASE_DIR/Dockerfile" ]] || die "the base ${BASE} has no Dockerfile: ${BASE_DIR}/Dockerfile"
   CHAIN=("base/$BASE") CHAIN_DIRS=("$BASE_DIR")
   for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
@@ -22,11 +36,16 @@ chain_stages() {
 }
 
 bases_there() {
-  local d there=""
-  for d in "$OSHBX_CFG"/bases/*; do
-    [[ -d "$d" ]] || continue
-    there+=" ${d##*/}"
-  done
+  local d name there=""
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    there+=" ${name}"
+  done < <(
+    for d in "$OSHBX_CFG"/bases/* "$OSHBX_ROOT"/bases/*; do
+      [[ -d "$d" ]] || continue
+      printf '%s\n' "${d##*/}"
+    done | LC_ALL=C sort -u
+  )
   [[ -n "$there" ]] && printf '%s' "$there" || printf ' none'
 }
 
@@ -48,162 +67,43 @@ chain_inputs() {
         "make them readable, or take the layer off"
     printf '%s %s\n' "${CHAIN[$i]}" "${CHAIN_HASHES[$i]}" >>"$WORK/inputs"
   done
+  # shellcheck disable=SC2034  # read by driver plugins and image_built hooks
   INPUTS="$(sha256sum <"$WORK/inputs" | cut -c1-12)"
 }
 
-build_chain() {
-  local built i tag prev base_tag n=0
-  BUILD_CACHE=()
-  chain_inputs
-  built="$(docker image inspect -f '{{ index .Config.Labels "oshbx.inputs" }}' "$IMAGE" 2>/dev/null)" || built=""
-  if ((REBUILD)) || [[ "$built" != "$INPUTS" ]]; then
-    # Mark unchecked so cleanup removes the tag if build or check_image fails.
-    # shellcheck disable=SC2034
-    IMAGE_UNCHECKED=1
-    ((REBUILD)) && BUILD_CACHE=(--no-cache)
-    log "image build: ${IMAGE} (inputs ${INPUTS})"
-    base_tag="oshbx-base:${CHAIN_HASHES[0]}"
-    prev="$base_tag"
-    # Rebuild the base only when its hash changed, on --no-cache rebuild, or when it is the sole stage.
-    if ((REBUILD)) || ((${#CHAIN[@]} == 1)) || ! docker image inspect "$base_tag" >/dev/null 2>&1; then
-      ((${#CHAIN[@]} != 1)) || prev="$IMAGE"
-      stage_build "$prev" "$BASE_DIR" "" ||
-        die "the base ${BASE} does not build: Docker said so above. No sandbox was created"
-    fi
-    for ((i = 1; i < ${#CHAIN[@]}; i++)); do
-      n=$((n + 1))
-      if ((i + 1 == ${#CHAIN[@]})); then tag="$IMAGE"; else
-        tag="oshbx-tmp-$$-$n"
-        TMP_TAGS+=("$tag")
-      fi
-      log "image build: layer ${CHAIN[$i]#*/}"
-      stage_build "$tag" "${CHAIN_DIRS[$i]}" "$prev" ||
-        die "the layer ${CHAIN[$i]#*/} does not build: Docker said so above. No sandbox was created"
-      prev="$tag"
-    done
-    rm_tmp_tags
-    check_image
-  fi
-  image_user
-}
-
-stage_build() {
-  local tag=$1 dir=$2 on=$3 stage
-  local -a args=()
-  STAGE_N=$((STAGE_N + 1))
-  stage="$WORK/stage-$STAGE_N"
-  mkdir -- "$stage"
-  cp_follow "$dir" . "$stage" || die "cannot copy the files of ${dir} into the build: make them readable"
-  [[ -z "$on" ]] || args+=(--build-arg "BASE=$on")
-  [[ "$tag" != "$IMAGE" ]] || args+=(--label "oshbx.inputs=$INPUTS")
-  step true docker build "${BUILD_CACHE[@]}" "${args[@]}" -t "$tag" "$stage" || {
-    rm_tmp_tags
-    return 1
-  }
-}
-
-rm_tmp_tags() {
-  ((${#TMP_TAGS[@]})) || return 0
-  docker image rm "${TMP_TAGS[@]}" >/dev/null 2>&1 || true
-  TMP_TAGS=()
-}
-
-image_user() {
-  IMAGE_USER="$(docker image inspect -f '{{.Config.User}}' "$IMAGE" 2>/dev/null)" ||
-    die "no image ${IMAGE}: run 'oshbx ${TOP}' to build it"
-  [[ "$IMAGE_USER" =~ ^[0-9]+(:[0-9]+)?$ ]] ||
-    image_check_failed "the user of the image ${IMAGE} is '${IMAGE_USER:-not set}', not a number." \
-      "Set USER to a number in the base or in the last layer, then run 'oshbx rebuild ${TOP}'"
-}
-
 check_image() {
-  # shellcheck disable=SC2034
-  IMAGE_UNCHECKED=1
   log "image check: ${IMAGE}"
-  docker run --rm --network none "$IMAGE" git --version >/dev/null ||
+  driver_call driver_image_run git --version >/dev/null ||
     image_check_failed "git --version does not run in ${IMAGE}, with no network"
   run_hook image_built
-  IMAGE_UNCHECKED=""
 }
 
-# shellcheck disable=SC2034
 image_check_failed() {
-  IMAGE_UNCHECKED=1
   die "$*. The tag is removed, and the next oshbx builds the image again"
 }
 
-volume_create() {
-  docker volume create --label openshell.ai/sandbox-attachable=true \
-    --label openshell.ai/sandbox-attachable-workspace=default "$1" >/dev/null
-}
-
-# Create missing volumes; synced checkout volumes are recreated fresh and persisted ones chowned to IMAGE_USER.
-volumes() {
-  local m p v rest owner i
-  owner="$IMAGE_USER"
-  # shortcut: USER without a gid reuses uid as gid; set USER uid:gid in bases that need another group.
-  [[ "$owner" == *:* ]] || owner="$owner:$owner"
-  for m in "${OSHBX_MOUNTS[@]}"; do
-    read -r v rest <<<"$m"
-    docker volume inspect "$v" >/dev/null 2>&1 || volume_create "$v"
-  done
-  for p in "${OSHBX_PERSIST[@]}"; do
-    v="$SANDBOX_NAME-${p%% *}"
-    if is_synced "$p" && docker volume inspect "$v" >/dev/null 2>&1; then
-      # Wait for the deleted sandbox's container to release the volume.
-      for ((i = 0; i < 30; i++)); do
-        docker volume rm "$v" >/dev/null 2>&1 && break
-        sleep 1
-      done
-      docker volume inspect "$v" >/dev/null 2>&1 &&
-        die "cannot remove the volume ${v}, which held the checkout of a former sandbox: something still uses it." \
-          "Remove that, then run oshbx again"
-    fi
-    docker volume inspect "$v" >/dev/null 2>&1 && continue
-    volume_create "$v"
-    docker run --rm --user 0:0 --cap-drop ALL --cap-add CHOWN --network none --read-only \
-      --security-opt no-new-privileges:true --entrypoint /bin/chown -v "$v:/v" "$IMAGE" "$owner" /v ||
-      die "cannot make the volume ${v} the property of user ${owner}: is /bin/chown in the image?"
-  done
-}
-
-synced_volumes_rm() {
-  local v
-  while IFS= read -r v; do docker volume rm "$v" >/dev/null 2>&1 || true; done < <(
-    docker volume ls --quiet 2>/dev/null | grep -E "^${SANDBOX_NAME}-checkout(\.|$)"
-  )
-}
-
-# Pass $1 to omit synced checkouts when hashing the layout marker, since removed checkouts do not force replacement.
-mounts_json() {
-  local m rest p ro sep=""
-  printf '{"docker":{"mounts":['
-  for m in "${OSHBX_MOUNTS[@]}"; do
-    rest="${m% *}"
-    ro=false
-    [[ "${m##* }" != ro ]] || ro=true
-    printf '%s{"type":"volume","source":"%s","target":"%s","read_only":%s}' "$sep" "${rest%% *}" "${rest#* }" "$ro"
-    sep=,
-  done
-  for p in "${OSHBX_PERSIST[@]}"; do
-    [[ -z "${1:-}" ]] || ! is_synced "$p" || continue
-    printf '%s{"type":"volume","source":"%s-%s","target":"%s","read_only":false}' "$sep" "$SANDBOX_NAME" \
-      "${p%% *}" "${p#* }"
-    sep=,
-  done
-  printf ']}}'
-}
-
 create_sandbox() {
-  local -a providers=()
+  local -a providers=() source_args=() driver_args=()
   local profile id synced
   for profile in "${PROFILE_FILES[@]}"; do
     id="$(profile_id "$profile")"
     osx provider get "$id" >/dev/null 2>&1 || die "provider ${id} not found: run 'oshbx setup'"
     providers+=(--provider "$id")
   done
+  if [[ -n "$CFG_FROM" ]]; then
+    source_args=(--from "$CFG_FROM")
+  elif [[ -n "$CFG_TEMPLATE" ]]; then
+    source_args=(--template "$CFG_TEMPLATE")
+  else
+    source_args=(--from "$IMAGE")
+  fi
   log "sandbox create: ${SANDBOX_NAME} (repo ${TOP} -> ${TARGET})"
-  volumes
+  if driver_has driver_volumes_prepare; then
+    driver_call driver_volumes_prepare
+  fi
+  if driver_has driver_create_args; then
+    mapfile -d '' -t driver_args < <(driver_call driver_create_args)
+  fi
   # Write an empty state file before creating the sandbox so oshbx recognizes it as its own.
   save_state "" "" "" || die "cannot write the state file ${STATE}: ${SANDBOX_NAME} is not created"
   synced="$(
@@ -211,8 +111,8 @@ create_sandbox() {
     printf '%s' "${OSHBX_SYNCED[*]}"
   )"
   # Run via step so signals trigger create_cut, since the gateway continues creating after --detach is interrupted.
-  step create_cut openshell sandbox create --detach --from "$IMAGE" "${providers[@]}" --policy "$POLICY" \
-    --driver-config-json "$(mounts_json)" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
+  step create_cut openshell sandbox create --detach "${source_args[@]}" "${providers[@]}" --policy "$POLICY" \
+    "${driver_args[@]}" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
     --annotation "oshbx-sync=$synced" || {
       GONE=sandbox
       return 1
@@ -363,7 +263,7 @@ network_fragments() {
 }
 
 assemble_policy() {
-  local base_policy="$OSHBX_CFG/bases/$BASE/policy.yaml" f line key m v t mode any="" add=""
+  local base_policy="$BASE_DIR/policy.yaml" f line key m t mode any="" add=""
   local -A seen=()
   work_dir
   POLICY="$WORK/policy.yaml"
@@ -397,7 +297,7 @@ assemble_policy() {
     }
   } >"$POLICY"
   for m in "${OSHBX_MOUNTS[@]}"; do
-    read -r v t mode <<<"$m"
+    read -r _ t mode <<<"$m"
     [[ "$mode" != ro ]] || add+=" $t"
   done
   [[ -z "$add" ]] || policy_read_only "$add" "$base_policy"
@@ -440,26 +340,65 @@ policy_read_only() {
 
 # Synced checkouts are excluded from MARKER and checked against the sandbox annotation instead.
 compute_marker() {
-  MARKER="$LAYOUT $(docker image inspect -f '{{.Id}}' "$IMAGE") $({
-    printf '%s\n' "$(mounts_json without-the-synced)"
+  local source_id frag=""
+  if [[ -n "$CFG_FROM" ]]; then
+    source_id="from:$CFG_FROM"
+  elif [[ -n "$CFG_TEMPLATE" ]]; then
+    source_id="template:$CFG_TEMPLATE"
+  else
+    source_id="$(driver_call driver_image_id)"
+  fi
+  if driver_has driver_marker_fragment; then
+    frag="$(driver_call driver_marker_fragment)"
+  fi
+  MARKER="$LAYOUT $source_id $({
+    printf '%s\n' "$frag"
     cat -- "$POLICY" "${PROFILE_FILES[@]}"
   } | sha256sum | cut -c1-12)"
 }
 
 preflight() {
-  chain_stages
+  local name has_layers=""
+  resolve_base
+  if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
+    if ! driver_has driver_image_build; then
+      for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
+        [[ ! -d "${OSHBX_DIR[$name]}/image" ]] || has_layers=1
+      done
+      if [[ -n "$has_layers" ]]; then
+        die "image layers require a driver plugin that builds images (the plugins/ of the oshbx repository has one)," \
+          "or set from= or template= in ${OSHBX_CFG}/config"
+      fi
+      die "no compute driver plugin is on and config sets neither from= nor template=: put a driver plugin into" \
+        "${OSHBX_CFG}/plugins (the plugins/ of the oshbx repository has one), or set from= or template= in" \
+        "${OSHBX_CFG}/config"
+    fi
+    if ! { driver_has driver_image_id && driver_has driver_image_stale && driver_has driver_image_run; }; then
+      die "the driver plugin ${OSHBX_DRIVER} builds images but is missing a required image hook" \
+        "(driver_image_id, driver_image_stale, driver_image_run)"
+    fi
+    chain_stages
+  fi
+  if ((${#OSHBX_MOUNTS[@]})) && ! driver_has driver_volumes_prepare; then
+    die "external volume mounts (oshbx_mount) require a driver plugin that supports volumes" \
+      "(the plugins/ of the oshbx repository has one)"
+  fi
   profiles
   profiles_current ||
     die "run 'oshbx setup': a profile in ${PROFILES_DIR} changed or was added since the last setup, or there was none"
   work_dir
-  command -v docker >/dev/null || die "docker not found"
+  if driver_has driver_preflight; then
+    driver_call driver_preflight
+  fi
   assemble_policy
 }
 
 reconcile() {
   local marker rc
   preflight
-  build_chain
+  if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
+    driver_call driver_image_build
+  fi
   compute_marker
   rc=0
   sandbox_info >/dev/null || rc=$?
@@ -490,6 +429,7 @@ replacement_reason() {
 # Print the first synced dir missing from the sandbox's oshbx-sync annotation (1 all present, 2 unreadable).
 unmounted_synced() {
   local d noted
+  driver_has driver_volumes_prepare || return 1
   noted="$(osx sandbox get "$SANDBOX_NAME" -o json 2>/dev/null)" || return 2
   noted=",$(jq -r '.annotations["oshbx-sync"] // empty' <<<"$noted"),"
   for d in "${OSHBX_SYNCED[@]}"; do
@@ -502,13 +442,15 @@ unmounted_synced() {
 
 # Refuse joining if the image or sandbox would need a rebuild or replacement.
 join_check() {
-  local built marker why
+  local marker why
   preflight
-  chain_inputs
-  built="$(docker image inspect -f '{{ index .Config.Labels "oshbx.inputs" }}' "$IMAGE" 2>/dev/null)" || built=""
-  [[ "$built" == "$INPUTS" ]] ||
-    join_refused "the image would be built again: a file of a layer changed since it was built" \
-      "or an agent or a plugin with a layer was turned on"
+  if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
+    chain_inputs
+    if driver_call driver_image_stale; then
+      join_refused "the image would be built again: a file of a layer changed since it was built" \
+        "or an agent or a plugin with a layer was turned on"
+    fi
+  fi
   compute_marker
   marker="$(rsh marker-read)" || die "cannot read the layout marker of ${SANDBOX_NAME} (is it running?)"
   why="$(replacement_reason "$marker")"

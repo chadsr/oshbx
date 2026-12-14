@@ -40,7 +40,7 @@ oshbx SHALL NOT create, change or remove anything in the configuration folder. W
 
 ### Requirement: Names and files are checked
 
-A directory name SHALL match `^[a-z][a-z0-9-]*$`. A directory of `agents/` or `plugins/` SHALL hold a `plugin.sh`. oshbx SHALL stop, before anything runs, and name what fails.
+A directory name SHALL match `^[a-z][a-z0-9-]*$`. A directory of `agents/` SHALL hold a `plugin.sh`, and a directory of `plugins/` SHALL hold at least one of `plugin.sh`, `image/`, `network.yaml` or `sandbox.sh`. oshbx SHALL stop, before anything runs, and name what fails.
 
 #### Scenario: A name that is not allowed
 
@@ -63,7 +63,7 @@ A directory of `agents/` or `plugins/` that is a link to a path that no longer e
 
 ### Requirement: The config file
 
-`config` SHALL hold `key=value` lines, one setting per line; a value may be followed by blanks and a comment. The settings are `agent`, the default agent, and `base`, the base image. No file means no setting.
+`config` SHALL hold `key=value` lines, one setting per line; a value may be followed by blanks and a comment. The settings are `agent` (the default agent), `base` (the base image, falling back to bundled `bases/` when absent from the configuration folder), `from` (prebuilt image or rootfs archive), and `template` (OpenShell template). `from` and `template` SHALL NOT both be set. No file means no setting.
 
 #### Scenario: A default agent is set
 

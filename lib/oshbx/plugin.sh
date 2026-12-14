@@ -26,13 +26,19 @@ load_plugin() {
   [[ "$kind" != agents || "$name" != sync ]] ||
     die "no agent is called sync: rename its directory ${dir}" \
       "(the lock of a session of it would be the lock of every sync)"
-  [[ -f "$dir/plugin.sh" ]] || die "the ${kind%s} ${name} has no plugin.sh in ${dir}"
+  if [[ "$kind" == agents ]]; then
+    [[ -f "$dir/plugin.sh" ]] || die "the agent ${name} has no plugin.sh in ${dir}"
+  elif [[ ! -f "$dir/plugin.sh" && ! -d "$dir/image" && ! -f "$dir/network.yaml" && ! -f "$dir/sandbox.sh" ]]; then
+    die "the plugin ${name} in ${dir} has no plugin.sh, image/, network.yaml or sandbox.sh"
+  fi
   OSHBX_KIND="${kind%s}"
   OSHBX_PLUGIN=$name
   OSHBX_PLUGIN_DIR=$dir
   OSHBX_DIR["$name"]=$dir
-  # shellcheck source=/dev/null
-  source "$dir/plugin.sh"
+  if [[ -f "$dir/plugin.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "$dir/plugin.sh"
+  fi
   [[ ! -f "$dir/sandbox.sh" ]] || OSHBX_SANDBOX_SH+=("$dir/sandbox.sh")
   if [[ "$kind" == agents ]]; then
     [[ -n "${OSHBX_AGENT_CMD[$name]+x}" ]] ||
@@ -51,6 +57,27 @@ oshbx_agent() {
   [[ -z "${OSHBX_AGENT_CMD[$OSHBX_PLUGIN]+x}" ]] ||
     die "the agent ${OSHBX_PLUGIN} says twice what its session runs in the sandbox: oshbx_agent is called once"
   OSHBX_AGENT_CMD["$OSHBX_PLUGIN"]="$(join_words "$@")"
+}
+
+oshbx_driver() {
+  [[ "$OSHBX_KIND" == plugin ]] ||
+    die "the agent ${OSHBX_PLUGIN} calls oshbx_driver: only a plugin can provide a compute driver"
+  [[ -z "$OSHBX_DRIVER" ]] ||
+    die "two driver plugins are on: ${OSHBX_DRIVER} and ${OSHBX_PLUGIN} both call oshbx_driver (enable only one)"
+  OSHBX_DRIVER="$OSHBX_PLUGIN"
+}
+
+driver_has() {
+  [[ -n "$OSHBX_DRIVER" && "$(type -t "${OSHBX_DRIVER//-/_}_$1")" == function ]]
+}
+
+driver_call() {
+  local fn="${OSHBX_DRIVER//-/_}_$1"
+  shift
+  OSHBX_PLUGIN="$OSHBX_DRIVER"
+  # shellcheck disable=SC2034
+  OSHBX_PLUGIN_DIR="${OSHBX_DIR[$OSHBX_DRIVER]}"
+  "$fn" "$@"
 }
 # Reject characters that break mount JSON; pattern stays in a variable because quotes inside [[ ]] break parsing.
 dir_ok() {
@@ -100,10 +127,15 @@ oshbx_persist() {
 is_synced() { [[ "$1" == checkout\ * || "$1" == checkout.*\ * ]]; }
 
 oshbx_runs() {
-  local cmd="${1:-$OSHBX_PLUGIN}"
-  docker run --rm --network none "$IMAGE" "$cmd" --version >/dev/null ||
-    die "${cmd} --version does not run in ${IMAGE}, with no network. The tag is removed, and the next oshbx builds" \
-      "the image again"
+  local cmd="${1:-$OSHBX_PLUGIN}" prev_plugin="${OSHBX_PLUGIN:-}" prev_dir="${OSHBX_PLUGIN_DIR:-}"
+  driver_has driver_image_run || die "oshbx_runs: the active driver cannot run image checks"
+  if ! driver_call driver_image_run "$cmd" --version >/dev/null; then
+    OSHBX_PLUGIN="$prev_plugin"
+    OSHBX_PLUGIN_DIR="$prev_dir"
+    image_check_failed "${cmd} --version does not run in ${IMAGE}, with no network"
+  fi
+  OSHBX_PLUGIN="$prev_plugin"
+  OSHBX_PLUGIN_DIR="$prev_dir"
 }
 # Copy host dir $1 (or named entries ${@:4}) into sandbox $3/$2, following symlinks.
 oshbx_copy_in() {

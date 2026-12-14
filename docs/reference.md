@@ -42,9 +42,9 @@ agent=opencode
 base=alpine
 ```
 
-`agent=` names the agent of a session started without an agent word, and
-`base=` the base image (`alpine` when nothing is set). A key that oshbx does
-not know stops it.
+`agent=` sets the default agent; `base=` sets the base (`alpine` by default,
+resolved from `bases/` in config then bundled `bases/`); `from=` (image/rootfs)
+and `template=` (OpenShell template) skip local builds for driverless use.
 
 Three locations more:
 
@@ -316,11 +316,9 @@ oshbx keeps a stamp of the profiles as they were set up. A profile added or
 changed since stops the next session with `run 'oshbx setup'`, before the
 sandbox is touched. The change takes effect when oshbx replaces the sandbox.
 
-`oshbx diagnose` checks the links a session needs and prints one line each,
-`ok NAME` or `FAIL NAME: what to do`: the `openshell` CLI, the gateway, Docker,
-the profiles as last set up, the provider of each profile, that an agent is on,
-and the image. `pending image` is no failure: the next oshbx builds it. Then
-the `diagnose` hooks run. The exit status is 1 when a link failed.
+`oshbx diagnose` checks the `openshell` CLI, gateway, profiles, providers,
+agents, and the active driver or sandbox source (`from=`/`template=`), then
+runs `diagnose` hooks (`plugins/docker` checks Docker and `oshbx-sandbox`).
 
 `oshbx ls` prints one line per sandbox of oshbx: its name, the top level of its
 checkout, and the agents with a session on it. When the gateway does not
@@ -440,9 +438,8 @@ volumes anew, so that nothing of a former checkout survives in them, and
 agents and plugins are never removed by oshbx: one left behind is removed
 with `docker volume rm`.
 
-The volumes reach OpenShell when the sandbox is created, as the driver's own
-configuration in `openshell sandbox create`. This needs
-`allow_driver_config = true` in the configuration of the gateway.
+The volumes reach OpenShell via a volume-capable driver plugin (such as
+`plugins/docker`, which needs `allow_driver_config = true` in the gateway).
 
 A changed set of volumes, like a changed image or a changed policy, replaces
 the sandbox at its next start, after its pull. A synced directory the sandbox
@@ -455,13 +452,13 @@ An agent or a plugin is a directory in `agents/` or `plugins/` of the
 configuration folder. The smallest are `plugins/skills` and `plugins/pass`, in
 the repository of oshbx.
 
-| File              | What it is                                                     |
-| ----------------- | -------------------------------------------------------------- |
-| `plugin.sh`       | Needed. Bash, sourced by oshbx: it declares, and runs nothing  |
-| `sandbox.sh`      | Functions that run in the sandbox, in POSIX sh                 |
-| `image/Dockerfile` | A layer on the base image                                     |
-| `network.yaml`    | The network rules the tool needs                               |
-| `README.md`       | What the agent or the plugin adds                              |
+| File               | What it is                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `plugin.sh`        | Required for agents; optional for plugins that have `image/`, `network.yaml`, or `sandbox.sh` |
+| `sandbox.sh`       | Functions that run in the sandbox, in POSIX sh                                             |
+| `image/Dockerfile` | A layer on the base image                                                                  |
+| `network.yaml`     | The network rules the tool needs                                                           |
+| `README.md`        | What the agent or the plugin adds                                                          |
 
 The rules:
 
@@ -484,8 +481,16 @@ The declarations, called from `plugin.sh` while oshbx sources it:
 | Declaration                    | What it declares                                                                     |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
 | `oshbx_agent CMD [ARG...]`     | What a session of the agent runs in the sandbox. An agent calls it once, a plugin never |
+| `oshbx_driver`                 | Declares this plugin as the compute driver                                           |
 | `oshbx_persist DIR SUFFIX`     | A volume `<sandbox>-SUFFIX` at DIR, read-write: what is in it outlives the sandbox    |
 | `oshbx_mount VOLUME DIR [ro]`  | The volume VOLUME at DIR, read-only with `ro`                                        |
+
+Driver plugins may also define optional `<name>_driver_*` hooks
+(`driver_preflight`, `driver_image_build`, `driver_image_stale`,
+`driver_image_id`, `driver_image_run`, `driver_image_cleanup`,
+`driver_volumes_prepare`, `driver_volumes_rm_synced`,
+`driver_volumes_leftover`, `driver_marker_fragment`, `driver_create_args`);
+see `plugins/docker/plugin.sh`.
 
 The hooks. oshbx calls each one that is defined: the agents first, then the
 plugins, each in name order.
