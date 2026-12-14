@@ -12,7 +12,7 @@ FROM ${BASE}
 USER root
 # Install under /usr/local because Landlock allows reading /usr but not /opt.
 # hadolint ignore=DL3018
-RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
+RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc libatomic; fi
 COPY --from=package /package/node_modules /usr/local/lib/node_modules
 COPY --chmod=755 openspec.sh /usr/local/bin/openspec
 RUN --mount=type=bind,from=package,source=/usr/local/bin/node,target=/tmp/node-musl \
