@@ -162,8 +162,8 @@ session_lock() {
   flock -n 9 || die "cannot lock ${SESSION_LOCK}"
 }
 
-# Close stdin and lock fds so child processes never inherit locks or steal input.
-osx() { openshell "$@" </dev/null 7>&- 8>&- 9>&-; }
+# Close stdin and lock fds; run from / so repo tool configs do not affect host shims.
+osx() { (cd / && openshell "$@" </dev/null 7>&- 8>&- 9>&-); }
 sx() { osx sandbox exec --no-login-shell "$SANDBOX_NAME" "$@"; }
 # Cap sandbox stderr at 2 MiB and sanitize both streams against untrusted output.
 rsh() {
@@ -176,8 +176,20 @@ rsh() {
   clean <"$WORK/sandbox.err" >&2
   return "$rc"
 }
-up() { osx sandbox upload "$SANDBOX_NAME" "$@"; }
-down() { osx sandbox download "$SANDBOX_NAME" "$@"; }
+up() {
+  local src=$1
+  shift
+  [[ "$src" == /* ]] || src="$PWD/$src"
+  osx sandbox upload "$SANDBOX_NAME" "$src" "$@"
+}
+down() {
+  local src=$1 dst=$2
+  shift 2
+  [[ "$dst" == /* ]] || dst="$PWD/$dst"
+  osx sandbox download "$SANDBOX_NAME" "$src" "$dst" "$@"
+}
+# shortcut: assumes stdin-only jq calls; relative file args would fail from /.
+jq() { (cd / && command jq "$@"); }
 
 finish() {
   local status=$?
@@ -206,7 +218,7 @@ finish() {
 step() {
   local after=$1 rc=0
   shift
-  "$@" </dev/null 7>&- 8>&- 9>&- &
+  (cd / && exec "$@" </dev/null 7>&- 8>&- 9>&-) &
   STEP_PID=$!
   trap '{ kill -s TERM "$STEP_PID" 2>/dev/null || true; wait "$STEP_PID" 2>/dev/null || true; "$after"; exit 1; }' \
     TERM HUP INT
@@ -412,6 +424,6 @@ session)
   # Ensure workdir exists in the sandbox in case it was empty or gitignored.
   sx -- mkdir -p "$workdir"
   trap finish EXIT
-  openshell sandbox exec "$SANDBOX_NAME" --workdir "${workdir%/}" -- "${agent_cmd[@]}" 9>&-
+  (cd / && exec openshell sandbox exec "$SANDBOX_NAME" --workdir "${workdir%/}" -- "${agent_cmd[@]}" 9>&-)
   ;;
 esac

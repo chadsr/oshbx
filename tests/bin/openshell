@@ -206,14 +206,13 @@ case "$cmd $sub" in
 "sandbox upload")
   local_=$(readlink -f -- "$2")
   dest="${3//\/sandbox\//$root/}"
-  if [[ -d "$local_" && "$local_" == "$PWD" ]]; then
+  [[ "$dest" != /sandbox ]] || dest="$root"
+  if [[ -d "$local_" ]]; then
+    [[ "$local_" == "$PWD" ]] || dest="$dest/${local_##*/}"
     mkdir -p -- "$dest"
     leave=()
     [[ -z "${MOCK_UPLOAD_SKIP:-}" ]] || leave=(--exclude="./$MOCK_UPLOAD_SKIP")
     (cd -- "$local_" && tar --exclude=./.git "${leave[@]}" -cf - .) | tar -C "$dest" -xf -
-  elif [[ -d "$local_" ]]; then
-    mkdir -p -- "$dest"
-    cp -R -- "$local_" "$dest/"
   else
     cp -- "$local_" "$dest/"
   fi

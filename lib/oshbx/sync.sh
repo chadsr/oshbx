@@ -26,10 +26,11 @@ unknown_or_gone() {
   return "$rc"
 }
 
-# Stage tracked and non-ignored files into $WORK/upload, copying nested repos as plain files without .git.
+# Stage tracked and non-ignored files under $WORK/upload/<name> so upload runs by absolute path.
 stage_upload() {
+  STAGE="$WORK/upload/${TARGET##*/}"
   rm -rf -- "$WORK/upload"
-  mkdir -p -- "$WORK/upload"
+  mkdir -p -- "$STAGE"
   stage_dir "$PWD" ""
 }
 
@@ -48,11 +49,11 @@ stage_dir() {
   local -a listed=() repos=()
   mapfile -d '' -t listed < <(git -C "$dir" ls-files -z --cached --others --exclude-standard)
   mapfile -d '' -t repos < <(git -C "$dir" ls-files -z --cached --others --exclude-standard | own_repos "$dir")
-  mkdir -p -- "$WORK/upload/$rel"
+  mkdir -p -- "$STAGE/$rel"
   # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays; keep symlinks.
   (cd -- "$dir" && { while IFS= read -r -d '' f; do
     [[ -z "$f" || (-d "$f" && ! -L "$f") || (! -e "$f" && ! -L "$f") ]] || printf './%s\0' "$f"
-  done < <(printf '%s\0' "${listed[@]}"); } | tar --null -cf - -T -) | tar -C "$WORK/upload/$rel" -xf - ||
+  done < <(printf '%s\0' "${listed[@]}"); } | tar --null -cf - -T -) | tar -C "$STAGE/$rel" -xf - ||
     die "cannot copy the files of ${dir} for the upload"
   while IFS= read -r -d '' f; do
     [[ -n "$f" ]] || continue
@@ -60,15 +61,15 @@ stage_dir() {
       stage_dir "$dir/$f" "${rel:+$rel/}$f"
     else
       if ! {
-        mkdir -p -- "$WORK/upload/$rel/$f" &&
-          tar -C "$dir/$f" --exclude=.git -cf - . | tar -C "$WORK/upload/$rel/$f" -xf -
+        mkdir -p -- "$STAGE/$rel/$f" &&
+          tar -C "$dir/$f" --exclude=.git -cf - . | tar -C "$STAGE/$rel/$f" -xf -
       }; then die "cannot copy ${dir}/${f} for the upload"; fi
     fi
   done < <(printf '%s\0' "${repos[@]}")
 }
 
 push() {
-  local old head branch base commit range=() deleted=() rc=0 k v
+  local old head branch base commit range=() deleted=() rc=0 k v STAGE=""
   work_dir
   start_sandbox || rc=$?
   if ((rc == 2)); then
@@ -105,7 +106,7 @@ push() {
   ((${#deleted[@]})) && sx --workdir "$TARGET" -- rm -rf -- "${deleted[@]}"
   stage_upload
   # OpenShell refuses uploading an empty directory.
-  if [[ -n "$(ls -A "$WORK/upload")" ]]; then (cd -- "$WORK/upload" && up . "$TARGET" --no-git-ignore); fi
+  if [[ -n "$(ls -A "$STAGE")" ]]; then up "$STAGE" "${TARGET%/*}" --no-git-ignore; fi
   # Run all push_clean hooks before any push_post so plugins cannot delete each other's installs.
   if [[ -z "${SKIP_PUSH_HOOKS:-}" ]]; then
     run_hook push_clean

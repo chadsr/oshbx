@@ -101,7 +101,7 @@ setup() {
       (
         # Guard export because bare `export` prints the entire environment.
         if ((${#create_env[@]})); then export "${create_env[@]}"; fi
-        exec openshell provider update "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&- >/dev/null
+        cd / && exec openshell provider update "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&- >/dev/null
       ) || die "provider update ${id} failed"
       # Only wait on Ready sandboxes; stopped ones apply updates on start and would time out.
       while read -r name; do
@@ -116,7 +116,7 @@ setup() {
       log "provider create: ${id}"
       (
         if ((${#create_env[@]})); then export "${create_env[@]}"; fi
-        exec openshell provider create --name "$id" --type "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&-
+        cd / && exec openshell provider create --name "$id" --type "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&-
       )
     fi
   done

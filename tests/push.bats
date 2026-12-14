@@ -190,7 +190,7 @@ setup() { common_setup; }
   assert_output --partial 'pushed: main'
   run grep '^openshell sandbox upload' "$MOCK_LOG"
   assert_success
-  refute_output --partial "upload $(sb_name "$d") . /sandbox/proj"
+  refute_output --partial "/upload/proj /sandbox "
   printf 'new\n' >"$(sb "$d")/new"
   run oshbx "$d" pull
   assert_success
@@ -357,4 +357,40 @@ setup() { common_setup; }
   assert_success
   assert_file_contains "$(sb "$d")/x.f" hello
   refute_output --partial 'does not hold these as they are here'
+}
+
+@test "push: Host tool isolation — openshell and jq run from / during push, and relative up/down paths still resolve" {
+  local d="$BATS_TEST_TMPDIR/proj" bin="$BATS_TEST_TMPDIR/bin" trace="$BATS_TEST_TMPDIR/pwds" real_jq
+  ready proj a
+  declared_store
+  printf 'rel\n' >"$d/rel"
+  write_plugin relhook <<'PLUGIN'
+relhook_push_post() {
+  sx -- mkdir -p /sandbox/.rel-up
+  up rel /sandbox/.rel-up --no-git-ignore
+  down /sandbox/.rel-up/rel .rel-down
+}
+PLUGIN
+  mkdir -p -- "$bin"
+  real_jq="$(command -v jq)"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'printf "openshell %%s\\n" "$PWD" >>%q\n' "$trace"
+    printf 'exec %q "$@"\n' "$TESTS_DIR/bin/openshell"
+  } >"$bin/openshell"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'printf "jq %%s\\n" "$PWD" >>%q\n' "$trace"
+    printf 'exec %q "$@"\n' "$real_jq"
+  } >"$bin/jq"
+  chmod +x "$bin/openshell" "$bin/jq"
+  export PATH="$bin:$PATH"
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$trace" '^openshell /$'
+  assert_file_contains "$trace" '^jq /$'
+  run grep -vE '^(openshell|jq) /$' "$trace"
+  assert_failure
+  assert_file_contains "$OSHBX_TEST_ROOT/.rel-up/rel" rel
+  assert_file_contains "$d/.rel-down" rel
 }

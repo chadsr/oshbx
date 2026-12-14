@@ -175,7 +175,7 @@ PLUGIN
   assert_file_contains "$d/a" first
   assert_file_exists "$OSHBX_TEST_ROOT/second-up"
   assert_not_exists "$OSHBX_TEST_SBOX/$name.stopped"
-  run grep -c 'openshell sandbox upload .* \. /sandbox/proj ' "$MOCK_LOG"
+  run grep -c 'openshell sandbox upload .*/upload/proj /sandbox ' "$MOCK_LOG"
   assert_output 1
   # Verify a same-agent join refuses a layout change without stopping the running session or leaving its lock behind.
   echo stale >"$OSHBX_TEST_ROOT/.oshbx-layout"
@@ -225,7 +225,7 @@ PLUGIN
     assert_output --partial "not ${ing[$cmd]}: a session of a runs on $(sb_name "$d")"
     assert_output --partial 'Only oshbx pull runs alongside a session'
   done
-  run grep -c 'openshell sandbox upload .* \. /sandbox/proj ' "$MOCK_LOG"
+  run grep -c 'openshell sandbox upload .*/upload/proj /sandbox ' "$MOCK_LOG"
   assert_output 1
   run grep -c '^openshell sandbox delete' "$MOCK_LOG"
   assert_output 1
@@ -245,7 +245,7 @@ PLUGIN
   assert_output --partial '==> pull from'
   assert_file_contains "$d/a" agent
   assert_file_exists "$OSHBX_TEST_ROOT/claude-up"
-  run grep -c 'openshell sandbox upload .* \. /sandbox/proj ' "$MOCK_LOG"
+  run grep -c 'openshell sandbox upload .*/upload/proj /sandbox ' "$MOCK_LOG"
   assert_output 1
   touch "$OSHBX_TEST_ROOT/opencode-go"
   wait_session "$SESSION_PID"
