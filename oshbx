@@ -63,6 +63,18 @@ usage() {
     "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx halt | oshbx diagnose" >&2
   exit 1
 }
+version() {
+  # Rewritten by git archive (.gitattributes); checkouts keep the placeholder.
+  local v='$Format:%(describe)$' root="${LIB%/lib/oshbx}"
+  if [[ "$v" == '$'Format:* ]]; then
+    [[ -e "$root/.git" ]] || {
+      echo unknown
+      return
+    }
+    v="$(git -C "$root" describe --always --dirty 2>/dev/null || true)"
+  fi
+  echo "${v:-unknown}"
+}
 # Use a file rather than a variable because extra-checkout pulls run in subshells.
 keep_work() { touch -- "$WORK/keep"; }
 cleanup() {
@@ -298,6 +310,11 @@ case "${1:-}" in
 push | pull | stop | rebuild | discard | setup | ls | halt | diagnose)
   CMD=$1
   shift
+  ;;
+-v | --version)
+  ((${#} == 1)) || usage
+  echo "oshbx $(version)"
+  exit 0
   ;;
 -*) usage ;;
 esac

@@ -108,8 +108,9 @@ in `config`, or the sole enabled agent.
 | `oshbx ls`                 | List oshbx sandboxes                                        |
 | `oshbx halt`               | Stop all idle sandboxes                                     |
 | `oshbx diagnose`           | Check host, gateway, profile, and config prerequisites      |
+| `oshbx --version` (`-v`)   | Print the oshbx version                                     |
 
-The last four commands do not take a directory.
+The last five commands do not take a directory.
 
 ## Sessions
 

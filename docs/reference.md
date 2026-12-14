@@ -74,8 +74,8 @@ another status: most end with a message that starts with `ERROR:` and says
 what to do; a push whose own step fails, as an upload, ends with the status of
 that step, after what the CLI printed. `oshbx push` needs the sandbox that a
 session or a rebuild made. Without one it says to run `oshbx <dir>`, which
-makes it. `oshbx setup`, `oshbx ls`, `oshbx halt` and `oshbx diagnose` take
-no directory: a word after them prints the usage.
+makes it. `oshbx setup`, `oshbx ls`, `oshbx halt`, `oshbx diagnose`, and
+`oshbx --version` (`-v`) take no directory: a word after them prints the usage.
 
 In order, a session:
 

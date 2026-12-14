@@ -214,3 +214,56 @@ two_agents() {
   done
   assert_not_called 'openshell'
 }
+
+@test "command-interface: Version — Version from a checkout — --version and -v print git describe outside any repo and without config" {
+  local want flag err="$BATS_TEST_TMPDIR/err"
+  want="oshbx $(git -C "$ROOT" describe --always --dirty)"
+  for flag in --version -v; do
+    run bash -c 'cd -- "$1" && bash "$2" "$3" 2>"$4"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$flag" "$err"
+    assert_success
+    assert_output "$want"
+    assert_equal '' "$(cat "$err")"
+  done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: Version — Version from a release archive — git archive fills in an annotated tag, and a copied folder without .git prints unknown" {
+  local src="$BATS_TEST_TMPDIR/src" dist="$BATS_TEST_TMPDIR/dist" outer="$BATS_TEST_TMPDIR/outer" flag
+  mkdir -p -- "$src/lib" "$dist"
+  cp -- "$ROOT/oshbx" "$ROOT/.gitattributes" "$src/"
+  cp -R -- "$ROOT/lib/oshbx" "$src/lib/"
+  git init -q -b main "$src"
+  git -C "$src" add -A
+  git -C "$src" commit -qm init
+  git -C "$src" tag -a v1.2.3 -m v1.2.3
+  git -C "$src" archive v1.2.3 | tar -x -C "$dist"
+  [[ ! -e "$dist/.git" ]]
+  for flag in --version -v; do
+    run bash -c 'cd -- "$1" && bash "$2" "$3"' _ "$BATS_TEST_TMPDIR" "$dist/oshbx" "$flag"
+    assert_success
+    assert_output 'oshbx v1.2.3'
+  done
+
+  # A copied checkout inside an unrelated tagged repo must not pick up the parent's tag.
+  git init -q -b main "$outer"
+  git -C "$outer" commit -q --allow-empty -m init
+  git -C "$outer" tag -a v9.9.9 -m v9.9.9
+  mkdir -p -- "$outer/sub/lib"
+  cp -- "$ROOT/oshbx" "$outer/sub/"
+  cp -R -- "$ROOT/lib/oshbx" "$outer/sub/lib/"
+  run bash "$outer/sub/oshbx" --version
+  assert_success
+  assert_output 'oshbx unknown'
+}
+
+@test "command-interface: Version — A word after version — extra words or version after a command print usage and exit 1" {
+  local c
+  local -a words=()
+  for c in '--version extra' '-v extra' 'push --version'; do
+    read -r -a words <<<"$c"
+    run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
+    assert_failure
+    assert_equal 1 "$status"
+    assert_output --partial 'usage: oshbx'
+  done
+}

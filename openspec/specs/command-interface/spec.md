@@ -27,7 +27,7 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 
 ### Requirement: Usage
 
-An option SHALL print the usage to stderr and exit with status 1. The one option oshbx accepts is `--force`, after `pull` alone. The usage SHALL name every command, with `pull --force` apart. `ls`, `halt`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
+An option SHALL print the usage to stderr and exit with status 1. The options oshbx accepts are `--force`, after `pull` alone, and `-v` or `--version`, alone. The usage SHALL name every command, with `pull --force` apart. `ls`, `halt`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
 
 #### Scenario: An option elsewhere
 
@@ -107,3 +107,22 @@ A session SHALL exit with the status its agent exited with, after its pull at ex
 
 - **WHEN** the agent exits with status 3
 - **THEN** the pull at exit runs and oshbx exits with status 3
+
+### Requirement: Version
+
+`oshbx -v` and `oshbx --version` SHALL print `oshbx <version>` to stdout and exit with status 0, with no configuration and outside any repository. A release archive SHALL report the tag filled in by `git archive`; a git checkout SHALL report `git describe --always --dirty` from oshbx's own repository, or `unknown` when neither is available. Any word after `-v` or `--version` SHALL print the usage to stderr and exit with status 1.
+
+#### Scenario: Version from a checkout
+
+- **WHEN** `oshbx --version` or `oshbx -v` runs from a git checkout with no configuration and outside any repository
+- **THEN** it prints `oshbx <version>` to stdout and exits with status 0
+
+#### Scenario: Version from a release archive
+
+- **WHEN** `oshbx --version` runs from a `git archive` extract of an annotated tag, with no `.git`
+- **THEN** it prints `oshbx <tag>` to stdout and exits with status 0
+
+#### Scenario: A word after version
+
+- **WHEN** `oshbx --version extra` or `oshbx push --version` runs
+- **THEN** the usage is printed to stderr and the exit status is 1
