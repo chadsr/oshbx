@@ -11,7 +11,7 @@ agents per git repository.**
 [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) ·
 [Reference](docs/reference.md)
 
-oshbx wraps the `openshell` CLI (and optionally Docker via `plugins/docker`) to
+oshbx wraps the `openshell` CLI to
 build a sandbox image and network policy, push your git working tree into a
 per-repository sandbox, launch a coding agent, and merge its changes back
 uncommitted.
