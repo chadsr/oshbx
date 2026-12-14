@@ -20,22 +20,22 @@ The copy that goes in is the configuration of the host as it is, and
 ## From the documentation of Claude Code
 
 Three things of this agent are taken from the documentation, each with its
-source. The version is 2.1.340.
+source. The version is in `image/package.json`.
 
 ### The binary, on each base
 
 Claude Code publishes no image. For Linux it publishes a binary per platform,
-among them one for glibc (`linux-x64`) and one for musl (`linux-x64-musl`), each
-with a checksum in the manifest of the release. The layer takes both from
-`downloads.claude.ai` and keeps the one that runs on the base: on alpine the
-musl one, with the `libstdc++` and `libgcc` it needs; on a base of your own
-built on glibc, the other. When neither runs, the build stops and names the
-base. Both binaries are for x86_64.
+among them one for glibc (`linux-x64`) and one for musl (`linux-x64-musl`). The
+layer installs both from npm, the packages `@anthropic-ai/claude-code-linux-x64`
+and `@anthropic-ai/claude-code-linux-x64-musl`, and keeps the one that runs on
+the base: on alpine the musl one, with the `libstdc++` and `libgcc` it needs; on
+a base of your own built on glibc, the other. When neither runs, the build
+stops and names the base. Both binaries are for x86_64.
 
 The documentation also gives package repositories, apt and apk, for
 `claude-code`; they install one version for the base and do not update on their
-own. The layer uses the binaries instead: one way for every base, each pinned
-by its checksum.
+own. The layer uses npm instead: one way for every base, each package pinned by
+the integrity in `image/package-lock.json`.
 
 Source: [Setup](https://code.claude.com/docs/en/setup).
 
