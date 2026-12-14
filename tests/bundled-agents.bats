@@ -186,8 +186,8 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
 }
 
 @test "bundled-agents: The Claude Code agent — The binary runs — the layer checks claude --version as it builds, and tests/image.sh runs it in the image with no network" {
-  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/downloads/claude-glibc --version'
-  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/downloads/claude-musl --version'
+  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/tmp/claude-glibc --version'
+  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/tmp/claude-musl --version'
   assert_file_matches "$ROOT/tests/image.sh" '^ *docker run --rm --network none "\$tag" "\$tool" --version$'
 }
 
