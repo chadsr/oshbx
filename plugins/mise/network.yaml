@@ -83,3 +83,18 @@
         enforcement: enforce
     binaries:
       - path: /usr/local/bin/mise
+  mise_cargo:
+    name: The crate registry cargo downloads from
+    endpoints:
+      - host: index.crates.io
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: static.crates.io
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /usr/bin/cargo

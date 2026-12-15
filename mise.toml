@@ -1,5 +1,6 @@
 # hk >= 2.16.0 is required for SHA-256 git repositories.
 [tools]
+bats = "1.14.0"
 biome = "2.6.9"
 editorconfig-checker = "4.0.2"
 hadolint = "2.16.1"
