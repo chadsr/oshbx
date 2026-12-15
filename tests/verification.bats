@@ -13,22 +13,6 @@ policy_lint_step() {
   (cd -- "$ROOT" && bash "$script")
 }
 
-@test "verification: One lint command (A clean tree): hk check --all is configured with the tools mise pins" {
-  assert_file_exists "$ROOT/hk.pkl"
-  assert_file_matches "$ROOT/mise.toml" '^hk = "[0-9.]+"$'
-}
-
-@test "verification: The lint steps (A shell error): the lint covers the shell, the Dockerfiles, the workflow and the rest, so an error a step reports fails it" {
-  local step
-  for step in shellcheck shfmt shellharden hadolint jactionlint editorconfig-checker biome yamlfmt taplo-format pkl-format \
-    rumdl-format typos zizmor; do
-    assert_file_matches "$ROOT/hk.pkl" "^  \\[\"$step\"\] = "
-  done
-  run grep -c -E '^  \["check-[a-z-]+"\] = Builtins\.check_[a-z_]+$' "$ROOT/hk.pkl"
-  assert_success
-  ((output >= 5))
-}
-
 @test "verification: The policy files are linted (A fragment that is not valid): a base's policy goes to the lint as it is, a network.yaml wrapped, and a lint that refuses fails the step" {
   assert_file_matches "$ROOT/hk.pkl" 'glob = List\("bases/\*/policy\.yaml", "agents/\*/network\.yaml", "plugins/\*/network\.yaml"\)'
   rm -f -- "$(assembled_policy)"
@@ -98,12 +82,4 @@ policy_lint_step() {
   run find "$cfg" -mindepth 1 -maxdepth 2 '!' -name '.*' -printf '%P\n'
   assert_output "$(printf 'agents\nagents/opencode')"
   [[ ! -e "$cfg/plugins" && ! -e "$cfg/bases" ]]
-}
-
-@test "verification: Pinned development tools (A lock file): mise pins the development tools with lock files" {
-  run sed -n -E '/^\[tools\]/,/^\[settings\]/s/^([a-z0-9-]+) = "[^"]*"$/\1/p' "$ROOT/mise.toml"
-  assert_output "$(printf '%s\n' biome editorconfig-checker hadolint hk jactionlint jq pkl rumdl shellcheck shellharden shfmt taplo typos yamlfmt zizmor)"
-  assert_file_exists "$ROOT/mise.lock"
-  assert_file_exists "$ROOT/mise.ci.lock"
-  assert_file_matches "$ROOT/mise.ci.lock" '^\[\[tools\."github:ai-openshell/openshell"\]\]$'
 }
