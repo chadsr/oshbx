@@ -7,4 +7,5 @@
 #### Scenario: A sandbox that is not ours
 
 - **WHEN** a sandbox without the annotation of oshbx is Ready
-- **THEN** `oshbx setup` does not ask it to confirm an update, `oshbx halt` does not stop it, and `oshbx prune` does not delete it
+- **THEN** `oshbx setup` does not ask it to confirm an update, `oshbx halt` does not stop it,
+  and `oshbx prune` does not delete it

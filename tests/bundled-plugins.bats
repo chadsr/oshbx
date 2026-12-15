@@ -25,7 +25,7 @@ pass_entry() {
   : >"$1/openshell/ZAI_CODING_PLAN_API_KEY.gpg"
 }
 
-@test "bundled-plugins: The README of a bundled plugin — Needs and declarations — each README names what the plugin needs on the host and in the sandbox, and what it declares" {
+@test "bundled-plugins: The README of a bundled plugin (Needs and declarations): each README names what the plugin needs on the host and in the sandbox, and what it declares" {
   local dir readme label
   for dir in "$ROOT"/plugins/*/; do
     readme="${dir}README.md"
@@ -36,7 +36,7 @@ pass_entry() {
   done
 }
 
-@test "bundled-plugins: The mise layer — The check — mise --version ran in the final image, with no network" {
+@test "bundled-plugins: The mise layer (The check): mise --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins mise
   agent_binary a 'true'
@@ -49,7 +49,7 @@ pass_entry() {
       END{exit !ok}' "$MOCK_LOG"
 }
 
-@test "bundled-plugins: The tools of a repository — A repository with a config — mise trust && mise install ran in the sandbox" {
+@test "bundled-plugins: The tools of a repository (A repository with a config): mise trust && mise install ran in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a mise.toml
   use_bundled plugin mise
@@ -59,7 +59,7 @@ pass_entry() {
   assert_file_contains "$MOCK_LOG" '^mise install$'
 }
 
-@test "bundled-plugins: The tools of a repository — No config — nothing of the kind runs" {
+@test "bundled-plugins: The tools of a repository (No config): nothing of the kind runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins mise
   run oshbx "$d" push
@@ -76,7 +76,7 @@ pass_entry() {
   done
 }
 
-@test "bundled-plugins: The tools of a repository — It fails — oshbx warns, says to run mise install inside the sandbox, and the push goes on" {
+@test "bundled-plugins: The tools of a repository (It fails): oshbx warns, says to run mise install inside the sandbox, and the push goes on" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a mise.toml
   use_bundled plugin mise
@@ -87,7 +87,7 @@ pass_entry() {
   assert_output --partial 'pushed: main at '
 }
 
-@test "bundled-plugins: The download hosts — The hosts — every host of the plugin's network.yaml is in the policy of the sandbox" {
+@test "bundled-plugins: The download hosts (The hosts): every host of the plugin's network.yaml is in the policy of the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" hosts
   bundled_plugins mise
   agent_binary a 'true'
@@ -97,7 +97,7 @@ pass_entry() {
   assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
 }
 
-@test "bundled-plugins: The download hosts — A mirror — the policy holds the mirror and none of the hosts the file came with" {
+@test "bundled-plugins: The download hosts (A mirror): the policy holds the mirror and none of the hosts the file came with" {
   local d="$BATS_TEST_TMPDIR/proj" mine="$OSHBX_CFG/plugins/mise/network.yaml"
   bundled_plugins mise
   agent_binary a 'true'
@@ -118,7 +118,7 @@ pass_entry() {
   assert_file_matches "$OSHBX_CFG/plugins/openspec/image/Dockerfile" '^COPY profile.sh /etc/profile.d/openspec.sh$'
 }
 
-@test "bundled-plugins: The store a repository declares — A declared store — the store is pushed to /sandbox/openspec-store-ID and registered in the sandbox" {
+@test "bundled-plugins: The store a repository declares (A declared store): the store is pushed to /sandbox/openspec-store-ID and registered in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store" n target=/sandbox/openspec-store-team
   ready proj a
   mkdir -p -- "$d/openspec"
@@ -139,7 +139,7 @@ pass_entry() {
   assert_file_contains "$MOCK_LOG" "^openshell sandbox exec --no-login-shell $(sb_name "$d") -- openspec store register $target\$"
 }
 
-@test "bundled-plugins: The store a repository declares — A repository with specs of its own — no extra checkout is declared for it" {
+@test "bundled-plugins: The store a repository declares (A repository with specs of its own): no extra checkout is declared for it" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   mkdir -p -- "$d/openspec/specs"
@@ -153,7 +153,7 @@ pass_entry() {
   assert_not_exists "$OSHBX_TEST_ROOT/openspec-store"
 }
 
-@test "bundled-plugins: The openspec configuration goes in — The configuration of the host — a copy of it is in the sandbox, and a file the agent planted there before is gone" {
+@test "bundled-plugins: The openspec configuration goes in (The configuration of the host): a copy of it is in the sandbox, and a file the agent planted there before is gone" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/openspec" sb_cfg="$OSHBX_TEST_ROOT/.config/openspec"
   bundled_plugins openspec
   mkdir -p -- "$cfg/rules" "$sb_cfg/rules"
@@ -167,13 +167,13 @@ pass_entry() {
   assert_not_exists "$sb_cfg/rules/planted.md"
 }
 
-@test "bundled-plugins: A repository chooses its stores — The README says so — it says that a repository chooses which stores are synced, and to open a repository only when it is trusted with that" {
+@test "bundled-plugins: A repository chooses its stores (The README says so): it says that a repository chooses which stores are synced, and to open a repository only when it is trusted with that" {
   local readme="$ROOT/plugins/openspec/README.md"
   assert_file_matches "$readme" '(repository|repo) chooses which'
   assert_file_matches "$readme" 'only when you trust it'
 }
 
-@test "bundled-plugins: The credentials in pass — An entry no plugin names — its value comes from pass show openshell/NAME" {
+@test "bundled-plugins: The credentials in pass (An entry no plugin names): its value comes from pass show openshell/NAME" {
   local d="$BATS_TEST_TMPDIR/proj"
   pass_profile
   pass_entry "$HOME/.password-store"
@@ -193,7 +193,7 @@ pass_entry() {
   assert_file_contains "$MOCK_LOG" '^pass show openshell/ZAI_CODING_PLAN_API_KEY$'
 }
 
-@test "bundled-plugins: The credentials in pass — A missing entry — the setup stops and names pass insert openshell/NAME" {
+@test "bundled-plugins: The credentials in pass (A missing entry): the setup stops and names pass insert openshell/NAME" {
   local d="$BATS_TEST_TMPDIR/proj"
   pass_profile
   mkdir -p -- "$HOME/.password-store/openshell"
@@ -205,7 +205,7 @@ pass_entry() {
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "bundled-plugins: The credentials in pass — pass cannot show it — the setup stops and says that pass cannot show the entry" {
+@test "bundled-plugins: The credentials in pass (pass cannot show it): the setup stops and says that pass cannot show the entry" {
   local d="$BATS_TEST_TMPDIR/proj"
   pass_profile
   pass_entry "$HOME/.password-store"
@@ -217,7 +217,7 @@ pass_entry() {
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "bundled-plugins: The skills of the host — Skills go in — a copy of the host's skills is at /sandbox/.agents/skills, a skill the agent planted there before is gone, and a link lands under its own name" {
+@test "bundled-plugins: The skills of the host (Skills go in): a copy of the host's skills is at /sandbox/.agents/skills, a skill the agent planted there before is gone, and a link lands under its own name" {
   local d="$BATS_TEST_TMPDIR/proj" skills="$HOME/.agents/skills" sb_skills="$OSHBX_TEST_ROOT/.agents/skills"
   bundled_plugins skills
   mkdir -p -- "$skills/x" "$sb_skills/planted"
@@ -237,7 +237,7 @@ pass_entry() {
   assert_not_exists "$OSHBX_TEST_ROOT/.agents/my-skills"
 }
 
-@test "bundled-plugins: The skills of the host — No skills — oshbx warns that the sandbox runs without skills" {
+@test "bundled-plugins: The skills of the host (No skills): oshbx warns that the sandbox runs without skills" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins skills
   run oshbx "$d" push
@@ -246,7 +246,7 @@ pass_entry() {
   assert_not_exists "$OSHBX_TEST_ROOT/.agents"
 }
 
-@test "bundled-plugins: The host's skills and configuration go in through their plugins — Both plugins off — a push copies no skills and no OpenSpec configuration" {
+@test "bundled-plugins: The host's skills and configuration go in through their plugins (Both plugins off): a push copies no skills and no OpenSpec configuration" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   mkdir -p -- "$HOME/.agents/skills/x" "$XDG_CONFIG_HOME/openspec"

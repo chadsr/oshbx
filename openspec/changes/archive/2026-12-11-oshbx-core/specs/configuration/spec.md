@@ -2,13 +2,16 @@
 
 ## Purpose
 
-The one folder oshbx reads to know what is on, what it checks there, how the agent of a run is chosen, and how every location oshbx uses resolves through the XDG variables.
+The one folder oshbx reads to know what is on, what it checks there, how the agent of a run is chosen,
+and how every location oshbx uses resolves through the XDG variables.
 
 ## ADDED Requirements
 
 ### Requirement: One configuration folder
 
-oshbx SHALL read its configuration only from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`: an optional `config` file, and the directories `agents/`, `plugins/` and `bases/`. Each directory in them is one agent, plugin or base.
+oshbx SHALL read its configuration only from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`: an optional `config` file,
+and the directories `agents/`, `plugins/` and `bases/`.
+Each directory in them is one agent, plugin or base.
 
 #### Scenario: What is on
 
@@ -17,7 +20,8 @@ oshbx SHALL read its configuration only from `${XDG_CONFIG_HOME:-$HOME/.config}/
 
 ### Requirement: Every directory is on
 
-Every directory of `agents/` and `plugins/` SHALL be on, in name order. oshbx SHALL have no command that turns one on or off.
+Every directory of `agents/` and `plugins/` SHALL be on,
+in name order. oshbx SHALL have no command that turns one on or off.
 
 #### Scenario: Turned off by removal
 
@@ -31,7 +35,8 @@ Every directory of `agents/` and `plugins/` SHALL be on, in name order. oshbx SH
 
 ### Requirement: oshbx writes nothing there
 
-oshbx SHALL NOT create, change or remove anything in the configuration folder. What is in it, and how it got there, is the user's business.
+oshbx SHALL NOT create, change or remove anything in the configuration folder.
+What is in it, and how it got there, is the user's business.
 
 #### Scenario: A setup and a session
 
@@ -40,7 +45,9 @@ oshbx SHALL NOT create, change or remove anything in the configuration folder. W
 
 ### Requirement: Names and files are checked
 
-A directory name SHALL match `^[a-z][a-z0-9-]*$`. A directory of `agents/` or `plugins/` SHALL hold a `plugin.sh`. oshbx SHALL stop, before anything runs, and name what fails.
+A directory name SHALL match `^[a-z][a-z0-9-]*$`.
+A directory of `agents/` or `plugins/` SHALL hold a `plugin.sh`. oshbx SHALL stop, before anything runs,
+and name what fails.
 
 #### Scenario: A name that is not allowed
 
@@ -54,7 +61,8 @@ A directory name SHALL match `^[a-z][a-z0-9-]*$`. A directory of `agents/` or `p
 
 ### Requirement: A link whose target is gone
 
-A directory of `agents/` or `plugins/` that is a link to a path that no longer exists SHALL stop oshbx, which names the link.
+A directory of `agents/` or `plugins/` that is a link to a path that no longer exists SHALL stop oshbx,
+which names the link.
 
 #### Scenario: A dangling link
 
@@ -63,7 +71,9 @@ A directory of `agents/` or `plugins/` that is a link to a path that no longer e
 
 ### Requirement: The config file
 
-`config` SHALL hold `key=value` lines, one setting per line; a value may be followed by blanks and a comment. The settings are `agent`, the default agent, and `base`, the base image. No file means no setting.
+`config` SHALL hold `key=value` lines, one setting per line; a value may be followed by blanks and a comment.
+The settings are `agent`, the default agent, and `base`, the base image.
+No file means no setting.
 
 #### Scenario: A default agent is set
 
@@ -86,7 +96,8 @@ oshbx SHALL stop, and name the setting and the file, on a line of `config` whose
 
 ### Requirement: The agent named in config
 
-The agent for a session without an agent word SHALL be the one `agent=` names. When it names an agent that is not on, oshbx SHALL stop and say so.
+The agent for a session without an agent word SHALL be the one `agent=` names.
+When it names an agent that is not on, oshbx SHALL stop and say so.
 
 #### Scenario: Named and on
 
@@ -109,7 +120,9 @@ Without `agent=`, the agent for a session SHALL be the only agent that is on, wh
 
 ### Requirement: No agent can be chosen
 
-When two agents or more are on and none is named, a session or a `rebuild` SHALL stop and list the agents that are on, each with its `oshbx <name>` form. With none on, oshbx SHALL name the agents folder.
+When two agents or more are on and none is named, a session or a `rebuild` SHALL stop and list the agents that are on,
+each with its `oshbx <name>` form.
+With none on, oshbx SHALL name the agents folder.
 
 #### Scenario: Two agents and no setting
 
@@ -132,7 +145,9 @@ When two agents or more are on and none is named, a session or a `rebuild` SHALL
 
 ### Requirement: Locations resolve through the XDG variables
 
-Every XDG location SHALL resolve as `${XDG_<KIND>_HOME:-$HOME/<default>}`: the oshbx folder and OpenShell's `profiles/` under the configuration home, and `oshbx-sync/` under the state home. No host path that an XDG variable covers SHALL be written out.
+Every XDG location SHALL resolve as `${XDG_<KIND>_HOME:-$HOME/<default>}`:
+the oshbx folder and OpenShell's `profiles/` under the configuration home, and `oshbx-sync/` under the state home.
+No host path that an XDG variable covers SHALL be written out.
 
 #### Scenario: Variables set away from the defaults
 
@@ -147,11 +162,14 @@ Every XDG location SHALL resolve as `${XDG_<KIND>_HOME:-$HOME/<default>}`: the o
 #### Scenario: The test suite checks it
 
 - **WHEN** the test suite runs
-- **THEN** it fails on `$HOME/.config`, `$HOME/.cache`, `$HOME/.local/share` or `$HOME/.local/state` written in the core, an agent or a plugin otherwise than in the fallback
+- **THEN** it fails on `$HOME/.config`, `$HOME/.cache`,
+  `$HOME/.local/share` or `$HOME/.local/state` written in the core, an agent or a plugin otherwise than in the fallback
 
 ### Requirement: Two fixed host paths
 
-Two host paths have no XDG variable and SHALL stay fixed: the scratch folder, `${TMPDIR:-/tmp}/oshbx`, because a failed pull can leave recovery copies there, and the skills folder, `$HOME/.agents/skills`, a folder agents share by convention.
+Two host paths have no XDG variable and SHALL stay fixed: the scratch folder, `${TMPDIR:-/tmp}/oshbx`,
+because a failed pull can leave recovery copies there, and the skills folder, `$HOME/.agents/skills`,
+a folder agents share by convention.
 
 #### Scenario: A scratch folder elsewhere
 
@@ -160,7 +178,9 @@ Two host paths have no XDG variable and SHALL stay fixed: the scratch folder, `$
 
 ### Requirement: Globals for plugins
 
-oshbx SHALL define the configuration folder and the state folder once, and plugins SHALL read them as globals and not spell out a home path: `OSHBX_CFG`, `STATE_DIR`, and `OPENSHELL_CFG` for OpenShell's configuration root.
+oshbx SHALL define the configuration folder and the state folder once,
+and plugins SHALL read them as globals and not spell out a home path: `OSHBX_CFG`, `STATE_DIR`,
+and `OPENSHELL_CFG` for OpenShell's configuration root.
 
 #### Scenario: A plugin finds the state folder
 

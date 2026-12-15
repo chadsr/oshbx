@@ -26,7 +26,7 @@ mid_git() {
   printf '%s\n' "$bin"
 }
 
-@test "pull: Nothing to pull — Nothing was pushed — oshbx says nothing to pull, and nothing changes" {
+@test "pull: Nothing to pull (Nothing was pushed): oshbx says nothing to pull, and nothing changes" {
   local d="$BATS_TEST_TMPDIR/proj"
   git init -q -b main "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -37,7 +37,7 @@ mid_git() {
   assert_not_called 'openshell sandbox exec'
 }
 
-@test "pull: Nothing to pull — No change in the sandbox — oshbx says nothing to pull, and nothing changes" {
+@test "pull: Nothing to pull (No change in the sandbox): oshbx says nothing to pull, and nothing changes" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   state="$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
@@ -48,7 +48,7 @@ mid_git() {
   assert_equal '' "$(git -C "$d" status --porcelain)"
 }
 
-@test "pull: Nothing to pull — No sandbox — with no state file and no sandbox, oshbx says there is nothing to pull" {
+@test "pull: Nothing to pull (No sandbox): with no state file and no sandbox, oshbx says there is nothing to pull" {
   local d="$BATS_TEST_TMPDIR/proj"
   git init -q -b main "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -57,7 +57,7 @@ mid_git() {
   assert_output --partial "nothing to pull (no state file for $(sb_name "$d"))"
 }
 
-@test "pull: A three-way merge in git's own way — An old git — oshbx says that the pull needs git 2.38 or newer, and applies nothing" {
+@test "pull: A three-way merge in git's own way (An old git): oshbx says that the pull needs git 2.38 or newer, and applies nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -67,7 +67,7 @@ mid_git() {
   assert_file_not_contains "$d/a" agent
 }
 
-@test "pull: A three-way merge in git's own way — Git 2.38 and 2.39 — the work comes back without a commit identity" {
+@test "pull: A three-way merge in git's own way (Git 2.38 and 2.39): the work comes back without a commit identity" {
   local d="$BATS_TEST_TMPDIR/proj" bin
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -79,7 +79,7 @@ mid_git() {
   refute_output --partial 'could not merge'
 }
 
-@test "pull: A three-way merge in git's own way — A repository in the SHA-256 object format — an edit comes back uncommitted, and a clash goes into the index" {
+@test "pull: A three-way merge in git's own way (A repository in the SHA-256 object format): an edit comes back uncommitted, and a clash goes into the index" {
   local d="$BATS_TEST_TMPDIR/proj" conflicts
   conflicts="$OSHBX_STATE_DIR/$(sb_name proj).conflicts"
   FORMAT=sha256 project proj a b
@@ -104,7 +104,7 @@ mid_git() {
   assert_not_exists "$conflicts"
 }
 
-@test "pull: A checkout in another object format — The repository was made anew — nothing is pulled, and oshbx says that the work of the sandbox cannot be read" {
+@test "pull: A checkout in another object format (The repository was made anew): nothing is pulled, and oshbx says that the work of the sandbox cannot be read" {
   local d="$BATS_TEST_TMPDIR/proj" state
   state="$OSHBX_STATE_DIR/$(sb_name "$d").env"
   project proj a
@@ -123,7 +123,7 @@ mid_git() {
   assert_matches "$(sed -n 's/^base_tree=//p' "$state")" '^[0-9a-f]{40}$'
 }
 
-@test "pull: A file only the host changed stays — Only the host edited it — the file stays as the host has it" {
+@test "pull: A file only the host changed stays (Only the host edited it): the file stays as the host has it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   echo host >>"$d/a"
@@ -134,7 +134,7 @@ mid_git() {
   assert_file_contains "$d/b" agent
 }
 
-@test "pull: A file only the host changed stays — A rename — the host's edit is carried to the path the sandbox moved the file to" {
+@test "pull: A file only the host changed stays (A rename): the host's edit is carried to the path the sandbox moved the file to" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo host >>"$d/a"
@@ -150,7 +150,7 @@ mid_git() {
   assert_not_exists "$d/notes"
 }
 
-@test "pull: Edits come back uncommitted — An edit without a commit — the working tree of the host holds the edit, uncommitted" {
+@test "pull: Edits come back uncommitted (An edit without a commit): the working tree of the host holds the edit, uncommitted" {
   local d="$BATS_TEST_TMPDIR/proj" head
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -162,7 +162,7 @@ mid_git() {
   assert_equal ' M a' "$(git -C "$d" status --porcelain)"
 }
 
-@test "pull: A change of type, and a name with a space — A directory became a file — the working tree of the host holds the file" {
+@test "pull: A change of type, and a name with a space (A directory became a file): the working tree of the host holds the file" {
   local d="$BATS_TEST_TMPDIR/proj" sb
   project proj x/a
   sb="$(sb "$d")"
@@ -174,7 +174,7 @@ mid_git() {
   assert_not_exists "$d/x/a"
 }
 
-@test "pull: A change of type, and a name with a space — A path with a space — a file that became a link, and a file under a path with a space, arrive" {
+@test "pull: A change of type, and a name with a space (A path with a space): a file that became a link, and a file under a path with a space, arrive" {
   local d="$BATS_TEST_TMPDIR/proj" sb
   project proj a b
   sb="$(sb "$d")"
@@ -188,7 +188,7 @@ mid_git() {
   [[ -L "$d/b" && -f "$d/x y/f" ]]
 }
 
-@test "pull: The commits of the sandbox fast-forward the branch — A commit on the branch — the branch of the host is fast-forwarded to that commit" {
+@test "pull: The commits of the sandbox fast-forward the branch (A commit on the branch): the branch of the host is fast-forwarded to that commit" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -200,7 +200,7 @@ mid_git() {
   assert_equal '' "$(git -C "$d" status --porcelain)"
 }
 
-@test "pull: The commits of the sandbox fast-forward the branch — The host made its own commit — the branch is not fast-forwarded, and the changes arrive uncommitted" {
+@test "pull: The commits of the sandbox fast-forward the branch (The host made its own commit): the branch is not fast-forwarded, and the changes arrive uncommitted" {
   local d="$BATS_TEST_TMPDIR/proj" agent host
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -218,7 +218,7 @@ mid_git() {
   assert_equal ' M a' "$(git -C "$d" status --porcelain)"
 }
 
-@test "pull: A fast-forward leaves what was staged in the working tree — A file only staged — the branch is fast-forwarded and the staged change stays, unstaged" {
+@test "pull: A fast-forward leaves what was staged in the working tree (A file only staged): the branch is fast-forwarded and the staged change stays, unstaged" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   printf 'b1\nb2\n' >"$d/b"
@@ -235,7 +235,7 @@ mid_git() {
   assert_equal "$(git -C "$(sb "$d")" rev-parse HEAD:b)" "$(git -C "$d" rev-parse :b)"
 }
 
-@test "pull: Commits that cannot fast-forward wait on a ref — A merge in progress on the host — no reset ends the merge of the host, and the commits are kept under the ref" {
+@test "pull: Commits that cannot fast-forward wait on a ref (A merge in progress on the host): no reset ends the merge of the host, and the commits are kept under the ref" {
   local d="$BATS_TEST_TMPDIR/proj" head
   project proj a
   head="$(git -C "$d" rev-parse HEAD)"
@@ -256,7 +256,7 @@ mid_git() {
   assert_equal "$(git -C "$(sb "$d")" rev-parse HEAD)" "$(git -C "$d" rev-parse "refs/oshbx-sync/$(sb_name "$d")")"
 }
 
-@test "pull: Commits that cannot fast-forward wait on a ref — A commit on another branch — the branch of the host keeps its commit, and the commits are kept under the ref" {
+@test "pull: Commits that cannot fast-forward wait on a ref (A commit on another branch): the branch of the host keeps its commit, and the commits are kept under the ref" {
   local d="$BATS_TEST_TMPDIR/proj" head
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -273,7 +273,7 @@ mid_git() {
   assert_equal ' M a' "$(git -C "$d" status --porcelain)"
 }
 
-@test "pull: The host's commits are kept — Parked commits — the next pull goes on from the same base, and the branch keeps its own commits" {
+@test "pull: The host's commits are kept (Parked commits): the next pull goes on from the same base, and the branch keeps its own commits" {
   local d="$BATS_TEST_TMPDIR/proj" agent host
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -303,7 +303,7 @@ mid_git() {
   assert_output "refs/oshbx-sync/$(sb_name "$d")"
 }
 
-@test "pull: Every version is kept before anything is written — A pull that writes — three refs hold its trees, and those of an earlier pull stay reachable" {
+@test "pull: Every version is kept before anything is written (A pull that writes): three refs hold its trees, and those of an earlier pull stay reachable" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a b
   name="$(sb_name "$d")"
@@ -323,7 +323,7 @@ mid_git() {
   done
 }
 
-@test "pull: What was written is checked — Something wrote a file meanwhile — oshbx names the file, the state stays, and the next pull offers the work again" {
+@test "pull: What was written is checked (Something wrote a file meanwhile): oshbx names the file, the state stays, and the next pull offers the work again" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   echo agent >>"$(sb "$d")/a"
@@ -339,7 +339,7 @@ mid_git() {
   assert_file_contains "$d/a" agent
 }
 
-@test "pull: Ignored paths are not pulled — Added and ignored — the file is not pulled, it is listed, and the rest goes through" {
+@test "pull: Ignored paths are not pulled (Added and ignored): the file is not pulled, it is listed, and the rest goes through" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo 'build.log' >>"$d/.git/info/exclude"
@@ -352,7 +352,7 @@ mid_git() {
   assert_file_contains "$d/a" agent
 }
 
-@test "pull: Ignored paths are not pulled — Committed in the sandbox — the file arrives with the commit, tracked" {
+@test "pull: Ignored paths are not pulled (Committed in the sandbox): the file arrives with the commit, tracked" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo 'build.log' >>"$d/.git/info/exclude"
@@ -367,7 +367,7 @@ mid_git() {
   assert_equal build.log "$(git -C "$d" ls-files build.log)"
 }
 
-@test "pull: Ignored paths are not pulled — The host has a file of that name — the file of the host stays as it is" {
+@test "pull: Ignored paths are not pulled (The host has a file of that name): the file of the host stays as it is" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo 'build.log' >>"$d/.git/info/exclude"
@@ -379,7 +379,7 @@ mid_git() {
   assert_file_contains "$d/build.log" mine
 }
 
-@test "pull: A rename onto an ignored name is refused — Refused — nothing is applied, the old file keeps the work of the host, and the two ways out are named" {
+@test "pull: A rename onto an ignored name is refused (Refused): nothing is applied, the old file keeps the work of the host, and the two ways out are named" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo mine >>"$d/a"
@@ -402,7 +402,7 @@ mid_git() {
   assert_file_contains "$d/b" agent
 }
 
-@test "pull: Not on top of the pushed commit — A reset in the sandbox — oshbx applies nothing and names the two ways out" {
+@test "pull: Not on top of the pushed commit (A reset in the sandbox): oshbx applies nothing and names the two ways out" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   echo host >>"$d/a"
@@ -418,7 +418,7 @@ mid_git() {
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
-@test "pull: Forced pull — Forced — oshbx pull --force applies the tree of a checkout that was reset, and keeps its commits under the ref" {
+@test "pull: Forced pull (Forced): oshbx pull --force applies the tree of a checkout that was reset, and keeps its commits under the ref" {
   local d="$BATS_TEST_TMPDIR/proj" head reset
   project proj a
   oshbx "$d" push
@@ -439,7 +439,7 @@ mid_git() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: The state after a pull — The same tree again — once a pull applied changes and the agent changes nothing more, the next pull has nothing to pull" {
+@test "pull: The state after a pull (The same tree again): once a pull applied changes and the agent changes nothing more, the next pull has nothing to pull" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -453,7 +453,7 @@ mid_git() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: A stash stays in the sandbox — A stashed edit — the file stays as the host has it, is listed as a conflict, and the pull counts as done" {
+@test "pull: A stash stays in the sandbox (A stashed edit): the file stays as the host has it, is listed as a conflict, and the pull counts as done" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo host >>"$d/a"
@@ -473,7 +473,7 @@ mid_git() {
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").env"
 }
 
-@test "pull: The sandbox must be there — Gone — oshbx says that its unsynced changes are lost, and the state file is emptied and kept" {
+@test "pull: The sandbox must be there (Gone): oshbx says that its unsynced changes are lost, and the state file is emptied and kept" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -488,7 +488,7 @@ mid_git() {
   assert_output --partial 'nothing to pull (nothing was pushed into'
 }
 
-@test "pull: The sandbox must be there — The checkout is gone — oshbx says so and empties the state file, so that the next push goes in" {
+@test "pull: The sandbox must be there (The checkout is gone): oshbx says so and empties the state file, so that the next push goes in" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   state="$OSHBX_STATE_DIR/$(sb_name "$d").env"
@@ -529,7 +529,7 @@ git() {
 SH
 }
 
-@test "pull: A bundle that lists another head before its HEAD — the pull goes by the HEAD that was fetched" {
+@test "pull: A bundle that lists another head before its HEAD: the pull goes by the HEAD that was fetched" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   decoy_first
@@ -546,7 +546,7 @@ SH
   assert_equal "$(git -C "$s" rev-parse HEAD)" "$(state_of "$d" host_head)"
 }
 
-@test "pull: Edits come back uncommitted — A submodule — an edit, a new file and a deletion under a submodule come back into the submodule of the host, uncommitted" {
+@test "pull: Edits come back uncommitted (A submodule): an edit, a new file and a deletion under a submodule come back into the submodule of the host, uncommitted" {
   local d="$BATS_TEST_TMPDIR/proj" s
   sub_project proj
   s="$(sb "$d")"
@@ -568,7 +568,7 @@ SH
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: Edits come back uncommitted — A submodule — what the rules of the submodule itself ignore does not come back" {
+@test "pull: Edits come back uncommitted (A submodule): what the rules of the submodule itself ignore does not come back" {
   local d="$BATS_TEST_TMPDIR/proj" s
   sub_project proj
   s="$(sb "$d")"
@@ -582,7 +582,7 @@ SH
   assert_not_exists "$d/sub/trace.log"
 }
 
-@test "pull: Edits come back uncommitted — A submodule — an edit under a repository left inside the checkout comes back the same way" {
+@test "pull: Edits come back uncommitted (A submodule): an edit under a repository left inside the checkout comes back the same way" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -604,7 +604,7 @@ SH
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: Edits come back uncommitted — A repository cloned inside the checkout — its files come back as plain files, an edit included, with a commit or without one" {
+@test "pull: Edits come back uncommitted (A repository cloned inside the checkout): its files come back as plain files, an edit included, with a commit or without one" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -627,7 +627,7 @@ SH
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: What cannot be written is refused by name — A submodule that is not checked out here — nothing is applied, the path is named, and the way out works" {
+@test "pull: What cannot be written is refused by name (A submodule that is not checked out here): nothing is applied, the path is named, and the way out works" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -652,7 +652,7 @@ SH
   assert_file_contains "$d/a" agent
 }
 
-@test "pull: What cannot be written is refused by name — A sparse checkout — nothing is applied, the path is named, and the way out works" {
+@test "pull: What cannot be written is refused by name (A sparse checkout): nothing is applied, the path is named, and the way out works" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   git -C "$d" sparse-checkout set --no-cone /a
@@ -668,7 +668,7 @@ SH
   assert_file_contains "$d/b" agent
 }
 
-@test "pull: What cannot be written is refused by name — An ignored file in the way — nothing is applied, the file is named, and the way out works" {
+@test "pull: What cannot be written is refused by name (An ignored file in the way): nothing is applied, the file is named, and the way out works" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -695,7 +695,7 @@ SH
   assert_file_exists "$d/.gitignore"
 }
 
-@test "pull: A branch without a commit — An orphan branch — the edit comes back uncommitted, and the branch of the host keeps its commit" {
+@test "pull: A branch without a commit (An orphan branch): the edit comes back uncommitted, and the branch of the host keeps its commit" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -713,7 +713,7 @@ SH
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: What cannot be written is refused by name — A submodule that is not checked out here — the same one below the top level" {
+@test "pull: What cannot be written is refused by name (A submodule that is not checked out here): the same one below the top level" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -733,7 +733,7 @@ SH
   assert_file_contains "$d/ext/lib/f" agent
 }
 
-@test "pull: What cannot be written is refused by name — A directory that is not emptied — nothing is applied, the files in it are named, and the way out works" {
+@test "pull: What cannot be written is refused by name (A directory that is not emptied): nothing is applied, the files in it are named, and the way out works" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a x/a x/b
   s="$(sb "$d")"
@@ -755,7 +755,7 @@ SH
   assert_file_contains "$d/x" agent
 }
 
-@test "pull: Ignored paths are not pulled — A submodule is there — a path that is ignored here is left out as well when its name holds the name of that submodule" {
+@test "pull: Ignored paths are not pulled (A submodule is there): a path that is ignored here is left out as well when its name holds the name of that submodule" {
   local d="$BATS_TEST_TMPDIR/proj"
   sub_project proj
   printf 'xsub/\n' >"$d/.git/info/exclude"
@@ -768,7 +768,7 @@ SH
   assert_not_exists "$d/xsub"
 }
 
-@test "pull: A clean filter — A file behind a filter — the edit of the sandbox is kept off the file: a conflict to resolve, with that version in stage 3" {
+@test "pull: A clean filter (A file behind a filter): the edit of the sandbox is kept off the file: a conflict to resolve, with that version in stage 3" {
   local d="$BATS_TEST_TMPDIR/proj" raw
   project proj a
   printf '*.f filter=dummy\n' >"$d/.gitattributes"
@@ -797,7 +797,7 @@ agent" "$raw"
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull: A clean filter — A file the sandbox added behind a filter — the new file is pulled as it is in the sandbox" {
+@test "pull: A clean filter (A file the sandbox added behind a filter): the new file is pulled as it is in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   printf '* filter=dummy\n' >"$d/.gitattributes"

@@ -321,6 +321,11 @@ prune() {
     done
     driver_call driver_volumes_rm_orphans <<<"$names"
   fi
+  if driver_has driver_image_prune && [[ -z "$CFG_FROM$CFG_TEMPLATE" ]]; then
+    chain_stages
+    chain_inputs
+    driver_call driver_image_prune
+  fi
   [[ -s "$WORK/pruned" ]] || log "nothing to prune"
   ((failed == 0)) || die "${failed} sandbox(es) could not be pruned: the warnings above say what to do"
 }

@@ -38,7 +38,7 @@ wait_session() {
 # Emit a bounded 10s wait snippet for agent_binary so failed tests never orphan background sessions.
 await_go() { printf 'for i in $(seq 200); do [[ -e "%s" ]] && break; sleep 0.05; done\n' "$1"; }
 
-@test "sessions: The sequence of a session — In that order — the hooks run before anything is built, the push ends before the agent starts, and the pull runs after the agent ends" {
+@test "sessions: The sequence of a session (In that order): the hooks run before anything is built, the push ends before the agent starts, and the pull runs after the agent ends" {
   local d="$BATS_TEST_TMPDIR/proj" pre build push agent pull
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -58,7 +58,7 @@ PLUGIN
   assert_file_contains "$d/a" agent
 }
 
-@test "sessions: The sandbox is brought up to date — A profile changed — the session stops before the sandbox is touched and says to run oshbx setup" {
+@test "sessions: The sandbox is brought up to date (A profile changed): the session stops before the sandbox is touched and says to run oshbx setup" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/openshell"
   ready proj
   printf 'id: three\n' >"$cfg/profiles/three.yaml"
@@ -75,7 +75,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sessions: The sandbox is brought up to date — No Docker — the session stops and says docker not found" {
+@test "sessions: The sandbox is brought up to date (No Docker): the session stops and says docker not found" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   eval 'command() { [[ "$1 $2" != "-v docker" ]] || return 1; builtin command "$@"; }'
@@ -88,7 +88,7 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sessions: Pull at exit — The pull fails at exit — oshbx prints that the work is still in the sandbox, with oshbx pull <dir> to retry with" {
+@test "sessions: Pull at exit (The pull fails at exit): oshbx prints that the work is still in the sandbox, with oshbx pull <dir> to retry with" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   agent_binary a "printf 'dir=%s/gone\ntarget=/sandbox/mine/a\n' \"\$PWD\" >\"$OSHBX_STATE_DIR/$(sb_name "$d").mine-a.env\"" \
@@ -99,7 +99,7 @@ PLUGIN
   assert_output --partial 'its host checkout'
 }
 
-@test "sessions: The sync lock — A sync in flight — oshbx stop waits for the lock, and runs once it is free" {
+@test "sessions: The sync lock (A sync in flight): oshbx stop waits for the lock, and runs once it is free" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -116,7 +116,7 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_SBOX/$name.stopped"
 }
 
-@test "sessions: The sync lock — Held for a minute — oshbx stops and says another command has held the lock for a minute" {
+@test "sessions: The sync lock (Held for a minute): oshbx stops and says another command has held the lock for a minute" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -131,7 +131,7 @@ PLUGIN
   assert_not_called 'openshell sandbox stop'
 }
 
-@test "sessions: The session lock — A session runs — <sandbox>.claude.<pid>.lock is held for as long as the agent runs, and removed when it ends" {
+@test "sessions: The session lock (A session runs): <sandbox>.claude.<pid>.lock is held for as long as the agent runs, and removed when it ends" {
   local d="$BATS_TEST_TMPDIR/proj" lock="$OSHBX_STATE_DIR/lock-probe" name
   two_agents
   name="$(sb_name "$d")"
@@ -151,7 +151,7 @@ PLUGIN
   assert_failure
 }
 
-@test "sessions: Multiple sessions of the same agent — The same agent twice — oshbx joins the running sandbox, makes no second upload, and only the last exit stops it" {
+@test "sessions: Multiple sessions of the same agent (The same agent twice): oshbx joins the running sandbox, makes no second upload, and only the last exit stops it" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log" name
   two_agents
   name="$(sb_name "$d")"
@@ -195,7 +195,7 @@ PLUGIN
   refute_output --partial 'ERROR'
 }
 
-@test "sessions: oshbx pull runs alongside a session — Work comes back meanwhile — the work of the agent comes back, the sandbox stays up, and the pull at exit brings the rest" {
+@test "sessions: oshbx pull runs alongside a session (Work comes back meanwhile): the work of the agent comes back, the sandbox stays up, and the pull at exit brings the rest" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'echo agent >>"$PWD/a"' '(cd -- "$HOST_DIR" && bash "$HOST_OSHBX" pull)' 'echo more >>"$PWD/a"' \
@@ -208,7 +208,7 @@ PLUGIN
   assert_equal 1 "$(grep -c '^openshell sandbox stop' "$MOCK_LOG")"
 }
 
-@test "sessions: Commands refused under a live session — A push under a session — the push stops, nothing is uploaded, and the message names the agent of the session" {
+@test "sessions: Commands refused under a live session (A push under a session): the push stops, nothing is uploaded, and the message names the agent of the session" {
   local d="$BATS_TEST_TMPDIR/proj" cmd out
   local -A ing=([push]=pushing [stop]=stopping [rebuild]=rebuilding [discard]=discarding)
   ready proj a
@@ -231,7 +231,7 @@ PLUGIN
   assert_output 1
 }
 
-@test "sessions: Joining a running sandbox — Side by side — oshbx pulls, makes no upload, and starts the claude agent in the same sandbox" {
+@test "sessions: Joining a running sandbox (Side by side): oshbx pulls, makes no upload, and starts the claude agent in the same sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log"
   two_agents
   agent_binary opencode 'echo agent >>"$PWD/a"' 'touch "$OSHBX_TEST_ROOT/opencode-up"' \
@@ -255,7 +255,7 @@ PLUGIN
   refute_output --partial 'ERROR'
 }
 
-@test "sessions: A joining session never rebuilds or replaces — The image changed — oshbx stops, and the message names the session that runs" {
+@test "sessions: A joining session never rebuilds or replaces (The image changed): oshbx stops, and the message names the session that runs" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log" layer
   two_agents
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
@@ -287,7 +287,7 @@ PLUGIN
   wait_session "$SESSION_PID"
 }
 
-@test "sessions: Joining a running sandbox — A pull that fails — oshbx stops, and the sandbox is not stopped under the session that runs" {
+@test "sessions: Joining a running sandbox (A pull that fails): oshbx stops, and the sandbox is not stopped under the session that runs" {
   local d="$BATS_TEST_TMPDIR/proj" name
   two_agents
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
@@ -309,7 +309,7 @@ PLUGIN
   assert_equal 0 "$SESSION_STATUS"
 }
 
-@test "sessions: Leaving — The first to quit — it pulls, and the sandbox stays up" {
+@test "sessions: Leaving (The first to quit): it pulls, and the sandbox stays up" {
   local d="$BATS_TEST_TMPDIR/proj" first second
   two_agents
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' 'echo one >>"$PWD/a"' \
@@ -331,7 +331,7 @@ PLUGIN
   assert_equal 0 "$SESSION_STATUS"
 }
 
-@test "sessions: Leaving — The last to quit — it pulls and stops the sandbox" {
+@test "sessions: Leaving (The last to quit): it pulls and stops the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" first second
   two_agents
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")" \
@@ -356,7 +356,7 @@ PLUGIN
   assert_output 1
 }
 
-@test "sessions: Switching agents — The other agent — a session that starts once the other ended sees every edit that agent made" {
+@test "sessions: Switching agents (The other agent): a session that starts once the other ended sees every edit that agent made" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
   agent_binary opencode 'echo opencode >>"$PWD/a"'
@@ -372,7 +372,7 @@ PLUGIN
   refute_output --partial 'replacing'
 }
 
-@test "sessions: A failed start stops the sandbox — The image does not pass its check — no sandbox is left running" {
+@test "sessions: A failed start stops the sandbox (The image does not pass its check): no sandbox is left running" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj
   agent_binary a 'true'
@@ -392,7 +392,7 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_SBOX/$name.stopped"
 }
 
-@test "sessions: The scratch folder — Writable by others — oshbx stops and says so" {
+@test "sessions: The scratch folder (Writable by others): oshbx stops and says so" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$TMPDIR/oshbx"
@@ -405,7 +405,7 @@ PLUGIN
   assert_success
 }
 
-@test "sessions: The scratch folder — Removed at exit — the directory is gone when a command ends" {
+@test "sessions: The scratch folder (Removed at exit): the directory is gone when a command ends" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -416,7 +416,7 @@ PLUGIN
   assert_not_exists "$TMPDIR/oshbx/work.keep"
 }
 
-@test "sessions: Agents are not isolated from each other — The README says so — its section on sessions states that the agents of a sandbox are not isolated from each other" {
+@test "sessions: Agents are not isolated from each other (The README says so): its section on sessions states that the agents of a sandbox are not isolated from each other" {
   local section
   section="$(sed -n '/^## Sessions/,/^## /p' "${OSHBX%/*}/README.md")"
   [[ -n "$section" ]]
@@ -424,7 +424,7 @@ PLUGIN
   assert_success
 }
 
-@test "sessions: Nothing syncs on its own — An edit on the host during a session — the agent does not see it until a session starts that pushes" {
+@test "sessions: Nothing syncs on its own (An edit on the host during a session): the agent does not see it until a session starts that pushes" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log"
   ready proj b
   agent_binary a 'r() { grep -q host-edit "$PWD/b" && echo seen || echo "not seen"; }' 'r; touch "$OSHBX_TEST_ROOT/started"' \
@@ -442,7 +442,7 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_ROOT/saw-edit"
 }
 
-@test "sessions: Pull at exit — The lock is held at exit — the sandbox is left running for the pull that holds the lock, and oshbx names oshbx stop" {
+@test "sessions: Pull at exit (The lock is held at exit): the sandbox is left running for the pull that holds the lock, and oshbx names oshbx stop" {
   local d="$BATS_TEST_TMPDIR/proj" name log="$BATS_TEST_TMPDIR/a.log"
   ready proj a
   name="$(sb_name "$d")"
@@ -461,7 +461,7 @@ PLUGIN
   assert_not_called 'openshell sandbox stop'
 }
 
-@test "sessions: The sync lock — A folder that cannot be written — oshbx stops at once and says so" {
+@test "sessions: The sync lock (A folder that cannot be written): oshbx stops at once and says so" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   # Remove existing lock files so opening one requires creating a new file in the read-only dir.
@@ -475,7 +475,7 @@ PLUGIN
   assert_not_called 'openshell sandbox'
 }
 
-@test "sessions: The scratch folder — A relative TMPDIR — the scratch directory is under it, and nothing is left in the repository" {
+@test "sessions: The scratch folder (A relative TMPDIR): the scratch directory is under it, and nothing is left in the repository" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -487,7 +487,7 @@ PLUGIN
   assert_equal '' "$(ls -A "$d/scratch/oshbx")"
 }
 
-@test "sessions: The sequence of a session — A directory the upload does not send — the directory is made in the sandbox, and the agent runs in it" {
+@test "sessions: The sequence of a session (A directory the upload does not send): the directory is made in the sandbox, and the agent runs in it" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'pwd'
@@ -497,7 +497,7 @@ PLUGIN
   assert_output --partial "$OSHBX_TEST_ROOT/proj/ignored"
 }
 
-@test "sessions: The scratch folder — Extra checkouts only — a pull with nothing to do for the project leaves no scratch folder behind" {
+@test "sessions: The scratch folder (Extra checkouts only): a pull with nothing to do for the project leaves no scratch folder behind" {
   local d="$BATS_TEST_TMPDIR/proj" n
   ready proj a
   agent_binary a 'true'

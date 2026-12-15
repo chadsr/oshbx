@@ -2,13 +2,16 @@
 
 ## Purpose
 
-How an agent or a plugin extends oshbx: the directory it lives in, what it may declare while oshbx loads it, the hooks oshbx calls and when, and the helpers a hook may use.
+How an agent or a plugin extends oshbx: the directory it lives in, what it may declare while oshbx loads it,
+the hooks oshbx calls and when, and the helpers a hook may use.
 
 ## ADDED Requirements
 
 ### Requirement: Anatomy of an agent or plugin
 
-An agent or plugin SHALL be a directory with a `plugin.sh`. It MAY hold a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer, a `network.yaml` with network rules, and a `README.md`.
+An agent or plugin SHALL be a directory with a `plugin.sh`.
+It MAY hold a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer,
+a `network.yaml` with network rules, and a `README.md`.
 
 #### Scenario: The minimum
 
@@ -22,7 +25,9 @@ An agent or plugin SHALL be a directory with a `plugin.sh`. It MAY hold a `sandb
 
 ### Requirement: The plugin file only declares
 
-`plugin.sh` is bash that oshbx sources for every command but `ls` and `halt`. It SHALL only declare: no output, and no check of the host. Those belong in a hook.
+`plugin.sh` is bash that oshbx sources for every command but `ls` and `halt`.
+It SHALL only declare: no output, and no check of the host.
+Those belong in a hook.
 
 #### Scenario: Two commands skip it
 
@@ -36,7 +41,8 @@ An agent or plugin SHALL be a directory with a `plugin.sh`. It MAY hold a `sandb
 
 ### Requirement: An agent registers its command
 
-An agent's `plugin.sh` SHALL call `oshbx_agent CMD [ARG...]`, which registers the command a session of that agent runs. An agent SHALL register one command, and a call with no command SHALL stop oshbx.
+An agent's `plugin.sh` SHALL call `oshbx_agent CMD [ARG...]`, which registers the command a session of that agent runs.
+An agent SHALL register one command, and a call with no command SHALL stop oshbx.
 
 #### Scenario: A command with arguments
 
@@ -45,7 +51,8 @@ An agent's `plugin.sh` SHALL call `oshbx_agent CMD [ARG...]`, which registers th
 
 ### Requirement: A plugin does not register a command
 
-A plugin that is not an agent SHALL NOT call `oshbx_agent`. A call from one SHALL stop oshbx, which names it.
+A plugin that is not an agent SHALL NOT call `oshbx_agent`.
+A call from one SHALL stop oshbx, which names it.
 
 #### Scenario: A plugin calls it
 
@@ -54,7 +61,8 @@ A plugin that is not an agent SHALL NOT call `oshbx_agent`. A call from one SHAL
 
 ### Requirement: Names
 
-Functions and globals of a plugin SHALL start with its name, and its hooks SHALL be named `<plugin>_<hook>`, with each `-` of the name as `_`.
+Functions and globals of a plugin SHALL start with its name, and its hooks SHALL be named `<plugin>_<hook>`,
+with each `-` of the name as `_`.
 
 #### Scenario: A hook is found
 
@@ -63,7 +71,11 @@ Functions and globals of a plugin SHALL start with its name, and its hooks SHALL
 
 ### Requirement: Declarations
 
-While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`, `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`. A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two. A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx, which names the value.
+While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`,
+`oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
+A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two.
+A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx,
+which names the value.
 
 #### Scenario: A directory persisted twice
 
@@ -82,7 +94,8 @@ While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG.
 
 ### Requirement: The suffix of a synced directory is oshbx's own
 
-The suffix `checkout`, and every suffix that starts with `checkout.`, SHALL be kept for the volumes of the directories oshbx syncs: a plugin SHALL NOT persist a directory under one.
+The suffix `checkout`, and every suffix that starts with `checkout.`,
+SHALL be kept for the volumes of the directories oshbx syncs: a plugin SHALL NOT persist a directory under one.
 
 #### Scenario: A suffix of oshbx
 
@@ -91,7 +104,8 @@ The suffix `checkout`, and every suffix that starts with `checkout.`, SHALL be k
 
 ### Requirement: Sandbox fragments
 
-A `sandbox.sh` SHALL be POSIX sh that defines functions `oshbx_<command>` and nothing that runs while it is read. It runs as the user of the sandbox, and is sent as text on every call.
+A `sandbox.sh` SHALL be POSIX sh that defines functions `oshbx_<command>` and nothing that runs while it is read.
+It runs as the user of the sandbox, and is sent as text on every call.
 
 #### Scenario: A plugin's sandbox command
 
@@ -100,7 +114,8 @@ A `sandbox.sh` SHALL be POSIX sh that defines functions `oshbx_<command>` and no
 
 ### Requirement: Hooks run in name order
 
-The hooks of every agent and plugin that is on SHALL run as one list, in name order. While one runs, `OSHBX_PLUGIN` and `OSHBX_PLUGIN_DIR` SHALL name the agent or plugin it belongs to.
+The hooks of every agent and plugin that is on SHALL run as one list, in name order.
+While one runs, `OSHBX_PLUGIN` and `OSHBX_PLUGIN_DIR` SHALL name the agent or plugin it belongs to.
 
 #### Scenario: Its own plugin
 
@@ -109,7 +124,8 @@ The hooks of every agent and plugin that is on SHALL run as one list, in name or
 
 ### Requirement: A failing hook ends the command
 
-A hook that fails SHALL end the command as inline code would. What must not stop a session SHALL warn and return 0.
+A hook that fails SHALL end the command as inline code would.
+What must not stop a session SHALL warn and return 0.
 
 #### Scenario: A hook fails
 
@@ -118,7 +134,9 @@ A hook that fails SHALL end the command as inline code would. What must not stop
 
 ### Requirement: Captured hooks
 
-The `secret` and `checkouts` hooks are captured: each SHALL return a status and never call `die`, which would end the capture alone. Each runs with `set -e` off, so it checks its own steps.
+The `secret` and `checkouts` hooks are captured: each SHALL return a status and never call `die`,
+which would end the capture alone.
+Each runs with `set -e` off, so it checks its own steps.
 
 #### Scenario: A captured hook fails
 
@@ -127,7 +145,9 @@ The `secret` and `checkouts` hooks are captured: each SHALL return a status and 
 
 ### Requirement: session_pre runs for the chosen agent alone
 
-`session_pre` SHALL run in a session, before anything is built or pushed, for the agent chosen for that session and for the plugins. The hooks of the other agents SHALL not run.
+`session_pre` SHALL run in a session, before anything is built or pushed,
+for the agent chosen for that session and for the plugins.
+The hooks of the other agents SHALL not run.
 
 #### Scenario: Two agents on
 
@@ -136,16 +156,20 @@ The `secret` and `checkouts` hooks are captured: each SHALL return a status and 
 
 ### Requirement: Removals before installs
 
-In a push, `push_clean` SHALL run for every agent and plugin that is on right after the upload, then their `push_post`. Neither runs for an extra checkout. A plugin removes in `push_clean` what it installs in `push_post`.
+In a push, `push_clean` SHALL run for every agent and plugin that is on right after the upload, then their `push_post`.
+Neither runs for an extra checkout.
+A plugin removes in `push_clean` what it installs in `push_post`.
 
 #### Scenario: Two agents, one path
 
-- **WHEN** the agent `a` removes a path in `push_clean` and the agent `b` copies its configuration to that path in `push_post`
+- **WHEN** the agent `a` removes a path in `push_clean` and the agent `b` copies its configuration to
+  that path in `push_post`
 - **THEN** the configuration of `b` is in the sandbox after the push
 
 ### Requirement: push_post is part of what was sent
 
-`push_post` SHALL run after the upload and before the pushed tree is recorded. What it writes under the checkout is part of what was sent in.
+`push_post` SHALL run after the upload and before the pushed tree is recorded.
+What it writes under the checkout is part of what was sent in.
 
 #### Scenario: A file added by a plugin
 
@@ -163,7 +187,8 @@ In a push, `push_clean` SHALL run for every agent and plugin that is on right af
 
 ### Requirement: Setup hooks
 
-`setup_pre` SHALL run in `oshbx setup` before the profiles, and `setup_post` after them. `secret NAME` runs for each credential of a profile.
+`setup_pre` SHALL run in `oshbx setup` before the profiles, and `setup_post` after them.
+`secret NAME` runs for each credential of a profile.
 
 #### Scenario: A credential provided first
 
@@ -172,7 +197,8 @@ In a push, `push_clean` SHALL run for every agent and plugin that is on right af
 
 ### Requirement: The image check hook
 
-`image_built` SHALL run once, after the final image is built, for every agent and plugin that defines it. A hook checks there that the image runs what it needs, and stops oshbx when it does not.
+`image_built` SHALL run once, after the final image is built, for every agent and plugin that defines it.
+A hook checks there that the image runs what it needs, and stops oshbx when it does not.
 
 #### Scenario: One call per build
 
@@ -181,7 +207,8 @@ In a push, `push_clean` SHALL run for every agent and plugin that is on right af
 
 ### Requirement: The diagnose hook
 
-`diagnose` SHALL run in `oshbx diagnose` after the core's checks. For each link of its agent or plugin it prints `ok NAME` or `FAIL NAME: REMEDY`, and marks the failure.
+`diagnose` SHALL run in `oshbx diagnose` after the core's checks.
+For each link of its agent or plugin it prints `ok NAME` or `FAIL NAME: REMEDY`, and marks the failure.
 
 #### Scenario: A plugin's link fails
 
@@ -190,7 +217,10 @@ In a push, `push_clean` SHALL run for every agent and plugin that is on right af
 
 ### Requirement: What a hook may read
 
-A hook SHALL be given these to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PREFIX`, `STATE`, `STATE_DIR`, `WORK`, `CMD`, `AGENT`, `CHECKOUTS`, `PROFILE_ID`, `OSHBX_CFG`, `OPENSHELL_CFG`, `OSHBX_PLUGIN`, `OSHBX_PLUGIN_DIR`, `IMAGE` and `INPUTS` (the final image and the hash of its inputs), and `osx` to call the OpenShell CLI. `AGENT` is the agent chosen for the session, empty for every other command.
+A hook SHALL be given these to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PREFIX`, `STATE`, `STATE_DIR`, `WORK`, `CMD`,
+`AGENT`, `CHECKOUTS`, `PROFILE_ID`, `OSHBX_CFG`, `OPENSHELL_CFG`, `OSHBX_PLUGIN`, `OSHBX_PLUGIN_DIR`,
+`IMAGE` and `INPUTS` (the final image and the hash of its inputs), and `osx` to call the OpenShell CLI.
+`AGENT` is the agent chosen for the session, empty for every other command.
 
 #### Scenario: The chosen agent
 
@@ -199,7 +229,10 @@ A hook SHALL be given these to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PREFIX`, 
 
 ### Requirement: Helpers
 
-A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sandbox, `rsh CMD [ARG...]` to run `oshbx_CMD` there, `up SRC PARENT` to upload a host directory into a sandbox directory, `down SRC DST` to download from the sandbox, `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean`, and `die` when it is not captured.
+A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sandbox,
+`rsh CMD [ARG...]` to run `oshbx_CMD` there, `up SRC PARENT` to upload a host directory into a sandbox directory,
+`down SRC DST` to download from the sandbox, `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean`,
+and `die` when it is not captured.
 
 #### Scenario: A message for the user
 
@@ -208,14 +241,18 @@ A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sand
 
 Two helpers SHALL do what every bundled agent and plugin needs.
 
-`oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network, with CMD the agent or plugin of the hook when it is not given, and stop oshbx when it does not run.
+`oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network,
+with CMD the agent or plugin of the hook when it is not given, and stop oshbx when it does not run.
 
 #### Scenario: A tool of the layer
 
 - **WHEN** the `image_built` hook of a plugin calls `oshbx_runs`
 - **THEN** `<plugin> --version` ran in the final image, or oshbx stopped naming it
 
-`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries ENTRY... of the host directory HOSTDIR, following links, into a staging directory NAME and upload it into SANDBOXDIR, where it lands as `SANDBOXDIR/NAME`. Without an entry, the whole directory. Without HOSTDIR it SHALL do nothing.
+`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries ENTRY... of the host directory HOSTDIR,
+following links, into a staging directory NAME and upload it into SANDBOXDIR, where it lands as `SANDBOXDIR/NAME`.
+Without an entry, the whole directory.
+Without HOSTDIR it SHALL do nothing.
 
 #### Scenario: A directory of the host
 
@@ -233,7 +270,9 @@ The entry point and the core SHALL name no agent and no tool: what is specific t
 
 ### Requirement: No isolation between plugins
 
-Plugins share one shell with the core. A plugin can break another, or the core, with a global of the same name: there is no isolation. The README SHALL say so.
+Plugins share one shell with the core.
+A plugin can break another, or the core, with a global of the same name: there is no isolation.
+The README SHALL say so.
 
 #### Scenario: The README says so
 

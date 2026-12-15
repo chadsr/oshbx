@@ -12,7 +12,7 @@ interrupted_pull() {
   rmdir "$OSHBX_STATE_DIR/$(sb_name "$d").env.tmp"
 }
 
-@test "pull-recovery: An interrupted pull is finished by the next one — Something is missing — the pull goes on from where the first one stopped and brings what is missing" {
+@test "pull-recovery: An interrupted pull is finished by the next one (Something is missing): the pull goes on from where the first one stopped and brings what is missing" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a z
   seq 12 >"$d/z"
@@ -38,7 +38,7 @@ interrupted_pull() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: An interrupted pull is finished by the next one — The agent went on — the next pull fits what came later onto what the interrupted pull had written" {
+@test "pull-recovery: An interrupted pull is finished by the next one (The agent went on): the next pull fits what came later onto what the interrupted pull had written" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   interrupted_pull "$d"
@@ -54,7 +54,7 @@ interrupted_pull() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: An interrupted pull is finished by the next one — An unedited file written wrong — oshbx detects the mismatch and keeps the state" {
+@test "pull-recovery: An interrupted pull is finished by the next one (An unedited file written wrong): oshbx detects the mismatch and keeps the state" {
   local d="$BATS_TEST_TMPDIR/proj" bin="$BATS_TEST_TMPDIR/bin" real state
   project proj a b
   interrupted_pull "$d"
@@ -72,7 +72,7 @@ interrupted_pull() {
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
-@test "pull-recovery: An interrupted pull is finished by the next one — An edit made in between — the file stays as the user has it, the state stays, and nothing of the pull is applied" {
+@test "pull-recovery: An interrupted pull is finished by the next one (An edit made in between): the file stays as the user has it, the state stays, and nothing of the pull is applied" {
   local d="$BATS_TEST_TMPDIR/proj" name state
   project proj a
   interrupted_pull "$d"
@@ -89,7 +89,7 @@ interrupted_pull() {
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
-@test "pull-recovery: An interrupted pull is finished by the next one — No tree to go on from — oshbx warns and merges onto the working tree as it is now" {
+@test "pull-recovery: An interrupted pull is finished by the next one (No tree to go on from): oshbx warns and merges onto the working tree as it is now" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -103,7 +103,7 @@ interrupted_pull() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: The index could not be written — A locked index — oshbx says the conflicts are not recorded yet, the state is kept, and the next pull records them" {
+@test "pull-recovery: The index could not be written (A locked index): oshbx says the conflicts are not recorded yet, the state is kept, and the next pull records them" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo host >"$d/a"
@@ -132,7 +132,7 @@ interrupted_pull() {
   assert_success
 }
 
-@test "pull-recovery: The index could not be written — The next pull goes on — an undone conflict git could not record is recorded then, and resolves as any" {
+@test "pull-recovery: The index could not be written (The next pull goes on): an undone conflict git could not record is recorded then, and resolves as any" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo mine >>"$d/a"
@@ -153,7 +153,7 @@ interrupted_pull() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: The index could not be written — What it added is named — oshbx names the files it added, and the next pull goes on without stopping on them" {
+@test "pull-recovery: The index could not be written (What it added is named): oshbx names the files it added, and the next pull goes on without stopping on them" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -172,7 +172,7 @@ interrupted_pull() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: The state file before the merge — Unwritable — nothing is pulled, the state is kept, and oshbx says the work is still in the sandbox" {
+@test "pull-recovery: The state file before the merge (Unwritable): nothing is pulled, the state is kept, and oshbx says the work is still in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -186,7 +186,7 @@ interrupted_pull() {
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
-@test "pull-recovery: The state file after the merge — Unwritable at the end — the changes stay applied, and the next pull offers them again" {
+@test "pull-recovery: The state file after the merge (Unwritable at the end): the changes stay applied, and the next pull offers them again" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -205,7 +205,7 @@ interrupted_pull() {
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: A write that stopped is put back — An error — git apply stops on an error: the files are back as they were, the state is kept, and the next pull applies them" {
+@test "pull-recovery: A write that stopped is put back (An error): git apply stops on an error: the files are back as they were, the state is kept, and the next pull applies them" {
   local d="$BATS_TEST_TMPDIR/proj" state
   [[ $(id -u) != 0 ]] || skip "root"
   project proj a sub/c out/z
@@ -233,7 +233,7 @@ interrupted_pull() {
   assert_not_exists "$d/out/z"
 }
 
-@test "pull-recovery: A write that stopped is put back — Killed midway — git apply killed after it wrote some of the files: they are back, and the next pull applies them" {
+@test "pull-recovery: A write that stopped is put back (Killed midway): git apply killed after it wrote some of the files: they are back, and the next pull applies them" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a z
   echo agent >>"$(sb "$d")/a"
@@ -255,7 +255,7 @@ interrupted_pull() {
   assert_file_exists "$d/n"
 }
 
-@test "pull-recovery: Copies that cannot be put back — Not put back — oshbx names the file, says where its copy is, and the scratch folder is not removed" {
+@test "pull-recovery: Copies that cannot be put back (Not put back): oshbx names the file, says where its copy is, and the scratch folder is not removed" {
   local d="$BATS_TEST_TMPDIR/proj" copies
   project proj a z
   echo agent >>"$(sb "$d")/a"
@@ -270,7 +270,7 @@ interrupted_pull() {
   rm -rf -- "$copies"
 }
 
-@test "pull-recovery: What is put back, exactly — A file the apply never reached — it is not touched, and oshbx says nothing of it" {
+@test "pull-recovery: What is put back, exactly (A file the apply never reached): it is not touched, and oshbx says nothing of it" {
   local d="$BATS_TEST_TMPDIR/proj" sbx bin
   project proj a z
   sbx="$(sb "$d")"
@@ -289,7 +289,7 @@ interrupted_pull() {
   assert_equal z "$(cat "$d/z")"
 }
 
-@test "pull-recovery: What is put back, exactly — A link set to point elsewhere — the link points where it did before the pull" {
+@test "pull-recovery: What is put back, exactly (A link set to point elsewhere): the link points where it did before the pull" {
   local d="$BATS_TEST_TMPDIR/proj" sbx inode
   project proj a b z
   sbx="$(sb "$d")"
@@ -313,7 +313,7 @@ interrupted_pull() {
   assert_equal "$inode" "$(stat -c %i "$d/z")"
 }
 
-@test "pull-recovery: What is put back, exactly — A directory that was to become a file — the directory is back as it was" {
+@test "pull-recovery: What is put back, exactly (A directory that was to become a file): the directory is back as it was" {
   local d="$BATS_TEST_TMPDIR/proj" sbx
   project proj x/a z
   sbx="$(sb "$d")"
@@ -328,7 +328,7 @@ interrupted_pull() {
   assert_file_contains "$d/z" z
 }
 
-@test "pull-recovery: What is put back, exactly — A directory put back in part — the copy of the file in it completes it" {
+@test "pull-recovery: What is put back, exactly (A directory put back in part): the copy of the file in it completes it" {
   local d="$BATS_TEST_TMPDIR/proj" sbx bin
   project proj x/a z
   sbx="$(sb "$d")"
@@ -345,7 +345,7 @@ interrupted_pull() {
   assert_file_contains "$d/z" z
 }
 
-@test "pull-recovery: What is put back, exactly — A file of a directory with no copy — that file is named, and the copies that exist stay in the scratch folder" {
+@test "pull-recovery: What is put back, exactly (A file of a directory with no copy): that file is named, and the copies that exist stay in the scratch folder" {
   local d="$BATS_TEST_TMPDIR/proj" sbx bin work
   project proj x/a z
   sbx="$(sb "$d")"
@@ -363,7 +363,7 @@ interrupted_pull() {
   rm -rf -- "$work"
 }
 
-@test "pull-recovery: Signals while the files are written — Handled as found — INT, TERM and HUP are handled as they were before the pull" {
+@test "pull-recovery: Signals while the files are written (Handled as found): INT, TERM and HUP are handled as they were before the pull" {
   local d="$BATS_TEST_TMPDIR/proj" probe="$BATS_TEST_TMPDIR/traps" tree="$BATS_TEST_TMPDIR/tree"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -388,7 +388,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_equal "trap -- 'echo caught' SIGINT" "$(cat -- "$probe")"
 }
 
-@test "pull-recovery: A pull at a session's exit — Deleted by an earlier pull — what an earlier pull deleted is not resurrected by a stopped pull at the session's exit" {
+@test "pull-recovery: A pull at a session's exit (Deleted by an earlier pull): what an earlier pull deleted is not resurrected by a stopped pull at the session's exit" {
   local d="$BATS_TEST_TMPDIR/proj" bin="$BATS_TEST_TMPDIR/bin"
   [[ $(id -u) != 0 ]] || skip "root"
   ready proj
@@ -415,7 +415,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_contains "$d/z/y" y
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — A link in the sync directory — oshbx reads nothing through it, applies nothing, and names the step" {
+@test "pull-recovery: What comes from the sandbox is checked (A link in the sync directory): oshbx reads nothing through it, applies nothing, and names the step" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -430,7 +430,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").env"
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — An empty head — oshbx applies nothing and keeps the state" {
+@test "pull-recovery: What comes from the sandbox is checked (An empty head): oshbx applies nothing and keeps the state" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -443,7 +443,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").env"
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — A path under .git — oshbx refuses it and writes nothing" {
+@test "pull-recovery: What comes from the sandbox is checked (A path under .git): oshbx refuses it and writes nothing" {
   local d="$BATS_TEST_TMPDIR/proj" pack="$BATS_TEST_TMPDIR/worktree.pack" tree gitdir hooks blob probe=".git/hooks/oshbx-probe"
   project proj a
   echo host >>"$d/a"
@@ -465,7 +465,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_not_exists "$d/$probe"
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — A head that names no tree — oshbx refuses it and writes nothing" {
+@test "pull-recovery: What comes from the sandbox is checked (A head that names no tree): oshbx refuses it and writes nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -476,7 +476,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_not_contains "$d/a" agent
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — A pack that is no pack — oshbx refuses it and writes nothing" {
+@test "pull-recovery: What comes from the sandbox is checked (A pack that is no pack): oshbx refuses it and writes nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -487,7 +487,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_not_contains "$d/a" agent
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — A base tree that is no tree id — oshbx pulls nothing, and names oshbx discard as the way to keep what the sandbox holds" {
+@test "pull-recovery: What comes from the sandbox is checked (A base tree that is no tree id): oshbx pulls nothing, and names oshbx discard as the way to keep what the sandbox holds" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   sed -i 's/^base_tree=.*/base_tree=HEAD/' "$OSHBX_STATE_DIR/$(sb_name "$d").env"
@@ -499,7 +499,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_not_contains "$d/a" agent
 }
 
-@test "pull-recovery: What comes from the sandbox is checked — The tree of the last sync is gone — nothing is merged, and the message names the step and oshbx discard" {
+@test "pull-recovery: What comes from the sandbox is checked (The tree of the last sync is gone): nothing is merged, and the message names the step and oshbx discard" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo uncommitted >>"$d/a"
@@ -514,7 +514,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_not_contains "$d/a" agent
 }
 
-@test "pull-recovery: A sandbox that does not start — It does not start — nothing is pulled, and the message names the step" {
+@test "pull-recovery: A sandbox that does not start (It does not start): nothing is pulled, and the message names the step" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -526,7 +526,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_not_contains "$d/a" agent
 }
 
-@test "pull-recovery: Never through a link — A link above a path — nothing is applied, oshbx names the link, and the file beyond the link is safe" {
+@test "pull-recovery: Never through a link (A link above a path): nothing is applied, oshbx names the link, and the file beyond the link is safe" {
   local d="$BATS_TEST_TMPDIR/proj" victim="$BATS_TEST_TMPDIR/host-file" state
   git init -q -b main "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -549,7 +549,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
-@test "pull-recovery: Never through a link — A directory that became a link — the link arrives as a link, and nothing is written beyond it" {
+@test "pull-recovery: Never through a link (A directory that became a link): the link arrives as a link, and nothing is written beyond it" {
   local d="$BATS_TEST_TMPDIR/proj" outside="$BATS_TEST_TMPDIR/outside"
   project proj keep
   mkdir -p -- "$d/d" "$outside"
@@ -565,7 +565,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_equal '' "$(ls -- "$outside")"
 }
 
-@test "pull-recovery: Nothing is written when it cannot be kept — A file inside a directory that became a file — oshbx names the file and the directory, and applies nothing" {
+@test "pull-recovery: Nothing is written when it cannot be kept (A file inside a directory that became a file): oshbx names the file and the directory, and applies nothing" {
   local d="$BATS_TEST_TMPDIR/proj" sbx
   project proj x/a
   sbx="$(sb "$d")"
@@ -580,7 +580,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_contains "$d/x/new" new
 }
 
-@test "pull-recovery: Nothing is written when it cannot be kept — A file where the sandbox made a directory — oshbx names both, and applies nothing" {
+@test "pull-recovery: Nothing is written when it cannot be kept (A file where the sandbox made a directory): oshbx names both, and applies nothing" {
   local d="$BATS_TEST_TMPDIR/proj" sbx
   project proj x
   sbx="$(sb "$d")"
@@ -596,7 +596,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_contains "$d/x" mine
 }
 
-@test "pull-recovery: Nothing is copied aside, nothing is written — No space left — a file that cannot be copied aside: nothing is applied, the state stays, and the pull is offered again" {
+@test "pull-recovery: Nothing is copied aside, nothing is written (No space left): a file that cannot be copied aside: nothing is applied, the state stays, and the pull is offered again" {
   local d="$BATS_TEST_TMPDIR/proj" sbx bin state na=$'a\ex'
   project proj a "$na"
   sbx="$(sb "$d")"
@@ -618,7 +618,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_file_contains "$d/a" agent
 }
 
-@test "pull-recovery: An interrupted pull is finished by the next one — A path changed its type — the next pull goes on from where the first one stopped" {
+@test "pull-recovery: An interrupted pull is finished by the next one (A path changed its type): the next pull goes on from where the first one stopped" {
   local d="$BATS_TEST_TMPDIR/proj" name s
   project proj a d/a d/b
   s="$(sb "$d")"
@@ -639,7 +639,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-recovery: Copies that cannot be put back — Not put back — for an extra checkout, the copies are where the message says" {
+@test "pull-recovery: Copies that cannot be put back (Not put back): for an extra checkout, the copies are where the message says" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store" copies
   ready proj a
   agent_binary a 'true'

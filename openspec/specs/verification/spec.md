@@ -17,7 +17,9 @@ How the repository checks itself: one lint command, and a test suite that never 
 
 ### Requirement: The lint steps
 
-The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint, the workflow with actionlint, the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl, the typos with typos, the workflow's security with zizmor, and the `check-*` steps.
+The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint,
+the workflow with actionlint, the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl,
+the typos with typos, the workflow's security with zizmor, and the `check-*` steps.
 
 #### Scenario: A shell error
 
@@ -26,7 +28,9 @@ The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the 
 
 ### Requirement: The policy files are linted
 
-The lint SHALL pass each `bases/*/policy.yaml` to `openshell policy lint` as it is, and each `network.yaml` wrapped in `version: 1` and `network_policies:`. The lint needs no gateway.
+The lint SHALL pass each `bases/*/policy.yaml` to `openshell policy lint` as it is,
+and each `network.yaml` wrapped in `version: 1` and `network_policies:`.
+The lint needs no gateway.
 
 #### Scenario: A fragment that is not valid
 
@@ -44,7 +48,9 @@ The test suite SHALL run with `bats --recursive --print-output-on-failure tests`
 
 ### Requirement: Every external tool is a mock
 
-Every external tool that a test makes oshbx call, the OpenShell CLI, Docker, `pass`, `openspec` and `mise`, SHALL be a mock that stands first on PATH and logs its calls. No test SHALL run a real one.
+Every external tool that a test makes oshbx call, the OpenShell CLI, Docker, `pass`, `openspec` and `mise`,
+SHALL be a mock that stands first on PATH and logs its calls.
+No test SHALL run a real one.
 
 #### Scenario: The mocks come first
 
@@ -53,7 +59,8 @@ Every external tool that a test makes oshbx call, the OpenShell CLI, Docker, `pa
 
 ### Requirement: The tests touch nothing of the developer
 
-The tests SHALL point `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `TMPDIR` at folders of the test, away from their defaults.
+The tests SHALL point `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `TMPDIR` at folders of the test,
+away from their defaults.
 
 #### Scenario: A test writes state
 

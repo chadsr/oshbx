@@ -2,13 +2,16 @@
 
 ## Purpose
 
-How oshbx talks to a sandbox, and the care it takes with everything that comes back: the sandbox is where the agent is, so what it prints and what it names is never trusted.
+How oshbx talks to a sandbox, and the care it takes with everything that comes back: the sandbox is where the agent is,
+so what it prints and what it names is never trusted.
 
 ## ADDED Requirements
 
 ### Requirement: Calls to the OpenShell CLI
 
-Every call oshbx makes to the OpenShell CLI SHALL close standard input and oshbx's lock descriptors, so that no lock outlives the command that took it. A call that runs a command in the sandbox SHALL pass `--no-login-shell`.
+Every call oshbx makes to the OpenShell CLI SHALL close standard input and oshbx's lock descriptors,
+so that no lock outlives the command that took it.
+A call that runs a command in the sandbox SHALL pass `--no-login-shell`.
 
 #### Scenario: A command in the sandbox
 
@@ -17,7 +20,9 @@ Every call oshbx makes to the OpenShell CLI SHALL close standard input and oshbx
 
 ### Requirement: The sandbox call
 
-`rsh CMD [ARG...]` SHALL run in the sandbox, as the text of `sh -c`: the `sandbox.sh` of every agent and plugin that has one, then oshbx's own sandbox code. It calls `oshbx_CMD` with the arguments, and `$0` is `oshbx`.
+`rsh CMD [ARG...]` SHALL run in the sandbox, as the text of `sh -c`:
+the `sandbox.sh` of every agent and plugin that has one, then oshbx's own sandbox code.
+It calls `oshbx_CMD` with the arguments, and `$0` is `oshbx`.
 
 #### Scenario: An unknown command
 
@@ -26,7 +31,9 @@ Every call oshbx makes to the OpenShell CLI SHALL close standard input and oshbx
 
 ### Requirement: No code of the checkout runs for oshbx
 
-For the git calls oshbx makes in the sandbox, the hooks, the fsmonitor and the diff drivers of the checkout SHALL be disabled. The agent could plant one, and its output would land in what oshbx reads and prints.
+For the git calls oshbx makes in the sandbox, the hooks,
+the fsmonitor and the diff drivers of the checkout SHALL be disabled.
+The agent could plant one, and its output would land in what oshbx reads and prints.
 
 #### Scenario: A planted hook
 
@@ -40,7 +47,8 @@ For the git calls oshbx makes in the sandbox, the hooks, the fsmonitor and the d
 
 ### Requirement: Output is cleaned
 
-What the sandbox or the project prints SHALL reach the terminal with each tab as a space and each control character, C1 included, as `?`, whatever the locale.
+What the sandbox or the project prints SHALL reach the terminal with each tab as a space and each control character,
+C1 included, as `?`, whatever the locale.
 
 #### Scenario: A name with control characters
 
@@ -54,7 +62,8 @@ What the sandbox or the project prints SHALL reach the terminal with each tab as
 
 ### Requirement: stderr is capped
 
-oshbx SHALL take at most 2 MiB of stderr from the sandbox in one step. A step that prints more SHALL fail, so that the sandbox cannot fill the host's disk.
+oshbx SHALL take at most 2 MiB of stderr from the sandbox in one step.
+A step that prints more SHALL fail, so that the sandbox cannot fill the host's disk.
 
 #### Scenario: A flood on stderr
 
@@ -72,7 +81,8 @@ What the sandbox printed on stderr SHALL be reported on the host's stderr, also 
 
 ### Requirement: A failed step fails the command
 
-A sandbox step that fails SHALL fail the command that ran it, and nothing SHALL be merged onto the host's working tree after it.
+A sandbox step that fails SHALL fail the command that ran it,
+and nothing SHALL be merged onto the host's working tree after it.
 
 #### Scenario: A step fails in a pull
 
@@ -81,7 +91,8 @@ A sandbox step that fails SHALL fail the command that ran it, and nothing SHALL 
 
 ### Requirement: The sandbox's index is not touched
 
-The tree of the sandbox's checkout SHALL be taken through a scratch index. The agent's index and its lock stay as the agent left them.
+The tree of the sandbox's checkout SHALL be taken through a scratch index.
+The agent's index and its lock stay as the agent left them.
 
 #### Scenario: After a pull
 
@@ -90,7 +101,9 @@ The tree of the sandbox's checkout SHALL be taken through a scratch index. The a
 
 ### Requirement: Protective refs
 
-In the sandbox's checkout, `refs/oshbx-sync/base` and `refs/oshbx-sync/next` SHALL keep the tree of the last sync and the last tree handed to a pull reachable, so that a `git gc` in the sandbox cannot prune them. They only protect: a sync SHALL go on when one cannot be written.
+In the sandbox's checkout, `refs/oshbx-sync/base` and `refs/oshbx-sync/next` SHALL keep the tree of the last sync
+and the last tree handed to a pull reachable, so that a `git gc` in the sandbox cannot prune them.
+They only protect: a sync SHALL go on when one cannot be written.
 
 #### Scenario: A git gc after a push
 

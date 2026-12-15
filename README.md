@@ -4,34 +4,27 @@
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**A Bash wrapper for OpenShell with plugin support to run sandboxed coding
-agents per git repository.**
+**A Bash wrapper for OpenShell with plugin support to run sandboxed coding agents per git repository.**
 
-[Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) ·
-[Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) ·
-[Reference](docs/reference.md)
+[Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) · [Troubleshooting](#troubleshooting) ·
+[Uninstall](#uninstall) · [Reference](docs/reference.md)
 
-oshbx wraps the `openshell` CLI to
-build a sandbox image and network policy, push your git working tree into a
-per-repository sandbox, launch a coding agent, and merge its changes back
-uncommitted.
+oshbx wraps the `openshell` CLI to build a sandbox image and network policy,
+push your git working tree into a per-repository sandbox, launch a coding agent, and merge its changes back uncommitted.
 
-- **One sandbox per repository**, shared across enabled agents, with a checkout
-  mounted where pulls read it.
-- **Plugin directories** define agents (OpenCode, Claude Code) and plugins
-  through hooks, optional image layers, and network rules.
-- **Uncommitted three-way merges** bring sandbox edits back for review without
-  touching your local uncommitted changes.
+- **One sandbox per repository**, shared across enabled agents, with a checkout mounted where pulls read it.
+- **Plugin directories** define agents
+  (OpenCode, Claude Code) and plugins through hooks, optional image layers, and network rules.
+- **Uncommitted three-way merges** bring sandbox edits back for review without touching your local uncommitted changes.
 
 ## Requirements
 
 - Linux with GNU coreutils and findutils
 - bash 4.4+, util-linux (`flock`)
 - git 2.38+, `jq`
-- The `openshell` CLI and gateway
-  ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
-- Docker and `allow_driver_config = true` in the configuration of the gateway
-  (`gateway.toml`) when using `plugins/docker`
+- The `openshell` CLI and gateway ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
+- Docker and `allow_driver_config = true` in the configuration of the gateway (`gateway.toml`)
+  when using `plugins/docker`
 
 ```sh
 url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh
@@ -47,8 +40,8 @@ curl -LsSf "$url" | sh
    mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
    ```
 
-1. Symlink agents and plugins into `~/.config/oshbx/` (bundled `bases/alpine`
-   is used by default unless overridden in `~/.config/oshbx/bases/`).
+1. Symlink agents and plugins into `~/.config/oshbx/`
+   (bundled `bases/alpine` is used by default unless overridden in `~/.config/oshbx/bases/`).
 
    ```sh
    src=~/.local/share/oshbx
@@ -60,8 +53,7 @@ curl -LsSf "$url" | sh
    ln -s "$src/plugins/pass" "$cfg/oshbx/plugins/"
    ```
 
-1. Add an OpenShell provider profile and store its key (`plugins/pass` reads
-   from `pass`).
+1. Add an OpenShell provider profile and store its key (`plugins/pass` reads from `pass`).
 
    ```sh
    cp "$src/examples/profiles/zai-coding-plan.yaml" "$cfg/openshell/profiles/"
@@ -80,7 +72,8 @@ curl -LsSf "$url" | sh
 | Plugins | [docker](plugins/docker/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
 | Base    | `alpine`                                                                                                                                                                    |
 
-Works as a dotfiles git submodule too. Update with `git pull`.
+Works as a dotfiles git submodule too.
+Update with `git pull`.
 
 ## Usage
 
@@ -90,8 +83,8 @@ oshbx          # start a session with the default agent (first run builds the im
 oshbx claude   # start a session with a specific agent
 ```
 
-`dir` defaults to the current directory. The default agent comes from `agent=`
-in `config`, or the sole enabled agent.
+`dir` defaults to the current directory.
+The default agent comes from `agent=` in `config`, or the sole enabled agent.
 
 | Command                    | Action                                                      |
 | -------------------------- | ----------------------------------------------------------- |
@@ -115,17 +108,16 @@ The last six commands do not take a directory.
 ## Sessions
 
 > [!CAUTION]
-> Agents on the same repository share one sandbox, image, network policy, and
-> `HOME`. They are **not isolated** from each other. One agent can influence
-> another through shared files such as `AGENTS.md`. Only enable multiple agents
-> on a repository if you trust them together.
+> Agents on the same repository share one sandbox, image, network policy, and `HOME`.
+> They are **not isolated** from each other.
+> One agent can influence another through shared files such as `AGENTS.md`.
+> Only enable multiple agents on a repository if you trust them together.
 
 ## Writing a plugin
 
-Agents and plugins live in `agents/` and `plugins/` under
-`${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`. Agents require `plugin.sh`;
-plugins need at least one of `plugin.sh`, `image/`, `network.yaml`, or
-`sandbox.sh`. See `plugins/skills`, `plugins/pass`, and `plugins/docker`.
+Agents and plugins live in `agents/` and `plugins/` under `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`.
+Agents require `plugin.sh`; plugins need at least one of `plugin.sh`, `image/`, `network.yaml`, or `sandbox.sh`.
+See `plugins/skills`, `plugins/pass`, and `plugins/docker`.
 
 Hooks run in order, with agents first and then plugins.
 
@@ -140,14 +132,14 @@ Hooks run in order, with agents first and then plugins.
 - `checkouts` declares extra checkouts to sync
 - `image_built` runs once per build on the final image
 
-Plugins share one shell with the core and each other (no isolation), so prefix
-all functions and globals with `<name>_`. A failing hook aborts the command.
-See [the reference](docs/reference.md#writing-a-plugin) for declarations,
-variables, and helpers.
+Plugins share one shell with the core and each other (no isolation), so prefix all functions and globals with `<name>_`.
+A failing hook aborts the command.
+See [the reference](docs/reference.md#writing-a-plugin) for declarations, variables, and helpers.
 
 ## Troubleshooting
 
-Error messages print their own recovery step. Common issues are listed below.
+Error messages print their own recovery step.
+Common issues are listed below.
 See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
 
 | Problem                                        | Fix                                                                                  |
@@ -162,12 +154,12 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
 ## Uninstall
 
 > [!CAUTION]
-> Deleting a sandbox discards unpulled changes. Run `oshbx pull <dir>` first for
-> any repository with unsynced work.
+> Deleting a sandbox discards unpulled changes.
+> Run `oshbx pull <dir>` first for any repository with unsynced work.
 
-1. Remove sandboxes and their Docker volumes. `oshbx prune --volumes` keeps a
-   sandbox that holds unsynced work; the first line deletes those too. Re-run
-   the last line if a volume is still releasing.
+1. Remove sandboxes and their Docker volumes.
+   `oshbx prune --volumes` keeps a sandbox that holds unsynced work; the first line deletes those too.
+   Re-run the last line if a volume is still releasing.
 
    ```sh
    for name in $(oshbx ls | cut -f1); do openshell sandbox delete "$name"; done
@@ -190,9 +182,8 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
      xargs -r -n1 git update-ref -d
    ```
 
-OpenShell profiles and providers (`openshell profile delete <id>`,
-`openshell provider delete <id>`), keys in `pass`, `allow_driver_config = true`,
-and any boot hook running `oshbx halt` are left untouched.
+OpenShell profiles and providers (`openshell profile delete <id>`, `openshell provider delete <id>`), keys in `pass`,
+`allow_driver_config = true`, and any boot hook running `oshbx halt` are left untouched.
 
-See [the reference](docs/reference.md) for push/pull mechanics, config layout,
-extra checkouts, images, policies, volumes, and limits.
+See [the reference](docs/reference.md) for push/pull mechanics, config layout, extra checkouts, images, policies,
+volumes, and limits.

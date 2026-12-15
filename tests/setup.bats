@@ -28,14 +28,14 @@ sandboxes() {
   {"name":"theirs","annotations":{},"phase":"Ready"}]}'
 }
 
-@test "setup: The profiles — No profile — oshbx setup stops and names the directory" {
+@test "setup: The profiles (No profile): oshbx setup stops and names the directory" {
   run oshbx "$BATS_TEST_TMPDIR" setup
   assert_failure
   assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles: copy a provider profile there"
   assert_not_called 'openshell profile'
 }
 
-@test "setup: The profiles — An example to copy — the example is a profile oshbx setup imports once a user copied it" {
+@test "setup: The profiles (An example to copy): the example is a profile oshbx setup imports once a user copied it" {
   local example cfg="$XDG_CONFIG_HOME/openshell/profiles" id var
   example="$(find "$ROOT/examples/profiles" -maxdepth 1 -name '*.yaml' | LC_ALL=C sort | head -n 1)"
   [[ -n "$example" ]]
@@ -58,7 +58,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: The profiles — A quoted id — a profile with a quoted id and quoted credentials is imported as if they were not" {
+@test "setup: The profiles (A quoted id): a profile with a quoted id and quoted credentials is imported as if they were not" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   cat >"$XDG_CONFIG_HOME/openshell/profiles/three.yaml" <<'YAML'
@@ -81,7 +81,7 @@ PLUGIN
   refute_output --partial '"'
 }
 
-@test "setup: Import or update — Unknown to OpenShell — a profile that was added is imported" {
+@test "setup: Import or update (Unknown to OpenShell): a profile that was added is imported" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   printf 'id: three\n' >"$XDG_CONFIG_HOME/openshell/profiles/three.yaml"
@@ -96,7 +96,7 @@ PLUGIN
   refute_output --partial 'declare -x'
 }
 
-@test "setup: Import or update — Known to OpenShell — a profile OpenShell knows is updated with the resource version it stored" {
+@test "setup: Import or update (Known to OpenShell): a profile OpenShell knows is updated with the resource version it stored" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   export MOCK_PROFILES=known
@@ -112,7 +112,7 @@ PLUGIN
   assert_equal 'id: two' "$(cat "$XDG_CONFIG_HOME/openshell/profiles/two.yaml")"
 }
 
-@test "setup: The credential protocol — A plugin names the credential — the value comes from aaa, and pass is not asked" {
+@test "setup: The credential protocol (A plugin names the credential): the value comes from aaa, and pass is not asked" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   rm -rf -- "$OSHBX_CFG/plugins/mine"
@@ -131,7 +131,7 @@ PLUGIN
   assert_not_exists "$BATS_TEST_TMPDIR/pass-asked"
 }
 
-@test "setup: The credential protocol — No plugin gives it — the setup stops, and names the credential, the profile and that a plugin that does is needed" {
+@test "setup: The credential protocol (No plugin gives it): the setup stops, and names the credential, the profile and that a plugin that does is needed" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   rm -rf -- "$OSHBX_CFG/plugins/mine"
@@ -143,7 +143,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: The credential protocol — A hook stops on it — the setup stops and names the plugin and the credential" {
+@test "setup: The credential protocol (A hook stops on it): the setup stops and names the plugin and the credential" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   export MOCK_PROFILES=known
@@ -164,7 +164,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: A plugin that names a credential is asked first — The order — aaa is asked before zzz, and its answer wins" {
+@test "setup: A plugin that names a credential is asked first (The order): aaa is asked before zzz, and its answer wins" {
   local d="$BATS_TEST_TMPDIR/proj" asked="$BATS_TEST_TMPDIR/asked"
   credentialed A_KEY B_KEY
   rm -rf -- "$OSHBX_CFG/plugins/mine"
@@ -187,7 +187,7 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" '^  B_KEY=from-zzz$'
 }
 
-@test "setup: No credential on a command line — A provider is created — no call to OpenShell carries the value in its arguments" {
+@test "setup: No credential on a command line (A provider is created): no call to OpenShell carries the value in its arguments" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   printf 's3cret-value\n' >"$KEY"
@@ -208,7 +208,7 @@ PLUGIN
   assert_failure
 }
 
-@test "setup: Providers follow their credential — A rotated key — oshbx setup updates the provider with the new value" {
+@test "setup: Providers follow their credential (A rotated key): oshbx setup updates the provider with the new value" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   export MOCK_PROFILES=known
@@ -224,7 +224,7 @@ PLUGIN
   assert_failure
 }
 
-@test "setup: Running sandboxes apply the update — Only the running ones — no call asks a stopped sandbox to confirm the update" {
+@test "setup: Running sandboxes apply the update (Only the running ones): no call asks a stopped sandbox to confirm the update" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   sandboxes
@@ -238,7 +238,7 @@ PLUGIN
   assert_output 2
 }
 
-@test "setup: Running sandboxes apply the update — One does not apply it — oshbx warns and the setup goes on" {
+@test "setup: Running sandboxes apply the update (One does not apply it): oshbx warns and the setup goes on" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   sandboxes
@@ -251,7 +251,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: Running sandboxes apply the update — The update fails — the setup stops there" {
+@test "setup: Running sandboxes apply the update (The update fails): the setup stops there" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   sandboxes
@@ -268,7 +268,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: The stamp of the last setup — A profile was added — the session stops before the sandbox is replaced and says to run oshbx setup" {
+@test "setup: The stamp of the last setup (A profile was added): the session stops before the sandbox is replaced and says to run oshbx setup" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   printf 'id: three\n' >"$XDG_CONFIG_HOME/openshell/profiles/three.yaml"
@@ -280,7 +280,7 @@ PLUGIN
   assert_not_called '^docker build --'
 }
 
-@test "setup: The stamp of the last setup — Nothing changed — the rebuild goes on to create the sandbox" {
+@test "setup: The stamp of the last setup (Nothing changed): the rebuild goes on to create the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -290,7 +290,7 @@ PLUGIN
   refute_output --partial 'oshbx setup'
 }
 
-@test "setup: A failed setup leaves no stamp — It fails halfway — no stamp exists, and the next session says to run oshbx setup" {
+@test "setup: A failed setup leaves no stamp (It fails halfway): no stamp exists, and the next session says to run oshbx setup" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -312,7 +312,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "setup: Sandboxes of other tools are left alone — A sandbox that is not ours — setup does not ask it to confirm an update, halt does not stop it, and prune does not delete it" {
+@test "setup: Sandboxes of other tools are left alone (A sandbox that is not ours): setup does not ask it to confirm an update, halt does not stop it, and prune does not delete it" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   sandboxes
@@ -334,7 +334,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "setup: The profiles — A block list — a profile whose env_vars is a block list, as openshell profile export writes it, is asked for its credential" {
+@test "setup: The profiles (A block list): a profile whose env_vars is a block list, as openshell profile export writes it, is asked for its credential" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   cat >"$XDG_CONFIG_HOME/openshell/profiles/four.yaml" <<'YAML'

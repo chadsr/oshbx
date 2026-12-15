@@ -2,7 +2,11 @@
 
 ### Requirement: Prune
 
-`oshbx prune` SHALL delete every sandbox of oshbx that is Stopped, whose sync lock is free, that no session uses, and whose project checkout and extra checkouts are as the last push or pull left them, with its state and the volumes of its checkouts. It SHALL read every page of the list first, and SHALL touch nothing when the gateway does not answer. Every sandbox it keeps SHALL be named with the command that deals with it.
+`oshbx prune` SHALL delete every sandbox of oshbx that is Stopped, whose sync lock is free, that no session uses,
+and whose project checkout and extra checkouts are as the last push or pull left them,
+with its state and the volumes of its checkouts.
+It SHALL read every page of the list first, and SHALL touch nothing when the gateway does not answer.
+Every sandbox it keeps SHALL be named with the command that deals with it.
 
 #### Scenario: Nothing to lose
 
@@ -16,7 +20,8 @@
 
 #### Scenario: Unsynced work
 
-- **WHEN** the checkout of a stopped sandbox, or that of one of its extra checkouts, differs from its last sync or cannot be read
+- **WHEN** the checkout of a stopped sandbox, or that of one of its extra checkouts,
+  differs from its last sync or cannot be read
 - **THEN** the sandbox is kept, and the message names `oshbx pull` and `openshell sandbox delete`
 
 #### Scenario: A session
@@ -61,7 +66,8 @@
 
 ### Requirement: Prune forgets a sandbox that is gone
 
-`oshbx prune` SHALL remove the state of a sandbox of oshbx that OpenShell no longer lists, with the volumes of its checkouts, and SHALL say so.
+`oshbx prune` SHALL remove the state of a sandbox of oshbx that OpenShell no longer lists,
+with the volumes of its checkouts, and SHALL say so.
 
 #### Scenario: A sandbox that is gone
 

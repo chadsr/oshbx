@@ -13,12 +13,12 @@ policy_lint_step() {
   (cd -- "$ROOT" && bash "$script")
 }
 
-@test "verification: One lint command — A clean tree — hk check --all is configured with the tools mise pins" {
+@test "verification: One lint command (A clean tree): hk check --all is configured with the tools mise pins" {
   assert_file_exists "$ROOT/hk.pkl"
   assert_file_matches "$ROOT/mise.toml" '^hk = "[0-9.]+"$'
 }
 
-@test "verification: The lint steps — A shell error — the lint covers the shell, the Dockerfiles, the workflow and the rest, so an error a step reports fails it" {
+@test "verification: The lint steps (A shell error): the lint covers the shell, the Dockerfiles, the workflow and the rest, so an error a step reports fails it" {
   local step
   for step in shellcheck shfmt shellharden hadolint jactionlint editorconfig-checker biome yamlfmt taplo-format pkl-format \
     rumdl-format typos zizmor; do
@@ -29,7 +29,7 @@ policy_lint_step() {
   ((output >= 5))
 }
 
-@test "verification: The policy files are linted — A fragment that is not valid — a base's policy goes to the lint as it is, a network.yaml wrapped, and a lint that refuses fails the step" {
+@test "verification: The policy files are linted (A fragment that is not valid): a base's policy goes to the lint as it is, a network.yaml wrapped, and a lint that refuses fails the step" {
   assert_file_matches "$ROOT/hk.pkl" 'glob = List\("bases/\*/policy\.yaml", "agents/\*/network\.yaml", "plugins/\*/network\.yaml"\)'
   rm -f -- "$(assembled_policy)"
   policy_lint_step bases/alpine/policy.yaml
@@ -50,14 +50,14 @@ policy_lint_step() {
   assert_failure
 }
 
-@test "verification: The test suite — It runs — one test file exists per specification" {
+@test "verification: The test suite (It runs): one test file exists per specification" {
   local spec
   run find "$ROOT/openspec/specs" -mindepth 1 -maxdepth 1 -type d '!' -name '.*' -printf '%f\n'
   ((${#lines[@]} > 0))
   for spec in "${lines[@]}"; do assert_file_exists "$TESTS_DIR/$spec.bats"; done
 }
 
-@test "verification: Every external tool is a mock — The mocks come first — each is the first of its name on PATH, and logs what it is called for" {
+@test "verification: Every external tool is a mock (The mocks come first): each is the first of its name on PATH, and logs what it is called for" {
   local mock
   for mock in openshell docker pass openspec mise; do
     run command -v "$mock"
@@ -75,7 +75,7 @@ policy_lint_step() {
   assert_file_matches "$MOCK_LOG" '^mise trust$'
 }
 
-@test "verification: The tests touch nothing of the developer — A test writes state — it lands under the folders of the test, away from the developer's" {
+@test "verification: The tests touch nothing of the developer (A test writes state): it lands under the folders of the test, away from the developer's" {
   local d="$BATS_TEST_TMPDIR/proj" v
   for v in HOME XDG_CONFIG_HOME XDG_STATE_HOME TMPDIR; do
     [[ "${!v}" == "$BATS_TEST_TMPDIR"/* ]]
@@ -91,7 +91,7 @@ policy_lint_step() {
   [[ -d "$TMPDIR/oshbx" ]]
 }
 
-@test "verification: A test chooses what is on — An agent in a test — use_bundled turns that agent on, and nothing else" {
+@test "verification: A test chooses what is on (An agent in a test): use_bundled turns that agent on, and nothing else" {
   local cfg="$OSHBX_CFG"
   configured proj
   use_bundled agent opencode
@@ -100,7 +100,7 @@ policy_lint_step() {
   [[ ! -e "$cfg/plugins" && ! -e "$cfg/bases" ]]
 }
 
-@test "verification: Pinned development tools — A lock file — mise pins the development tools with lock files" {
+@test "verification: Pinned development tools (A lock file): mise pins the development tools with lock files" {
   run sed -n -E '/^\[tools\]/,/^\[settings\]/s/^([a-z0-9-]+) = "[^"]*"$/\1/p' "$ROOT/mise.toml"
   assert_output "$(printf '%s\n' biome editorconfig-checker hadolint hk jactionlint jq pkl rumdl shellcheck shellharden shfmt taplo typos yamlfmt zizmor)"
   assert_file_exists "$ROOT/mise.lock"

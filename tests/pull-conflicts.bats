@@ -3,7 +3,7 @@
 load 'test_helper'
 setup() { common_setup; }
 
-@test "pull-conflicts: A clash in a file — Both edited the same lines — the file gets conflict markers, the index records the conflict, and the pull counts as done" {
+@test "pull-conflicts: A clash in a file (Both edited the same lines): the file gets conflict markers, the index records the conflict, and the pull counts as done" {
   local d="$BATS_TEST_TMPDIR/proj" rejected
   project proj a
   seq 7 >"$(sb "$d")/a"
@@ -28,7 +28,7 @@ setup() { common_setup; }
   assert_equal "$(wt_tree "$(sb "$d")")" "$(state_of "$d" base_tree)"
 }
 
-@test "pull-conflicts: Uncommitted work is never undone — Deleted there, edited here — the host keeps its file, the pull lists it as CONFLICT (undone), and the other changes arrive" {
+@test "pull-conflicts: Uncommitted work is never undone (Deleted there, edited here): the host keeps its file, the pull lists it as CONFLICT (undone), and the other changes arrive" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   echo host >>"$d/b"
@@ -46,7 +46,7 @@ setup() { common_setup; }
   assert_file_not_exists "$d/b.rej"
 }
 
-@test "pull-conflicts: Uncommitted work is never undone — A clean deletion goes through — a file that held no uncommitted work of the host is deleted on the host" {
+@test "pull-conflicts: Uncommitted work is never undone (A clean deletion goes through): a file that held no uncommitted work of the host is deleted on the host" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   rm "$(sb "$d")/b"
@@ -57,7 +57,7 @@ setup() { common_setup; }
   assert_equal ' D b' "$(git -C "$d" status --porcelain)"
 }
 
-@test "pull-conflicts: Uncommitted work is never undone — Set back to the committed state — the edit of the host is kept, the file whole, and it is listed as a conflict" {
+@test "pull-conflicts: Uncommitted work is never undone (Set back to the committed state): the edit of the host is kept, the file whole, and it is listed as a conflict" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj c
   chmod +x "$d/c"
@@ -74,7 +74,7 @@ setup() { common_setup; }
   assert_equal 'UU c' "$(git -C "$d" status --short)"
 }
 
-@test "pull-conflicts: Uncommitted work is never undone — A file the host had untracked — a file removed from the index alone stays as the host has it, as a conflict" {
+@test "pull-conflicts: Uncommitted work is never undone (A file the host had untracked): a file removed from the index alone stays as the host has it, as a conflict" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a n
   git -C "$d" rm -q --cached n
@@ -88,7 +88,7 @@ setup() { common_setup; }
   assert_equal 'UD n' "$(git -C "$d" status --short)"
 }
 
-@test "pull-conflicts: Uncommitted work is never undone — Set back to the committed state — by a stash of the agent, and that conflict is resolved as any" {
+@test "pull-conflicts: Uncommitted work is never undone (Set back to the committed state): by a stash of the agent, and that conflict is resolved as any" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo mine >>"$d/a"
@@ -107,7 +107,7 @@ setup() { common_setup; }
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-conflicts: Modes are kept too — Modes — the host keeps its uncommitted change of mode as a conflict, and a change the agent made itself arrives" {
+@test "pull-conflicts: Modes are kept too (Modes): the host keeps its uncommitted change of mode as a conflict, and a change the agent made itself arrives" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj b c d
   chmod +x "$d/c"
@@ -130,7 +130,7 @@ setup() { common_setup; }
   assert_file_not_exists "$d/d.rej"
 }
 
-@test "pull-conflicts: Files that decide what oshbx carries — A changed gitignore — the .gitignore of the host stays, the version of the agent is in stage 3, and the file is listed as a conflict" {
+@test "pull-conflicts: Files that decide what oshbx carries (A changed gitignore): the .gitignore of the host stays, the version of the agent is in stage 3, and the file is listed as a conflict" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo cache/ >"$d/.gitignore"
@@ -157,7 +157,7 @@ setup() { common_setup; }
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-conflicts: Conflicts are recorded — After a pull with conflicts — the conflicts file names them, and goes once they are resolved" {
+@test "pull-conflicts: Conflicts are recorded (After a pull with conflicts): the conflicts file names them, and goes once they are resolved" {
   local d="$BATS_TEST_TMPDIR/proj" conflicts
   project proj a
   echo brand-new >"$d/notes"
@@ -179,7 +179,7 @@ setup() { common_setup; }
   assert_not_exists "$conflicts"
 }
 
-@test "pull-conflicts: Unresolved conflicts block — A push waits — the push refuses and names the conflict; so does a pull, and a session does not start" {
+@test "pull-conflicts: Unresolved conflicts block (A push waits): the push refuses and names the conflict; so does a pull, and a session does not start" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   echo brand-new >"$d/notes"
@@ -206,7 +206,7 @@ setup() { common_setup; }
   assert_file_not_exists "$OSHBX_TEST_ROOT/ran"
 }
 
-@test "pull-conflicts: Unresolved conflicts block — Keeping the file goes in — once the user resolved the conflict, the push runs" {
+@test "pull-conflicts: Unresolved conflicts block (Keeping the file goes in): once the user resolved the conflict, the push runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo brand-new >"$d/notes"
@@ -224,7 +224,7 @@ setup() { common_setup; }
   assert_not_exists "$OSHBX_STATE_DIR/$(sb_name "$d").conflicts"
 }
 
-@test "pull-conflicts: Resolution is detected — Keep yours — git checkout --ours and git reset on a conflicted file count as resolved" {
+@test "pull-conflicts: Resolution is detected (Keep yours): git checkout --ours and git reset on a conflicted file count as resolved" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   seq 7 >"$(sb "$d")/a"
@@ -241,7 +241,7 @@ setup() { common_setup; }
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-conflicts: The index is left alone when it must be — A staged version of its own — the index is left as it is, the file holds the conflict, and the message says not in the index" {
+@test "pull-conflicts: The index is left alone when it must be (A staged version of its own): the index is left as it is, the file holds the conflict, and the message says not in the index" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo staged >"$d/a"
@@ -267,7 +267,7 @@ setup() { common_setup; }
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-conflicts: Resolution is detected — A kept file — the file is no conflict that is pending: the next pull runs without an edit of it" {
+@test "pull-conflicts: Resolution is detected (A kept file): the file is no conflict that is pending: the next pull runs without an edit of it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo cache/ >"$d/.gitignore"
@@ -292,7 +292,7 @@ setup() { common_setup; }
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-conflicts: How to resolve a conflict — The hints — the output names git checkout --ours, git checkout --theirs, and the refs that hold each version" {
+@test "pull-conflicts: How to resolve a conflict (The hints): the output names git checkout --ours, git checkout --theirs, and the refs that hold each version" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   seq 7 >"$(sb "$d")/a"
@@ -308,7 +308,7 @@ setup() { common_setup; }
   assert_output --partial 'keep yours, when yours deleted it: git rm -- <file>'
 }
 
-@test "pull-conflicts: The index is left alone when it must be — A file inside a submodule — no index is touched, the file holds both sides, and an edit resolves it" {
+@test "pull-conflicts: The index is left alone when it must be (A file inside a submodule): no index is touched, the file holds both sides, and an edit resolves it" {
   local d="$BATS_TEST_TMPDIR/proj"
   sub_project proj
   echo agent >>"$(sb "$d")/sub/f"
@@ -330,7 +330,7 @@ setup() { common_setup; }
   assert_output --partial 'nothing to pull'
 }
 
-@test "pull-conflicts: The index is left alone when it must be — A submodule below the top level — no index is touched there either" {
+@test "pull-conflicts: The index is left alone when it must be (A submodule below the top level): no index is touched there either" {
   local d="$BATS_TEST_TMPDIR/proj"
   SUB=ext/lib sub_project proj
   echo agent >>"$(sb "$d")/ext/lib/f"

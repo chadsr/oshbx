@@ -24,7 +24,7 @@ home_paths() {
     grep -v '\${XDG_[A-Z_]*_HOME:-\$HOME/\.\(config\|cache\|local/share\|local/state\)}'
 }
 
-@test "configuration: One configuration folder — What is on — an agent and a plugin in the folder are on, and nothing else is" {
+@test "configuration: One configuration folder (What is on): an agent and a plugin in the folder are on, and nothing else is" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -rf -- "$OSHBX_CFG/agents/a"
@@ -41,7 +41,7 @@ PLUGIN
     "$OSHBX_CFG/bases/alpine" "$OSHBX_CFG/plugins" "$OSHBX_CFG/plugins/docker" "$OSHBX_CFG/plugins/mise")" "$output"
 }
 
-@test "configuration: Every directory is on — Turned off by removal — a plugin removed from the folder is not loaded by the next run" {
+@test "configuration: Every directory is on (Turned off by removal): a plugin removed from the folder is not loaded by the next run" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   write_plugin mine <<'PLUGIN'
@@ -56,7 +56,7 @@ PLUGIN
   refute_output --partial 'the plugin ran'
 }
 
-@test "configuration: Every directory is on — Name order — the hooks of the plugin a run before those of the plugin b" {
+@test "configuration: Every directory is on (Name order): the hooks of the plugin a run before those of the plugin b" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   write_plugin b <<'PLUGIN'
@@ -73,7 +73,7 @@ PLUGIN
   assert_line --index 1 '==> hook of b'
 }
 
-@test "configuration: oshbx writes nothing there — A setup and a session — oshbx writes nothing in the configuration folder" {
+@test "configuration: oshbx writes nothing there (A setup and a session): oshbx writes nothing in the configuration folder" {
   local d="$BATS_TEST_TMPDIR/proj" before
   ready proj
   stub_agent a a
@@ -87,7 +87,7 @@ PLUGIN
   assert_equal "$before" "$(snapshot "$XDG_CONFIG_HOME")"
 }
 
-@test "configuration: Names and files are checked — A name that is not allowed — oshbx stops, names the directory and states the rule" {
+@test "configuration: Names and files are checked (A name that is not allowed): oshbx stops, names the directory and states the rule" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/plugins/My_Tool"
@@ -97,7 +97,7 @@ PLUGIN
   assert_output --partial 'a lowercase letter, then lowercase letters, digits and -'
 }
 
-@test "configuration: Names and files are checked — No plugin file — an agent directory without plugin.sh stops oshbx, which names it" {
+@test "configuration: Names and files are checked (No plugin file): an agent directory without plugin.sh stops oshbx, which names it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/agents/one"
@@ -106,7 +106,7 @@ PLUGIN
   assert_output --partial "the agent one has no plugin.sh in $OSHBX_CFG/agents/one"
 }
 
-@test "configuration: A link whose target is gone — A dangling link — a plugin that links to a path that does not exist stops oshbx, which names it" {
+@test "configuration: A link whose target is gone (A dangling link): a plugin that links to a path that does not exist stops oshbx, which names it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/plugins"
@@ -117,7 +117,7 @@ PLUGIN
   assert_output --partial "$OSHBX_CFG/plugins/mise -> $BATS_TEST_TMPDIR/gone"
 }
 
-@test "configuration: The config file — A default agent is set — a session without an agent word runs the agent config names" {
+@test "configuration: The config file (A default agent is set): a session without an agent word runs the agent config names" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
   printf 'agent=claude\n' >"$OSHBX_CFG/config"
@@ -126,7 +126,7 @@ PLUGIN
   assert_equal claude "$(cat "$OSHBX_TEST_ROOT/ran")"
 }
 
-@test "configuration: An unknown setting stops oshbx — A misspelt setting — oshbx stops and names aget in config" {
+@test "configuration: An unknown setting stops oshbx (A misspelt setting): oshbx stops and names aget in config" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG"
@@ -136,7 +136,7 @@ PLUGIN
   assert_output --partial "unknown setting aget in $OSHBX_CFG/config"
 }
 
-@test "configuration: The agent named in config — Named and on — oshbx runs the agent config names, of two that are on" {
+@test "configuration: The agent named in config (Named and on): oshbx runs the agent config names, of two that are on" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
   printf 'agent=opencode\n' >"$OSHBX_CFG/config"
@@ -145,7 +145,7 @@ PLUGIN
   assert_equal opencode "$(cat "$OSHBX_TEST_ROOT/ran")"
 }
 
-@test "configuration: The agent named in config — Named and not on — oshbx stops and says that the claude agent is not on" {
+@test "configuration: The agent named in config (Named and not on): oshbx stops and says that the claude agent is not on" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   agent_binary a 'true'
@@ -155,7 +155,7 @@ PLUGIN
   assert_output --partial 'the claude agent that config names is not on'
 }
 
-@test "configuration: The only agent — One agent on — oshbx runs the only agent that is on" {
+@test "configuration: The only agent (One agent on): oshbx runs the only agent that is on" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
   rm -rf -- "$OSHBX_CFG/agents/a" "$OSHBX_CFG/agents/opencode"
@@ -164,7 +164,7 @@ PLUGIN
   assert_equal claude "$(cat "$OSHBX_TEST_ROOT/ran")"
 }
 
-@test "configuration: No agent can be chosen — Two agents and no setting — oshbx stops and prints oshbx claude and oshbx opencode" {
+@test "configuration: No agent can be chosen (Two agents and no setting): oshbx stops and prints oshbx claude and oshbx opencode" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
   rm -rf -- "$OSHBX_CFG/agents/a"
@@ -179,7 +179,7 @@ PLUGIN
   assert_not_called '^docker build'
 }
 
-@test "configuration: No agent can be chosen — None on — oshbx stops and names the agents folder" {
+@test "configuration: No agent can be chosen (None on): oshbx stops and names the agents folder" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   git -C "$d" commit -q --allow-empty -m init
@@ -193,7 +193,7 @@ PLUGIN
   assert_not_called '^docker build'
 }
 
-@test "configuration: Commands that need no agent — A stop with no agent — the stop runs, and so do push, pull, discard and prune" {
+@test "configuration: Commands that need no agent (A stop with no agent): the stop runs, and so do push, pull, discard and prune" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   for CMD in stop push pull discard; do
@@ -207,7 +207,7 @@ PLUGIN
   assert_output --partial "==> pruned: $(sb_name "$d")"
 }
 
-@test "configuration: Locations resolve through the XDG variables — Variables set away from the defaults — oshbx reads its configuration and writes its state only there" {
+@test "configuration: Locations resolve through the XDG variables (Variables set away from the defaults): oshbx reads its configuration and writes its state only there" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$BATS_TEST_TMPDIR/elsewhere/config" st="$BATS_TEST_TMPDIR/elsewhere/state"
   rm -rf -- "$HOME/.config" "$HOME/.local"
   export XDG_CONFIG_HOME="$cfg" XDG_STATE_HOME="$st"
@@ -222,7 +222,7 @@ PLUGIN
   assert_output --partial "no profiles found in $cfg/openshell/profiles"
 }
 
-@test "configuration: Locations resolve through the XDG variables — Variables unset — oshbx uses \$HOME/.config and \$HOME/.local/state" {
+@test "configuration: Locations resolve through the XDG variables (Variables unset): oshbx uses \$HOME/.config and \$HOME/.local/state" {
   local d="$BATS_TEST_TMPDIR/proj"
   unset XDG_CONFIG_HOME XDG_STATE_HOME
   OSHBX_CFG="$HOME/.config/oshbx"
@@ -238,7 +238,7 @@ PLUGIN
   assert_output --partial "no profiles found in $HOME/.config/openshell/profiles"
 }
 
-@test "configuration: Locations resolve through the XDG variables — The test suite checks it — no home path is written outside the fallback, and a planted one is found" {
+@test "configuration: Locations resolve through the XDG variables (The test suite checks it): no home path is written outside the fallback, and a planted one is found" {
   local lib copy
   lib="${OSHBX%/*}/lib/oshbx"
   shopt -s nullglob
@@ -254,7 +254,7 @@ PLUGIN
   assert_output --partial '$HOME/.config/opencode'
 }
 
-@test "configuration: Two fixed host paths — A scratch folder elsewhere — with TMPDIR set, oshbx keeps its scratch files under \$TMPDIR/oshbx" {
+@test "configuration: Two fixed host paths (A scratch folder elsewhere): with TMPDIR set, oshbx keeps its scratch files under \$TMPDIR/oshbx" {
   local d="$BATS_TEST_TMPDIR/proj" other="$BATS_TEST_TMPDIR/elsewhere"
   project proj a
   mkdir -p -- "$other"
@@ -266,7 +266,7 @@ PLUGIN
   assert_equal '' "$(ls -A -- "$other/oshbx")"
 }
 
-@test "configuration: Globals for plugins — A plugin finds the state folder — a hook reads the resolved oshbx-sync folder, wherever the XDG variables point" {
+@test "configuration: Globals for plugins (A plugin finds the state folder): a hook reads the resolved oshbx-sync folder, wherever the XDG variables point" {
   local d="$BATS_TEST_TMPDIR/proj" st="$BATS_TEST_TMPDIR/elsewhere/state"
   export XDG_STATE_HOME="$st"
   # shellcheck disable=SC2034  # oshbx reads it as the global it is
@@ -281,7 +281,7 @@ PLUGIN
   assert_output --partial "openshell is $XDG_CONFIG_HOME/openshell"
 }
 
-@test "configuration: The config file — A comment after the value — the comment and the blanks are not part of the value" {
+@test "configuration: The config file (A comment after the value): the comment and the blanks are not part of the value" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
   printf 'agent=claude # the agent to run\nbase=alpine   \n' >"$OSHBX_CFG/config"

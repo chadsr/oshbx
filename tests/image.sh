@@ -37,6 +37,14 @@ for base; do
     tag="oshbx-check:$$-$n"
     echo "==> ${dir#"$root"/}"
     build "$dir" "$prev" "$tag"
+    # oshbx removes images without -f and relies on this refusal to keep the image of a sandbox that still exists.
+    docker create --name "oshbx-check-$$-$n" "$tag" true >/dev/null
+    docker image rm "$tag" >/dev/null 2>&1 &&
+      {
+        echo "ERROR: Docker removed the image of a stopped container: oshbx relies on its refusal" >&2
+        exit 1
+      }
+    docker rm "oshbx-check-$$-$n" >/dev/null
     [[ -z "$prev" ]] || docker image rm -f "$prev" >/dev/null
     prev=$tag
   done < <(stages "$base")

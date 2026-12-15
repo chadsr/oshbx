@@ -41,7 +41,7 @@ built_once() {
   assert_success
 }
 
-@test "sandbox-image: The chain — Agents then plugins — the chain is the base, claude, opencode, mise, and its result is oshbx-sandbox" {
+@test "sandbox-image: The chain (Agents then plugins): the chain is the base, claude, opencode, mise, and its result is oshbx-sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   four_stages
   run oshbx "$d" rebuild
@@ -55,7 +55,7 @@ built_once() {
   assert_matches "${lines[3]}" ' --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox '
 }
 
-@test "sandbox-image: Form of a layer — The tag is passed on — each layer's build receives the tag of the stage before it as BASE" {
+@test "sandbox-image: Form of a layer (The tag is passed on): each layer's build receives the tag of the stage before it as BASE" {
   local d="$BATS_TEST_TMPDIR/proj" base t1 t2
   four_stages
   run oshbx "$d" rebuild
@@ -70,7 +70,7 @@ built_once() {
   assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox \\S+$"
 }
 
-@test "sandbox-image: What a base holds — A new sandbox — the base alone gives bash, git and HOME=/sandbox, and git runs in it with no network" {
+@test "sandbox-image: What a base holds (A new sandbox): the base alone gives bash, git, HOME=/sandbox and DO_NOT_TRACK=1, and git runs in it with no network" {
   local d="$BATS_TEST_TMPDIR/proj" base
   for base in "$ROOT"/bases/*/Dockerfile; do
     assert_file_contains "$base" 'bash'
@@ -78,6 +78,7 @@ built_once() {
     assert_file_contains "$base" 'ca-certificates'
     assert_file_matches "$base" '(useradd|adduser).*--uid 1000.*--shell /bin/bash'
     assert_file_matches "$base" '^ENV HOME=/sandbox$'
+    assert_file_matches "$base" '^ENV DO_NOT_TRACK=1$'
     assert_file_matches "$base" '^USER [0-9]+(:[0-9]+)?$'
     assert_file_matches "$base" '/sandbox/\.local/(share|state)'
   done
@@ -90,7 +91,7 @@ built_once() {
   assert_matches "${lines[0]}" '^docker build --no-cache --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox \S+$'
 }
 
-@test "sandbox-image: The XDG variables stay unset in a sandbox — A tool looks for its state — no base sets an XDG variable, and each makes the folders a tool falls back to" {
+@test "sandbox-image: The XDG variables stay unset in a sandbox (A tool looks for its state): no base sets an XDG variable, and each makes the folders a tool falls back to" {
   local base
   for base in "$ROOT"/bases/*/Dockerfile; do
     run grep -E '^[[:space:]]*ENV.*XDG' "$base"
@@ -126,7 +127,7 @@ built_once() {
   assert_not_called 'docker build context: other-marker'
 }
 
-@test "sandbox-image: The base — Another base — when config holds the name of another base, the image is built on that one" {
+@test "sandbox-image: The base (Another base): when config holds the name of another base, the image is built on that one" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   second_base
@@ -137,7 +138,7 @@ built_once() {
   assert_not_called 'docker build context: alpine-marker'
 }
 
-@test "sandbox-image: A base that is not there — A misspelt base — oshbx stops and names the bases that are there" {
+@test "sandbox-image: A base that is not there (A misspelt base): oshbx stops and names the bases that are there" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   second_base
@@ -150,7 +151,7 @@ built_once() {
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-image: Pinned by digest — The lint checks it — a Dockerfile that names an image without a digest fails the lint, and none that oshbx ships does" {
+@test "sandbox-image: Pinned by digest (The lint checks it): a Dockerfile that names an image without a digest fails the lint, and none that oshbx ships does" {
   local bad="$BATS_TEST_TMPDIR/Dockerfile" files=()
   printf 'ARG BASE\nFROM ${BASE}\nCOPY --from=ghcr.io/jdx/mise:latest /mise /usr/local/bin/\n' >"$bad"
   run digest_check "$bad"
@@ -167,7 +168,7 @@ built_once() {
   assert_output ''
 }
 
-@test "sandbox-image: The inputs of an image — The label — oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {
+@test "sandbox-image: The inputs of an image (The label): oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {
   local d="$BATS_TEST_TMPDIR/proj" label other
   ready proj
   with_layer agent a
@@ -189,7 +190,7 @@ built_once() {
   [[ "$other" =~ ^[0-9a-f]{12}$ && "$other" != "$label" ]]
 }
 
-@test "sandbox-image: Built again when the inputs change — A file of a layer changed — the next start builds the chain again and replaces the sandbox" {
+@test "sandbox-image: Built again when the inputs change (A file of a layer changed): the next start builds the chain again and replaces the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   built_once "$d"
   run oshbx "$d"
@@ -207,7 +208,7 @@ built_once() {
   assert_file_contains "$d/a" agent
 }
 
-@test "sandbox-image: Built again when the inputs change — An agent turned on — the hash changes, the image is built again, and the sandbox is replaced at its next start" {
+@test "sandbox-image: Built again when the inputs change (An agent turned on): the hash changes, the image is built again, and the sandbox is replaced at its next start" {
   local d="$BATS_TEST_TMPDIR/proj"
   built_once "$d"
   stub_agent b
@@ -224,7 +225,7 @@ built_once() {
   pulled_before_replaced "$d"
 }
 
-@test "sandbox-image: The base is built by its own hash — An unchanged base — the chain is built twice, and the base once" {
+@test "sandbox-image: The base is built by its own hash (An unchanged base): the chain is built twice, and the base once" {
   local d="$BATS_TEST_TMPDIR/proj" base
   built_once "$d"
   base="$(tag_of "$(builds | head -n 1)")"
@@ -246,7 +247,7 @@ built_once() {
   [[ "$(tag_of "${lines[0]}")" != "$base" ]]
 }
 
-@test "sandbox-image: Temporary tags are removed — After the build — no tag remains but the base's and oshbx-sandbox" {
+@test "sandbox-image: Temporary tags are removed (After the build): no tag remains but the base's and oshbx-sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" base
   built_once "$d"
   base="$(tag_of "$(builds | head -n 1)")"
@@ -258,7 +259,7 @@ built_once() {
   run builds
   assert_equal 2 "${#lines[@]}"
   assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
-  run grep -E '^docker image rm ' "$MOCK_LOG"
+  run grep -E '^docker image rm oshbx-tmp-' "$MOCK_LOG"
   assert_output --regexp '^docker image rm oshbx-tmp-[0-9]+-1$'
   run bash -c 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 -printf "%f\\n" | grep -v -x "\\.n" | LC_ALL=C sort' \
     _ "$OSHBX_TEST_SBOX/images"
@@ -266,7 +267,100 @@ built_once() {
 oshbx-sandbox" "$output"
 }
 
-@test "sandbox-image: The files of a layer are staged following links — A dangling link — the build goes on without what it points to" {
+@test "sandbox-image: Superseded images are removed (After a build): the previous final image goes when the command ends, the base's tag stays, and nothing is printed about it" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images" base
+  built_once "$d"
+  base="$(tag_of "$(builds | head -n 1)")"
+  write_plugin mine </dev/null
+  with_layer plugin mine
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  refute_output --partial 'pruned'
+  assert_file_not_exists "$images/dangling/sha256:2"
+  assert_file_contains "$MOCK_LOG" '^docker image rm sha256:2$'
+  assert_file_exists "$images/$base"
+}
+
+@test "sandbox-image: Superseded images are removed (The base changed): the tag of the former base goes when the command ends" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images" base
+  built_once "$d"
+  write_plugin mine </dev/null
+  with_layer plugin mine
+  run oshbx "$d"
+  assert_success
+  base="$(tag_of "$(builds | head -n 1)")"
+  assert_file_exists "$images/$base"
+  printf 'x' >>"$OSHBX_CFG/bases/alpine/Dockerfile"
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  refute_output --partial 'pruned'
+  assert_file_not_exists "$images/$base"
+  assert_file_contains "$MOCK_LOG" "^docker image rm $base\$"
+  assert_file_exists "$images/$(tag_of "$(builds | head -n 1)")"
+}
+
+@test "sandbox-image: Superseded images are removed (oshbx prune): the tag of a former base and the final image of a former chain go, and oshbx names each" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images" base
+  built_once "$d"
+  base="$(tag_of "$(builds | head -n 1)")"
+  : >"$images/oshbx-base:000000000000"
+  mkdir -p -- "$images/dangling"
+  printf 'abc\nsha256:7\n' >"$images/dangling/sha256:7"
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial '==> pruned image: oshbx-base:000000000000'
+  assert_output --partial '==> pruned image: sha256:7'
+  refute_output --partial 'nothing to prune'
+  assert_file_not_exists "$images/oshbx-base:000000000000"
+  assert_file_not_exists "$images/dangling"
+  assert_file_exists "$images/$base"
+  assert_file_exists "$images/oshbx-sandbox"
+}
+
+@test "sandbox-image: An image a sandbox still runs from stays (A sandbox still runs from it): the image stays while a sandbox runs from it, and oshbx prune removes it once that sandbox is gone" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images"
+  built_once "$d"
+  write_plugin mine </dev/null
+  with_layer plugin mine
+  export MOCK_IMAGE_RM_FAIL=1
+  run oshbx "$d"
+  assert_success
+  refute_output --partial 'pruned image'
+  assert_file_exists "$images/dangling/sha256:2"
+  unset MOCK_IMAGE_RM_FAIL
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial '==> pruned image: sha256:2'
+  assert_file_not_exists "$images/dangling"
+}
+
+@test "sandbox-image: No image is removed with a prebuilt source (A prebuilt source): oshbx prune removes no image while config holds from= or template=" {
+  local images="$OSHBX_TEST_SBOX/images" source
+  ready proj
+  mkdir -p -- "$images/dangling"
+  : >"$images/oshbx-base:000000000000"
+  printf 'abc\nsha256:7\n' >"$images/dangling/sha256:7"
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  for source in 'from=ghcr.io/example/sandbox:latest' 'template=my-tmpl'; do
+    printf '%s\n' "$source" >"$OSHBX_CFG/config"
+    forget_calls
+    run oshbx "$BATS_TEST_TMPDIR" prune
+    assert_success
+    assert_output '==> nothing to prune'
+    assert_not_called '^docker image ls'
+    assert_not_called '^docker image rm'
+    assert_file_exists "$images/oshbx-base:000000000000"
+    assert_file_exists "$images/dangling/sha256:7"
+  done
+}
+
+@test "sandbox-image: The files of a layer are staged following links (A dangling link): the build goes on without what it points to" {
   local d="$BATS_TEST_TMPDIR/proj" image="$BATS_TEST_TMPDIR/linked"
   ready proj
   write_plugin mine </dev/null
@@ -283,7 +377,7 @@ oshbx-sandbox" "$output"
   assert_file_contains "$MOCK_LOG" '^docker build context: linked$'
 }
 
-@test "sandbox-image: Rebuild — No cache — every build is made with --no-cache, the sandbox is created, and no agent command runs" {
+@test "sandbox-image: Rebuild (No cache): every build is made with --no-cache, the sandbox is created, and no agent command runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine </dev/null
@@ -306,7 +400,7 @@ oshbx-sandbox" "$output"
   assert_not_called '^docker build --no-cache'
 }
 
-@test "sandbox-image: The image is checked before it is used — A tool does not run — the tag is removed, no sandbox is created, and the next start builds the image again" {
+@test "sandbox-image: The image is checked before it is used (A tool does not run): the tag is removed, no sandbox is created, and the next start builds the image again" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -330,7 +424,7 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_SBOX/$(sb_name "$d")"
 }
 
-@test "sandbox-image: The image is checked before it is used — A signal during the build — the build is ended with oshbx, the tag is removed, and the next start builds the image again" {
+@test "sandbox-image: The image is checked before it is used (A signal during the build): the build is ended with oshbx, the tag is removed, and the next start builds the image again" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log" i sig pid rc
   ready proj
   agent_binary a 'true'
@@ -363,7 +457,7 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
 }
 
-@test "sandbox-image: The user of the image — A name — oshbx stops and names the remedy" {
+@test "sandbox-image: The user of the image (A name): oshbx stops and names the remedy" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -374,7 +468,7 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-image: The user of the image — A number — oshbx goes on, and uses it as the owner of the volumes it creates" {
+@test "sandbox-image: The user of the image (A number): oshbx goes on, and uses it as the owner of the volumes it creates" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -394,7 +488,7 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" " --entrypoint /bin/chown -v $name-data:/v oshbx-sandbox 1001:1002 /v$"
 }
 
-@test "sandbox-image: Clear failures before anything is built — No Dockerfile — oshbx stops and names the missing file" {
+@test "sandbox-image: Clear failures before anything is built (No Dockerfile): oshbx stops and names the missing file" {
   local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/mine/image"
   ready proj
   write_plugin mine </dev/null
@@ -414,7 +508,7 @@ PLUGIN
   fi
 }
 
-@test "sandbox-image: An image that does not build — The build fails — oshbx stops with what Docker printed, and no sandbox is created" {
+@test "sandbox-image: An image that does not build (The build fails): oshbx stops with what Docker printed, and no sandbox is created" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine </dev/null
@@ -436,7 +530,7 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-image: A layer adds one thing — The configuration of an agent — every bundled agent keeps its configuration under /etc, which the build writes for root" {
+@test "sandbox-image: A layer adds one thing (The configuration of an agent): every bundled agent keeps its configuration under /etc, which the build writes for root" {
   local dir
   for dir in "$ROOT"/agents/*/image; do
     run grep -E '^COPY [^#]* /etc/[a-z-]+/?$' "$dir/Dockerfile"
@@ -448,7 +542,7 @@ PLUGIN
   assert_file_matches "$ROOT/tests/image.sh" '/etc/opencode /etc/claude-code'
 }
 
-@test "sandbox-image: A layer builds on every base — A binary for one libc — a layer that brings a binary for one libc fails its build naming the base" {
+@test "sandbox-image: A layer builds on every base (A binary for one libc): a layer that brings a binary for one libc fails its build naming the base" {
   local dir
   for dir in "$ROOT"/agents/*/image "$ROOT"/plugins/*/image; do
     awk '/echo "ERROR:/{if (!/\/etc\/os-release/) bad = 1} END{exit bad}' "$dir/Dockerfile"

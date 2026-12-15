@@ -21,6 +21,32 @@ docker_driver_image_cleanup() {
   if ((${#DOCKER_TMP_TAGS[@]})) && command -v docker >/dev/null; then
     docker image rm "${DOCKER_TMP_TAGS[@]}" >/dev/null 2>&1 || true
   fi
+  [[ -z "${CHAIN_HASHES:-}" ]] || docker_images_prune >/dev/null
+}
+
+# Print the images of former chains as they are removed.
+# Never with -f: the refusal of Docker keeps the image a sandbox still runs from.
+docker_images_prune() {
+  local tag id
+  local -a tags=()
+  mapfile -t tags < <(docker image ls oshbx-base --format '{{.Tag}}' 2>/dev/null)
+  for tag in "${tags[@]}"; do
+    [[ "$tag" != "${CHAIN_HASHES[0]}" ]] || continue
+    docker image rm "oshbx-base:$tag" >/dev/null 2>&1 || continue
+    printf 'oshbx-base:%s\n' "$tag"
+  done
+  while IFS= read -r id; do
+    docker image rm "$id" >/dev/null 2>&1 || continue
+    printf '%s\n' "$id"
+  done < <(docker image ls --filter dangling=true --filter label=oshbx.inputs --format '{{.ID}}' 2>/dev/null)
+}
+
+docker_driver_image_prune() {
+  local img
+  while IFS= read -r img; do
+    log "pruned image: ${img}"
+    printf '%s\n' "$img" >>"$WORK/pruned"
+  done < <(docker_images_prune)
 }
 
 docker_rm_tmp_tags() {

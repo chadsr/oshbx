@@ -2,13 +2,18 @@
 
 ## Purpose
 
-The one policy file a sandbox is created with, which oshbx assembles from the static half of its base and the network rules every agent and plugin brings, and checks offline before the sandbox exists.
+The one policy file a sandbox is created with,
+which oshbx assembles from the static half of its base and the network rules every agent and plugin brings,
+and checks offline before the sandbox exists.
 
 ## Requirements
 
 ### Requirement: Assembly at each start
 
-Before a sandbox is created or kept, oshbx SHALL assemble its policy in the scratch folder: the static half from `bases/<base>/policy.yaml`, then `network_policies:` with the entries of every `network.yaml` of the agents that are on, then those of the plugins, in name order.
+Before a sandbox is created or kept, oshbx SHALL assemble its policy in the scratch folder:
+the static half from `bases/<base>/policy.yaml`,
+then `network_policies:` with the entries of every `network.yaml` of the agents that are on, then those of the plugins,
+in name order.
 
 #### Scenario: Two bring rules
 
@@ -17,7 +22,8 @@ Before a sandbox is created or kept, oshbx SHALL assemble its policy in the scra
 
 ### Requirement: Form of a network fragment
 
-A `network.yaml` SHALL hold only the entries that go under `network_policies:`, each indented by two spaces, with keys of the form `<name>_<purpose>`.
+A `network.yaml` SHALL hold only the entries that go under `network_policies:`, each indented by two spaces,
+with keys of the form `<name>_<purpose>`.
 
 #### Scenario: A fragment of the mise plugin
 
@@ -26,7 +32,8 @@ A `network.yaml` SHALL hold only the entries that go under `network_policies:`, 
 
 ### Requirement: No middlewares in a fragment
 
-A fragment SHALL NOT declare network middlewares. A fragment with a `network_middlewares:` line at its top level SHALL stop oshbx, which names the file.
+A fragment SHALL NOT declare network middlewares.
+A fragment with a `network_middlewares:` line at its top level SHALL stop oshbx, which names the file.
 
 #### Scenario: A middleware declared
 
@@ -44,7 +51,8 @@ A key that appears in two fragments SHALL stop oshbx, which names both files.
 
 ### Requirement: The static half alone in the base
 
-A base's `policy.yaml` SHALL hold the static half only. A `network_policies:` key in it SHALL stop oshbx, which names the file.
+A base's `policy.yaml` SHALL hold the static half only.
+A `network_policies:` key in it SHALL stop oshbx, which names the file.
 
 #### Scenario: Rules in the base
 
@@ -53,7 +61,8 @@ A base's `policy.yaml` SHALL hold the static half only. A `network_policies:` ke
 
 ### Requirement: Landlock is a hard requirement
 
-Each base SHALL make Landlock a hard requirement: the sandbox never runs without the filesystem rules and fails to start instead.
+Each base SHALL make Landlock a hard requirement:
+the sandbox never runs without the filesystem rules and fails to start instead.
 
 #### Scenario: The base
 
@@ -62,7 +71,8 @@ Each base SHALL make Landlock a hard requirement: the sandbox never runs without
 
 ### Requirement: Read-only mounts join the policy
 
-oshbx SHALL add the target of every read-only mount to the `read_only` list of the static half, each once. When there are read-only mounts and that list is not a flow sequence on one line, oshbx SHALL stop and name the file.
+oshbx SHALL add the target of every read-only mount to the `read_only` list of the static half, each once.
+When there are read-only mounts and that list is not a flow sequence on one line, oshbx SHALL stop and name the file.
 
 #### Scenario: A read-only mount
 
@@ -76,7 +86,8 @@ oshbx SHALL add the target of every read-only mount to the `read_only` list of t
 
 ### Requirement: Linted before creation
 
-oshbx SHALL run `openshell policy lint`, which needs no gateway, on the assembled policy before it creates a sandbox. A policy that does not lint SHALL stop oshbx, and no sandbox SHALL be created.
+oshbx SHALL run `openshell policy lint`, which needs no gateway, on the assembled policy before it creates a sandbox.
+A policy that does not lint SHALL stop oshbx, and no sandbox SHALL be created.
 
 #### Scenario: The assembled policy is not valid
 

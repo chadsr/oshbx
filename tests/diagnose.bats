@@ -3,7 +3,7 @@
 load 'test_helper'
 setup() { common_setup; }
 
-@test "diagnose: Every link is checked — All in place — each line says ok and the exit status is 0" {
+@test "diagnose: Every link is checked (All in place): each line says ok and the exit status is 0" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   run oshbx "$d" rebuild
@@ -22,7 +22,7 @@ setup() { common_setup; }
   assert_equal '' "$(grep -v '^ok    ' <<<"$output")"
 }
 
-@test "diagnose: Each failure names its fix — Links missing — a line for Docker and for the provider names its fix, and the exit status is 1" {
+@test "diagnose: Each failure names its fix (Links missing): a line for Docker and for the provider names its fix, and the exit status is 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/provider-two"
@@ -42,7 +42,7 @@ setup() { common_setup; }
   assert_line 'a link failed: fix it, then run oshbx diagnose again'
 }
 
-@test "diagnose: It goes on after a failure — The CLI is missing — the other links are still checked and reported" {
+@test "diagnose: It goes on after a failure (The CLI is missing): the other links are still checked and reported" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   command() {
@@ -63,7 +63,7 @@ setup() { common_setup; }
   assert_line 'pending image: built at the next oshbx'
 }
 
-@test "diagnose: The profiles — Changed since the setup — oshbx diagnose fails on the profiles and says to run oshbx setup" {
+@test "diagnose: The profiles (Changed since the setup): oshbx diagnose fails on the profiles and says to run oshbx setup" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/openshell/profiles"
   ready proj
   printf 'id: one\nenv_vars: [A_KEY]\n' >"$cfg/one.yaml"
@@ -76,7 +76,7 @@ setup() { common_setup; }
   assert_line "FAIL  profiles: none in ${cfg}; copy a provider profile there and run 'oshbx setup'"
 }
 
-@test "diagnose: A missing image is pending — No image yet — the image line says it is pending, and that line is no failure" {
+@test "diagnose: A missing image is pending (No image yet): the image line says it is pending, and that line is no failure" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   run oshbx "$d" diagnose
@@ -86,7 +86,7 @@ setup() { common_setup; }
   refute_output --partial 'a link failed'
 }
 
-@test "diagnose: No agent on — None on — it reports the failure, names the agents folder, and the exit status is 1" {
+@test "diagnose: No agent on (None on): it reports the failure, names the agents folder, and the exit status is 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -rf -- "$OSHBX_CFG/agents"
@@ -96,7 +96,7 @@ setup() { common_setup; }
   refute_output --partial 'ok    agents'
 }
 
-@test "diagnose: No credential in the output — A set-up machine — the output does not contain the value a plugin holds" {
+@test "diagnose: No credential in the output (A set-up machine): the output does not contain the value a plugin holds" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -109,7 +109,7 @@ PLUGIN
   refute_output --partial s3cret-value
 }
 
-@test "diagnose: The checks of agents and plugins — A plugin's link — a failure a plugin reports ends oshbx diagnose with status 1" {
+@test "diagnose: The checks of agents and plugins (A plugin's link): a failure a plugin reports ends oshbx diagnose with status 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -125,7 +125,7 @@ PLUGIN
   assert_line 'ok    the tool of mine'
 }
 
-@test "diagnose: README start here — on a machine never set up, oshbx setup then oshbx diagnose ends with every link ok" {
+@test "diagnose: README start here: on a machine never set up, oshbx setup then oshbx diagnose ends with every link ok" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -f -- "$OSHBX_TEST_SBOX"/provider-* "$OSHBX_STATE_DIR/profiles.sha256"

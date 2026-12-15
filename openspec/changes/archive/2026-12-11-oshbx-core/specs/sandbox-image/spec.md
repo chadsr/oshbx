@@ -2,13 +2,16 @@
 
 ## Purpose
 
-The image a sandbox runs from: a base, one layer per agent that is on, one per plugin that brings a tool, and how oshbx builds that chain, checks it and knows when to build it again.
+The image a sandbox runs from: a base, one layer per agent that is on, one per plugin that brings a tool,
+and how oshbx builds that chain, checks it and knows when to build it again.
 
 ## ADDED Requirements
 
 ### Requirement: The chain
 
-The sandbox image SHALL be built as a chain: the base, then a layer for every agent that is on, in name order, then a layer for every plugin that is on and has an `image/` directory, in name order. The final image SHALL be tagged `oshbx-sandbox`.
+The sandbox image SHALL be built as a chain: the base, then a layer for every agent that is on, in name order,
+then a layer for every plugin that is on and has an `image/` directory, in name order.
+The final image SHALL be tagged `oshbx-sandbox`.
 
 #### Scenario: Agents then plugins
 
@@ -17,7 +20,8 @@ The sandbox image SHALL be built as a chain: the base, then a layer for every ag
 
 ### Requirement: Form of a layer
 
-Every layer's `Dockerfile` SHALL start with `ARG BASE` and then `FROM ${BASE}`. oshbx SHALL build the base first and pass the tag of each stage to the next as `BASE`.
+Every layer's `Dockerfile` SHALL start with `ARG BASE` and then `FROM ${BASE}`. oshbx SHALL build the base first
+and pass the tag of each stage to the next as `BASE`.
 
 #### Scenario: The tag is passed on
 
@@ -26,7 +30,10 @@ Every layer's `Dockerfile` SHALL start with `ARG BASE` and then `FROM ${BASE}`. 
 
 ### Requirement: What a base holds
 
-A base SHALL hold only what oshbx and OpenShell need: `bash`, `git` and `ca-certificates`, a passwd entry for uid 1000 whose shell is `/bin/bash`, `HOME=/sandbox`, a numeric `USER`, and the `/sandbox` skeleton (`.config`, `.cache`, `.local/share`, `.local/state`). Its `git` SHALL know both object formats of git, SHA-1 and SHA-256.
+A base SHALL hold only what oshbx and OpenShell need: `bash`, `git` and `ca-certificates`,
+a passwd entry for uid 1000 whose shell is `/bin/bash`, `HOME=/sandbox`, a numeric `USER`, and the `/sandbox` skeleton
+(`.config`, `.cache`, `.local/share`, `.local/state`).
+Its `git` SHALL know both object formats of git, SHA-1 and SHA-256.
 
 #### Scenario: A new sandbox
 
@@ -35,7 +42,9 @@ A base SHALL hold only what oshbx and OpenShell need: `bash`, `git` and `ca-cert
 
 ### Requirement: The XDG variables stay unset in a sandbox
 
-A base SHALL leave the XDG variables unset. The persisted folders are mounted at the XDG defaults under `/sandbox`, so that a tool in the sandbox finds them without a variable.
+A base SHALL leave the XDG variables unset.
+The persisted folders are mounted at the XDG defaults under `/sandbox`,
+so that a tool in the sandbox finds them without a variable.
 
 #### Scenario: A tool looks for its state
 
@@ -44,7 +53,8 @@ A base SHALL leave the XDG variables unset. The persisted folders are mounted at
 
 ### Requirement: The base
 
-oshbx SHALL ship one base, `alpine`, and SHALL build on it when `config` names no base. `base=` in `config` SHALL name a base of `bases/`, one of the user's own included.
+oshbx SHALL ship one base, `alpine`, and SHALL build on it when `config` names no base.
+`base=` in `config` SHALL name a base of `bases/`, one of the user's own included.
 
 #### Scenario: The default
 
@@ -76,7 +86,8 @@ Every image a base or a layer refers to, in `FROM` and in `COPY --from` alike, S
 
 ### Requirement: A layer adds one thing
 
-A layer SHALL add one thing: an agent, with its configuration under `/etc` and owned by root, since the agent can replace any file in its HOME; or the tool of a plugin.
+A layer SHALL add one thing: an agent, with its configuration under `/etc` and owned by root,
+since the agent can replace any file in its HOME; or the tool of a plugin.
 
 #### Scenario: The configuration of an agent
 
@@ -85,7 +96,9 @@ A layer SHALL add one thing: an agent, with its configuration under `/etc` and o
 
 ### Requirement: A layer builds on every base
 
-A layer SHALL build on every base oshbx ships. It copies a pinned binary from an upstream image, or it branches on the package manager. A layer that cannot support a base SHALL fail the build with a message that names the base.
+A layer SHALL build on every base oshbx ships.
+It copies a pinned binary from an upstream image, or it branches on the package manager.
+A layer that cannot support a base SHALL fail the build with a message that names the base.
 
 #### Scenario: A binary for one libc
 
@@ -94,7 +107,8 @@ A layer SHALL build on every base oshbx ships. It copies a pinned binary from an
 
 ### Requirement: The inputs of an image
 
-oshbx SHALL label the final image `oshbx.inputs` with a hash of the files of the base and of every layer, in the order of the chain.
+oshbx SHALL label the final image `oshbx.inputs` with a hash of the files of the base and of every layer,
+in the order of the chain.
 
 #### Scenario: The label
 
@@ -103,7 +117,8 @@ oshbx SHALL label the final image `oshbx.inputs` with a hash of the files of the
 
 ### Requirement: Built again when the inputs change
 
-When the label of `oshbx-sandbox` differs from the hash oshbx computes, oshbx SHALL build the chain again, and the sandbox SHALL be replaced at its next start, after its pull.
+When the label of `oshbx-sandbox` differs from the hash oshbx computes, oshbx SHALL build the chain again,
+and the sandbox SHALL be replaced at its next start, after its pull.
 
 #### Scenario: A file of a layer changed
 
@@ -135,7 +150,8 @@ The stages between the base and the final image SHALL carry temporary tags, whic
 
 ### Requirement: The files of a layer are staged following links
 
-oshbx SHALL copy the files of a base or a layer into a staging directory before the build, following links. A link whose target is gone SHALL be left out, and the build SHALL go on.
+oshbx SHALL copy the files of a base or a layer into a staging directory before the build, following links.
+A link whose target is gone SHALL be left out, and the build SHALL go on.
 
 #### Scenario: A dangling link
 
@@ -144,7 +160,8 @@ oshbx SHALL copy the files of a base or a layer into a staging directory before 
 
 ### Requirement: Rebuild
 
-`oshbx rebuild` SHALL build every stage of the chain without the layer cache, then create the sandbox. It SHALL run no agent and need no commit.
+`oshbx rebuild` SHALL build every stage of the chain without the layer cache, then create the sandbox.
+It SHALL run no agent and need no commit.
 
 #### Scenario: No cache
 
@@ -153,7 +170,11 @@ oshbx SHALL copy the files of a base or a layer into a staging directory before 
 
 ### Requirement: The image is checked before it is used
 
-After the chain is built, oshbx SHALL run `git --version` in the final image with no network, then the `image_built` hook of every agent and plugin that defines one. A check that fails SHALL remove the `oshbx-sandbox` tag and stop oshbx, so that the next start builds the image again. From the first build of a chain on, whatever the tag holds counts as unchecked: oshbx ended before the checks passed, by an interrupt from the keyboard included, SHALL leave no such image under it.
+After the chain is built, oshbx SHALL run `git --version` in the final image with no network,
+then the `image_built` hook of every agent and plugin that defines one.
+A check that fails SHALL remove the `oshbx-sandbox` tag and stop oshbx, so that the next start builds the image again.
+From the first build of a chain on, whatever the tag holds counts as unchecked: oshbx ended before the checks passed,
+by an interrupt from the keyboard included, SHALL leave no such image under it.
 
 #### Scenario: A tool does not run
 
@@ -163,11 +184,14 @@ After the chain is built, oshbx SHALL run `git --version` in the final image wit
 #### Scenario: A signal during the build
 
 - **WHEN** a signal meant for oshbx alone ends it while the final image is being built
-- **THEN** the build is ended with it, no unchecked image keeps the `oshbx-sandbox` tag, and the next start builds the image again
+- **THEN** the build is ended with it, no unchecked image keeps the `oshbx-sandbox` tag,
+  and the next start builds the image again
 
 ### Requirement: The user of the image
 
-oshbx SHALL read the `USER` of the final image. When it is not a numeric uid, with an optional gid, oshbx SHALL stop and name the remedy: set `USER` to a number in the base or in the last layer.
+oshbx SHALL read the `USER` of the final image.
+When it is not a numeric uid, with an optional gid, oshbx SHALL stop and name the remedy:
+set `USER` to a number in the base or in the last layer.
 
 #### Scenario: A name
 
@@ -181,7 +205,8 @@ oshbx SHALL read the `USER` of the final image. When it is not a numeric uid, wi
 
 ### Requirement: Clear failures before anything is built
 
-A missing base, a directory with an `image/` directory but no `Dockerfile`, or files of a layer that cannot be read SHALL stop oshbx with a remedy, before anything is built.
+A missing base, a directory with an `image/` directory but no `Dockerfile`,
+or files of a layer that cannot be read SHALL stop oshbx with a remedy, before anything is built.
 
 #### Scenario: No Dockerfile
 

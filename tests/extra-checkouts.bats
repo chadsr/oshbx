@@ -3,7 +3,7 @@
 load 'test_helper'
 setup() { common_setup; }
 
-@test "extra-checkouts: Declaring an extra checkout — A declared checkout is synced — it is pushed after the project, and its edits come back with the pull" {
+@test "extra-checkouts: Declaring an extra checkout (A declared checkout is synced): it is pushed after the project, and its edits come back with the pull" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store" n
   ready proj a b
   agent_binary a 'true'
@@ -34,7 +34,7 @@ $(mount_entry "$n-checkout.mine.one" /sandbox/mine-one)" "$(mounts)"
   assert_file_not_contains "$d/a" agent
 }
 
-@test "extra-checkouts: Lines are checked — A line that does not pass — oshbx warns, leaves the first out, and syncs the second" {
+@test "extra-checkouts: Lines are checked (A line that does not pass): oshbx warns, leaves the first out, and syncs the second" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store"
   ready proj a
   git init -q -b main "$store"
@@ -65,7 +65,7 @@ PLUGIN
   assert_output 1
 }
 
-@test "extra-checkouts: A failing hook is a warning — The hook fails — oshbx warns, and the push goes on without its checkouts" {
+@test "extra-checkouts: A failing hook is a warning (The hook fails): oshbx warns, and the push goes on without its checkouts" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   write_plugin mine <<'PLUGIN'
@@ -77,7 +77,7 @@ PLUGIN
   assert_output --partial 'pushed: main'
 }
 
-@test "extra-checkouts: A failing hook is a warning — Nothing resolved — a plugin whose tool on the host prints nothing: oshbx warns, leaves the checkout out, and pushes the project" {
+@test "extra-checkouts: A failing hook is a warning (Nothing resolved): a plugin whose tool on the host prints nothing: oshbx warns, leaves the checkout out, and pushes the project" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   write_plugin mine <<'PLUGIN'
@@ -96,7 +96,7 @@ PLUGIN
   assert_file_not_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-one.env"
 }
 
-@test "extra-checkouts: State file and lock — The lock is held — a push that finds it says that the checkout is being synced by another session" {
+@test "extra-checkouts: State file and lock (The lock is held): a push that finds it says that the checkout is being synced by another session" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   declared_store
@@ -111,7 +111,7 @@ PLUGIN
   assert_file_not_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-one.env"
 }
 
-@test "extra-checkouts: State file and lock — A state file that names no sandbox directory — oshbx refuses it, the file stays, and the message says what to do" {
+@test "extra-checkouts: State file and lock (A state file that names no sandbox directory): oshbx refuses it, the file stays, and the message says what to do" {
   local d="$BATS_TEST_TMPDIR/proj" st
   project proj a
   git init -q -b main "$BATS_TEST_TMPDIR/b"
@@ -124,7 +124,7 @@ PLUGIN
   assert_file_exists "$st"
 }
 
-@test "extra-checkouts: Synced like the project — A store of its own — the project is pushed with its hooks, then the checkout without them" {
+@test "extra-checkouts: Synced like the project (A store of its own): the project is pushed with its hooks, then the checkout without them" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   declared_store
@@ -142,7 +142,7 @@ PLUGIN
     "$(sed -n 's/^host_head=//p' "$OSHBX_STATE_DIR/$(sb_name "$d").mine-one.env")"
 }
 
-@test "extra-checkouts: Only a push, a rebuild and a session read what the hooks find — Pull, stop and discard — no checkouts hook runs" {
+@test "extra-checkouts: Only a push, a rebuild and a session read what the hooks find (Pull, stop and discard): no checkouts hook runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   write_plugin mine <<'PLUGIN'
@@ -158,7 +158,7 @@ PLUGIN
   assert_not_called 'openspec context'
 }
 
-@test "extra-checkouts: A host checkout that is gone — One of two is gone — oshbx warns for that one, and the other is pulled" {
+@test "extra-checkouts: A host checkout that is gone (One of two is gone): oshbx warns for that one, and the other is pulled" {
   local d="$BATS_TEST_TMPDIR/proj" n="$BATS_TEST_TMPDIR" head tree
   ready proj a
   printf 'dir=%s/a\ntarget=/sandbox/mine-a\nbase_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904\n' "$n" \
@@ -181,7 +181,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-a.env"
 }
 
-@test "extra-checkouts: Not replaced while a host checkout is gone — A replacement refused — nothing is deleted, and the message names the two ways out" {
+@test "extra-checkouts: Not replaced while a host checkout is gone (A replacement refused): nothing is deleted, and the message names the two ways out" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   gone_checkout_state "$d"
@@ -194,7 +194,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "extra-checkouts: State file and lock — An empty state file — a pull and a stop skip that checkout, and nothing blocks" {
+@test "extra-checkouts: State file and lock (An empty state file): a pull and a stop skip that checkout, and nothing blocks" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
