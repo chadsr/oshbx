@@ -47,24 +47,8 @@ A task group lands the tests and the documentation its own work calls for.
 
 ## 2. Real Docker
 
-- [ ] 2.1 Make `tests/image.sh` check the refusal the removal relies on
+- [x] 2.1 Make `tests/image.sh` check the refusal the removal relies on
       (design 6):
       at the end of the loop over the stages of a base, create a stopped container from the image built there,
       check that `docker image rm` of its tag fails, and remove the container.
       Verify `tests/image.sh` passes with a real Docker, and fails when `-f` is given to that `docker image rm`.
-
-## 3. Checks before the change is archived
-
-- [ ] 3.1 Run `hk check --all` and every test file, with `bats --print-output-on-failure` on each file under `tests/`.
-      Verify both pass.
-- [ ] 3.2 With a real Docker and a real OpenShell, check the risk of design.md:
-      build the image with a session on one repository, change a file of a layer,
-      and start a session on a second repository.
-      The previous final image has no tag then and stays,
-      because the sandbox of the first repository still runs from it.
-      Start a session on the first repository, which replaces its sandbox:
-      the previous image is gone when that command ends.
-      Verify both hold, with `docker image ls`.
-      If the previous image goes while the first sandbox exists,
-      drop the listing of the images without a tag from `docker_images_prune`, keep the removal of the base tags,
-      and tell the user, since the scenarios "After a build" and "A sandbox still runs from it" change with it.

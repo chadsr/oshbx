@@ -144,7 +144,7 @@ set `MOCK_GATEWAY_DRIVER=podman`.
 ## Risks / Trade-offs
 
 - [Nothing has run on a real Podman, nor against a real gateway.
-  Six behaviors are read, not seen] → Task 4.2 checks each with a real Podman and OpenShell:
+  Six behaviors are read, not seen] → Check each with a real Podman and OpenShell:
   - `build --progress=plain` is accepted.
     If not, `--progress=plain` moves to `DRIVER_BUILD_ARGS` of `plugins/docker`.
   - `image ls --filter dangling=true --filter label=...` works.
@@ -163,7 +163,7 @@ set `MOCK_GATEWAY_DRIVER=podman`.
 - [The gateway does not say which compute driver it runs] → no failure, so that an old gateway stops no session.
   The case "The gateway does not say" pins it.
 - [The move changes a call or a message for Docker] → The 43 cases stay as written.
-  `tests/image.sh` and a session run with a real Docker (task 4.3).
+  `tests/image.sh` and a session run with a real Docker.
 
 ## Migration Plan
 

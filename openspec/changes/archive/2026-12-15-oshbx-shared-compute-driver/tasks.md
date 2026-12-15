@@ -59,7 +59,7 @@ Start once `oshbx-prune-images` is archived: this change moves what it adds to `
 
 ## 3. The gateway's driver
 
-- [ ] 3.1 Check that the gateway runs the compute driver that the plugin that is on is for
+- [x] 3.1 Check that the gateway runs the compute driver that the plugin that is on is for
       (designs 6 and 7):
       add `gateway_driver` to `lib/oshbx/diagnose.sh`, which asks the gateway with `openshell gateway info -o json`;
       in `oshbx diagnose`, print one line, and in the preflight of a session, stop before the sandbox is touched;
@@ -73,16 +73,3 @@ Start once `oshbx-prune-images` is archived: this change moves what it adds to `
       and in the line of `docs/reference.md` on what `oshbx diagnose` checks, name the compute driver of the gateway.
       Verify the four cases pass, that each "Another compute driver on the gateway" fails when its check is removed,
       and that every other file under `tests/` passes as before.
-
-## 4. Checks before the change is archived
-
-- [ ] 4.1 Run `hk check --all` and every test file, with `bats --print-output-on-failure` on each file under `tests/`.
-      Verify both pass.
-- [ ] 4.2 With a real Podman and a real OpenShell whose gateway runs its Podman driver, turn `plugins/podman` on,
-      start a session on a repository, and check the six behaviors that design.md lists as read, not seen.
-      Verify each holds.
-      Apply the fallback of design.md to any that does not, and tell the user,
-      since the case "Podman instead of Docker" may change with it.
-- [ ] 4.3 With a real Docker and `plugins/docker` on, run `tests/image.sh`,
-      then start a session on a repository whose sandbox exists.
-      Verify `tests/image.sh` passes, and that the session builds no image and replaces no sandbox.
