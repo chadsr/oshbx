@@ -87,7 +87,9 @@ jobs:
     timeout-minutes: 20
     steps:
       # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
-      - run: apk add --no-cache gcompat libstdc++ bash git mise
+      - run: |
+          echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
+          apk add --no-cache gcompat libstdc++ bash git mise
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
