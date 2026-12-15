@@ -4,7 +4,11 @@
 /.github export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore
+/.mise export-ignore
+/.rumdl.toml export-ignore
 /.shellcheckrc export-ignore
+/.styles export-ignore
+/.vale.ini export-ignore
 /.yamlfmt.yaml export-ignore
 /_typos.toml export-ignore
 /biome.json export-ignore
@@ -14,5 +18,6 @@
 /mise.lock export-ignore
 /mise.toml export-ignore
 /openspec export-ignore
+/packaging export-ignore
 /renovate.jsonc export-ignore
 /tests export-ignore

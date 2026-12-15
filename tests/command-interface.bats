@@ -275,6 +275,14 @@ two_agents() {
   assert_output 'oshbx unknown'
 }
 
+@test "command-interface: Version (Version from a release archive): the archive of HEAD holds the tree of a release and no development file" {
+  local want="$BATS_TEST_TMPDIR/want" got="$BATS_TEST_TMPDIR/got"
+  printf '%s\n' LICENSE README.md agents bases completions docs examples lib oshbx plugins >"$want"
+  git -C "$ROOT" archive HEAD | tar -tf - | sed 's|/.*||' | sort -u >"$got"
+  run diff -u "$want" "$got"
+  assert_success
+}
+
 @test "command-interface: Version (A word after version): extra words or version after a command print usage and exit 1" {
   local c
   local -a words=()

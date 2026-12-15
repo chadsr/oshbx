@@ -1,0 +1,76 @@
+on:
+  push:
+    tags:
+      - v*
+name: Release
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: packaging/build.sh stage
+        id: stage
+      - run: mkdir dist
+      - uses: docker://ghcr.io/goreleaser/nfpm:v2.49.2@sha256:e99e1949b642d2062086ad5d26e83259ff063ee5e05d7dfec2d031af6d3e9c61 # v2.49.2
+        with:
+          args: package -f packaging/nfpm.yaml -p deb -t dist
+        env:
+          VERSION: ${{ steps.stage.outputs.version }}
+      - uses: docker://ghcr.io/goreleaser/nfpm:v2.49.2@sha256:e99e1949b642d2062086ad5d26e83259ff063ee5e05d7dfec2d031af6d3e9c61 # v2.49.2
+        with:
+          args: package -f packaging/nfpm.yaml -p rpm -t dist
+        env:
+          VERSION: ${{ steps.stage.outputs.version }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ./dist/*.deb bash-completion zsh fish
+      - run: packaging/build.sh check "$VERSION"
+        env:
+          VERSION: ${{ github.ref_name }}
+      - uses: docker://fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c # 45
+        with:
+          entrypoint: /bin/sh
+          args: -c "dnf install -y ./dist/*.rpm bash-completion zsh fish && ./packaging/build.sh check $VERSION"
+        env:
+          VERSION: ${{ github.ref_name }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest-deb
+        with:
+          subject-path: dist/oshbx_*_all.deb
+      - run: |
+          set -- dist/oshbx_*_all.deb
+          cp "$BUNDLE" "$1.sigstore.json"
+        env:
+          BUNDLE: ${{ steps.attest-deb.outputs.bundle-path }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest-rpm
+        with:
+          subject-path: dist/oshbx-*-1.noarch.rpm
+      - run: |
+          set -- dist/oshbx-*-1.noarch.rpm
+          cp "$BUNDLE" "$1.sigstore.json"
+        env:
+          BUNDLE: ${{ steps.attest-rpm.outputs.bundle-path }}
+      # The glob is expanded while the sums file does not exist yet, so it covers every other file of dist/.
+      - run: printf '%s\n' "$(cd dist && sha256sum -- *)" > dist/SHA256SUMS
+      - run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}

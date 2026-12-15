@@ -7,7 +7,7 @@
 **A helper for the OpenShell command line, with full isolation, and plugin support.**
 
 [Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) · [Troubleshooting](#troubleshooting) ·
-[Uninstall](#uninstall) · [Reference](docs/reference.md)
+[Uninstall](#uninstall) · [Development](#development) · [Reference](docs/reference.md)
 
 oshbx wraps the `openshell` command to build a sandbox image and network policy,
 push your git working tree into a per-repository sandbox, launch a coding agent, and pull its changes back.
@@ -34,12 +34,22 @@ curl -LsSf "$url" | sh
 
 ## Installation
 
-1. Clone oshbx and symlink the script onto your `PATH`.
+1. Download the packages of the [latest release](https://github.com/chadsr/oshbx/releases/latest) with their signatures.
+   Each `.sigstore.json` is the SLSA provenance of its package, signed by the release workflow.
+   Check the files, then install the package of your distribution.
 
    ```sh
-   git clone https://github.com/chadsr/oshbx.git ~/.local/share/oshbx
-   mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
+   gh release download --repo chadsr/oshbx --pattern '*.deb' --pattern '*.rpm' --pattern '*.sigstore.json' \
+     --pattern SHA256SUMS
+   sha256sum -c SHA256SUMS
+   gh attestation verify oshbx_X.Y.Z-1_all.deb --repo chadsr/oshbx \
+     --signer-workflow chadsr/oshbx/.github/workflows/release.yml # the .rpm the same way
+   sudo apt install ./oshbx_X.Y.Z-1_all.deb # Debian, Ubuntu
+   sudo dnf install ./oshbx-X.Y.Z-1.noarch.rpm # Fedora
    ```
+
+   A package puts the tree under `/usr/share/oshbx` and `/usr/bin/oshbx` as a link into it,
+   so take `src=/usr/share/oshbx` for the next step. bash, zsh and fish complete `oshbx` from a package on their own.
 
 1. Symlink agents and plugins into `~/.config/oshbx/`
    (oshbx uses the bundled `bases/alpine` by default unless `~/.config/oshbx/bases/` overrides it).
@@ -72,17 +82,6 @@ curl -LsSf "$url" | sh
 | Agents  | [opencode](agents/opencode/README.md), [claude](agents/claude/README.md)                                                                                                    |
 | Plugins | [docker](plugins/docker/README.md), [podman](plugins/podman/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
 | Base    | `alpine`                                                                                                                                                                    |
-
-Works as a dotfiles git submodule too.
-Update with `git pull`.
-
-Shell completion, for bash, zsh and fish:
-
-```sh
-source "$src/completions/oshbx.bash" # ~/.bashrc
-fpath=("$src/completions" $fpath) # ~/.zshrc, before compinit
-mkdir -p "$cfg/fish/completions" && ln -s "$src/completions/oshbx.fish" "$cfg/fish/completions/"
-```
 
 ## Usage
 
@@ -186,6 +185,13 @@ See [the reference](docs/reference.md#pulls) for pull edge cases.
    rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx
    ```
 
+   A package takes its tree and links with it.
+
+   ```sh
+   sudo apt remove oshbx # Debian, Ubuntu
+   sudo dnf remove oshbx # Fedora
+   ```
+
 1. Delete sync refs in each repository where you used oshbx.
 
    ```sh
@@ -195,6 +201,27 @@ See [the reference](docs/reference.md#pulls) for pull edge cases.
 
 OpenShell profiles and providers (`openshell profile delete <id>`, `openshell provider delete <id>`), keys in `pass`,
 `allow_driver_config = true`, and any boot hook running `oshbx halt` stay in place.
+
+## Development
+
+To run oshbx from a checkout, clone it and symlink the script onto your `PATH`.
+
+```sh
+git clone https://github.com/chadsr/oshbx.git ~/.local/share/oshbx
+mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
+```
+
+Then take `src=~/.local/share/oshbx` for the symlinks in [Installation](#installation),
+and load the completion of the checkout, for bash, zsh and fish:
+
+```sh
+source "$src/completions/oshbx.bash" # ~/.bashrc
+fpath=("$src/completions" $fpath) # ~/.zshrc, before compinit
+mkdir -p "$cfg/fish/completions" && ln -s "$src/completions/oshbx.fish" "$cfg/fish/completions/"
+```
+
+A checkout works as a dotfiles git submodule too.
+Update it with `git pull`.
 
 See [the reference](docs/reference.md) for push/pull mechanics, config layout, extra checkouts, images, policies,
 volumes, and limits.

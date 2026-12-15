@@ -27,7 +27,6 @@ and each script SHALL read the agents from the agents folder each time it comple
 
 A loaded script SHALL offer the words that `command-interface` accepts at the current position.
 It SHALL NOT offer anything else.
-It SHALL NOT offer anything else.
 An agent SHALL be a directory of the agents folder.
 
 #### Scenario: The first word
