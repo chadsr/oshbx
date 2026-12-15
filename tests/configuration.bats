@@ -14,7 +14,9 @@ two_agents() {
 }
 snapshot() {
   (
-    cd -- "$1" && find oshbx -printf '%y %m %p %l\n' | LC_ALL=C sort
+    cd -- "$1" && find oshbx | LC_ALL=C sort | while IFS= read -r p; do
+      printf '%s %s %s %s\n' "$(stat -c %F "$p")" "$(stat -c %a "$p")" "$p" "$(readlink "$p" || true)"
+    done
     find oshbx -type f -exec sha256sum {} + | LC_ALL=C sort -k2
   )
 }

@@ -261,7 +261,7 @@ built_once() {
   assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
   run grep -E '^docker image rm oshbx-tmp-' "$MOCK_LOG"
   assert_output --regexp '^docker image rm oshbx-tmp-[0-9]+-1$'
-  run bash -c 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 -printf "%f\\n" | grep -v -x "\\.n" | LC_ALL=C sort' \
+  run bash -c 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 \! -name .n | sed "s|^\\./||" | LC_ALL=C sort' \
     _ "$OSHBX_TEST_SBOX/images"
   assert_equal "oshbx-base:${base#oshbx-base:}
 oshbx-sandbox" "$output"
@@ -426,6 +426,7 @@ PLUGIN
 
 @test "sandbox-image: The image is checked before it is used (A signal during the build): the build is ended with oshbx, the tag is removed, and the next start builds the image again" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log" i sig pid rc
+  skip_if_int_ignored
   ready proj
   agent_binary a 'true'
   export MOCK_DOCKER_BUILD_WAIT=oshbx-sandbox

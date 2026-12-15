@@ -1,9 +1,19 @@
 # shellcheck shell=bash
 
 # Copy $2 from $1 into $3 following symlinks; dangling links are skipped because cp -rL aborts on them.
+# A cp per directory: cp --parents, which did it in one go, is GNU's alone.
 cp_follow() {
-  (cd -- "$1" && find -L "./$2" -type d -exec mkdir -p -- "$3"/{} \; &&
-    find -L "./$2" -type f -print0 | xargs -0 -r cp --parents -t "$3")
+  local d
+  local -a files=()
+  (cd -- "$1" && if [[ -d "./$2" ]]; then
+    find -L "./$2" -type d -print0 | while IFS= read -r -d '' d; do
+      mkdir -p -- "$3/$d"
+      mapfile -d '' -t files < <(find -L "$d" -maxdepth 1 -type f -print0)
+      if ((${#files[@]})); then cp -- "${files[@]}" "$3/$d/"; fi
+    done
+  elif [[ -f "./$2" ]]; then
+    cp -- "./$2" "$3/"
+  fi)
 }
 
 resolve_base() {

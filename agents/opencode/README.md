@@ -44,6 +44,8 @@ Keep keys out of it: name a variable instead, as the examples do.
 `/etc/opencode/sandbox.AGENTS.md` tells the agent what it works in: that work returns through a git merge
 (commit on the branch it started from, or leave the edits uncommitted),
 that the checkout is a snapshot, and what it cannot do.
+The file under `image/` is a link to `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent;
+the build follows links.
 
 ## The network
 
@@ -52,7 +54,7 @@ and the registries it installs the packages of its MCP servers and plugins from.
 
 The host of the models is not here.
 A provider profile of OpenShell names it, for the binaries that may reach it:
-add `/usr/local/bin/opencode` to the `binaries` of your profile, as `examples/profiles/zai-coding-plan.yaml` shows.
+add `/usr/local/bin/opencode` to the `binaries` of your profile, as `examples/profiles/<provider>.yaml` shows.
 
 ## Customizing
 

@@ -34,8 +34,9 @@ profiles() {
 }
 
 # Verify both checksums and file count so newly added profiles are caught.
+# -c with the output dropped: --status is GNU's and -s is busybox's.
 profiles_current() {
-  [[ -s "$STATE_DIR/profiles.sha256" ]] && sha256sum --check --status "$STATE_DIR/profiles.sha256" 2>/dev/null &&
+  [[ -s "$STATE_DIR/profiles.sha256" ]] && sha256sum -c "$STATE_DIR/profiles.sha256" >/dev/null 2>&1 &&
     (($(wc -l <"$STATE_DIR/profiles.sha256") == ${#PROFILE_FILES[@]}))
 }
 

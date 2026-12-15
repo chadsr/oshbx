@@ -23,7 +23,8 @@ common_setup() {
   : >"$MOCK_LOG"
   export PATH="$TESTS_DIR/bin:$PATH"
   local mock
-  for mock in openshell docker pass openspec mise; do
+  # podman is the docker mock linked under that name: it logs the name it is called by.
+  for mock in openshell docker podman pass openspec mise; do
     [[ "$(command -v "$mock")" == "$TESTS_DIR/bin/$mock" ]] || fail "mock $mock is not first in PATH"
   done
   unset CLAUDE_CONFIG_DIR PASSWORD_STORE_DIR
@@ -37,6 +38,8 @@ oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
 sb() { echo "$OSHBX_TEST_ROOT/$(basename -- "$1")"; }
 sb_name() {
   local top
+  # Make it absolute: busybox readlink -f fails on a relative path that does not exist yet.
+  [[ "$1" == /* ]] || set -- "$PWD/$1"
   top="$(readlink -f -- "$1")"
   printf 'osb-%s-%s' "$(printf '%s' "$(basename -- "$top")" | cut -c1-5)" "$(printf '%s' "$top" | sha1sum | cut -c1-8)"
 }
@@ -109,6 +112,22 @@ agent_binary() {
   } >"$BATS_TEST_TMPDIR/bin/$name"
   chmod +x "$BATS_TEST_TMPDIR/bin/$name"
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+# Leave a Unix socket file at $1: git's own daemon makes it, killed before it can clean up.
+socket_file() {
+  local dir pid i
+  dir="$(mktemp -d "$BATS_TEST_TMPDIR/socket.XXXXXX")"
+  git credential-cache--daemon "$dir/socket" >/dev/null &
+  pid=$!
+  for ((i = 0; i < 100; i++)); do
+    [[ -S "$dir/socket" ]] && break
+    sleep 0.1
+  done
+  kill -9 "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  [[ -S "$dir/socket" ]] || fail "git credential-cache--daemon made no socket file"
+  mv -- "$dir/socket" "$1"
+  rmdir -- "$dir"
 }
 configured() {
   local d="$BATS_TEST_TMPDIR/$1" cfg="$XDG_CONFIG_HOME/openshell"
@@ -276,12 +295,10 @@ sub_project() {
 
 # Run oshbx in the background with default SIGINT handling, since non-interactive shells ignore SIGINT in bg jobs.
 oshbx_background() {
-  (
-    cd -- "$1" && exec python3 -c 'import os, signal, sys
-signal.signal(signal.SIGINT, signal.SIG_DFL)
-os.execvp(sys.argv[1], sys.argv[1:])' bash "$OSHBX"
-  ) >"$2" 2>&1 &
+  (cd -- "$1" && trap - INT && exec bash "$OSHBX") >"$2" 2>&1 &
 }
+# bats --jobs starts its workers with SIGINT ignored, which no shell can reset: a test that sends INT skips there.
+skip_if_int_ignored() { [[ "$(trap -p INT)" != *"''"* ]] || skip "bats --jobs ignores SIGINT: run without --jobs"; }
 
 declared_store() {
   local store="$BATS_TEST_TMPDIR/store"

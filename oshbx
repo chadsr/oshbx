@@ -18,6 +18,8 @@ source "$LIB/setup.sh"
 source "$LIB/pull.sh"
 # shellcheck source=lib/oshbx/plugin.sh
 source "$LIB/plugin.sh"
+# shellcheck source=lib/oshbx/compute_driver.sh
+source "$LIB/compute_driver.sh"
 # shellcheck source=lib/oshbx/diagnose.sh
 source "$LIB/diagnose.sh"
 # POSIX sh library sent as text on every sandbox call.

@@ -3,6 +3,18 @@
 load 'test_helper'
 setup() { common_setup; }
 
+# Put a podman on PATH that fails when its first word is $1, and answers like the mock otherwise.
+podman_failing() {
+  mkdir -p -- "$BATS_TEST_TMPDIR/bin"
+  {
+    echo '#!/usr/bin/env bash'
+    echo '[[ "${1:-}" != "'"$1"'" ]] || { echo "Cannot connect to Podman" >&2; exit 1; }'
+    printf 'exec "%s" "$@"\n' "$TESTS_DIR/bin/podman"
+  } >"$BATS_TEST_TMPDIR/bin/podman"
+  chmod +x "$BATS_TEST_TMPDIR/bin/podman"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
 @test "diagnose: Every link is checked (All in place): each line says ok and the exit status is 0" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
@@ -40,6 +52,27 @@ setup() { common_setup; }
   assert_line "FAIL  provider two: run 'oshbx setup'"
   assert_line 'ok    provider one'
   assert_line 'a link failed: fix it, then run oshbx diagnose again'
+}
+
+@test "diagnose: Every link is checked (Podman is not running): the line names its fix, and the exit status is 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  use_bundled plugin podman
+  podman_failing info
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line "FAIL  podman: can Podman run a container? Run 'podman info' to see why"
+  assert_line 'pending image: built at the next oshbx'
+  assert_line 'a link failed: fix it, then run oshbx diagnose again'
+  # With the image built, a container of it is the question.
+  run oshbx "$d" rebuild
+  assert_success
+  podman_failing run
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line "FAIL  podman: can Podman run a container? Run 'podman run --rm --network none oshbx-sandbox true' to see why"
+  assert_line 'ok    image'
 }
 
 @test "diagnose: It goes on after a failure (The CLI is missing): the other links are still checked and reported" {

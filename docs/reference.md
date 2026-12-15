@@ -285,9 +285,6 @@ Sandboxes that run apply the update.
 The credentials of a profile are those its `env_vars` names, inline or as a block list,
 as `openshell profile export` writes them.
 
-An example of a profile is `examples/profiles/zai-coding-plan.yaml`.
-The host of the model, and the binaries allowed to reach it, are named in the profile and not in oshbx.
-
 oshbx keeps a stamp of the profiles as they were set up.
 A profile added or changed since stops the next session with `run 'oshbx setup'`, before the sandbox is touched.
 The change takes effect when oshbx replaces the sandbox.
@@ -339,6 +336,11 @@ and adds one thing: the tool.
 The layers are built on the base in name order, the agents first, then the plugins.
 A layer is built again when what goes into it changed, and the sandbox is replaced at its next start,
 after a pull of the work it still holds.
+
+`lib/oshbx/sandbox.AGENTS.md` holds the instructions of oshbx for every agent:
+what the sandbox it runs in is and what it cannot do.
+The file of instructions of an agent, under its `image/`, is a link to it: the build follows links.
+An agent outside the checkout links to it by absolute path, or copies it.
 
 ### How to write a layer
 
@@ -458,7 +460,7 @@ The declarations, called from `plugin.sh` while oshbx sources it:
 | Declaration                    | What it declares                                                                     |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
 | `oshbx_agent CMD [ARG...]`     | What a session of the agent runs in the sandbox. An agent calls it once, a plugin never |
-| `oshbx_driver`                 | Declares this plugin as the compute driver                                           |
+| `oshbx_driver [COMPUTE_DRIVER]` | Declares this plugin as the compute driver. One that names it gets the driver hooks of oshbx, which a hook of the plugin may replace |
 | `oshbx_persist DIR SUFFIX`     | A volume `<sandbox>-SUFFIX` at DIR, read-write: what is in it outlives the sandbox    |
 | `oshbx_mount VOLUME DIR [ro]`  | The volume VOLUME at DIR, read-only with `ro`                                        |
 
@@ -466,7 +468,7 @@ Driver plugins may also define optional `<name>_driver_*` hooks
 (`driver_preflight`, `driver_image_build`, `driver_image_stale`, `driver_image_id`, `driver_image_run`,
 `driver_image_cleanup`, `driver_image_prune`, `driver_volumes_prepare`, `driver_volumes_rm_synced`,
 `driver_volumes_rm_orphans`, `driver_volumes_leftover`, `driver_marker_fragment`, `driver_create_args`);
-see `plugins/docker/plugin.sh`.
+`lib/oshbx/compute_driver.sh` provides them to a plugin that declares its compute driver.
 
 The hooks. oshbx calls each one that is defined: the agents first, then the plugins, each in name order.
 
@@ -532,7 +534,7 @@ The helpers:
 
 ## Limits
 
-- Linux, with the GNU tools: oshbx is not tested elsewhere.
+- Linux, with the tools of GNU or of busybox: oshbx is not tested elsewhere.
 - One image for the machine.
   Turning an agent or a plugin with a layer on or off builds the image again, for every repository.
 - A session that joins does not push: what changed on the host reaches the sandbox when a session starts that pushes.

@@ -80,7 +80,9 @@ so nothing of the sandbox lives there.
   It tells the agent what it works in: that work returns through a git merge
   (commit on the branch it started from, or leave the edits uncommitted),
   that the checkout is a snapshot, and what it cannot do.
-  It is the text of the opencode agent's `sandbox.AGENTS.md`.
+  It is a link, like the `sandbox.AGENTS.md` of the opencode agent, to the instructions of oshbx for every agent:
+  `lib/oshbx/sandbox.AGENTS.md`.
+  The build follows links.
 
 Sources: [Environment variables](https://code.claude.com/docs/en/env-vars),
 [Memory](https://code.claude.com/docs/en/memory).

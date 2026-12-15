@@ -79,3 +79,20 @@ jobs:
         with:
           persist-credentials: false
       - run: tests/image.sh
+  test-busybox:
+    name: Test (busybox)
+    needs: lint
+    runs-on: ubuntu-latest
+    container: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    timeout-minutes: 20
+    steps:
+      # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
+      - run: apk add --no-cache gcompat libstdc++ bash git mise
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
+      # Naming the tools keeps mise exec from installing the rest
+      - run: mise exec bats jq -- bats --print-output-on-failure tests
+        env:
+          OSHBX_TEST_BUSYBOX: 1

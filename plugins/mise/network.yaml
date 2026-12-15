@@ -98,3 +98,13 @@
         enforcement: enforce
     binaries:
       - path: /usr/bin/cargo
+  mise_vale:
+    name: The style packages vale downloads
+    endpoints:
+      - host: '*.githubusercontent.com'
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /sandbox/.local/share/mise/installs/vale/*/vale

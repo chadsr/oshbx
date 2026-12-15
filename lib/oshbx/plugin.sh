@@ -65,6 +65,17 @@ oshbx_driver() {
   [[ -z "$OSHBX_DRIVER" ]] ||
     die "two driver plugins are on: ${OSHBX_DRIVER} and ${OSHBX_PLUGIN} both call oshbx_driver (enable only one)"
   OSHBX_DRIVER="$OSHBX_PLUGIN"
+  [[ -n "${1:-}" ]] || return 0
+  [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]] ||
+    die "oshbx_driver: not a name for a compute driver: '${1}'" \
+      "(a lowercase letter, then lowercase letters, digits and -)"
+  # shellcheck disable=SC2034  # read by the hooks of lib/oshbx/compute_driver.sh
+  COMPUTE_DRIVER="$1"
+  # A hook that plugin.sh defines after this replaces the one bound here.
+  for hook in "${COMPUTE_DRIVER_HOOKS[@]}"; do
+    [[ "$(type -t "${OSHBX_PLUGIN//-/_}_driver_$hook")" != function ]] || continue
+    eval "${OSHBX_PLUGIN//-/_}_driver_$hook() { compute_driver_$hook \"\$@\"; }"
+  done
 }
 
 driver_has() {

@@ -42,6 +42,12 @@ dockerfiles() { find "$ROOT/bases" "$ROOT/agents" "$ROOT/plugins" -name Dockerfi
   assert_file_matches "$ROOT/bases/alpine/Dockerfile" '^FROM alpine:'
 }
 
+@test "portability: The sandbox side is POSIX sh (Read as ash): the lint reads the sandbox side as busybox ash, on top of sh" {
+  assert_file_matches "$ROOT/hk.pkl" '^  \["shellcheck-busybox"\] = new Step \{$'
+  assert_file_matches "$ROOT/hk.pkl" '^    glob = List\("lib/oshbx/sandbox\.sh", "agents/\*/sandbox\.sh", "plugins/\*/sandbox\.sh"\)$'
+  assert_file_matches "$ROOT/hk.pkl" '^    check = "shellcheck --shell=busybox \{\{files\}\}"$'
+}
+
 @test "portability: The image layers are POSIX sh (A bashism in a layer): the lint reads each RUN line as sh, and nothing tells it otherwise" {
   local -a dfs=()
   local f
@@ -81,8 +87,18 @@ dockerfiles() { find "$ROOT/bases" "$ROOT/agents" "$ROOT/plugins" -name Dockerfi
 @test "portability: What oshbx needs on the host (The requirements in the README): each of them is named" {
   local need readme="$ROOT/README.md"
   assert_file_exists "$readme"
-  for need in 'GNU coreutils' 'findutils' 'bash 4\.4' 'util-linux' '`flock`' 'git 2\.38' '`jq`' 'Docker' '`openshell` CLI' \
-    'gateway' 'allow_driver_config = true'; do
+  for need in 'Linux with coreutils and findutils' 'GNU or busybox' 'bash 4\.4' '`flock`' 'util-linux' 'git 2\.38' '`jq`' \
+    'Docker' '`openshell` CLI' 'gateway' 'allow_driver_config = true'; do
     assert_file_matches "$readme" "$need"
+  done
+}
+
+@test "portability: The host side runs on busybox (Tested on busybox): where the tests are set to run on busybox, coreutils, findutils and flock on PATH are busybox's" {
+  local t
+  [[ -n "${OSHBX_TEST_BUSYBOX:-}" ]] || skip "not a busybox host"
+  # GNU tools answer --version; busybox's refuse it.
+  for t in cp find stat sha256sum xargs flock; do
+    run "$t" --version
+    assert_failure
   done
 }

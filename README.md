@@ -4,13 +4,13 @@
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**A Bash wrapper for OpenShell with plugin support to run sandboxed coding agents per git repository.**
+**A CLI helper for OpenShell, with full isolation and plugin support.**
 
 [Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) · [Troubleshooting](#troubleshooting) ·
 [Uninstall](#uninstall) · [Reference](docs/reference.md)
 
 oshbx wraps the `openshell` CLI to build a sandbox image and network policy,
-push your git working tree into a per-repository sandbox, launch a coding agent, and merge its changes back uncommitted.
+push your git working tree into a per-repository sandbox, launch a coding agent, and pull its changes back.
 
 - **One sandbox per repository**, shared across enabled agents, with a checkout mounted where pulls read it.
 - **Plugin directories** define agents
@@ -19,12 +19,12 @@ push your git working tree into a per-repository sandbox, launch a coding agent,
 
 ## Requirements
 
-- Linux with GNU coreutils and findutils
-- bash 4.4+, util-linux (`flock`)
+- Linux with coreutils and findutils, GNU or busybox (Alpine)
+- bash 4.4+, `flock` (util-linux or busybox)
 - git 2.38+, `jq`
 - The `openshell` CLI and gateway ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
-- Docker and `allow_driver_config = true` in the configuration of the gateway (`gateway.toml`)
-  when using `plugins/docker`
+- Docker or Podman, and `allow_driver_config = true` in the configuration of the gateway (`gateway.toml`)
+  when using `plugins/docker` or `plugins/podman`
 
 ```sh
 url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh
@@ -69,7 +69,7 @@ curl -LsSf "$url" | sh
 | Type    | Bundled                                                                                                                                                                     |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Agents  | [opencode](agents/opencode/README.md), [claude](agents/claude/README.md)                                                                                                    |
-| Plugins | [docker](plugins/docker/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
+| Plugins | [docker](plugins/docker/README.md), [podman](plugins/podman/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
 | Base    | `alpine`                                                                                                                                                                    |
 
 Works as a dotfiles git submodule too.

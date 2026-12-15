@@ -32,7 +32,7 @@ snap_tree() (
   done
   while IFS= read -r -d '' link; do
     GIT_INDEX_FILE="$WORK/snap" git --literal-pathspecs update-index --force-remove -- "$link" || return 1
-  done < <(GIT_INDEX_FILE="$WORK/snap" git ls-files -s -z | grep -z '^160000 ' | cut -z -f2- || true)
+  done < <(GIT_INDEX_FILE="$WORK/snap" git ls-files -s -z | paths_from 160000)
   GIT_INDEX_FILE="$WORK/snap" git -c core.autocrlf=false -c advice.addEmbeddedRepo=false add -A -- . "${excl[@]}" ||
     return 1
   for link in "${repos[@]}"; do
@@ -64,8 +64,36 @@ own_tree() (
   printf '%s\n' "$tree"
 )
 
+# NUL-separated records go through bash: grep -z, cut -z and sed -z are GNU's alone.
+# Print the records on stdin that start with "$1 ".
+records_from() {
+  local -a recs=() hits=()
+  local rec
+  mapfile -d '' -t recs
+  for rec in "${recs[@]}"; do [[ "$rec" != "$1 "* ]] || hits+=("$rec"); done
+  ((${#hits[@]})) || return 0
+  printf '%s\0' "${hits[@]}"
+}
+
+# Print the path, what follows the first tab, of each record on stdin that starts with "$1 ".
+paths_from() {
+  local -a recs=() hits=()
+  local rec
+  mapfile -d '' -t recs
+  for rec in "${recs[@]}"; do [[ "$rec" != "$1 "* ]] || hits+=("${rec#*$'\t'}"); done
+  ((${#hits[@]})) || return 0
+  printf '%s\0' "${hits[@]}"
+}
+
 # Emit NUL-separated "mode object\tpath" records; avoid ls-tree --format which quotes tabs even with -z.
-entries() { git -C "${2:-.}" ls-tree -r -z "$1" | sed -z -E 's/^([0-7]+) [a-z]+ ([0-9a-f]+)\t/\1 \2\t/'; }
+entries() {
+  local -a recs=() hits=()
+  local rec
+  mapfile -d '' -t recs < <(git -C "${2:-.}" ls-tree -r -z "$1")
+  for rec in "${recs[@]}"; do hits+=("${rec%% *} ${rec#* * }"); done
+  ((${#hits[@]})) || return 0
+  printf '%s\0' "${hits[@]}"
+}
 
 head_entries() {
   local tree=$1 dir="${2:-.}" rec e path link sha
@@ -76,7 +104,7 @@ head_entries() {
     [[ -e "$dir/$link/.git" ]] || continue
     while IFS=$'\t' read -r -d '' e path; do printf '%s\t%s/%s\0' "$e" "$link" "$path"; done \
       < <(head_entries "${sha#160000 }" "$dir/$link" 2>/dev/null)
-  done < <(entries "$tree" "$dir" | grep -z '^160000 ' || true)
+  done < <(entries "$tree" "$dir" | records_from 160000)
 }
 
 tracked_paths() {
@@ -85,7 +113,7 @@ tracked_paths() {
   while IFS= read -r -d '' link; do
     [[ ! -e "$dir/$link/.git" ]] ||
       while IFS= read -r -d '' p; do printf '%s/%s\0' "$link" "$p"; done < <(tracked_paths "$dir/$link")
-  done < <(git -C "$dir" ls-files -s -z | grep -z '^160000 ' | cut -z -f2- || true)
+  done < <(git -C "$dir" ls-files -s -z | paths_from 160000)
 }
 
 filtered_paths() {
@@ -229,7 +257,7 @@ repo_dirs() {
   while IFS= read -r -d '' p; do
     [[ "$p" == "" ]] || REPO_DIRS["$p"]=x
   done < <(
-    git ls-files -s -z | grep -z '^160000 ' | cut -z -f2- || true
+    git ls-files -s -z | paths_from 160000
     git ls-files -z --cached --others --exclude-standard | own_repos .
   )
 }
@@ -298,8 +326,7 @@ resolve_hint() {
   echo "  keep yours:         git checkout --ours -- <file> && git reset -q -- <file>" >&2
   echo "  keep yours, when yours deleted it: git rm -- <file>" >&2
   echo "  take the sandbox's: git checkout --theirs -- <file> && git add <file>" >&2
-  # Use sed rather than cut because filenames may contain tabs.
-  local take="git ls-files -u -z | sed -z 's/^[^\\t]*\\t//' | sort -zu | xargs -0r"
+  local take="git diff --name-only --diff-filter=U -z | xargs -0 -r"
   printf "  all of them, the sandbox's: %s git checkout --theirs --\n" "$take" >&2
   printf "                          then the same with 'git add --' in place of 'git checkout --theirs --'\n" >&2
   echo "  a file git status does not show keeps its staged version: edit it, or take one side with" >&2
@@ -603,7 +630,7 @@ pull() {
     return 1
   }
   mapfile -d '' -t paths < <(git diff --name-only -z --no-renames "$from" "$goal")
-  while IFS= read -r -d '' path; do SPARSE["${path:2}"]=x; done < <(git ls-files -t -z | grep -z '^S ' || true)
+  while IFS= read -r -d '' path; do SPARSE["${path:2}"]=x; done < <(git ls-files -t -z | records_from S)
   for path in "${paths[@]}"; do [[ -n "${E_F[$path]-}" ]] || DELETED["$path"]=x; done
   for path in "${paths[@]}"; do
     # Block writes into .git (e.g. hooks) or through existing host symlinks.

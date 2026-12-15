@@ -312,7 +312,7 @@ setup() { common_setup; }
   s="$(sb "$d")"
   git init -q -b main "$d/nested"
   printf 'x\n' >"$d/nested/x"
-  python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$d/nested/.git/fsmonitor--daemon.ipc"
+  socket_file "$d/nested/.git/fsmonitor--daemon.ipc"
   run oshbx "$d" push
   assert_success
   assert_file_exists "$s/nested/x"

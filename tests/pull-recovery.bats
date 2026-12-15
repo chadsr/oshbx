@@ -365,6 +365,7 @@ interrupted_pull() {
 
 @test "pull-recovery: Signals while the files are written (Handled as found): INT, TERM and HUP are handled as they were before the pull" {
   local d="$BATS_TEST_TMPDIR/proj" probe="$BATS_TEST_TMPDIR/traps" tree="$BATS_TEST_TMPDIR/tree"
+  skip_if_int_ignored
   project proj a
   echo agent >>"$(sb "$d")/a"
   mkdir -p -- "$tree/lib"
@@ -375,12 +376,8 @@ interrupted_pull() {
   } >"$tree/oshbx"
   ln -s "${OSHBX%/*}/lib/oshbx" "$tree/lib/oshbx"
   probe_oc() {
-    # Reset SIGINT to default so trap can register it under bats --jobs, which starts workers with SIGINT ignored.
-    (
-      cd -- "$1" && probe="$probe" exec python3 -c 'import os, signal, sys
-signal.signal(signal.SIGINT, signal.SIG_DFL)
-os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
-    )
+    # Reset SIGINT to default for non-interactive bash, which would ignore it in the background.
+    (cd -- "$1" && trap - INT && probe="$probe" exec bash "$tree/oshbx" pull)
   }
   run probe_oc "$d"
   assert_success

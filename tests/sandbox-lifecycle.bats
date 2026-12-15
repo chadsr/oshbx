@@ -158,6 +158,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
 
 @test "sandbox-lifecycle: A failed creation leaves nothing to stop (A signal during the creation): the sandbox is deleted, and none of it is left" {
   local d="$BATS_TEST_TMPDIR/proj" n log="$BATS_TEST_TMPDIR/session.log" i sig pid rc
+  skip_if_int_ignored
   ready proj
   agent_binary a 'true'
   run oshbx "$d"

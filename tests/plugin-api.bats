@@ -19,6 +19,14 @@ hooks_of_the_core() {
     grep -ohE '_(checkouts|secret)"' "$lib"/*.sh | tr -d '_"'
   } | LC_ALL=C sort -u
 }
+# The plugin podman, which names podman as its compute driver.
+podman_plugin() {
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  write_plugin podman <<'PLUGIN'
+oshbx_driver podman
+PLUGIN
+}
 
 @test "plugin-api: Anatomy of an agent or plugin (The minimum): a directory with only plugin.sh loads, and no layer is built for it" {
   local d="$BATS_TEST_TMPDIR/proj"
@@ -575,6 +583,81 @@ PLUGIN
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "oshbx_persist: not a directory a volume can go at: '/sandbox/my data'"
+}
+
+@test "plugin-api: Declarations (A name of a compute driver that is not one): oshbx stops and names the value" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  write_plugin mine <<'PLUGIN'
+oshbx_driver Docker
+PLUGIN
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "oshbx_driver: not a name for a compute driver: 'Docker'"
+  write_plugin mine <<'PLUGIN'
+oshbx_driver 'pod man'
+PLUGIN
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "oshbx_driver: not a name for a compute driver: 'pod man'"
+}
+
+@test "plugin-api: A named compute driver (A driver without a name): it provides its own driver hooks, and one it does not define is not there" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  write_plugin mine <<'PLUGIN'
+oshbx_driver
+mine_driver_image_build() { log "built by mine"; }
+PLUGIN
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'the driver plugin mine builds images but is missing a required image hook'
+  assert_not_called '^docker '
+}
+
+@test "plugin-api: A named compute driver (A plugin without hooks): a session builds the image chain, prepares the volumes and prunes images through that command" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  podman_plugin
+  write_plugin tools <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools data
+PLUGIN
+  agent_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^podman build --label oshbx.inputs='
+  assert_file_contains "$MOCK_LOG" '^podman volume create '
+  assert_file_contains "$MOCK_LOG" '^podman image ls oshbx-base --format {{.Tag}}$'
+  assert_not_called '^docker '
+}
+
+@test "plugin-api: A named compute driver (The key of the driver configuration): the driver configuration oshbx passes is keyed by that name" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  podman_plugin
+  write_plugin tools <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools data
+PLUGIN
+  name="$(sb_name "$d")"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--driver-config-json \\{\"podman\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"${name}-data\","
+  run grep -c -- '--driver-config-json {"docker"' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "plugin-api: A named compute driver (A hook of the plugin replaces one): that hook runs in place of the one oshbx provides" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  podman_plugin
+  write_plugin podman <<'PLUGIN'
+podman_driver_preflight() { log "the preflight of podman"; }
+oshbx_driver podman
+podman_driver_volumes_prepare() { log "the volumes of podman"; }
+PLUGIN
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial '==> the preflight of podman'
+  assert_output --partial '==> the volumes of podman'
+  assert_file_contains "$MOCK_LOG" '^podman build '
 }
 
 @test "plugin-api: The suffix of a synced directory is oshbx's own (A suffix of oshbx): a plugin that uses it stops oshbx" {

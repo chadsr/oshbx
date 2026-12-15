@@ -36,7 +36,7 @@ policy_lint_step() {
 
 @test "verification: The test suite (It runs): one test file exists per specification" {
   local spec
-  run find "$ROOT/openspec/specs" -mindepth 1 -maxdepth 1 -type d '!' -name '.*' -printf '%f\n'
+  run bash -c 'find "$1" -mindepth 1 -maxdepth 1 -type d \! -name ".*" | sed "s|^.*/||"' _ "$ROOT/openspec/specs"
   ((${#lines[@]} > 0))
   for spec in "${lines[@]}"; do assert_file_exists "$TESTS_DIR/$spec.bats"; done
 }
@@ -79,7 +79,7 @@ policy_lint_step() {
   local cfg="$OSHBX_CFG"
   configured proj
   use_bundled agent opencode
-  run find "$cfg" -mindepth 1 -maxdepth 2 '!' -name '.*' -printf '%P\n'
+  run bash -c 'find "$1" -mindepth 1 -maxdepth 2 \! -name ".*" | cut -c "$(( ${#1} + 2 ))-"' _ "$cfg"
   assert_output "$(printf 'agents\nagents/opencode')"
   [[ ! -e "$cfg/plugins" && ! -e "$cfg/bases" ]]
 }

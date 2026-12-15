@@ -3,7 +3,9 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 ((${#})) || set -- alpine
+stages="$(mktemp -d)"
 cleanup() {
+  rm -rf "$stages"
   docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^oshbx-check:$$-" |
     xargs -r docker image rm -f >/dev/null || true
 }
@@ -25,8 +27,11 @@ sandbox_text() {
 
 build() {
   local -a arg=()
+  local stage="$stages/$3"
+  # As cp_follow does in the build of oshbx: a link in the layer, such as the instructions of an agent, is followed.
+  mkdir -- "$stage" && cp -RL "$1/." "$stage/"
   [[ -z "${2:-}" ]] || arg=(--build-arg "BASE=$2")
-  docker build --progress=plain "${arg[@]}" -t "$3" "$1"
+  docker build --progress=plain "${arg[@]}" -t "$3" "$stage"
 }
 
 for base; do

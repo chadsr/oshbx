@@ -4,7 +4,7 @@ set -euo pipefail
 
 sbox="${OSHBX_TEST_SBOX:?}"
 images="$sbox/images" volumes="$sbox/volumes"
-printf 'docker %s\n' "$*" >>"$MOCK_LOG"
+printf '%s %s\n' "${0##*/}" "$*" >>"$MOCK_LOG"
 
 case "$1 ${2:-}" in
 "build "*)
@@ -26,7 +26,7 @@ case "$1 ${2:-}" in
       ;;
     esac
   done
-  find "$ctx" -mindepth 1 -maxdepth 1 -printf 'docker build context: %f\n' >>"$MOCK_LOG"
+  find "$ctx" -mindepth 1 -maxdepth 1 | sed 's|.*/|'"${0##*/}"' build context: |' >>"$MOCK_LOG"
   if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" && -e "$ctx/$MOCK_DOCKER_BUILD_FAIL" ]]; then
     echo "mock docker: the build of ${tag} fails" >&2
     exit 1

@@ -88,6 +88,21 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
+@test "sessions: The sandbox is brought up to date (No compute driver): the session stops and says podman not found" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  use_bundled plugin podman
+  eval 'command() { [[ "$1 $2" != "-v podman" ]] || return 1; builtin command "$@"; }'
+  export -f command
+  run bash -c 'command -v podman'
+  assert_failure
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'podman not found'
+  assert_not_called 'openshell sandbox create'
+}
+
 @test "sessions: Pull at exit (The pull fails at exit): oshbx prints that the work is still in the sandbox, with oshbx pull <dir> to retry with" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj

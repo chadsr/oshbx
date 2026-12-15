@@ -44,17 +44,34 @@ own_repos() {
   done
 }
 
+# Copy the files named ${@:2}, which lie in the working directory, into the directory $1.
+copy_run() {
+  ((${#} > 1)) || return 0
+  mkdir -p -- "$1" && cp -pP -- "${@:2}" "$1/"
+}
+
 stage_dir() {
-  local dir=$1 rel=$2 f
-  local -a listed=() repos=()
+  local dir=$1 rel=$2 f p d=""
+  local -a listed=() repos=() batch=()
   mapfile -d '' -t listed < <(git -C "$dir" ls-files -z --cached --others --exclude-standard)
   mapfile -d '' -t repos < <(git -C "$dir" ls-files -z --cached --others --exclude-standard | own_repos "$dir")
   mkdir -p -- "$STAGE/$rel"
   # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays; keep symlinks.
-  (cd -- "$dir" && { while IFS= read -r -d '' f; do
-    [[ -z "$f" || (-d "$f" && ! -L "$f") || (! -e "$f" && ! -L "$f") ]] || printf './%s\0' "$f"
-  done < <(printf '%s\0' "${listed[@]}"); } | tar --null -cf - -T -) | tar -C "$STAGE/$rel" -xf - ||
-    die "cannot copy the files of ${dir} for the upload"
+  # A cp per directory: tar --null and cp --parents, which did this in one go, are GNU's alone.
+  (
+    cd -- "$dir" && for f in "${listed[@]}"; do
+      [[ -z "$f" || (-d "$f" && ! -L "$f") || (! -e "$f" && ! -L "$f") ]] && continue
+      p="${f%/*}"
+      [[ "$p" != "$f" ]] || p=.
+      if [[ "$p" != "$d" ]]; then
+        copy_run "$STAGE/$rel/$d" "${batch[@]}" || exit 1
+        d="$p"
+        batch=()
+      fi
+      batch+=("$f")
+    done
+    copy_run "$STAGE/$rel/$d" "${batch[@]}" || exit 1
+  ) || die "cannot copy the files of ${dir} for the upload"
   while IFS= read -r -d '' f; do
     [[ -n "$f" ]] || continue
     if [[ -e "$dir/$f/.git" ]]; then
