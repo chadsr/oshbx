@@ -17,7 +17,7 @@ and each sourced file with `# shellcheck shell=bash`.
 #### Scenario: The lint reads it as bash
 
 - **WHEN** shellcheck runs over the host side
-- **THEN** it reads every file as bash and reports no error
+- **THEN** it reads every file as bash without an error
 
 ### Requirement: The sandbox side is POSIX sh
 
@@ -26,7 +26,7 @@ It SHALL parse under `sh -n` where `/bin/sh` is dash, and run under busybox ash,
 
 #### Scenario: Parsed as sh
 
-- **WHEN** the assembled text of a sandbox call is parsed with `sh -n`
+- **WHEN** `sh -n` parses the assembled text of a sandbox call
 - **THEN** it parses without error
 
 #### Scenario: Ash
@@ -50,7 +50,7 @@ Test files and mocks SHALL use `#!/usr/bin/env bash`, since bats needs bash.
 
 #### Scenario: A test file
 
-- **WHEN** a test file or a mock is added
+- **WHEN** someone adds a test file or a mock
 - **THEN** it starts with `#!/usr/bin/env bash`
 
 ### Requirement: Every executable says its interpreter
@@ -59,16 +59,16 @@ Every executable file SHALL have a shebang.
 
 #### Scenario: An executable without one
 
-- **WHEN** an executable file without a shebang is added
+- **WHEN** someone adds an executable file without a shebang
 - **THEN** the lint fails
 
 ### Requirement: What oshbx needs on the host
 
 The README SHALL state what oshbx needs on the host: Linux with GNU coreutils and findutils, bash 4.4 or newer,
-util-linux for `flock`, git 2.38 or newer, `jq`, the `openshell` CLI with its gateway, and
+util-linux for `flock`, git 2.38 or newer, `jq`, the `openshell` command with its gateway, and
 (when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
 
 #### Scenario: The requirements in the README
 
-- **WHEN** the requirements in the README are read
-- **THEN** each of these is named
+- **WHEN** someone reads the requirements in the README
+- **THEN** each of these appears by name

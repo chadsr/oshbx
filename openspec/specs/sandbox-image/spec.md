@@ -2,16 +2,18 @@
 
 ## Purpose
 
-The image a sandbox runs from: a base, one layer per agent that is on, one per plugin that brings a tool,
-and how oshbx builds that chain, checks it and knows when to build it again.
+The image a sandbox runs from has a base, one layer per agent that is on and one per plugin that brings a tool.
+This spec says how oshbx builds that chain and when it builds it again.
 
 ## Requirements
 
 ### Requirement: The chain
 
-The sandbox image SHALL be built as a chain: the base, then a layer for every agent that is on, in name order,
-then a layer for every plugin that is on and has an `image/` directory, in name order.
-The final image SHALL be tagged `oshbx-sandbox`.
+oshbx SHALL build the sandbox image as a chain.
+The base comes first.
+Then comes a layer for every agent that is on, in name order,
+and then a layer for every plugin that is on and has an `image/` directory, in name order.
+The final tag SHALL be `oshbx-sandbox`.
 
 #### Scenario: Agents then plugins
 
@@ -23,38 +25,40 @@ The final image SHALL be tagged `oshbx-sandbox`.
 Every layer's `Dockerfile` SHALL start with `ARG BASE` and then `FROM ${BASE}`. oshbx SHALL build the base first
 and pass the tag of each stage to the next as `BASE`.
 
-#### Scenario: The tag is passed on
+#### Scenario: The next stage gets the tag
 
-- **WHEN** the chain is built
+- **WHEN** oshbx builds the chain
 - **THEN** each layer's build receives the tag of the stage before it as `BASE`
 
-### Requirement: What a base holds
+### Requirement: Contents of a base
 
-A base SHALL hold only what oshbx and OpenShell need: `bash`, `git` and `ca-certificates`,
-a passwd entry for uid 1000 whose shell is `/bin/bash`, `HOME=/sandbox` and `DO_NOT_TRACK=1`, a numeric `USER`,
-the `/sandbox` skeleton (`.config`, `.cache`, `.local/share`, `.local/state`) and `/etc/profile.d/oshbx.sh`.
+A base SHALL contain what oshbx and OpenShell need and nothing more.
+That is `bash`, `git` and `ca-certificates`.
+The rest is a passwd entry for uid 1000 whose shell is `/bin/bash`, and a numeric `USER`.
+The environment of a base has `HOME=/sandbox` and `DO_NOT_TRACK=1`.
+`/sandbox` has the skeleton (`.config`, `.cache`, `.local/share` and `.local/state`),
+and `/etc/profile.d/oshbx.sh` is there.
 Its `git` SHALL know both object formats of git, SHA-1 and SHA-256.
 
 #### Scenario: A new sandbox
 
 - **WHEN** a command runs in a sandbox made from a base alone
-- **THEN** `bash` and `git` run with no network, `$HOME` is `/sandbox`, and `DO_NOT_TRACK` is `1`
+- **THEN** `bash` and `git` have no network access, `$HOME` is `/sandbox` and `DO_NOT_TRACK` is `1`
 
-### Requirement: The XDG variables stay unset in a sandbox
+### Requirement: Unset XDG variables in a sandbox
 
-A base SHALL leave the XDG variables unset.
-The persisted folders are mounted at the XDG defaults under `/sandbox`,
+A base SHALL leave the XDG variables unset. oshbx mounts the persisted folders at the XDG defaults under `/sandbox`,
 so that a tool in the sandbox finds them without a variable.
 
 #### Scenario: A tool looks for its state
 
-- **WHEN** a tool in the sandbox asks for `$XDG_STATE_HOME`
-- **THEN** it is unset, and the tool falls back to `/sandbox/.local/state`
+- **WHEN** a tool in the sandbox reads `$XDG_STATE_HOME`
+- **THEN** it's unset, and the tool falls back to `/sandbox/.local/state`
 
 ### Requirement: Pinned variables
 
-A variable that a base or a layer sets with `ENV` SHALL also be held `readonly` by a file of it under `/etc/profile.d`,
-which belongs to root.
+A variable that a base or a layer sets with `ENV` SHALL also come from a file under `/etc/profile.d`
+that marks it `readonly` and belongs to root.
 A login shell reads that file before the profile of the home, and there the variable keeps its value.
 
 #### Scenario: A profile tries to override
@@ -64,23 +68,23 @@ A login shell reads that file before the profile of the home, and there the vari
 
 ### Requirement: The base
 
-oshbx SHALL ship one base, `alpine`, and SHALL build on it when `config` names no base.
+oshbx SHALL bundle one base, `alpine`, and SHALL build on it when `config` has no `base=` line.
 `base=` in `config` SHALL resolve from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/bases/` first
 and fall back to the repository's bundled `bases/`.
 
 #### Scenario: The default
 
-- **WHEN** `config` names no base
-- **THEN** the sandbox image is built on `alpine`
+- **WHEN** `config` has no `base=` line
+- **THEN** oshbx builds the sandbox image on `alpine`
 
 #### Scenario: Another base
 
 - **WHEN** `config` holds `base=` with the name of another base in `bases/`
-- **THEN** the sandbox image is built on that base
+- **THEN** oshbx builds the sandbox image on that base
 
 ### Requirement: A base that is not there
 
-A name in `base=` with no directory in `bases/` SHALL stop oshbx with a remedy that names the bases that are there.
+A name in `base=` with no directory in `bases/` SHALL stop oshbx with a remedy that gives the bases that exist.
 
 #### Scenario: A misspelt base
 
@@ -89,33 +93,33 @@ A name in `base=` with no directory in `bases/` SHALL stop oshbx with a remedy t
 
 ### Requirement: Pinned by digest
 
-Every image a base or a layer refers to, in `FROM` and in `COPY --from` alike, SHALL be pinned by digest.
+A base or a layer SHALL pin every image it refers to by digest, in `FROM` and in `COPY --from` alike.
 
 #### Scenario: The lint checks it
 
-- **WHEN** a layer names an image without a digest
+- **WHEN** a layer's `FROM` has no digest
 - **THEN** the lint of the repository fails
 
 ### Requirement: A layer adds one thing
 
-A layer SHALL add one thing: an agent, with its configuration under `/etc` and owned by root,
-since the agent can replace any file in its HOME; or the tool of a plugin.
+A layer SHALL add one thing: an agent or the tool of a plugin.
+The configuration of an agent goes under `/etc` and belongs to root, since the agent can replace any file in its HOME.
 
 #### Scenario: The configuration of an agent
 
-- **WHEN** an agent's layer is built
-- **THEN** its configuration is under `/etc/<agent>` and owned by root
+- **WHEN** oshbx builds an agent's layer
+- **THEN** its configuration is under `/etc/<agent>` and belongs to root
 
 ### Requirement: A layer builds on every base
 
-A layer SHALL build on every base oshbx ships.
+A layer SHALL build on every base that oshbx bundles.
 It copies a pinned binary from an upstream image, or it branches on the package manager.
-A layer that cannot support a base SHALL fail the build with a message that names the base.
+A layer that can't support a base SHALL fail the build with a message that gives the base.
 
 #### Scenario: A binary for one libc
 
-- **WHEN** the binary of a layer does not exist for the libc of the selected base
-- **THEN** the build fails and the message names the base
+- **WHEN** the binary of a layer doesn't exist for the libc of the selected base
+- **THEN** the build fails and the message gives the base
 
 ### Requirement: The inputs of an image
 
@@ -124,152 +128,156 @@ in the order of the chain.
 
 #### Scenario: The label
 
-- **WHEN** the chain is built
-- **THEN** `oshbx-sandbox` carries the label `oshbx.inputs` with that hash
+- **WHEN** oshbx builds the chain
+- **THEN** `oshbx-sandbox` has the label `oshbx.inputs` with that hash
 
-### Requirement: Built again when the inputs change
+### Requirement: Rebuild on changed inputs
 
-When the label of `oshbx-sandbox` differs from the hash oshbx computes, oshbx SHALL build the chain again,
-and the sandbox SHALL be replaced at its next start, after its pull.
+When the label of `oshbx-sandbox` differs from the hash oshbx computes, oshbx SHALL build the chain again.
+The next start of the sandbox then replaces it, after its pull.
 
 #### Scenario: A file of a layer changed
 
-- **WHEN** a file in the `image/` directory of a layer changed since the image was built
+- **WHEN** a file in the `image/` directory of a layer changed since oshbx built the image
 - **THEN** the next start builds the chain again
 
 #### Scenario: An agent turned on
 
-- **WHEN** an agent with a layer is turned on
-- **THEN** the hash changes, the image is built again, and the sandbox is replaced at its next start
+- **WHEN** a user turns on an agent with a layer
+- **THEN** the hash changes, oshbx builds the image again, and the next start replaces the sandbox
 
-### Requirement: The base is built by its own hash
+### Requirement: A separate hash for the base
 
-The base SHALL be tagged `oshbx-base:<hash of its files>` and built again only when that hash changes.
+The base SHALL have the tag `oshbx-base:<hash of its files>`,
+and oshbx SHALL build it again when that hash changes and at no other time.
 
 #### Scenario: An unchanged base
 
-- **WHEN** the chain is built twice and no file of the base changed
-- **THEN** the base is built once
+- **WHEN** oshbx builds the chain twice and no file of the base changed
+- **THEN** oshbx builds the base once
 
-### Requirement: Temporary tags are removed
+### Requirement: Removal of temporary tags
 
-The stages between the base and the final image SHALL carry temporary tags, which oshbx removes once the chain is built.
+The stages between the base and the final image SHALL have temporary tags,
+and oshbx removes them when oshbx has built the chain.
 
 #### Scenario: After the build
 
-- **WHEN** the chain is built
+- **WHEN** oshbx builds the chain
 - **THEN** no tag remains but the base's and `oshbx-sandbox`
 
-### Requirement: The files of a layer are staged following links
+### Requirement: Staging follows links
 
-oshbx SHALL copy the files of a base or a layer into a staging directory before the build, following links.
-A link whose target is gone SHALL be left out, and the build SHALL go on.
+oshbx SHALL copy the files of a base or a layer into a staging directory before the build,
+following links. oshbx SHALL skip a link whose target doesn't exist, and the build SHALL go on.
 
 #### Scenario: A dangling link
 
-- **WHEN** the `image/` directory of a layer holds a link whose target does not exist
+- **WHEN** the `image/` directory of a layer contains a link whose target doesn't exist
 - **THEN** the build goes on without what it points to
 
 ### Requirement: Rebuild
 
 `oshbx rebuild` SHALL build every stage of the chain without the layer cache, then create the sandbox.
-It SHALL run no agent and need no commit.
+It doesn't need a commit or an agent command.
 
 #### Scenario: No cache
 
 - **WHEN** `oshbx rebuild` runs
-- **THEN** every build is made with `--no-cache`, the sandbox is created, and no agent command runs
+- **THEN** Docker gets `--no-cache` for every build, oshbx creates the sandbox, and no agent command runs
 
-### Requirement: The image is checked before it is used
+### Requirement: Checks before the first use
 
-After the chain is built, oshbx SHALL run `git --version` in the final image with no network,
-then the `image_built` hook of every agent and plugin that defines one.
-A check that fails SHALL remove the `oshbx-sandbox` tag and stop oshbx, so that the next start builds the image again.
-From the first build of a chain on, whatever the tag holds counts as unchecked: oshbx ended before the checks passed,
-by an interrupt from the keyboard included, SHALL leave no such image under it.
+After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access,
+and then the `image_built` hook of every agent and plugin that defines one.
+When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
+The next start then builds the image again.
+From the first build of a chain on, oshbx SHALL count whatever is under the tag as unchecked until the checks pass.
+An interrupt from the keyboard that ends oshbx before that counts too,
+and oshbx SHALL NOT leave such an image under the tag.
 
-#### Scenario: A tool does not run
+#### Scenario: A tool doesn't run
 
-- **WHEN** the binary of an agent does not run in the new image
-- **THEN** the tag is removed, no sandbox is created, and the next start builds the image again
+- **WHEN** the binary of an agent doesn't run in the new image
+- **THEN** oshbx removes the tag without creating a sandbox, and the next start builds the image again
 
 #### Scenario: A signal during the build
 
-- **WHEN** a signal meant for oshbx alone ends it while the final image is being built
-- **THEN** the build is ended with it, no unchecked image keeps the `oshbx-sandbox` tag,
-  and the next start builds the image again
+- **WHEN** a signal meant for oshbx alone ends it while oshbx builds the final image
+- **THEN** the build ends with it and no unchecked image keeps the `oshbx-sandbox` tag.
+  The next start builds the image again
 
 ### Requirement: The user of the image
 
 oshbx SHALL read the `USER` of the final image.
-When it is not a numeric uid, with an optional gid, oshbx SHALL stop and name the remedy:
+When it's not a numeric uid, with an optional gid, oshbx SHALL stop and give the remedy:
 set `USER` to a number in the base or in the last layer.
 
 #### Scenario: A name
 
 - **WHEN** the `USER` of the final image is `opencode`
-- **THEN** oshbx stops and names the remedy
+- **THEN** oshbx stops and gives the remedy
 
 #### Scenario: A number
 
 - **WHEN** the `USER` of the final image is `1000`
 - **THEN** oshbx goes on and uses 1000 as the owner of the volumes it creates
 
-### Requirement: Clear failures before anything is built
+### Requirement: Checks before the first build
 
 A missing base, a directory with an `image/` directory but no `Dockerfile`,
-or files of a layer that cannot be read SHALL stop oshbx with a remedy, before anything is built.
+or files of a layer that oshbx can't read SHALL stop oshbx with a remedy before the first build.
 
 #### Scenario: No Dockerfile
 
 - **WHEN** a plugin has an `image/` directory without a `Dockerfile`
-- **THEN** oshbx stops and names the missing file
+- **THEN** oshbx stops and prints the missing path
 
-### Requirement: An image that does not build
+### Requirement: An image that doesn't build
 
 When a build fails, oshbx SHALL stop with the output of Docker and SHALL NOT create a sandbox.
 
 #### Scenario: The build fails
 
 - **WHEN** Docker fails to build a stage
-- **THEN** oshbx stops, the output of Docker is shown, and no sandbox is created
+- **THEN** oshbx stops, prints the output of Docker and doesn't create a sandbox
 
-### Requirement: Superseded images are removed
+### Requirement: Removal of superseded images
 
-When a command that built the chain or checked that it is current ends, and when `oshbx prune` runs,
+When a command that built the chain or checked that it's current ends, and when `oshbx prune` runs,
 oshbx SHALL remove every tag of `oshbx-base` but the one with the base's current hash,
-and every image without a tag that carries the label `oshbx.inputs`, which are the final images of former chains.
+and every untagged image with the label `oshbx.inputs`, the final images of former chains.
 
 #### Scenario: After a build
 
 - **WHEN** a command built a new final image and replaced the sandbox that ran from the previous one
-- **THEN** the previous final image is removed when the command ends, the base's tag stays,
+- **THEN** oshbx removes the previous final image when the command ends, the base's tag stays,
   and the command prints nothing about it
 
 #### Scenario: The base changed
 
-- **WHEN** a file of the base changed and the chain was built again
-- **THEN** the tag of the former base is removed when the command ends
+- **WHEN** a file of the base changed and oshbx built the chain again
+- **THEN** oshbx removes the tag of the former base when the command ends
 
 #### Scenario: oshbx prune
 
 - **WHEN** `oshbx prune` runs and the tag of a former base or the final image of a former chain is there
-- **THEN** they are removed, and oshbx names each of them
+- **THEN** oshbx removes them and prints each one
 
 ### Requirement: An image a sandbox still runs from stays
 
-oshbx SHALL leave an image that a sandbox still runs from, and SHALL remove it once that sandbox is gone.
+oshbx SHALL leave an image that a sandbox still runs from, and SHALL remove it once that sandbox no longer exists.
 
 #### Scenario: A sandbox still runs from it
 
 - **WHEN** a command ends while a sandbox still runs from the previous final image
-- **THEN** that image stays, and `oshbx prune` removes it once that sandbox is gone
+- **THEN** that image stays, and `oshbx prune` removes it once that sandbox no longer exists
 
-### Requirement: No image is removed with a prebuilt source
+### Requirement: Prebuilt sources keep their images
 
-With `from=` or `template=` in `config`, oshbx SHALL remove no image.
+With `from=` or `template=` in `config`, oshbx SHALL leave every image alone.
 
 #### Scenario: A prebuilt source
 
 - **WHEN** `config` holds `from=` or `template=` and `oshbx prune` runs
-- **THEN** no image is removed
+- **THEN** the images stay as they are
