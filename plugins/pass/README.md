@@ -17,7 +17,7 @@ This plugin answers for each one that no other plugin named before it:
 pass show openshell/NAME
 ```
 
-`NAME` is the variable, as in `pass insert openshell/ZAI_CODING_PLAN_API_KEY`.
+`NAME` is the variable, as in `pass insert openshell/API_KEY`.
 A missing entry stops `oshbx setup` and names the command to add it; one `pass` cannot show stops it and says so.
 
 The value goes to OpenShell, which keeps it and hands the agent a placeholder: it never enters a sandbox.
