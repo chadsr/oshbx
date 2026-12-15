@@ -77,7 +77,14 @@ through_replacement() {
   assert_file_contains "$f" '// "mcp": {'
 }
 
-@test "bundled-agents: The endpoints of OpenCode — In the assembled policy — the assembled policy holds its entries under keys that start with opencode_, and no endpoint of a plugin" {
+@test "bundled-agents: The sandbox configuration of OpenCode (No update from inside): the file turns off the self-updater of OpenCode" {
+  local f="$ROOT/agents/opencode/image/opencode.jsonc" json
+  json="$(grep -v '^ *//' "$f")"
+  run jq -r '.update' <<<"$json"
+  assert_output 'disable'
+}
+
+@test "bundled-agents: The endpoints of OpenCode (In the assembled policy): the assembled policy holds its entries under keys that start with opencode_, and no endpoint of a plugin" {
   local d="$BATS_TEST_TMPDIR/proj" net="$ROOT/agents/opencode/network.yaml"
   bundled_agents opencode
   use_bundled plugin mise

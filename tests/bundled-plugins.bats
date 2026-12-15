@@ -107,13 +107,15 @@ pass_entry() {
   assert_equal 'packages.example.org' "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //')"
 }
 
-@test "bundled-plugins: The openspec layer — The binary runs — openspec --version ran in the final image, with no network" {
+@test "bundled-plugins: The openspec layer (The binary runs): openspec --version ran in the final image, with no network, and with telemetry off" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins openspec
   agent_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox openspec --version$'
+  assert_file_matches "$OSHBX_CFG/plugins/openspec/image/Dockerfile" '^ENV OPENSPEC_TELEMETRY=0$'
+  assert_file_matches "$OSHBX_CFG/plugins/openspec/image/Dockerfile" '^COPY profile.sh /etc/profile.d/openspec.sh$'
 }
 
 @test "bundled-plugins: The store a repository declares — A declared store — the store is pushed to /sandbox/openspec-store-ID and registered in the sandbox" {

@@ -17,7 +17,8 @@
       "effect": "deny",
       "resource": "*"
     }
-  ]
+  ],
+  "update": "disable"
   // Example provider (key supplied by an OpenShell profile)
   // "provider": {
   //   "zai-coding-plan": {

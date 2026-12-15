@@ -39,6 +39,9 @@ for a layer to copy into `/etc/opencode/opencode.json`. The layer also appends
 the server's `mcp.use` allow to the `policies` of this file: OpenCode ignores
 it anywhere else.
 
+It turns off the self-updater of OpenCode: the binary is not updated from inside
+the sandbox, and an update belongs in a new layer.
+
 The copy that goes in is the file of the host as it is. Keep keys out of it:
 name a variable instead, as the examples do.
 

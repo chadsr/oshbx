@@ -13,4 +13,6 @@ RUN addgroup -g 1000 sandbox \
 
 # Leave XDG variables unset so tools default to /sandbox/.config and /sandbox/.local.
 ENV HOME=/sandbox
+ENV DO_NOT_TRACK=1
+COPY profile.sh /etc/profile.d/oshbx.sh
 USER 1000

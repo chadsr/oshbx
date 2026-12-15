@@ -15,6 +15,8 @@ USER root
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc libatomic; fi
 COPY --from=package /package/node_modules /usr/local/lib/node_modules
 COPY --chmod=755 openspec.sh /usr/local/bin/openspec
+ENV OPENSPEC_TELEMETRY=0
+COPY profile.sh /etc/profile.d/openspec.sh
 RUN --mount=type=bind,from=package,source=/usr/local/bin/node,target=/tmp/node-musl \
     --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/tmp/node-glibc \
     for candidate in /tmp/node-musl /tmp/node-glibc; do \

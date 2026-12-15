@@ -50,11 +50,38 @@ for base; do
     exit 1
   }
   docker run --rm --network none "$tag" sh -c '
-    for d in /etc/opencode /etc/claude-code; do
-      [ -d "$d" ] || { echo "ERROR: missing: $d" >&2; exit 1; }
+    for d in /etc/opencode /etc/claude-code /etc/profile.d/*.sh; do
+      [ -e "$d" ] || { echo "ERROR: missing: $d" >&2; exit 1; }
       [ "$(stat -c %u "$d")" = 0 ] && [ ! -w "$d" ] ||
         { echo "ERROR: the user of the image can change $d" >&2; exit 1; }
     done'
+  pinned=(
+    HOME=/sandbox
+    DO_NOT_TRACK=1
+    OPENCODE_DISABLE_AUTOUPDATE=1
+    CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude
+    OPENSPEC_TELEMETRY=0
+  )
+  for shell in 'sh -c' 'bash -lc' 'bash -ic'; do
+    read -r -a argv <<<"$shell"
+    out="$(docker run --rm --network none "$tag" "${argv[@]}" env 2>/dev/null)" ||
+      {
+        echo "ERROR: a shell of the image did not start as $shell" >&2; exit 1
+      }
+    for pin in "${pinned[@]}"; do
+      grep -qxF "$pin" <<<"$out" ||
+        {
+          echo "ERROR: a shell of the image started as $shell has not $pin" >&2; exit 1
+        }
+    done
+  done
+  for pin in "${pinned[@]}"; do
+    got="$(docker run --rm --network none "$tag" bash -lc "${pin%%=*}=x" 2>&1)" || true
+    [[ "$got" == *'readonly variable'* ]] ||
+      {
+        echo "ERROR: a login shell of the image lets ${pin%%=*} be overridden" >&2; exit 1
+      }
+  done
   for tool in git opencode claude mise openspec; do
     echo "==> $tool --version"
     docker run --rm --network none "$tag" "$tool" --version

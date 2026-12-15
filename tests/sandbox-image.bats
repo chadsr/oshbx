@@ -102,7 +102,21 @@ built_once() {
   done
 }
 
-@test "sandbox-image: The base — The default — when config names no base, the image is built on alpine" {
+@test "sandbox-image: Pinned variables (A profile tries to override): each variable a base or a layer sets with ENV is held readonly by its file under /etc/profile.d" {
+  local dockerfile dir env
+  for dockerfile in "$ROOT"/bases/*/Dockerfile "$ROOT"/agents/*/image/Dockerfile "$ROOT"/plugins/*/image/Dockerfile; do
+    dir="$(dirname "$dockerfile")"
+    while IFS= read -r env; do
+      assert_regex "$env" '^ENV \S+$'
+      run sed -nE 's/^COPY (\S+) \/etc\/profile\.d\/\S+\.sh$/\1/p' "$dockerfile"
+      assert_output --regexp '^\S+$'
+      run grep -Fqx "readonly ${env#ENV }" "$dir/$output"
+      assert_success
+    done < <(grep -E '^ENV ' "$dockerfile")
+  done
+}
+
+@test "sandbox-image: The base (The default): when config names no base, the image is built on alpine" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   second_base
