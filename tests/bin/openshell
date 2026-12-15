@@ -149,6 +149,11 @@ case "$cmd $sub" in
     printf '%s\n' "$MOCK_SANDBOX_LIST_PAGE2"
   else printf '%s\n' "${MOCK_SANDBOX_LIST:-}"; fi
   ;;
+"gateway info")
+  # One entry per blank-separated name in MOCK_GATEWAY_DRIVER.
+  [[ -z "${MOCK_GATEWAY_INFO_FAIL:-}" ]] || exit 1
+  jq -n --arg names "${MOCK_GATEWAY_DRIVER:-docker}" '{compute_drivers: [$names | split(" ")[] | {name: .}]}'
+  ;;
 "sandbox create")
   [[ -z "${MOCK_SANDBOX_CREATE_FAIL:-}" ]] || {
     echo "Error: mock openshell: cannot create the sandbox" >&2
@@ -191,8 +196,10 @@ case "$cmd $sub" in
   [[ -e "$sbox/$name" ]] || not_found
   ((${#wd[@]})) && cd -- "${wd[0]}"
   if [[ -n "${MOCK_EXEC_SAY:-}" && "$1" == sh ]]; then
-    { { yes "$MOCK_EXEC_SAY" || true; } | head -n "${MOCK_EXEC_SAY_REPEAT:-1}"; } >&2
-    [[ "${5:-}" != snap ]] || { { yes "$MOCK_EXEC_SAY" || true; } | head -n "${MOCK_EXEC_SAY_REPEAT:-1}"; }
+    # Finite on purpose: "yes | head" never ends under busybox where SIGPIPE is ignored.
+    say() { awk -v s="$MOCK_EXEC_SAY" -v n="${MOCK_EXEC_SAY_REPEAT:-1}" 'BEGIN { while (n-- > 0) print s }'; }
+    say >&2
+    [[ "${5:-}" != snap ]] || say
   fi
   [[ -z "${MOCK_EXEC_FAIL:-}" || "$1" != sh || "${5:-}" != "$MOCK_EXEC_FAIL" ]] || {
     echo "cannot $5" >&2

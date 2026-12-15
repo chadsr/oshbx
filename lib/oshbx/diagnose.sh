@@ -11,8 +11,22 @@ link() {
   fi
 }
 
+# The compute driver the gateway runs, or nothing when it does not say.
+gateway_driver() {
+  local info
+  info="$(osx gateway info -o json 2>/dev/null)" || return 0
+  jq -r '[(.compute_drivers // [])[] | .name | strings] | select(length == 1) | .[0]' <<<"$info" 2>/dev/null || :
+}
+
+# Why the gateway and the plugin that is on do not go together, with the fix.
+gateway_driver_mismatch() {
+  local dir="${OSHBX_DIR[$OSHBX_DRIVER]#"$OSHBX_CFG/"}"
+  echo "the gateway runs $1, and ${dir} is for ${COMPUTE_DRIVER}:" \
+    "set compute_driver = \"${COMPUTE_DRIVER}\" in gateway.toml, or turn on the plugin for $1"
+}
+
 diagnose() {
-  local profile id
+  local profile id got
   DIAG_FAILED=0
   # Bypass profiles() so diagnose keeps reporting all failures.
   mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
@@ -49,6 +63,17 @@ diagnose() {
       "plugin into ${OSHBX_CFG}/plugins (the plugins/ of the oshbx repository has one), or set from= or template=" \
       "in ${OSHBX_CFG}/config"
     DIAG_FAILED=1
+  fi
+  if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
+    got="$(gateway_driver)"
+    if [[ -z "$got" ]]; then
+      echo "ok    compute driver of the gateway: not checked, the gateway does not say which one it runs"
+    elif [[ "$got" == "$COMPUTE_DRIVER" ]]; then
+      echo "ok    compute driver of the gateway: $got"
+    else
+      echo "FAIL  compute driver of the gateway: $(gateway_driver_mismatch "$got")"
+      DIAG_FAILED=1
+    fi
   fi
   run_hook diagnose
   ((DIAG_FAILED == 0)) || echo "a link failed: fix it, then run oshbx diagnose again"

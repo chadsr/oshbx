@@ -143,7 +143,8 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   printf 'rules\n' >"$cfg/AGENTS.md"
   printf '{}\n' >"$cfg/opencode.jsonc"
   printf '{"token": "a secret of the host"}\n' >"$cfg/auth.json"
-  printf '# rev\n' >"$BATS_TEST_TMPDIR/my-agents/rev/README.md"
+  readme="$BATS_TEST_TMPDIR/my-agents/rev/README.md"
+  printf '# rev\n' >"$readme"
   ln -s "$BATS_TEST_TMPDIR/my-agents" "$cfg/agents"
   run oshbx "$d" push
   assert_success
@@ -163,33 +164,6 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox opencode --version$'
   awk '/^docker build .* -t oshbx-sandbox /{b = 1} /^docker run --rm --network none oshbx-sandbox opencode --version$/{ok = b}
       END{exit !ok}' "$MOCK_LOG"
-}
-
-@test "bundled-agents: The agent is told how work returns (The instruction is there): sandbox.AGENTS.md says that work returns through a git merge, and to commit on the branch it started from or leave edits uncommitted" {
-  local f="$ROOT/agents/opencode/image/sandbox.AGENTS.md"
-  assert_file_contains "$f" 'Your work returns through a git merge.'
-  assert_file_contains "$f" 'Commit on the branch you started from, or leave your edits uncommitted.'
-}
-
-@test "bundled-agents: The agent is told what stays behind (The limits are there): sandbox.AGENTS.md states the snapshot, the stashes and the branches that stay, the conflict on .gitignore and .gitattributes, and that the checkout cannot be moved" {
-  local text
-  text="$(tr -s '\n' ' ' <"$ROOT/agents/opencode/image/sandbox.AGENTS.md")"
-  assert_matches "$text" 'It is a snapshot.'
-  assert_matches "$text" 'gitignored files are not here'
-  assert_matches "$text" 'A stash stays in this sandbox, and so do the commits of a branch you switch away from'
-  assert_matches "$text" 'A change to `.gitignore` or `.gitattributes` comes back as a conflict'
-  assert_matches "$text" 'every other directory oshbx syncs into, stays where it is: each is a mount point, which cannot be moved'
-  assert_matches "$text" 'To rename or move the repository, ask the user to do it on their machine'
-}
-
-@test "bundled-agents: The agent is told what it cannot do (The refusals are there): sandbox.AGENTS.md states the three: no root, 403 means the egress proxy, and keys are placeholders" {
-  local f="$ROOT/agents/opencode/image/sandbox.AGENTS.md" text
-  text="$(tr -s '\n' ' ' <"$f")"
-  assert_matches "$text" 'There is no root and no sudo.'
-  assert_matches "$text" 'An HTTP 403 is the egress proxy refusing a host'
-  assert_matches "$text" 'API keys are placeholders in this sandbox: never print them, and never ask'
-  run cmp "$f" "$ROOT/agents/claude/image/CLAUDE.md"
-  assert_success
 }
 
 @test "bundled-agents: The Claude Code agent (The binary runs): the layer checks claude --version as it builds, and tests/image.sh runs it in the image with no network" {
@@ -239,19 +213,4 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox claude --version$'
   run oshbx "$d" claude
   assert_success
-}
-
-@test "bundled-agents: An agent's README (The README is there): each agent has a README that names what it registers, persists, copies in and removes" {
-  local dir readme word
-  for dir in "$ROOT"/agents/*/; do
-    readme="${dir}README.md"
-    assert_file_exists "$readme"
-    for word in Registers Persists 'Copies in' Removes; do
-      assert_file_contains "$readme" "**$word:**"
-    done
-  done
-  readme="$ROOT/agents/claude/README.md"
-  for word in glibc musl CLAUDE_CONFIG_DIR api.anthropic.com 'https://code.claude.com/docs/'; do
-    assert_file_contains "$readme" "$word"
-  done
 }

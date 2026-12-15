@@ -6,7 +6,7 @@ setup() { common_setup; }
 
 commands() { sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX"; }
 
-# What completes the last word of "oshbx $1", sorted.
+# What completes the last word of oshbx $1, sorted.
 completed() {
   local -a words
   read -r -a words <<<"$1"
@@ -19,7 +19,7 @@ completed() {
   printf '%s\n' "${COMPREPLY[@]}" | LC_ALL=C sort
 }
 
-# The last word of "oshbx $1" offers exactly $2...
+# The last word of oshbx $1 offers $2 and nothing else.
 assert_offers() {
   run completed "$1"
   assert_success
@@ -35,7 +35,7 @@ workdir() {
 }
 
 assert_directories() {
-  echo "oshbx $1<TAB>" # shown only on failure
+  echo "oshbx $1<TAB>" # printed on failure
   assert_offers "$1 " three
   assert_offers "$1 ../" ../in ../one ../two
   # shellcheck disable=SC2088  # literal: what the script must offer
@@ -91,7 +91,7 @@ assert_directories() {
   read -r -a cmds <<<"$(commands)"
   ((${#cmds[@]} > 1)) || fail "COMMANDS was not read from the entry point"
   for file in oshbx.bash _oshbx oshbx.fish; do
-    # Commands in the entry point's order: a missing pair exposes a dropped one.
+    # Commands in the order of the entry point, because a missing pair exposes a dropped one.
     for ((i = 0; i < ${#cmds[@]} - 1; i++)); do
       run grep -cE "(^|[^a-z-])${cmds[i]} ${cmds[i + 1]}([^a-z-]|$)" "$ROOT/completions/$file"
       assert_success

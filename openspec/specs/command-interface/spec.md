@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The words on the oshbx command line: which are commands, which name an agent, which name a directory,
-and how each run ends.
+The words on the oshbx command line and the exit status of each run.
+A word is a command, an agent, or a directory.
 
 ## Requirements
 
@@ -14,7 +14,7 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 
 #### Scenario: A repository command without a directory
 
-- **WHEN** `oshbx push` runs with no directory
+- **WHEN** `oshbx push` runs without a directory
 - **THEN** it acts on the repository that contains the current directory
 
 #### Scenario: A repository command with a directory
@@ -22,10 +22,10 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 - **WHEN** `oshbx push ../other` runs
 - **THEN** it acts on the repository that contains `../other`
 
-#### Scenario: A command that needs no repository
+#### Scenario: A command outside any repository
 
 - **WHEN** `oshbx ls`, `oshbx halt`, `oshbx prune`, `oshbx setup` or `oshbx diagnose` runs outside any git repository
-- **THEN** the command runs and no directory is resolved
+- **THEN** the command runs without resolving a directory
 
 ### Requirement: Usage
 
@@ -38,36 +38,36 @@ The usage SHALL name every command, with `pull --force` and `prune --volumes` ap
 #### Scenario: The option of prune
 
 - **WHEN** `oshbx prune --volumes` runs
-- **THEN** the sandboxes are pruned with their volumes
+- **THEN** oshbx prunes the sandboxes with their volumes
 
 #### Scenario: An option elsewhere
 
 - **WHEN** `oshbx --force`, `oshbx push --force`, `oshbx --volumes` or `oshbx push --volumes` runs
-- **THEN** the usage is printed to stderr and the exit status is 1
+- **THEN** oshbx prints the usage to stderr and exits with status 1
 
 #### Scenario: oshbx through a link
 
 - **WHEN** oshbx runs through a link to its file, or through a link to such a link
 - **THEN** it finds its libraries and answers as it does from the checkout itself
 
-#### Scenario: A word too many
+#### Scenario: An extra word
 
-- **WHEN** `oshbx ls` or `oshbx prune --volumes` is given a word, or a command with `[dir]` a second one
-- **THEN** the usage is printed to stderr and the exit status is 1
+- **WHEN** a word follows `oshbx ls` or `oshbx prune --volumes`, or a second one follows a command with `[dir]`
+- **THEN** oshbx prints the usage to stderr and exits with status 1
 
 ### Requirement: The agent word
 
-The first word, when it is not a command, SHALL name an agent that is on.
+The first word, when it's not a command, SHALL name an agent that is on.
 That agent runs for this session.
 
-#### Scenario: An agent is named
+#### Scenario: An agent on the command line
 
 - **WHEN** `oshbx claude` runs and the `claude` agent is on
 - **THEN** a session of the `claude` agent starts for the current directory
 
-### Requirement: A word that names no agent is a directory
+### Requirement: A word that isn't a command or an agent is a directory
 
-When the first word is neither a command nor an agent that is on,
+When the first word doesn't match a command and matches no agent that is on,
 oshbx SHALL take it as the directory and run the default agent there.
 
 #### Scenario: A path
@@ -82,38 +82,38 @@ the lock of a session of that agent would be the lock of every sync of its repos
 
 #### Scenario: An agent named like a command
 
-- **WHEN** the agents folder holds a directory named `pull`
+- **WHEN** the agents folder contains a directory named `pull`
 - **THEN** oshbx stops, names the directory, and runs nothing
 
 #### Scenario: An agent named sync
 
-- **WHEN** the agents folder holds a directory named `sync`
+- **WHEN** the agents folder contains a directory named `sync`
 - **THEN** oshbx stops, names the directory, and runs nothing
 
-### Requirement: An agent wins over a directory
+### Requirement: An agent before a directory
 
 When the first word is both an agent that is on and the name of a directory, oshbx SHALL run the agent.
 Writing the directory as a path, `./claude`, names the directory.
 
 #### Scenario: The agent runs
 
-- **WHEN** `oshbx claude` runs, the `claude` agent is on, and the current directory holds a directory named `claude`
+- **WHEN** `oshbx claude` runs, the `claude` agent is on, and the current directory contains a directory named `claude`
 - **THEN** the agent runs
 
-#### Scenario: The directory is opened
+#### Scenario: The directory on the command line
 
 - **WHEN** `oshbx ./claude` runs in the same situation
 - **THEN** the default agent runs for the repository that contains that directory
 
 ### Requirement: Directory resolution
 
-`[dir]` SHALL resolve to the top level of its git repository.
-The whole repository is synced, and the agent starts with the directory the user named as its working directory.
+`[dir]` SHALL resolve to the top level of its git repository. oshbx syncs the whole repository,
+and the agent starts with the directory the user named as its working directory.
 
 #### Scenario: Run from a subdirectory
 
 - **WHEN** `oshbx` runs in `pkg/sub` of a repository
-- **THEN** the whole repository is synced and the agent starts in the sandbox's copy of `pkg/sub`
+- **THEN** oshbx syncs the whole repository and the agent starts in the sandbox's copy of `pkg/sub`
 
 ### Requirement: Session exit status
 
@@ -126,8 +126,8 @@ A session SHALL exit with the status its agent exited with, after its pull at ex
 
 ### Requirement: Version
 
-`oshbx -v` and `oshbx --version` SHALL print `oshbx <version>` to stdout and exit with status 0,
-with no configuration and outside any repository.
+`oshbx -v` and `oshbx --version` SHALL print `oshbx <version>` to stdout and exit with status 0.
+They SHALL work without a configuration file and outside any repository.
 A release archive SHALL report the tag filled in by `git archive`;
 a git checkout SHALL report `git describe --always --dirty` from oshbx's own repository,
 or `unknown` when neither is available.
@@ -135,7 +135,8 @@ Any word after `-v` or `--version` SHALL print the usage to stderr and exit with
 
 #### Scenario: Version from a checkout
 
-- **WHEN** `oshbx --version` or `oshbx -v` runs from a git checkout with no configuration and outside any repository
+- **WHEN** `oshbx --version` or `oshbx -v` runs from a git checkout without a configuration file
+  and outside any repository
 - **THEN** it prints `oshbx <version>` to stdout and exits with status 0
 
 #### Scenario: Version from a release archive
@@ -146,4 +147,4 @@ Any word after `-v` or `--version` SHALL print the usage to stderr and exit with
 #### Scenario: A word after version
 
 - **WHEN** `oshbx --version extra` or `oshbx push --version` runs
-- **THEN** the usage is printed to stderr and the exit status is 1
+- **THEN** oshbx prints the usage to stderr and exits with status 1

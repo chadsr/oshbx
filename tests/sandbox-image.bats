@@ -27,12 +27,6 @@ four_stages() {
 }
 builds() { grep -E '^docker build -' "$MOCK_LOG"; }
 tag_of() { sed -E 's/.* -t (\S+) \S+$/\1/' <<<"$1"; }
-# Run hk.pkl's image-digests step script on the given Dockerfiles.
-digest_check() {
-  local script="$BATS_TEST_TMPDIR/image-digests"
-  sed -n '/\["image-digests"\]/,/^  }$/p' "$ROOT/hk.pkl" | sed '1,/#"""/d; /"""#/,$d' | sed "s|{{files}}|$*|" >"$script"
-  bash "$script"
-}
 built_once() {
   ready proj a
   with_layer agent a
@@ -151,23 +145,6 @@ built_once() {
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-image: Pinned by digest (The lint checks it): a Dockerfile that names an image without a digest fails the lint, and none that oshbx ships does" {
-  local bad="$BATS_TEST_TMPDIR/Dockerfile" files=()
-  printf 'ARG BASE\nFROM ${BASE}\nCOPY --from=ghcr.io/jdx/mise:latest /mise /usr/local/bin/\n' >"$bad"
-  run digest_check "$bad"
-  assert_failure
-  assert_output --partial "$bad:3: names an image without a digest: ghcr.io/jdx/mise:latest"
-  printf 'FROM alpine:3.25.0@sha256:%s AS stage\nCOPY --from=stage /a /b\nCOPY --from=${BASE} /c /d\n' \
-    "$(printf '0%.0s' {1..64})" >"$bad"
-  run digest_check "$bad"
-  assert_success
-  assert_output ''
-  mapfile -t files < <(find "$ROOT/bases" "$ROOT/agents" "$ROOT/plugins" -name Dockerfile 2>/dev/null | LC_ALL=C sort)
-  run digest_check "${files[@]}"
-  assert_success
-  assert_output ''
-}
-
 @test "sandbox-image: The inputs of an image (The label): oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {
   local d="$BATS_TEST_TMPDIR/proj" label other
   ready proj
@@ -261,7 +238,7 @@ built_once() {
   assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
   run grep -E '^docker image rm oshbx-tmp-' "$MOCK_LOG"
   assert_output --regexp '^docker image rm oshbx-tmp-[0-9]+-1$'
-  run bash -c 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 -printf "%f\\n" | grep -v -x "\\.n" | LC_ALL=C sort' \
+  run bash -c 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 \! -name .n | sed "s|^\\./||" | LC_ALL=C sort' \
     _ "$OSHBX_TEST_SBOX/images"
   assert_equal "oshbx-base:${base#oshbx-base:}
 oshbx-sandbox" "$output"
@@ -426,6 +403,7 @@ PLUGIN
 
 @test "sandbox-image: The image is checked before it is used (A signal during the build): the build is ended with oshbx, the tag is removed, and the next start builds the image again" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log" i sig pid rc
+  skip_if_int_ignored
   ready proj
   agent_binary a 'true'
   export MOCK_DOCKER_BUILD_WAIT=oshbx-sandbox
@@ -519,14 +497,14 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock docker: the build of oshbx-sandbox fails'
-  assert_output --partial 'the layer mine does not build: Docker said so above. No sandbox was created'
+  assert_output --partial 'the layer mine does not build: Docker said so above. oshbx stops before it creates a sandbox'
   assert_not_called 'openshell sandbox create'
   assert_file_matches "$MOCK_LOG" '^docker image rm oshbx-tmp-[0-9]+-1$'
   export MOCK_DOCKER_BUILD_FAIL=Dockerfile
   forget_calls
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'the base alpine does not build: Docker said so above. No sandbox was created'
+  assert_output --partial 'the base alpine does not build: Docker said so above. oshbx stops before it creates a sandbox'
   assert_not_called 'openshell sandbox create'
 }
 

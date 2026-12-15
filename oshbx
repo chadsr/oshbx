@@ -18,6 +18,8 @@ source "$LIB/setup.sh"
 source "$LIB/pull.sh"
 # shellcheck source=lib/oshbx/plugin.sh
 source "$LIB/plugin.sh"
+# shellcheck source=lib/oshbx/compute_driver.sh
+source "$LIB/compute_driver.sh"
 # shellcheck source=lib/oshbx/diagnose.sh
 source "$LIB/diagnose.sh"
 # POSIX sh library sent as text on every sandbox call.
@@ -430,7 +432,7 @@ stop)
   if [[ ! -f "$STATE" ]]; then
     log "not pulled (no state file for ${SANDBOX_NAME})"
   elif conflicts_pending; then
-    log "not pulled: ${#OPEN[@]} conflict(s) of the last pull of ${SANDBOX_NAME} are unresolved (git status shows" \
+    log "not pulled: ${#OPEN[@]} to resolve from the last pull of ${SANDBOX_NAME} (git status shows" \
       "them). 'oshbx pull ${TOP}' brings what the sandbox holds since, once they are"
   else
     pull_all || die "not stopping ${SANDBOX_NAME}: the pull failed and its work would stay inside"

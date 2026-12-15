@@ -32,7 +32,7 @@ What oshbx sits on, and what that imposes:
   The sandbox has `/bin/sh`: busybox ash on Alpine, the base oshbx ships.
 
 The requirements live in `specs/`.
-This document does not restate them.
+This document doesn't restate them.
 
 ## Goals / Non-Goals
 
@@ -114,10 +114,10 @@ State the loader produces:
 `oshbx_agent` writes into `OSHBX_AGENT_CMD` under the name of the agent calling it.
 It refuses a plugin (`OSHBX_KIND` is `plugin`) and a second call from the same agent.
 
-Hooks run over the concatenation of `OSHBX_AGENTS` and `OSHBX_PLUGINS`, so "name order" is one order over both,
+Hooks run over the concatenation of `OSHBX_AGENTS` and `OSHBX_PLUGINS`, so “name order” is one order over both,
 with `pass` still last among the bundled ones by its name.
 A plugin that answers for any credential must sort after those that name theirs: the rule is written for plugin writers,
-and oshbx does not enforce it.
+and oshbx doesn't enforce it.
 
 **Alternatives.**
 A list file of names: two rules to load, one for a bundled plugin and one for a plugin of the user's own.
@@ -138,7 +138,7 @@ The default agent: `agent=` from `config` when it names an agent that is on; els
 else stop and list.
 
 `config` is read with the same one-line lookup the state files use: `sed -n "s/^key=//p"`.
-A key oshbx does not know stops it, because with two settings any other key is a misspelling.
+A key oshbx doesn't know stops it, because with two settings any other key is a misspelling.
 
 **Alternatives.**
 An `-a` flag: a second way to say what the bare word says, with a parsing question about where it goes.
@@ -155,12 +155,12 @@ Three files per sandbox, all in the state folder and all taken with `flock`:
 | checkout | `<plugin>-<id>.lock` | the sync of an extra checkout | that sync |
 
 Why files in the state folder: a lock left behind by a crash is harmless,
-since `flock` is released when the process dies, and `$XDG_RUNTIME_DIR` is not always set.
+since `flock` is released when the process dies, and `$XDG_RUNTIME_DIR` isn't always set.
 
 Why there is no fourth lock for commands.
 `push`, `stop`, `rebuild` and `discard` already hold the sync lock for their whole run,
 which puts them in order against each other.
-What they need from a session is to be told "a session runs", and the session locks say that.
+What they need from a session is to be told “a session runs,” and the session locks say that.
 
 **A checkout lock is no session lock.**
 Two sandboxes may declare the same checkout, so the lock of one sync per plugin and id has no sandbox in its name.
@@ -205,9 +205,9 @@ The same agent is still refused without a wait: its lock is probed before the wa
 and taken again under it.
 
 **Alternative.**
-One lock per sandbox, held by a session and by the four commands alike.
-It cannot tell "a session runs" from "a command runs" once two sessions share a sandbox,
-and two agents cannot both hold it.
+One lock per sandbox, held by a session, and by the four commands alike.
+It can't tell “a session runs” from “a command runs” once two sessions share a sandbox,
+and two agents can't both hold it.
 
 ### 5. The image chain
 
@@ -243,13 +243,13 @@ rebuild, or label != inputs:
 - **Tags, not image ids.** `FROM ${BASE}` wants a reference.
   A tag is the reference every builder accepts.
 - **The base keeps its own tag.**
-  An unchanged base is not built again when a layer changed.
+  An unchanged base isn't built again when a layer changed.
 - **The checks run once, on the final image.**
   Each agent and plugin checks there what it needs; the core checks `git` once for itself.
 
 **Alternatives.**
 One `Dockerfile` with a stage per agent and plugin: a new agent would be a change to that file,
-and a user's own agent could not be added.
+and a user's own agent couldn't be added.
 One image per combination of agents: two to the power of the number of layers.
 
 ### 6. The policy
@@ -284,7 +284,7 @@ The state file of a checkout, `<sandbox>.env` for the project and `<sandbox>.<pl
 | `base_tree` | the tree the sandbox reported at the push: the base of the next pull |
 
 The file is written when the sandbox is created and is empty until the first push.
-No file means oshbx does not know the sandbox.
+No file means oshbx doesn't know the sandbox.
 
 **Push.**
 Pull first when there is a state file, empty the state file, send the commits the sandbox lacks as a bundle,
@@ -297,9 +297,9 @@ The upload goes through a copy oshbx makes first, of what `git ls-files --cached
 A submodule, and any other repository left inside the checkout, is a plain directory there,
 without its `.git` at any depth.
 On both sides such a directory is read by a git of its own, over a scratch git directory,
-so the sandbox and the host select the same files: what it tracks, and what its own rules do not ignore.
+so the sandbox and the host select the same files: what it tracks, and what its own rules don't ignore.
 
-**A synced directory cannot be moved.**
+**A synced directory can't be moved.**
 The checkout of the project and every extra checkout are volumes, mounted at their own path when the sandbox is created.
 The kernel then refuses to rename or remove a mount point, while the files inside stay writable.
 The paths stay where OpenShell's `sandbox download` and its editor need them, under the home.
@@ -309,9 +309,8 @@ A directory that is no longer synced changes nothing.
 
 **Alternative.**
 A checkout under a parent owned by root, at a fixed name outside the home:
-`openshell sandbox download` accepts a source under the sandbox's home only,
-so the work could not be downloaded by hand.
-Searching the sandbox for a checkout that moved: a heuristic, and the work is lost until it is found.
+`openshell sandbox download` accepts a source under the sandbox's home only, so the work couldn't be downloaded by hand.
+Searching the sandbox for a checkout that moved: a heuristic, and the work is lost until it's found.
 
 **Pull.**
 The sandbox side writes `.oshbx-sync-out/`: a head line with the tree and the commit, the list of changes,
@@ -343,7 +342,7 @@ Three invariants hold through all of it:
 
 The sandbox's own refs, `refs/oshbx-sync/base` and `refs/oshbx-sync/next`,
 keep the trees of the last sync and of the pull in flight reachable.
-They only protect, so one that cannot be written is a warning.
+They only protect, so one that can't be written is a warning.
 
 ### 8. Removals before installs
 
@@ -405,10 +404,10 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
   shellcheck, shellharden, shfmt, taplo, typos, yamlfmt, zizmor.
   A second configuration adds the `openshell` CLI where only the policy lint needs it.
   Lock files are generated in this repository.
-- **Lint.** hk runs the steps above, the `check-*` steps, and the policy lint: each base's `policy.yaml` as it is,
+- **Lint.** hk runs the steps above, the `check-*` steps, and the policy lint: each base's `policy.yaml` as it's,
   each `network.yaml` wrapped in `version: 1` and `network_policies:`.
   Hadolint's shellcheck pass reads `RUN` lines as `sh`, so a bashism in a layer fails the lint.
-- **Tests.** bats, with bats-support, bats-assert and bats-file, one file per specification and named after it.
+- **Tests.** bats, with bats-support, bats-assert and bats-file, one file per specification, and named after it.
   Every external tool is a mock in `tests/bin` that stands first on PATH and logs its calls.
   The mock of the OpenShell CLI keeps a filesystem of its own for the sandbox's checkout,
   and markers for sandboxes and providers.
@@ -422,7 +421,7 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
 
 ## Risks / Trade-offs
 
-- [Two agents in one sandbox share an image, a policy and a HOME, and are not isolated] → Stated in the README.
+- [Two agents in one sandbox share an image, a policy and a HOME, and aren't isolated] → Stated in the README.
   A sandbox per agent with a shared volume is left out:
   it depends on OpenShell attaching one volume to two running sandboxes, which is unverified.
 - [Two sessions in one sandbox depends on two concurrent `openshell sandbox exec` calls in one sandbox] → The group
@@ -433,12 +432,12 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
 - [A synced directory is the mount point of a volume] → An upload into it
   and a download from it were tried on the real gateway, and `tests/real.sh` tries them again.
   The agent can still delete the files inside: a pull brings the deletions back.
-- [A joining session does not push] → Edits made on the host reach the sandbox at the next start that pushes.
+- [A joining session doesn't push] → Edits made on the host reach the sandbox at the next start that pushes.
   Stated in the README.
 - [The core reads OpenShell's error text to tell a missing sandbox from an unreadable one] → A change of wording would
   make every missing sandbox unreadable.
   The mock keeps the text, and `tests/real.sh` runs the real one.
-- [A layer built for one libc fails on a base it was not built for] → `tests/image.sh` runs for the bundled base,
+- [A layer built for one libc fails on a base it wasn't built for] → `tests/image.sh` runs for the bundled base,
   and a layer fails naming its base.
 - [A checkout in another object format than the repository on the host holds nothing
   that repository can read] → The pull refuses and names `oshbx discard`.
@@ -458,4 +457,4 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
 - Whether OpenCode reads `/etc/opencode/opencode.jsonc` when no `.json` is generated beside it.
   Its `image_built` check answers it on the first build.
 - `openshell policy lint` on a fully assembled policy, with every fragment of the bundled agents and plugins.
-  The two shapes were checked, static alone and static with one rule.
+  The two shapes were checked, static alone, and static with one rule.

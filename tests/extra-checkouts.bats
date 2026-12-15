@@ -119,7 +119,7 @@ PLUGIN
   printf 'dir=%s/b\n' "$BATS_TEST_TMPDIR" >"$st"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'mine-a.env names no sandbox directory (no target= line)'
+  assert_output --partial 'mine-a.env comes from an older version and lacks a target= line'
   assert_output --partial 'delete the file to drop what the sandbox holds of that checkout'
   assert_file_exists "$st"
 }
@@ -175,7 +175,7 @@ PLUGIN
     >"$OSHBX_STATE_DIR/$(sb_name "$d").mine-b.env"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "mine-a.env: its host checkout $n/a is gone; the work stays in $(sb_name "$d")"
+  assert_output --partial "mine-a.env: its host checkout $n/a has disappeared. The work stays in $(sb_name "$d")"
   assert_file_contains "$n/b/s.md" pulled
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-b.env"
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-a.env"
@@ -188,7 +188,7 @@ PLUGIN
   export MOCK_SANDBOX_START_FAIL=boom
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'is gone; nothing was deleted'
+  assert_output --partial 'has disappeared. This command stops before it deletes anything.'
   assert_output --partial "Restore it and run 'oshbx pull $d'"
   assert_output --partial "oshbx discard $d"
   assert_not_called 'openshell sandbox delete'

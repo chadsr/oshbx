@@ -2,8 +2,8 @@
 
 ## Purpose
 
-How an agent or a plugin extends oshbx: the directory it lives in, what it may declare while oshbx loads it,
-the hooks oshbx calls and when, and the helpers a hook may use.
+An agent or a plugin extends oshbx from its directory.
+This document covers what it may declare while oshbx loads it, and the hooks and helpers it may use.
 
 ## Requirements
 
@@ -14,31 +14,31 @@ A plugin SHALL be a directory with at least one of `plugin.sh`, `sandbox.sh`, `i
 Either MAY hold a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer,
 a `network.yaml` with network rules, and a `README.md`.
 
-#### Scenario: The minimum
+#### Scenario: The smallest plugin
 
-- **WHEN** a plugin directory holds only `plugin.sh`, or only `image/` or `network.yaml`
-- **THEN** it loads, and a layer is built only when `image/` is present
+- **WHEN** a plugin directory holds `plugin.sh` and nothing else, or `image/` or `network.yaml` and nothing else
+- **THEN** it loads, and oshbx builds a layer when `image/` is present
 
 #### Scenario: Everything
 
 - **WHEN** a directory holds `plugin.sh`, `sandbox.sh`, `image/` and `network.yaml`
 - **THEN** oshbx builds its layer and adds its rules to the policy
 
-### Requirement: The plugin file only declares
+### Requirement: The plugin file declares without acting
 
 `plugin.sh` is bash that oshbx sources for every command but `ls` and `halt`.
-It SHALL only declare: no output, and no check of the host.
-Those belong in a hook.
+It SHALL declare and do nothing else.
+Output and checks of the host belong in a hook.
 
-#### Scenario: Two commands skip it
+#### Scenario: `ls` and `halt` skip it
 
 - **WHEN** `oshbx ls` or `oshbx halt` runs
-- **THEN** no `plugin.sh` is sourced
+- **THEN** oshbx doesn't source `plugin.sh`
 
 #### Scenario: Every other command loads it
 
 - **WHEN** any other command runs
-- **THEN** the `plugin.sh` of every agent and plugin that is on is sourced before anything else is done
+- **THEN** oshbx sources the `plugin.sh` of every agent and plugin that is on before anything else
 
 ### Requirement: An agent registers its command
 
@@ -50,7 +50,7 @@ An agent SHALL register one command, and a call with no command SHALL stop oshbx
 - **WHEN** an agent calls `oshbx_agent claude --sandbox`
 - **THEN** `oshbx <that agent>` runs `claude --sandbox` in the sandbox
 
-### Requirement: A plugin does not register a command
+### Requirement: A plugin doesn't register a command
 
 A plugin that is not an agent SHALL NOT call `oshbx_agent`.
 A call from one SHALL stop oshbx, which names it.
@@ -62,22 +62,22 @@ A call from one SHALL stop oshbx, which names it.
 
 ### Requirement: Names
 
-Functions and globals of a plugin SHALL start with its name, and its hooks SHALL be named `<plugin>_<hook>`,
+Functions and globals of a plugin SHALL start with its name, and its hooks SHALL have the names `<plugin>_<hook>`,
 with each `-` of the name as `_`.
 
-#### Scenario: A hook is found
+#### Scenario: A hook exists
 
 - **WHEN** the plugin `my-tool` defines `my_tool_diagnose`
 - **THEN** `oshbx diagnose` calls it
 
 ### Requirement: Declarations
 
-While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`, `oshbx_driver`,
-`oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
-Only a plugin MAY call `oshbx_driver`, and at most one driver plugin SHALL be on.
-A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two.
-A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx,
-which names the value.
+While oshbx sources `plugin.sh`, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`,
+`oshbx_driver [COMPUTE_DRIVER]`, `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
+A plugin alone MAY call `oshbx_driver`, and at most one driver plugin SHALL be on.
+A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and print the two.
+A name with a blank or a quote, or a directory that is not absolute or has a blank, SHALL stop oshbx,
+which prints the value.
 
 #### Scenario: A directory persisted twice
 
@@ -86,18 +86,24 @@ which names the value.
 
 #### Scenario: A mode that is not allowed
 
-- **WHEN** `oshbx_mount` is called with a third argument other than `ro`
+- **WHEN** a hook calls `oshbx_mount` with a third argument other than `ro`
 - **THEN** oshbx stops and prints the form `oshbx_mount VOLUME DIR [ro]`
 
 #### Scenario: A name with a blank in it
 
-- **WHEN** `oshbx_mount` or `oshbx_persist` is called with a name or a directory that holds a blank or a quote
+- **WHEN** a plugin calls `oshbx_mount` or `oshbx_persist` with a name or a directory that contains a blank or a quote
+- **THEN** oshbx stops and names the value
+
+#### Scenario: A name of a compute driver that is not one
+
+- **WHEN** a plugin calls `oshbx_driver` with a name that is not a lowercase letter, then lowercase letters,
+  digits and `-`
 - **THEN** oshbx stops and names the value
 
 ### Requirement: The suffix of a synced directory is oshbx's own
 
-The suffix `checkout`, and every suffix that starts with `checkout.`,
-SHALL be kept for the volumes of the directories oshbx syncs: a plugin SHALL NOT persist a directory under one.
+The suffix `checkout`, and every suffix that starts with `checkout.`, is for the volumes of the directories oshbx syncs:
+a plugin SHALL NOT persist a directory under one.
 
 #### Scenario: A suffix of oshbx
 
@@ -106,8 +112,8 @@ SHALL be kept for the volumes of the directories oshbx syncs: a plugin SHALL NOT
 
 ### Requirement: Sandbox fragments
 
-A `sandbox.sh` SHALL be POSIX sh that defines functions `oshbx_<command>` and nothing that runs while it is read.
-It runs as the user of the sandbox, and is sent as text on every call.
+A `sandbox.sh` SHALL be POSIX sh that defines functions `oshbx_<command>` and nothing that runs while it's read.
+It runs as the user of the sandbox, and oshbx sends it as text on every call.
 
 #### Scenario: A plugin's sandbox command
 
@@ -136,7 +142,7 @@ What must not stop a session SHALL warn and return 0.
 
 ### Requirement: Captured hooks
 
-The `secret` and `checkouts` hooks are captured: each SHALL return a status and never call `die`,
+oshbx captures the `secret` and `checkouts` hooks: each SHALL return a status and never call `die`,
 which would end the capture alone.
 Each runs with `set -e` off, so it checks its own steps.
 
@@ -147,14 +153,14 @@ Each runs with `set -e` off, so it checks its own steps.
 
 ### Requirement: session_pre runs for the chosen agent alone
 
-`session_pre` SHALL run in a session, before anything is built or pushed,
+`session_pre` SHALL run in a session, before oshbx builds or pushes anything,
 for the agent chosen for that session and for the plugins.
 The hooks of the other agents SHALL not run.
 
-#### Scenario: Two agents on
+#### Scenario: The hook of the other agent
 
 - **WHEN** a session of the agent `a` starts and the agent `b` is on
-- **THEN** `a_session_pre` runs, `b_session_pre` does not, and the `session_pre` of every plugin runs
+- **THEN** `a_session_pre` runs, `b_session_pre` doesn't, and the `session_pre` of every plugin runs
 
 ### Requirement: Removals before installs
 
@@ -168,10 +174,10 @@ A plugin removes in `push_clean` what it installs in `push_post`.
   that path in `push_post`
 - **THEN** the configuration of `b` is in the sandbox after the push
 
-### Requirement: push_post is part of what was sent
+### Requirement: push_post is part of the upload
 
-`push_post` SHALL run after the upload and before the pushed tree is recorded.
-What it writes under the checkout is part of what was sent in.
+`push_post` SHALL run after the upload and before oshbx records the pushed tree.
+What it writes under the checkout is part of the upload.
 
 #### Scenario: A file added by a plugin
 
@@ -180,7 +186,7 @@ What it writes under the checkout is part of what was sent in.
 
 ### Requirement: push_all_post
 
-`push_all_post` SHALL run after the project and every extra checkout were pushed, with `CHECKOUTS` set.
+`push_all_post` SHALL run after oshbx has pushed the project and every extra checkout, with `CHECKOUTS` set.
 
 #### Scenario: After every checkout
 
@@ -194,17 +200,17 @@ What it writes under the checkout is part of what was sent in.
 
 #### Scenario: A credential provided first
 
-- **WHEN** `oshbx setup` runs with a plugin that must provide a credential before the profiles are imported
-- **THEN** its `setup_pre` runs before the first profile is imported
+- **WHEN** `oshbx setup` runs with a plugin that must provide a credential before oshbx imports the profiles
+- **THEN** its `setup_pre` runs before oshbx imports the first profile
 
 ### Requirement: The image check hook
 
-`image_built` SHALL run once, after the final image is built, for every agent and plugin that defines it.
-A hook checks there that the image runs what it needs, and stops oshbx when it does not.
+`image_built` SHALL run once, after oshbx builds the final image, for every agent, and plugin that defines it.
+A hook checks there that the image runs what it needs, and stops oshbx when it doesn't.
 
 #### Scenario: One call per build
 
-- **WHEN** the chain is built
+- **WHEN** oshbx builds the chain
 - **THEN** `image_built` runs once on the final image, whatever the number of layers
 
 ### Requirement: The diagnose hook
@@ -217,11 +223,11 @@ For each link of its agent or plugin it prints `ok NAME` or `FAIL NAME: REMEDY`,
 - **WHEN** the `diagnose` hook of a plugin prints `FAIL  its tool: install it`
 - **THEN** `oshbx diagnose` ends with status 1
 
-### Requirement: What a hook may read
+### Requirement: Variables for a hook
 
-A hook SHALL be given these to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PREFIX`, `STATE`, `STATE_DIR`, `WORK`, `CMD`,
-`AGENT`, `CHECKOUTS`, `PROFILE_ID`, `OSHBX_CFG`, `OPENSHELL_CFG`, `OSHBX_PLUGIN`, `OSHBX_PLUGIN_DIR`,
-`IMAGE` and `INPUTS` (the final image and the hash of its inputs), and `osx` to call the OpenShell CLI.
+A hook SHALL have these variables to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PREFIX`, `STATE`, `STATE_DIR`, `WORK`,
+`CMD`, `AGENT`, `CHECKOUTS`, `PROFILE_ID`, `OSHBX_CFG`, `OPENSHELL_CFG`, `OSHBX_PLUGIN`, `OSHBX_PLUGIN_DIR`,
+`IMAGE` and `INPUTS` (the final image and the hash of its inputs), and `osx` to call OpenShell.
 `AGENT` is the agent chosen for the session, empty for every other command.
 
 #### Scenario: The chosen agent
@@ -234,36 +240,37 @@ A hook SHALL be given these to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PREFIX`, 
 A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sandbox,
 `rsh CMD [ARG...]` to run `oshbx_CMD` there, `up SRC PARENT` to upload a host directory into a sandbox directory,
 `down SRC DST` to download from the sandbox, `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean`,
-and `die` when it is not captured.
+and `die` when it's not captured.
 
 #### Scenario: A message for the user
 
 - **WHEN** a hook calls `log "tools installed"`
-- **THEN** `==> tools installed` is printed
+- **THEN** oshbx prints `==> tools installed`
 
 Two helpers SHALL do what every bundled agent and plugin needs.
 
 `oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network,
-with CMD the agent or plugin of the hook when it is not given, and stop oshbx when it does not run.
+with CMD the agent or plugin of the hook when it's not given, and stop oshbx when it doesn't run.
 
 #### Scenario: A tool of the layer
 
 - **WHEN** the `image_built` hook of a plugin calls `oshbx_runs`
 - **THEN** `<plugin> --version` ran in the final image, or oshbx stopped naming it
 
-`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries ENTRY... of the host directory HOSTDIR,
-following links, into a staging directory NAME and upload it into SANDBOXDIR, where it lands as `SANDBOXDIR/NAME`.
+`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries `ENTRY...` of the host directory HOSTDIR,
+following links, into a staging directory NAME and upload it into SANDBOXDIR,
+where oshbx places it as `SANDBOXDIR/NAME`.
 Without an entry, the whole directory.
 Without HOSTDIR it SHALL do nothing.
 
 #### Scenario: A directory of the host
 
 - **WHEN** the `push_post` hook of a plugin calls `oshbx_copy_in` for a directory of the host with two entries
-- **THEN** `SANDBOXDIR/NAME` in the sandbox holds a copy of those two entries, and of nothing else
+- **THEN** `SANDBOXDIR/NAME` in the sandbox contains a copy of those two entries and of nothing else
 
-### Requirement: The core names no tool
+### Requirement: The core refers to no tool
 
-The entry point and the core SHALL name no agent and no tool: what is specific to one is in its plugin.
+The entry point and the core SHALL refer to no agent and no tool: what's specific to one is in its plugin.
 
 #### Scenario: The test suite checks it
 
@@ -273,19 +280,51 @@ The entry point and the core SHALL name no agent and no tool: what is specific t
 ### Requirement: No isolation between plugins
 
 Plugins share one shell with the core.
-A plugin can break another, or the core, with a global of the same name: there is no isolation.
+A plugin can break another plugin or the core with a global of the same name: there is no isolation.
 The README SHALL say so.
 
 #### Scenario: The README says so
 
-- **WHEN** the README's section on writing a plugin is read
+- **WHEN** a user reads the README's section on writing a plugin
 - **THEN** it states that plugins share one shell with the core and that there is no isolation
 
-### Requirement: A plugins directory of the project changes nothing
+### Requirement: A plugins directory of the project has no effect
 
-A `plugins` directory planted in the project checkout or in the sandbox SHALL NOT be loaded.
+oshbx SHALL NOT load a `plugins` directory planted in the project checkout or in the sandbox.
 
 #### Scenario: A planted directory
 
 - **WHEN** the project holds a `plugins/` directory with a `plugin.sh`
 - **THEN** oshbx loads nothing from it
+
+### Requirement: A named compute driver
+
+A driver plugin MAY name the compute driver it's for,
+with the value the gateway uses. oshbx SHALL then provide that plugin with every driver hook it doesn't define itself,
+and a hook the plugin defines SHALL replace the one provided.
+The hooks provided SHALL run the compute driver as the command,
+name it in the driver configuration they pass to OpenShell and in what they say,
+and offer `compute_driver_diagnose QUESTION` to its `diagnose` hook.
+A hook MAY read `COMPUTE_DRIVER`.
+
+#### Scenario: A plugin without hooks
+
+- **WHEN** a session starts with a plugin that declares a compute driver whose command answers like Docker
+  and defines no driver hook
+- **THEN** oshbx builds the image chain and prepares the volumes through that command,
+  and it prunes images through it as well
+
+#### Scenario: The key of the driver configuration
+
+- **WHEN** a plugin declares a compute driver and oshbx creates a sandbox with persisted volumes
+- **THEN** oshbx keys the driver configuration it passes by that name
+
+#### Scenario: A hook of the plugin replaces one
+
+- **WHEN** the plugin defines a driver hook
+- **THEN** that hook runs in place of the one oshbx provides
+
+#### Scenario: A driver without a name
+
+- **WHEN** a plugin calls `oshbx_driver` without a name
+- **THEN** it provides its own driver hooks, and one it doesn't define isn't there

@@ -123,7 +123,7 @@ setup() { common_setup; }
   assert_file_contains "$(sb "$d")/a" agent
   run oshbx "$d" discard
   assert_success
-  assert_output --partial 'its tree cannot be read; it is not kept'
+  assert_output --partial 'its tree is unreadable. This one is not kept'
   run oshbx "$d" push
   assert_success
   assert_equal sha256 "$(git -C "$(sb "$d")" rev-parse --show-object-format)"
@@ -312,7 +312,7 @@ setup() { common_setup; }
   s="$(sb "$d")"
   git init -q -b main "$d/nested"
   printf 'x\n' >"$d/nested/x"
-  python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$d/nested/.git/fsmonitor--daemon.ipc"
+  socket_file "$d/nested/.git/fsmonitor--daemon.ipc"
   run oshbx "$d" push
   assert_success
   assert_file_exists "$s/nested/x"

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What outlives a sandbox: the volumes an agent or plugin persists, which a replacement sandbox mounts again,
+The sandbox that replaces one mounts again the volumes an agent or plugin persists,
 and the existing volumes a plugin mounts, such as one the host shares with the sandbox.
 
 ## ADDED Requirements
@@ -10,7 +10,7 @@ and the existing volumes a plugin mounts, such as one the host shares with the s
 ### Requirement: A persisted volume
 
 `oshbx_persist DIR SUFFIX` SHALL mount the volume `<sandbox>-SUFFIX` read-write at DIR.
-What is in it outlives the sandbox.
+Its content stays when oshbx replaces the sandbox.
 
 #### Scenario: The sessions and the history
 
@@ -26,9 +26,9 @@ A mounted volume keeps the owner it has: whoever made it gave it that. oshbx SHA
 - **WHEN** the volume `<sandbox>-data` exists
 - **THEN** oshbx neither creates it again nor changes its owner
 
-### Requirement: A missing volume is created
+### Requirement: Creation of a missing volume
 
-A volume oshbx mounts and that does not exist SHALL be created with the labels OpenShell's resource admission looks for,
+oshbx SHALL create a volume it mounts and that doesn't exist with the labels OpenShell's resource admission looks for,
 `openshell.ai/sandbox-attachable=true` and `openshell.ai/sandbox-attachable-workspace=default`.
 
 #### Scenario: A plugin mounts a volume
@@ -38,38 +38,38 @@ A volume oshbx mounts and that does not exist SHALL be created with the labels O
 
 ### Requirement: The owner of a new persisted volume
 
-A persisted volume that oshbx creates SHALL be made the property of the user of the final image,
-so that the agent can write in it.
+The user of the final image SHALL own a persisted volume that oshbx creates, so that the agent can write in it.
 
 #### Scenario: User 1000
 
 - **WHEN** the final image's user is 1000 and oshbx creates `<sandbox>-data`
-- **THEN** the volume is changed to 1000:1000, by a container with no network,
-  a read-only root and only the capability to change owners
+- **THEN** a container changes the owner of the volume to 1000:1000.
+  That container has no network access, a readonly root and no capability except the one to change owners
 
 ### Requirement: A mounted volume
 
-`oshbx_mount VOLUME DIR [ro]` SHALL mount the existing volume VOLUME at DIR, read-only when the third argument is `ro`.
+`oshbx_mount VOLUME DIR [ro]` SHALL mount the existing volume that VOLUME names at DIR,
+without write access when the third argument is `ro`.
 
-#### Scenario: Read-only
+#### Scenario: Without write access
 
 - **WHEN** a plugin declares `oshbx_mount shared-tools /mnt/tools ro`
-- **THEN** `/mnt/tools` is mounted read-only from `shared-tools` in the sandbox
+- **THEN** oshbx mounts `shared-tools` at `/mnt/tools` without write access in the sandbox
 
 ### Requirement: Mounts go through the driver's configuration
 
-The volumes SHALL reach OpenShell when the sandbox is created, as the driver's own configuration.
-This needs `allow_driver_config = true` in the gateway's configuration, which the README SHALL name as a requirement.
+The volumes SHALL reach OpenShell when oshbx creates the sandbox, as the driver's own configuration.
+This needs `allow_driver_config = true` in the gateway's configuration, which the README SHALL tell the user to set.
 
 #### Scenario: The created sandbox
 
-- **WHEN** a sandbox is created
-- **THEN** the call carries every declared volume with its directory and its read-only flag
+- **WHEN** oshbx creates a sandbox
+- **THEN** the call includes every declared volume with its directory and its flag for write access
 
 #### Scenario: The README
 
-- **WHEN** the requirements in the README are read
-- **THEN** `allow_driver_config = true` is named
+- **WHEN** a user reads the README
+- **THEN** `allow_driver_config = true` appears in it
 
 ### Requirement: A changed set of volumes replaces the sandbox
 
@@ -78,25 +78,25 @@ so that a changed declaration replaces the sandbox at its next start.
 
 #### Scenario: A plugin turned on
 
-- **WHEN** a plugin that mounts a volume is turned on
-- **THEN** the sandbox is replaced at its next start, after its pull
+- **WHEN** the user turns on a plugin that mounts a volume
+- **THEN** oshbx replaces the sandbox at its next start, after its pull
 
 ### Requirement: The volumes of the synced directories
 
-The checkout of the project and every extra checkout SHALL be mounted from the volumes `<sandbox>-checkout`
-and `<sandbox>-checkout.<plugin>.<id>`, read-write.
+The volumes `<sandbox>-checkout` and `<sandbox>-checkout.<plugin>.<id>`, read-write,
+SHALL contain the checkout of the project and every extra checkout.
 A sandbox oshbx creates SHALL NOT inherit the checkout of a former one,
-so a volume of a synced directory that exists is removed and made anew.
+so oshbx removes a volume of a synced directory that exists and makes it anew.
 The container of a deleted sandbox may go a moment after the sandbox did,
-so oshbx SHALL try for up to 30 seconds before it stops.
-Those SHALL be the only volumes oshbx removes.
+so oshbx SHALL try for up to 30 seconds before it stops. oshbx SHALL leave every volume besides those alone.
 
 #### Scenario: A new sandbox
 
-- **WHEN** a sandbox is created and a volume of a synced directory is left over from a former sandbox
-- **THEN** that volume is removed and made anew, empty, and a volume an agent persists is kept
+- **WHEN** oshbx creates a sandbox and a volume of a synced directory remains from a former sandbox
+- **THEN** oshbx removes that volume and makes it anew, empty, and a volume an agent persists remains
 
 #### Scenario: The container of the former sandbox
 
-- **WHEN** a sandbox is replaced and the volume of its checkout is still in use for a moment
-- **THEN** oshbx waits, the volume is removed and made anew, and the sandbox is created
+- **WHEN** oshbx replaces a sandbox and the volume of its checkout is still in use for a moment
+- **THEN** oshbx waits until it has removed the volume and made it anew.
+  Then it creates the sandbox

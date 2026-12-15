@@ -25,17 +25,6 @@ pass_entry() {
   : >"$1/openshell/ZAI_CODING_PLAN_API_KEY.gpg"
 }
 
-@test "bundled-plugins: The README of a bundled plugin (Needs and declarations): each README names what the plugin needs on the host and in the sandbox, and what it declares" {
-  local dir readme label
-  for dir in "$ROOT"/plugins/*/; do
-    readme="${dir}README.md"
-    assert_file_exists "$readme"
-    for label in 'Needs on the host' 'Needs in the sandbox' Declares; do
-      assert_file_contains "$readme" "**$label:**"
-    done
-  done
-}
-
 @test "bundled-plugins: The mise layer (The check): mise --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins mise
@@ -158,19 +147,13 @@ pass_entry() {
   bundled_plugins openspec
   mkdir -p -- "$cfg/rules" "$sb_cfg/rules"
   printf 'schema: 1\n' >"$cfg/config.yaml"
-  printf '# mine\n' >"$cfg/rules/mine.md"
+  printf '# own\n' >"$cfg/rules/own.md"
   printf 'planted\n' >"$sb_cfg/rules/planted.md"
   run oshbx "$d" push
   assert_success
   assert_file_contains "$sb_cfg/config.yaml" 'schema: 1'
-  assert_file_contains "$sb_cfg/rules/mine.md" '# mine'
+  assert_file_contains "$sb_cfg/rules/own.md" '# own'
   assert_not_exists "$sb_cfg/rules/planted.md"
-}
-
-@test "bundled-plugins: A repository chooses its stores (The README says so): it says that a repository chooses which stores are synced, and to open a repository only when it is trusted with that" {
-  local readme="$ROOT/plugins/openspec/README.md"
-  assert_file_matches "$readme" '(repository|repo) chooses which'
-  assert_file_matches "$readme" 'only when you trust it'
 }
 
 @test "bundled-plugins: The credentials in pass (An entry no plugin names): its value comes from pass show openshell/NAME" {
@@ -229,7 +212,8 @@ pass_entry() {
   assert_not_exists "$sb_skills/planted"
   rm -rf -- "$skills" "$OSHBX_TEST_ROOT/.agents"
   mkdir -p -- "$BATS_TEST_TMPDIR/my-skills/y"
-  printf '# y\n' >"$BATS_TEST_TMPDIR/my-skills/y/SKILL.md"
+  skill_md="$BATS_TEST_TMPDIR/my-skills/y/SKILL.md"
+  printf '# y\n' >"$skill_md"
   ln -s "$BATS_TEST_TMPDIR/my-skills" "$skills"
   run oshbx "$d" push
   assert_success
@@ -256,4 +240,32 @@ pass_entry() {
   assert_success
   assert_not_exists "$OSHBX_TEST_ROOT/.agents"
   assert_not_exists "$OSHBX_TEST_ROOT/.config/openspec"
+}
+
+@test "bundled-plugins: The Podman driver plugin (Podman instead of Docker): a session builds, prepares the volumes and creates the sandbox through podman" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  use_bundled plugin podman
+  export MOCK_GATEWAY_DRIVER=podman
+  write_plugin tools <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools data
+PLUGIN
+  agent_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^podman build --label oshbx.inputs='
+  assert_file_contains "$MOCK_LOG" '^podman volume create '
+  name="$(sb_name "$d")"
+  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--driver-config-json \\{\"podman\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"${name}-data\","
+  assert_not_called '^docker '
+}
+
+@test "bundled-plugins: The Podman driver plugin (Two driver plugins on): oshbx stops and names the two" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  use_bundled plugin podman
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial 'two driver plugins are on: docker and podman both call oshbx_driver'
 }

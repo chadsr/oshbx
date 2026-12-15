@@ -146,7 +146,7 @@ snap)
   if [ "$c" != "$3" ] && ! git merge-base --is-ancestor HEAD "$3" 2>/dev/null; then
     if git merge-base --is-ancestor "$3" HEAD 2>/dev/null; then
       git bundle create .oshbx-sync-out/repo.bundle HEAD "^$3"
-      # Only commits on the original host branch may fast-forward it.
+      # A fast-forward of it may come from commits on the original host branch alone.
       if [ "$(git rev-parse --abbrev-ref HEAD)" = "$4" ]; then
         echo ff >>.oshbx-sync-out/.oshbx-sync-head
       fi

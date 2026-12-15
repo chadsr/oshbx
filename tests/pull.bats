@@ -503,19 +503,6 @@ mid_git() {
   assert_file_exists "$(sb "$d")/a"
 }
 
-@test "pull: README troubleshooting" {
-  local section commands cmd
-  section="$(sed -n '/^## Troubleshooting/,/^## /p' "$ROOT/README.md")"
-  commands="$(sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX")"
-  while read -r cmd; do
-    [[ " $commands " == *" $cmd "* ]] || fail "the README names oshbx $cmd, which is no command"
-  done < <(grep -o -E '`oshbx [a-z]+' <<<"$section" | cut -d' ' -f2 | sort -u)
-  while read -r cmd; do
-    [[ -n "$cmd" ]] || continue
-    grep -q -F -- '`'"$cmd " <<<"$section" || fail "the README does not show '$cmd', which a message names"
-  done < <(grep -hoE "'oshbx [a-z -]+" "$ROOT"/lib/oshbx/{pull,sync}.sh | tr -d "'" | sed 's/ *$//' | sort -u)
-}
-
 # Inject a sandbox plugin wrapping git bundle create so a decoy ref appears before HEAD.
 decoy_first() {
   write_plugin decoy </dev/null

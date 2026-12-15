@@ -65,6 +65,17 @@ oshbx_driver() {
   [[ -z "$OSHBX_DRIVER" ]] ||
     die "two driver plugins are on: ${OSHBX_DRIVER} and ${OSHBX_PLUGIN} both call oshbx_driver (enable only one)"
   OSHBX_DRIVER="$OSHBX_PLUGIN"
+  [[ -n "${1:-}" ]] || return 0
+  [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]] ||
+    die "oshbx_driver: not a name for a compute driver: '${1}'" \
+      "(a lowercase letter, then lowercase letters, digits and -)"
+  # shellcheck disable=SC2034  # read by the hooks of lib/oshbx/compute_driver.sh
+  COMPUTE_DRIVER="$1"
+  # A hook that plugin.sh defines after this replaces the one bound here.
+  for hook in "${COMPUTE_DRIVER_HOOKS[@]}"; do
+    [[ "$(type -t "${OSHBX_PLUGIN//-/_}_driver_$hook")" != function ]] || continue
+    eval "${OSHBX_PLUGIN//-/_}_driver_$hook() { compute_driver_$hook \"\$@\"; }"
+  done
 }
 
 driver_has() {
@@ -79,7 +90,8 @@ driver_call() {
   OSHBX_PLUGIN_DIR="${OSHBX_DIR[$OSHBX_DRIVER]}"
   "$fn" "$@"
 }
-# Reject characters that break mount JSON; pattern stays in a variable because quotes inside [[ ]] break parsing.
+# Reject the characters that break mount JSON.
+# The pattern stays in a variable because quotes inside [[ ]] break parsing.
 dir_ok() {
   local re=$'^/[^[:space:]"\'[:cntrl:]]+$'
   [[ "$1" =~ $re ]]
@@ -88,7 +100,7 @@ name_ok() { [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; }
 
 oshbx_mount() {
   local m
-  [[ (${#} == 2 || (${#} == 3 && "${3:-}" == ro)) ]] || die "oshbx_mount: VOLUME DIR [ro]"
+  [[ (${#} == 2 || (${#} == 3 && "${3:-}" == ro)) ]] || die "usage: oshbx_mount VOLUME DIR [ro]"
   name_ok "$1" || die "oshbx_mount: not a name for a volume: '${1}'" \
     "(a letter or digit, then letters, digits, . _ and -)"
   dir_ok "$2" ||
@@ -102,7 +114,7 @@ oshbx_mount() {
 }
 persist_add() {
   local p
-  ((${#} == 2)) || die "oshbx_persist: DIR SUFFIX"
+  ((${#} == 2)) || die "usage: oshbx_persist DIR SUFFIX"
   name_ok "$2" || die "oshbx_persist: not a name for a volume suffix: '${2}'" \
     "(a letter or digit, then letters, digits, . _ and -)"
   dir_ok "$1" ||
@@ -155,7 +167,7 @@ oshbx_copy_in() {
   sx -- mkdir -p "$dest" && up "$WORK/copy-in/$name" "$dest" --no-git-ignore
 }
 
-# Fragments define functions only; sandbox.sh enables set -e and dispatches.
+# Fragments do nothing but define functions. sandbox.sh enables set -e and dispatches.
 sandbox_text() { cat "${OSHBX_SANDBOX_SH[@]}" "$SANDBOX_LIB"; }
 
 # Call sites must not run inside if/|| so a failing hook aborts under set -e.

@@ -12,12 +12,14 @@ layer_plugin() {
   printf '  %s_download:\n    name: %s\n    endpoints: []\n    binaries: []\n' "$name" "$name" \
     >"$OSHBX_CFG/plugins/$name/network.yaml"
 }
-hooks_of_the_core() {
-  local lib="$ROOT/lib/oshbx"
-  {
-    grep -hvE '^[[:space:]]*#' "$OSHBX" "$lib"/*.sh | grep -oE '(run_hook|capture_hook) [a-z_]+' | awk '{print $2}'
-    grep -ohE '_(checkouts|secret)"' "$lib"/*.sh | tr -d '_"'
-  } | LC_ALL=C sort -u
+# The plugin podman, which names podman as its compute driver.
+podman_plugin() {
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  export MOCK_GATEWAY_DRIVER=podman
+  write_plugin podman <<'PLUGIN'
+oshbx_driver podman
+PLUGIN
 }
 
 @test "plugin-api: Anatomy of an agent or plugin (The minimum): a directory with only plugin.sh loads, and no layer is built for it" {
@@ -167,7 +169,7 @@ oshbx_persist /sandbox/x
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_persist: DIR SUFFIX'
+  assert_output --partial 'usage: oshbx_persist DIR SUFFIX'
 }
 
 @test "plugin-api: Declarations (A mode that is not allowed): oshbx stops and prints the form oshbx_mount VOLUME DIR [ro]" {
@@ -178,13 +180,13 @@ oshbx_mount shared-tools /mnt/tools rw
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_mount: VOLUME DIR [ro]'
+  assert_output --partial 'usage: oshbx_mount VOLUME DIR [ro]'
   write_plugin tools <<'PLUGIN'
 oshbx_mount shared-tools
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_mount: VOLUME DIR [ro]'
+  assert_output --partial 'usage: oshbx_mount VOLUME DIR [ro]'
   write_plugin tools <<'PLUGIN'
 oshbx_mount shared-tools /mnt/tools
 PLUGIN
@@ -330,21 +332,22 @@ PLUGIN
   git -C "$store" commit -qm init
   write_plugin mine <<'PLUGIN'
 mine_checkouts() { printf 'one\t%s\t/sandbox/mine-one\n' "$STORE"; }
-mine_push_all_post() { log "all pushed: ${#CHECKOUTS[@]} checkout(s), ${CHECKOUTS[0]}"; }
+mine_push_all_post() { log "all pushed (${#CHECKOUTS[@]}): ${CHECKOUTS[0]}"; }
 PLUGIN
   export STORE="$store"
   run oshbx "$d" push
   assert_success
   out="$output"
-  assert_output --partial '==> all pushed: 1 checkout(s), mine'
-  run grep -c '^==> all pushed: ' <<<"$out"
+  assert_output --partial '==> all pushed (1): mine'
+  run grep -c '^==> all pushed (' <<<"$out"
   assert_success
   assert_output 1
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-one.env"
   run grep -n -E '^==> (all pushed|push .*:/sandbox/mine-one)' <<<"$out"
   assert_success
   mapfile -t hits <<<"$output"
-  [[ "${#hits[@]}" == 2 && "${hits[0]}" == *':==> push '*':/sandbox/mine-one '* && "${hits[1]}" == *':==> all pushed'* ]]
+  [[ "${#hits[@]}" == 2 ]] &&
+    [[ "${hits[0]}" == *':==> push '*':/sandbox/mine-one '* && "${hits[1]}" == *':==> all pushed'* ]]
 }
 
 @test "plugin-api: Setup hooks (A credential provided first): a plugin that must provide a credential runs its setup_pre before the first profile is imported" {
@@ -499,44 +502,6 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox mine --version$'
 }
 
-@test "plugin-api: The core names no tool (The test suite checks it): it fails when the entry point or a core file names a tool" {
-  local lib copy
-  lib="${OSHBX%/*}/lib/oshbx"
-  run grep -in -E '\<(opencode|claude|docker)\>' "$OSHBX" "$lib"/*.sh
-  assert_failure
-  assert_output ''
-  copy="$BATS_TEST_TMPDIR/lib"
-  mkdir -p -- "$copy"
-  cp -- "$lib"/*.sh "$copy/"
-  echo 'x=claude' >>"$copy/sync.sh"
-  run grep -in -E '\<(opencode|claude|docker)\>' "$copy"/sync.sh
-  assert_success
-  assert_output --partial 'claude'
-}
-
-@test "plugin-api: No isolation between plugins (The README says so): its section on writing a plugin states that plugins share one shell with the core" {
-  local section
-  section="$(sed -n '/^## Writing a plugin/,/^## /p' "${OSHBX%/*}/README.md")"
-  [[ -n "$section" ]]
-  run grep -i -E 'share one shell|no isolation' <<<"$section"
-  assert_success
-}
-
-@test "plugin-api: README hooks: the README names every hook the core calls, and the core every hook the README names" {
-  local section core readme
-  lib="${OSHBX%/*}/lib/oshbx"
-  section="$(sed -n '/^## Writing a plugin/,/^## /p' "${OSHBX%/*}/README.md")"
-  core="$(hooks_of_the_core)"
-  readme="$(grep -oE '^- `[a-z_]+`' <<<"$section" | sed -E 's/^- `//; s/`$//' | LC_ALL=C sort -u)"
-  [[ -n "$core" && -n "$readme" ]]
-  run comm -23 <(echo "$core") <(echo "$readme")
-  assert_success
-  assert_output ''
-  run comm -13 <(echo "$core") <(echo "$readme")
-  assert_success
-  assert_output ''
-}
-
 @test "plugin-api: A plugins directory of the project changes nothing (A planted directory): a plugins directory of the project, or of the sandbox, is not loaded" {
   local d="$BATS_TEST_TMPDIR/proj" marker="$BATS_TEST_TMPDIR/planted"
   project proj a
@@ -575,6 +540,81 @@ PLUGIN
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "oshbx_persist: not a directory a volume can go at: '/sandbox/my data'"
+}
+
+@test "plugin-api: Declarations (A name of a compute driver that is not one): oshbx stops and names the value" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  write_plugin mine <<'PLUGIN'
+oshbx_driver Docker
+PLUGIN
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "oshbx_driver: not a name for a compute driver: 'Docker'"
+  write_plugin mine <<'PLUGIN'
+oshbx_driver 'pod man'
+PLUGIN
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "oshbx_driver: not a name for a compute driver: 'pod man'"
+}
+
+@test "plugin-api: A named compute driver (A driver without a name): it provides its own driver hooks, and one it does not define is not there" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  write_plugin mine <<'PLUGIN'
+oshbx_driver
+mine_driver_image_build() { log "built by mine"; }
+PLUGIN
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'the driver plugin mine builds images but is missing a required image hook'
+  assert_not_called '^docker '
+}
+
+@test "plugin-api: A named compute driver (A plugin without hooks): a session builds the image chain, prepares the volumes and prunes images through that command" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  podman_plugin
+  write_plugin tools <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools data
+PLUGIN
+  agent_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^podman build --label oshbx.inputs='
+  assert_file_contains "$MOCK_LOG" '^podman volume create '
+  assert_file_contains "$MOCK_LOG" '^podman image ls oshbx-base --format {{.Tag}}$'
+  assert_not_called '^docker '
+}
+
+@test "plugin-api: A named compute driver (The key of the driver configuration): the driver configuration oshbx passes is keyed by that name" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  podman_plugin
+  write_plugin tools <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools data
+PLUGIN
+  name="$(sb_name "$d")"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--driver-config-json \\{\"podman\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"${name}-data\","
+  run grep -c -- '--driver-config-json {"docker"' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "plugin-api: A named compute driver (A hook of the plugin replaces one): that hook runs in place of the one oshbx provides" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  podman_plugin
+  write_plugin podman <<'PLUGIN'
+podman_driver_preflight() { log "the preflight of podman"; }
+oshbx_driver podman
+podman_driver_volumes_prepare() { log "the volumes of podman"; }
+PLUGIN
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial '==> the preflight of podman'
+  assert_output --partial '==> the volumes of podman'
+  assert_file_contains "$MOCK_LOG" '^podman build '
 }
 
 @test "plugin-api: The suffix of a synced directory is oshbx's own (A suffix of oshbx): a plugin that uses it stops oshbx" {

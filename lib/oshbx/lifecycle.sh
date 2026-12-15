@@ -1,9 +1,19 @@
 # shellcheck shell=bash
 
-# Copy $2 from $1 into $3 following symlinks; dangling links are skipped because cp -rL aborts on them.
+# Copy $2 from $1 into $3, following symlinks. Skip dangling links, because cp -rL aborts on them.
+# One cp per directory. GNU cp alone has --parents, which does it in one go.
 cp_follow() {
-  (cd -- "$1" && find -L "./$2" -type d -exec mkdir -p -- "$3"/{} \; &&
-    find -L "./$2" -type f -print0 | xargs -0 -r cp --parents -t "$3")
+  local d
+  local -a files=()
+  (cd -- "$1" && if [[ -d "./$2" ]]; then
+    find -L "./$2" -type d -print0 | while IFS= read -r -d '' d; do
+      mkdir -p -- "$3/$d"
+      mapfile -d '' -t files < <(find -L "$d" -maxdepth 1 -type f -print0)
+      if ((${#files[@]})); then cp -- "${files[@]}" "$3/$d/"; fi
+    done
+  elif [[ -f "./$2" ]]; then
+    cp -- "./$2" "$3/"
+  fi)
 }
 
 resolve_base() {
@@ -110,7 +120,7 @@ create_sandbox() {
     IFS=,
     printf '%s' "${OSHBX_SYNCED[*]}"
   )"
-  # Run via step so signals trigger create_cut, since the gateway continues creating after --detach is interrupted.
+  # Run it via step so that signals trigger create_cut, since the gateway keeps creating after an interrupted --detach.
   step create_cut openshell sandbox create --detach "${source_args[@]}" "${providers[@]}" --policy "$POLICY" \
     "${driver_args[@]}" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
     --annotation "oshbx-sync=$synced" || {
@@ -141,7 +151,7 @@ unsynced() {
   [[ "$have" != "$(state base_tree)"$'\n'"$(state host_head)" ]]
 }
 
-# True when the project checkout or an extra checkout holds unsynced work or cannot be read.
+# True when the project checkout or an extra checkout holds unsynced work or is unreadable.
 holds_work() {
   local st dir sdir rc
   unsynced && return 0
@@ -149,7 +159,7 @@ holds_work() {
     [[ -f "$st" ]] || continue
     rc=0
     sdir="$(checkout_target "$st")" || rc=$?
-    # An empty state file says nothing was pushed into that checkout.
+    # An empty state file says the checkout has not received a push yet.
     ((rc != 2)) || continue
     ((rc == 0)) || return 0
     rc=0
@@ -164,7 +174,7 @@ recreate_sandbox() {
   if [[ ! -f "$STATE" ]]; then
     unknown_sandbox deleted
   elif unsynced; then
-    die "${SANDBOX_NAME} holds unsynced work or cannot be read; nothing was deleted." \
+    die "${SANDBOX_NAME} holds unsynced work or is unreadable. This command stops before it deletes anything." \
       "Pull it with 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop it"
   fi
   # Check all extra checkouts too, including ones no longer declared by plugins.
@@ -175,20 +185,21 @@ recreate_sandbox() {
     sdir="$(checkout_target "$st")" || rc=$?
     ((rc != 2)) || continue
     ((rc == 0)) ||
-      die "${st##*/} names no sandbox directory; nothing was deleted." \
+      die "${st##*/} has no sandbox directory behind it. This command stops before it deletes anything." \
         "Delete the file to drop what the sandbox holds of that checkout, or pull with the version that wrote it"
     rc=0
     in_checkout "$dir" "$st" "$sdir" unsynced || rc=$?
     if ((rc == 2)); then
-      die "the host checkout ${dir} of ${st##*/} is gone; nothing was deleted." \
+      die "the host checkout ${dir} of ${st##*/} has disappeared. This command stops before it deletes anything." \
         "Restore it and run 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop the work"
     fi
-    ((rc == 1)) || die "the checkout of ${st##*/} in ${SANDBOX_NAME} holds unsynced work or cannot be read;" \
-      "nothing was deleted. Run 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop the work"
+    ((rc == 1)) || die "the checkout of ${st##*/} in ${SANDBOX_NAME} holds unsynced work or is unreadable." \
+      "This command stops before it deletes anything." \
+      "Run 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop the work"
   done
   log "$1: replacing ${SANDBOX_NAME}"
   osx sandbox delete "$SANDBOX_NAME" >/dev/null || return 1
-  # Clear SANDBOX_UP so EXIT will not try to stop the deleted sandbox if create_sandbox fails.
+  # Clear SANDBOX_UP so that EXIT does not try to stop the deleted sandbox if create_sandbox fails.
   SANDBOX_UP=""
   rm -f -- "$STATE_DIR/$SANDBOX_NAME."*.env
   create_sandbox
@@ -255,7 +266,7 @@ agent_runs() {
 session_runs() { [[ -n "$(running_agents)" ]]; }
 others_run() { [[ -n "$(running_agents "$SESSION_LOCK")" ]]; }
 
-# Start the sandbox if not Ready; returns 2 when missing.
+# Start a sandbox that is not Ready yet. Returns 2 when the sandbox is missing.
 start_sandbox() {
   local info out phase
   info="$(sandbox_info)" || return $?
@@ -321,10 +332,10 @@ assemble_policy() {
   [[ -z "$add" ]] || policy_read_only "$add" "$base_policy"
   osx policy lint "$POLICY" ||
     die "the policy assembled for ${SANDBOX_NAME} does not pass 'openshell policy lint', which said so above." \
-      "No sandbox was created"
+      "oshbx stops before it creates a sandbox"
 }
 
-# Append read-only mount targets ($1) to the single-line read_only list in $POLICY.
+# Append the targets ($1) of mounts marked ro to the single-line read_only list in $POLICY.
 policy_read_only() {
   grep -q -E '^[[:space:]]*read_only:[[:space:]]*\[[^]]*\][[:space:]]*(#.*)?$' "$POLICY" ||
     die "${2} does not write read_only as a list on one line, and a volume is mounted read-only:" \
@@ -356,7 +367,7 @@ policy_read_only() {
   ' "$POLICY" >"$POLICY.new" && mv -f -- "$POLICY.new" "$POLICY"
 }
 
-# Synced checkouts are excluded from MARKER and checked against the sandbox annotation instead.
+# MARKER omits synced checkouts. Instead, the code checks them against the sandbox annotation.
 compute_marker() {
   local source_id frag=""
   if [[ -n "$CFG_FROM" ]]; then
@@ -376,7 +387,7 @@ compute_marker() {
 }
 
 preflight() {
-  local name has_layers=""
+  local name has_layers="" got
   resolve_base
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     if ! driver_has driver_image_build; then
@@ -404,6 +415,10 @@ preflight() {
   profiles
   profiles_current ||
     die "run 'oshbx setup': a profile in ${PROFILES_DIR} changed or was added since the last setup, or there was none"
+  if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
+    got="$(gateway_driver)"
+    [[ -z "$got" || "$got" == "$COMPUTE_DRIVER" ]] || die "$(gateway_driver_mismatch "$got")"
+  fi
   work_dir
   if driver_has driver_preflight; then
     driver_call driver_preflight

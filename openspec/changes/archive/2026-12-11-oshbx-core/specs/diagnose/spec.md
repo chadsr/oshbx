@@ -7,38 +7,40 @@ so that nobody has to guess which piece is missing.
 
 ## ADDED Requirements
 
-### Requirement: Every link is checked
+### Requirement: Checks of every link
 
-`oshbx diagnose` SHALL check, each on its own line: the OpenShell CLI, the gateway, Docker, the profiles,
-the provider of each profile, that an agent is on, and the image.
+`oshbx diagnose` SHALL check each link on its own line.
+The lines cover the `openshell` command, the gateway, Docker, and the profiles.
+For each profile they give its provider.
+They also cover whether an agent is on, and whether the image is there.
 
 #### Scenario: All in place
 
 - **WHEN** every link is in place
 - **THEN** each line says `ok` and the exit status is 0
 
-### Requirement: Each failure names its fix
+### Requirement: The fix of each failure
 
 A failed link SHALL print `FAIL NAME: REMEDY`, with the remedy that fixes it.
 
 #### Scenario: Links missing
 
-- **WHEN** Docker is not running and a profile has no provider
-- **THEN** oshbx prints a line for each that names its fix, and the exit status is 1
+- **WHEN** Docker isn't running and a profile has no provider
+- **THEN** oshbx prints a line for each with its fix, and the exit status is 1
 
 ### Requirement: It goes on after a failure
 
 A failed link SHALL NOT stop the checks.
-Every one that fails is named.
+Each link that fails SHALL appear in the output.
 
-#### Scenario: The CLI is missing
+#### Scenario: The `openshell` command is missing
 
-- **WHEN** the OpenShell CLI is not found
+- **WHEN** the `openshell` command isn't found
 - **THEN** the other links are still checked and reported
 
 ### Requirement: The profiles
 
-With no profile, `oshbx diagnose` SHALL fail and name the profiles directory.
+With no profile, `oshbx diagnose` SHALL fail and give the profiles directory.
 With a profile changed or added since the last setup, it SHALL fail and say to run `oshbx setup`.
 Otherwise it SHALL say the profiles are as last set up.
 
@@ -54,12 +56,12 @@ since the next session builds it.
 
 #### Scenario: No image yet
 
-- **WHEN** `oshbx diagnose` runs before any image was built
-- **THEN** the image line says it is pending, and that line is no failure
+- **WHEN** `oshbx diagnose` runs and no image exists yet
+- **THEN** the image line says it's pending, and that line is no failure
 
 ### Requirement: No agent on
 
-With no agent on, `oshbx diagnose` SHALL report a failure and name the agents folder.
+With no agent on, `oshbx diagnose` SHALL report a failure and give the agents folder.
 
 #### Scenario: None on
 
@@ -72,8 +74,8 @@ With no agent on, `oshbx diagnose` SHALL report a failure and name the agents fo
 
 #### Scenario: A set-up machine
 
-- **WHEN** `oshbx diagnose` runs on a machine where a plugin holds a credential
-- **THEN** the output does not contain that value
+- **WHEN** `oshbx diagnose` runs on a machine where a plugin has a credential
+- **THEN** the output doesn't contain that value
 
 ### Requirement: The checks of agents and plugins
 

@@ -24,7 +24,7 @@ interrupted_pull() {
   assert_output --partial 'offers them again'
   rmdir "$OSHBX_STATE_DIR/$(sb_name "$d").env.tmp"
   name="$(sb_name "$d")"
-  # Simulate a crash before z was written, followed by a local host edit on z.
+  # Simulate a crash before the write of z, followed by a local host edit on z.
   git -C "$d" show "refs/oshbx-sync/$name.host:z" >"$d/z"
   sed -i 's/^5$/five/' "$d/z"
   run oshbx "$d" pull
@@ -126,7 +126,7 @@ interrupted_pull() {
   assert_equal 'UU a' "$(git -C "$d" status --short)"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'are unresolved'
+  assert_output --partial 'to resolve from the last pull'
   git -C "$d" checkout --ours -- a && git -C "$d" reset -q -- a
   run oshbx "$d" pull
   assert_success
@@ -293,7 +293,7 @@ interrupted_pull() {
   local d="$BATS_TEST_TMPDIR/proj" sbx inode
   project proj a b z
   sbx="$(sb "$d")"
-  # Give a and b identical content so only the symlink target distinguishes them.
+  # Give a and b identical content so that the symlink target alone distinguishes them.
   printf 'same\n' >"$d/a"
   printf 'same\n' >"$d/b"
   ln -s a "$d/l"
@@ -365,6 +365,7 @@ interrupted_pull() {
 
 @test "pull-recovery: Signals while the files are written (Handled as found): INT, TERM and HUP are handled as they were before the pull" {
   local d="$BATS_TEST_TMPDIR/proj" probe="$BATS_TEST_TMPDIR/traps" tree="$BATS_TEST_TMPDIR/tree"
+  skip_if_int_ignored
   project proj a
   echo agent >>"$(sb "$d")/a"
   mkdir -p -- "$tree/lib"
@@ -375,12 +376,8 @@ interrupted_pull() {
   } >"$tree/oshbx"
   ln -s "${OSHBX%/*}/lib/oshbx" "$tree/lib/oshbx"
   probe_oc() {
-    # Reset SIGINT to default so trap can register it under bats --jobs, which starts workers with SIGINT ignored.
-    (
-      cd -- "$1" && probe="$probe" exec python3 -c 'import os, signal, sys
-signal.signal(signal.SIGINT, signal.SIG_DFL)
-os.execvp(sys.argv[1], sys.argv[1:])' bash "$tree/oshbx" pull
-    )
+    # Reset SIGINT to default for non-interactive bash, which would ignore it in the background.
+    (cd -- "$1" && trap - INT && probe="$probe" exec bash "$tree/oshbx" pull)
   }
   run probe_oc "$d"
   assert_success

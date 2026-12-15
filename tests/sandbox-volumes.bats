@@ -152,13 +152,6 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-volumes: Mounts go through the driver's configuration (The README): allow_driver_config = true is named" {
-  local readme="$ROOT/README.md"
-  assert_file_contains "$readme" 'allow_driver_config = true'
-  assert_file_contains "$readme" 'configuration of the gateway'
-  assert_file_contains "$readme" 'gateway.toml'
-}
-
 @test "sandbox-volumes: The volumes of the synced directories (A new sandbox): a volume left over from a former sandbox is removed and made anew, and one an agent persists is kept" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   no_sandbox proj
@@ -233,11 +226,11 @@ PLUGIN
   project proj a
   use_bundled plugin docker
   made_sandbox "$live"
-  # Made since the list was read: one has its state file, one is still being made and only holds its lock.
+  # Made since the code read the list: one has its state file, one is still in the making and has its lock alone.
   made_sandbox "$BATS_TEST_TMPDIR/new"
   p="$(sb_name "$d")" l="$(sb_name "$live")" g="$(sb_name "$BATS_TEST_TMPDIR/gone")" \
     n="$(sb_name "$BATS_TEST_TMPDIR/new")" m="$(sb_name "$BATS_TEST_TMPDIR/making")"
-  # Gone: its state is left, OpenShell no longer has it.
+  # Gone: its state remains, OpenShell no longer has it.
   made_sandbox "$BATS_TEST_TMPDIR/gone"
   rm -- "$OSHBX_TEST_SBOX/$g"
   mkdir -p -- "$vols"

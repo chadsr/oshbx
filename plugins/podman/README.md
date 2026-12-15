@@ -1,0 +1,9 @@
+# podman
+
+Optional Podman compute driver for oshbx: builds the image chain and manages Podman volumes.
+
+- **Needs on the host:** Podman, and an OpenShell gateway whose `compute_driver` is `podman` with
+  `allow_driver_config = true`, in `gateway.toml`.
+- **Needs in the sandbox:** `/bin/chown` in the sandbox image.
+- **Declares:** `oshbx_driver podman`, so image build, volume lifecycle,
+  `--driver-config-json` mounts keyed `podman` and `diagnose` checks come from oshbx.
