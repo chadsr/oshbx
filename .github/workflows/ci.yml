@@ -95,6 +95,6 @@ jobs:
         with:
           persist-credentials: false
       - run: chown -R runner "$GITHUB_WORKSPACE"
-      - run: su runner -c 'mise exec bats jq -- bats --print-output-on-failure tests'
+      - run: su runner -c 'mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --print-output-on-failure tests'
         env:
           OSHBX_TEST_BUSYBOX: 1
