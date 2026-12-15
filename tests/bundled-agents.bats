@@ -28,7 +28,7 @@ through_replacement() {
   assert_file_contains "$OSHBX_TEST_SBOX/volumes/$2" 'a session'
 }
 
-@test "bundled-agents: The shape of a bundled agent — Both on — oshbx opencode starts a session of OpenCode and oshbx claude one of Claude Code" {
+@test "bundled-agents: The shape of a bundled agent (Both on): oshbx opencode starts a session of OpenCode and oshbx claude one of Claude Code" {
   local d="$BATS_TEST_TMPDIR/proj" a f
   bundled_agents opencode claude
   agent_binary opencode 'echo "a session of opencode"'
@@ -49,12 +49,12 @@ through_replacement() {
   done
 }
 
-@test "bundled-agents: The OpenCode layer — The binary runs — the layer checks opencode --version as it builds, and tests/image.sh runs it in the image with no network" {
+@test "bundled-agents: The OpenCode layer (The binary runs): the layer checks opencode --version as it builds, and tests/image.sh runs it in the image with no network" {
   assert_file_matches "$ROOT/agents/opencode/image/Dockerfile" '^RUN .*opencode --version'
   assert_file_matches "$ROOT/tests/image.sh" '^ *docker run --rm --network none "\$tag" "\$tool" --version$'
 }
 
-@test "bundled-agents: The OpenCode layer — Root-owned configuration — /etc/opencode is written by the build, for root, and the image ends as the user of the sandbox" {
+@test "bundled-agents: The OpenCode layer (Root-owned configuration): /etc/opencode is written by the build, for root, and the image ends as the user of the sandbox" {
   local f="$ROOT/agents/opencode/image/Dockerfile"
   assert_file_matches "$f" '^COPY opencode.jsonc sandbox.AGENTS.md /etc/opencode/$'
   run grep -- '--chown' "$f"
@@ -64,7 +64,7 @@ through_replacement() {
   assert_file_matches "$ROOT/tests/image.sh" '/etc/opencode /etc/claude-code'
 }
 
-@test "bundled-agents: The sandbox configuration of OpenCode — No provider baked in — the file holds no provider block and no MCP server, and each is there as a comment" {
+@test "bundled-agents: The sandbox configuration of OpenCode (No provider baked in): the file holds no provider block and no MCP server, and each is there as a comment" {
   local f="$ROOT/agents/opencode/image/opencode.jsonc" json
   json="$(grep -v '^ *//' "$f")"
   run jq -e 'has("provider") or has("mcp") | not' <<<"$json"
@@ -96,7 +96,7 @@ through_replacement() {
   assert_equal "$(printf 'models.opencode.ai\nregistry.npmjs.org\ngithub.com')" "$(grep -E '^\s+- host: ' "$net" | sed -E 's/^ *- host: //')"
 }
 
-@test "bundled-agents: OpenCode persists its sessions — A replacement sandbox — the sessions and the history of OpenCode are still there" {
+@test "bundled-agents: OpenCode persists its sessions (A replacement sandbox): the sessions and the history of OpenCode are still there" {
   local name
   name="$(sb_name "$BATS_TEST_TMPDIR/proj")"
   mounts_wanted="$(mount_entry "$name-data" /sandbox/.local/share/opencode)
@@ -105,7 +105,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   through_replacement opencode "$name-data"
 }
 
-@test "bundled-agents: What OpenCode removes — Planted before the push — a configuration file in its HOME and one under .config are gone when the agent starts" {
+@test "bundled-agents: What OpenCode removes (Planted before the push): a configuration file in its HOME and one under .config are gone when the agent starts" {
   local d="$BATS_TEST_TMPDIR/proj" home="$OSHBX_TEST_ROOT"
   bundled_agents opencode
   agent_binary opencode 'echo planted >"$OSHBX_TEST_ROOT/opencode.jsonc"; mkdir -p "$OSHBX_TEST_ROOT/.config/opencode" "$OSHBX_TEST_ROOT/.opencode"; echo planted >"$OSHBX_TEST_ROOT/.config/opencode/plugin.json"; echo planted >"$OSHBX_TEST_ROOT/.opencode/plugin.json"'
@@ -122,7 +122,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_not_exists "$home/.opencode"
 }
 
-@test "bundled-agents: What OpenCode removes — Read-only .opencode — a non-writable .opencode directory is skipped" {
+@test "bundled-agents: What OpenCode removes (Read-only .opencode): a non-writable .opencode directory is skipped" {
   local d="$BATS_TEST_TMPDIR/proj" home="$OSHBX_TEST_ROOT"
   bundled_agents opencode
   agent_binary opencode 'true'
@@ -136,7 +136,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_dir_exists "$home/.opencode/plan"
 }
 
-@test "bundled-agents: What OpenCode copies in — The host's configuration — AGENTS.md and opencode.jsonc are in the sandbox after the push, a link is followed, and the rest of the directory stays out" {
+@test "bundled-agents: What OpenCode copies in (The host's configuration): AGENTS.md and opencode.jsonc are in the sandbox after the push, a link is followed, and the rest of the directory stays out" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/opencode" sb_cfg="$OSHBX_TEST_ROOT/.config/opencode"
   bundled_agents opencode
   mkdir -p -- "$cfg" "$BATS_TEST_TMPDIR/my-agents/rev"
@@ -154,7 +154,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_not_exists "$sb_cfg/auth.json"
 }
 
-@test "bundled-agents: OpenCode checks its image — The check — opencode --version ran in the final image, with no network" {
+@test "bundled-agents: OpenCode checks its image (The check): opencode --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_agents opencode
   agent_binary opencode 'true'
@@ -165,13 +165,13 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
       END{exit !ok}' "$MOCK_LOG"
 }
 
-@test "bundled-agents: The agent is told how work returns — The instruction is there — sandbox.AGENTS.md says that work returns through a git merge, and to commit on the branch it started from or leave edits uncommitted" {
+@test "bundled-agents: The agent is told how work returns (The instruction is there): sandbox.AGENTS.md says that work returns through a git merge, and to commit on the branch it started from or leave edits uncommitted" {
   local f="$ROOT/agents/opencode/image/sandbox.AGENTS.md"
   assert_file_contains "$f" 'Your work returns through a git merge.'
   assert_file_contains "$f" 'Commit on the branch you started from, or leave your edits uncommitted.'
 }
 
-@test "bundled-agents: The agent is told what stays behind — The limits are there — sandbox.AGENTS.md states the snapshot, the stashes and the branches that stay, the conflict on .gitignore and .gitattributes, and that the checkout cannot be moved" {
+@test "bundled-agents: The agent is told what stays behind (The limits are there): sandbox.AGENTS.md states the snapshot, the stashes and the branches that stay, the conflict on .gitignore and .gitattributes, and that the checkout cannot be moved" {
   local text
   text="$(tr -s '\n' ' ' <"$ROOT/agents/opencode/image/sandbox.AGENTS.md")"
   assert_matches "$text" 'It is a snapshot.'
@@ -182,7 +182,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_matches "$text" 'To rename or move the repository, ask the user to do it on their machine'
 }
 
-@test "bundled-agents: The agent is told what it cannot do — The refusals are there — sandbox.AGENTS.md states the three: no root, 403 means the egress proxy, and keys are placeholders" {
+@test "bundled-agents: The agent is told what it cannot do (The refusals are there): sandbox.AGENTS.md states the three: no root, 403 means the egress proxy, and keys are placeholders" {
   local f="$ROOT/agents/opencode/image/sandbox.AGENTS.md" text
   text="$(tr -s '\n' ' ' <"$f")"
   assert_matches "$text" 'There is no root and no sudo.'
@@ -192,13 +192,13 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_success
 }
 
-@test "bundled-agents: The Claude Code agent — The binary runs — the layer checks claude --version as it builds, and tests/image.sh runs it in the image with no network" {
+@test "bundled-agents: The Claude Code agent (The binary runs): the layer checks claude --version as it builds, and tests/image.sh runs it in the image with no network" {
   assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/tmp/claude-glibc --version'
   assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/tmp/claude-musl --version'
   assert_file_matches "$ROOT/tests/image.sh" '^ *docker run --rm --network none "\$tag" "\$tool" --version$'
 }
 
-@test "bundled-agents: The Claude Code agent — The host's configuration — it is in the sandbox after a push, under the directory that persists, and the rest of the host's stays out" {
+@test "bundled-agents: The Claude Code agent (The host's configuration): it is in the sandbox after a push, under the directory that persists, and the rest of the host's stays out" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$HOME/.claude" sb_cfg="$OSHBX_TEST_ROOT/.local/share/claude"
   bundled_agents claude
   mkdir -p -- "$cfg/rules"
@@ -214,7 +214,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_not_exists "$sb_cfg/history.jsonl"
 }
 
-@test "bundled-agents: Claude Code follows its documentation — Its state persists — the sessions of Claude Code are still there after a replacement" {
+@test "bundled-agents: Claude Code follows its documentation (Its state persists): the sessions of Claude Code are still there after a replacement" {
   local name
   name="$(sb_name "$BATS_TEST_TMPDIR/proj")"
   run grep '^ENV CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude$' "$ROOT/agents/claude/image/Dockerfile"
@@ -224,7 +224,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   through_replacement claude "$name-claude"
 }
 
-@test "bundled-agents: Both agents run on the base — Alpine — the chain is built on alpine with both agents on, and both checks run on the result" {
+@test "bundled-agents: Both agents run on the base (Alpine): the chain is built on alpine with both agents on, and both checks run on the result" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_agents opencode claude
   use_bundled base alpine
@@ -241,7 +241,7 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_success
 }
 
-@test "bundled-agents: An agent's README — The README is there — each agent has a README that names what it registers, persists, copies in and removes" {
+@test "bundled-agents: An agent's README (The README is there): each agent has a README that names what it registers, persists, copies in and removes" {
   local dir readme word
   for dir in "$ROOT"/agents/*/; do
     readme="${dir}README.md"

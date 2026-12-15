@@ -16,7 +16,7 @@ two_agents() {
   printf '%s\n' "$d"
 }
 
-@test "command-interface: Usage — An option elsewhere — with no configuration at all, the usage names every command" {
+@test "command-interface: Usage (An option elsewhere): with no configuration at all, the usage names every command" {
   local err="$BATS_TEST_TMPDIR/err"
   run bash -c 'cd -- "$1" && bash "$2" --force 2>"$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$err"
   assert_failure
@@ -33,7 +33,7 @@ two_agents() {
   done
 }
 
-@test "command-interface: Usage — oshbx through a link — a link to the entry point, and a link to that link, find the libraries" {
+@test "command-interface: Usage (oshbx through a link): a link to the entry point, and a link to that link, find the libraries" {
   local bin="$BATS_TEST_TMPDIR/bin" link="$BATS_TEST_TMPDIR/oshbx"
   mkdir "$bin"
   ln -s "$OSHBX" "$link"
@@ -44,7 +44,7 @@ two_agents() {
   assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose'
 }
 
-@test "command-interface: Command set — A repository command without a directory — oshbx push acts on the repository of the current directory" {
+@test "command-interface: Command set (A repository command without a directory): oshbx push acts on the repository of the current directory" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a pkg/b
   run bash -c 'cd -- "$1/pkg" && bash "$2" push' _ "$d" "$OSHBX"
@@ -54,7 +54,7 @@ two_agents() {
   assert_output --regexp '^base_tree=[0-9a-f]{40}$'
 }
 
-@test "command-interface: Command set — A repository command with a directory — oshbx push ../other acts on the repository that contains it" {
+@test "command-interface: Command set (A repository command with a directory): oshbx push ../other acts on the repository that contains it" {
   local d="$BATS_TEST_TMPDIR/proj" o="$BATS_TEST_TMPDIR/other"
   project proj a
   project other b
@@ -65,7 +65,7 @@ two_agents() {
   assert_output --regexp '^base_tree=[0-9a-f]{40}$'
 }
 
-@test "command-interface: Command set — A command that needs no repository — ls, halt, prune, setup and diagnose run outside any git repository, and resolve no directory" {
+@test "command-interface: Command set (A command that needs no repository): ls, halt, prune, setup and diagnose run outside any git repository, and resolve no directory" {
   local cmd
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   for cmd in ls halt prune setup diagnose; do
@@ -79,7 +79,7 @@ two_agents() {
   assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles"
 }
 
-@test "command-interface: Usage — An option elsewhere — oshbx --force and oshbx push --force are the usage, to stderr, with status 1" {
+@test "command-interface: Usage (An option elsewhere): oshbx --force and oshbx push --force are the usage, to stderr, with status 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   run oshbx "$d" push --force
@@ -95,7 +95,7 @@ two_agents() {
   assert_output --partial 'usage: oshbx'
 }
 
-@test "command-interface: The agent word — An agent is named — oshbx claude starts a session of the claude agent for the current directory" {
+@test "command-interface: The agent word (An agent is named): oshbx claude starts a session of the claude agent for the current directory" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   run oshbx "$d" claude
@@ -105,7 +105,7 @@ two_agents() {
   assert_success
 }
 
-@test "command-interface: A word that names no agent is a directory — A path — a first word that names no agent is the directory, and the default agent runs there" {
+@test "command-interface: A word that names no agent is a directory (A path): a first word that names no agent is the directory, and the default agent runs there" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   stub_agent a a
@@ -118,7 +118,7 @@ two_agents() {
   assert_success
 }
 
-@test "command-interface: Command names win over agents — An agent named like a command — an agent directory named pull stops oshbx, which runs nothing" {
+@test "command-interface: Command names win over agents (An agent named like a command): an agent directory named pull stops oshbx, which runs nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/agents/pull"
@@ -132,7 +132,7 @@ two_agents() {
   assert_output ''
 }
 
-@test "command-interface: Command names win over agents — An agent named sync — an agent directory named sync stops oshbx: the lock of its session would be the lock of every sync" {
+@test "command-interface: Command names win over agents (An agent named sync): an agent directory named sync stops oshbx: the lock of its session would be the lock of every sync" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/agents/sync"
@@ -146,7 +146,7 @@ two_agents() {
   assert_output ''
 }
 
-@test "command-interface: An agent wins over a directory — The agent runs — an agent that is on wins over a directory of its name" {
+@test "command-interface: An agent wins over a directory (The agent runs): an agent that is on wins over a directory of its name" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   mkdir -p -- "$d/claude"
@@ -159,7 +159,7 @@ two_agents() {
   assert_output 1
 }
 
-@test "command-interface: An agent wins over a directory — The directory is opened — oshbx ./claude runs the default agent for the repository of that directory" {
+@test "command-interface: An agent wins over a directory (The directory is opened): oshbx ./claude runs the default agent for the repository of that directory" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   printf 'agent=claude\n' >"$OSHBX_CFG/config"
@@ -172,7 +172,7 @@ two_agents() {
   assert_success
 }
 
-@test "command-interface: Directory resolution — Run from a subdirectory — the whole repository is synced, and the agent starts in the sandbox's copy of the subdirectory" {
+@test "command-interface: Directory resolution (Run from a subdirectory): the whole repository is synced, and the agent starts in the sandbox's copy of the subdirectory" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   stub_agent a a
@@ -191,7 +191,7 @@ two_agents() {
   assert_file_exists "$(sb "$d")/pkg/sub/b"
 }
 
-@test "command-interface: Session exit status — The agent fails — the pull at exit runs, and oshbx exits with the status of the agent" {
+@test "command-interface: Session exit status (The agent fails): the pull at exit runs, and oshbx exits with the status of the agent" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   printf 'a\n' >"$d/a"
@@ -203,7 +203,7 @@ two_agents() {
   assert_file_contains "$d/a" agent
 }
 
-@test "command-interface: Usage — A word too many — a word after ls, halt, prune, setup or diagnose is the usage, and so is a second directory" {
+@test "command-interface: Usage (A word too many): a word after ls, halt, prune, setup or diagnose is the usage, and so is a second directory" {
   local c
   local -a words=()
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
@@ -216,7 +216,7 @@ two_agents() {
   assert_not_called 'openshell'
 }
 
-@test "command-interface: Usage — The option of prune — oshbx prune --volumes prunes with the volumes, and --volumes after anything else is the usage" {
+@test "command-interface: Usage (The option of prune): oshbx prune --volumes prunes with the volumes, and --volumes after anything else is the usage" {
   local c
   local -a words=()
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
@@ -234,7 +234,7 @@ two_agents() {
   assert_not_called 'openshell'
 }
 
-@test "command-interface: Version — Version from a checkout — --version and -v print git describe outside any repo and without config" {
+@test "command-interface: Version (Version from a checkout): --version and -v print git describe outside any repo and without config" {
   local want flag err="$BATS_TEST_TMPDIR/err"
   want="oshbx $(git -C "$ROOT" describe --always --dirty)"
   for flag in --version -v; do
@@ -246,7 +246,7 @@ two_agents() {
   assert_not_called 'openshell'
 }
 
-@test "command-interface: Version — Version from a release archive — git archive fills in an annotated tag, and a copied folder without .git prints unknown" {
+@test "command-interface: Version (Version from a release archive): git archive fills in an annotated tag, and a copied folder without .git prints unknown" {
   local src="$BATS_TEST_TMPDIR/src" dist="$BATS_TEST_TMPDIR/dist" outer="$BATS_TEST_TMPDIR/outer" flag
   mkdir -p -- "$src/lib" "$dist"
   cp -- "$ROOT/oshbx" "$ROOT/.gitattributes" "$src/"
@@ -275,7 +275,7 @@ two_agents() {
   assert_output 'oshbx unknown'
 }
 
-@test "command-interface: Version — A word after version — extra words or version after a command print usage and exit 1" {
+@test "command-interface: Version (A word after version): extra words or version after a command print usage and exit 1" {
   local c
   local -a words=()
   for c in '--version extra' '-v extra' 'push --version'; do

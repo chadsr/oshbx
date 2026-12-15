@@ -12,7 +12,7 @@ PLUGIN
   git -C "$STORE" commit -q --allow-empty -m init
 }
 
-@test "sandbox-lifecycle: A repository oshbx can work with — A shallow clone — oshbx stops and says to run git fetch --unshallow first" {
+@test "sandbox-lifecycle: A repository oshbx can work with (A shallow clone): oshbx stops and says to run git fetch --unshallow first" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   git clone -q --depth 1 "file://$d" "$BATS_TEST_TMPDIR/shallow"
@@ -22,14 +22,14 @@ PLUGIN
   assert_output --partial 'git fetch --unshallow'
 }
 
-@test "sandbox-lifecycle: A repository oshbx can work with — Not a repository — oshbx stops and says that it needs git to carry commits back" {
+@test "sandbox-lifecycle: A repository oshbx can work with (Not a repository): oshbx stops and says that it needs git to carry commits back" {
   mkdir -p -- "$BATS_TEST_TMPDIR/plain"
   run oshbx "$BATS_TEST_TMPDIR/plain" push
   assert_failure
   assert_output --partial "not a git repository: $BATS_TEST_TMPDIR/plain (oshbx needs git to carry commits back)"
 }
 
-@test "sandbox-lifecycle: A repository oshbx can work with — The home directory — oshbx refuses to sandbox it" {
+@test "sandbox-lifecycle: A repository oshbx can work with (The home directory): oshbx refuses to sandbox it" {
   git init -q -b main "$HOME"
   git -C "$HOME" commit -q --allow-empty -m init
   run bash -c 'cd -- "$1" && bash "$2" push' _ "$HOME" "$OSHBX"
@@ -37,7 +37,7 @@ PLUGIN
   assert_output --partial "refusing to sandbox '$HOME'"
 }
 
-@test "sandbox-lifecycle: A repository with no commit — No commit — oshbx stops and says to run git commit --allow-empty -m init first" {
+@test "sandbox-lifecycle: A repository with no commit (No commit): oshbx stops and says to run git commit --allow-empty -m init first" {
   local d="$BATS_TEST_TMPDIR/proj"
   git init -q -b main "$d"
   run oshbx "$d" push
@@ -47,7 +47,7 @@ PLUGIN
   assert_file_not_exists "$OSHBX_TEST_SBOX/$(sb_name "$d")"
 }
 
-@test "sandbox-lifecycle: Name of a sandbox — A long directory name — the sandbox is named with 18 characters, and the checkout keeps the whole name" {
+@test "sandbox-lifecycle: Name of a sandbox (A long directory name): the sandbox is named with 18 characters, and the checkout keeps the whole name" {
   local d name
   ready a-very-long-basename
   d="$BATS_TEST_TMPDIR/a-very-long-basename"
@@ -58,7 +58,7 @@ PLUGIN
   assert_output --partial -- '-> /sandbox/a-very-long-basename'
 }
 
-@test "sandbox-lifecycle: One sandbox per repository — Two agents on — one sandbox receives the push, and its image holds both agents" {
+@test "sandbox-lifecycle: One sandbox per repository (Two agents on): one sandbox receives the push, and its image holds both agents" {
   local d="$BATS_TEST_TMPDIR/proj" a b
   ready proj
   stub_agent b
@@ -88,7 +88,7 @@ PLUGIN
   assert_output 1
 }
 
-@test "sandbox-lifecycle: The checkout in the sandbox — Where the tree lands — a repository whose directory is named app has its tree at /sandbox/app" {
+@test "sandbox-lifecycle: The checkout in the sandbox (Where the tree lands): a repository whose directory is named app has its tree at /sandbox/app" {
   local d="$BATS_TEST_TMPDIR/app"
   project app a
   run oshbx "$d" push
@@ -98,7 +98,7 @@ PLUGIN
   assert_equal /sandbox/app "$(state_of "$d" target)"
 }
 
-@test "sandbox-lifecycle: The state file — Written at creation — a sandbox oshbx creates has its state file from the start, empty until the first push" {
+@test "sandbox-lifecycle: The state file (Written at creation): a sandbox oshbx creates has its state file from the start, empty until the first push" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj
   name="$(sb_name "$d")"
@@ -114,7 +114,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_output --regexp $'^[0-9]+:openshell sandbox create .*\n[0-9]+:openshell sandbox exec .* oshbx marker '
 }
 
-@test "sandbox-lifecycle: Creation — A profile without a provider — oshbx stops before creating the sandbox and says to run oshbx setup" {
+@test "sandbox-lifecycle: Creation (A profile without a provider): oshbx stops before creating the sandbox and says to run oshbx setup" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -126,7 +126,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-lifecycle: Creation — The annotation — oshbx ls names the repository of a sandbox from its annotation" {
+@test "sandbox-lifecycle: Creation (The annotation): oshbx ls names the repository of a sandbox from its annotation" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -142,7 +142,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_line "$(printf '%s\t%s\t' "$(sb_name "$d")" "$d")"
 }
 
-@test "sandbox-lifecycle: A failed creation leaves nothing to stop — Creation fails — oshbx stops with the error and makes no call to stop the sandbox" {
+@test "sandbox-lifecycle: A failed creation leaves nothing to stop (Creation fails): oshbx stops with the error and makes no call to stop the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -156,7 +156,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: A failed creation leaves nothing to stop — A signal during the creation — the sandbox is deleted, and none of it is left" {
+@test "sandbox-lifecycle: A failed creation leaves nothing to stop (A signal during the creation): the sandbox is deleted, and none of it is left" {
   local d="$BATS_TEST_TMPDIR/proj" n log="$BATS_TEST_TMPDIR/session.log" i sig pid rc
   ready proj
   agent_binary a 'true'
@@ -192,7 +192,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_file_exists "$OSHBX_TEST_SBOX/$n.annotations"
 }
 
-@test "sandbox-lifecycle: Start — In Error — oshbx stops the sandbox before it starts it" {
+@test "sandbox-lifecycle: Start (In Error): oshbx stops the sandbox before it starts it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   forget_calls
@@ -204,7 +204,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_success
 }
 
-@test "sandbox-lifecycle: Start — It does not start — oshbx prints that the sandbox does not start, with what OpenShell said" {
+@test "sandbox-lifecycle: Start (It does not start): oshbx prints that the sandbox does not start, with what OpenShell said" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   state="$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
@@ -216,7 +216,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
-@test "sandbox-lifecycle: The layout marker — A stale marker — the sandbox is pulled and replaced" {
+@test "sandbox-lifecycle: The layout marker (A stale marker): the sandbox is pulled and replaced" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   printf 'a\n' >"$d/a"
@@ -235,7 +235,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_equal "$(cat "$OSHBX_TEST_ROOT/.oshbx-layout" | cut -d' ' -f1)" layers-1
 }
 
-@test "sandbox-lifecycle: The layout marker — A matching marker — the sandbox is kept" {
+@test "sandbox-lifecycle: The layout marker (A matching marker): the sandbox is kept" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   agent_binary a 'true'
@@ -252,7 +252,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_not_called '^docker build --'
 }
 
-@test "sandbox-lifecycle: The layout marker — A marker that cannot be read — oshbx stops, and nothing is pulled or replaced" {
+@test "sandbox-lifecycle: The layout marker (A marker that cannot be read): oshbx stops, and nothing is pulled or replaced" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'true'
@@ -268,7 +268,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-lifecycle: The checkout stays where it is — A move is refused — the checkout is the mount point of a volume of its own, which the sandbox user cannot move" {
+@test "sandbox-lifecycle: The checkout stays where it is (A move is refused): the checkout is the mount point of a volume of its own, which the sandbox user cannot move" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'true'
@@ -277,7 +277,7 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_equal "$(checkout_mount "$d")" "$(mounts)"
 }
 
-@test "sandbox-lifecycle: The checkout stays where it is — A synced directory that appears — a session pulls the sandbox and replaces it with a mount for that directory, and a rebuild mounts it too" {
+@test "sandbox-lifecycle: The checkout stays where it is (A synced directory that appears): a session pulls the sandbox and replaces it with a mount for that directory, and a rebuild mounts it too" {
   local d="$BATS_TEST_TMPDIR/proj" n
   ready proj a b
   agent_binary a 'true'
@@ -307,7 +307,7 @@ $(mount_entry "$n-checkout.p.s" /sandbox/store)" "$(mounts)"
 $(mount_entry "$n-checkout.p.s" /sandbox/store)" "$(mounts)"
 }
 
-@test "sandbox-lifecycle: The checkout stays where it is — A session that joins — it is refused, as a session that joins never replaces" {
+@test "sandbox-lifecycle: The checkout stays where it is (A session that joins): it is refused, as a session that joins never replaces" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   stub_agent b
@@ -327,7 +327,7 @@ $(mount_entry "$n-checkout.p.s" /sandbox/store)" "$(mounts)"
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: The checkout stays where it is — A synced directory that is no longer declared — nothing is replaced, nor when the hook fails" {
+@test "sandbox-lifecycle: The checkout stays where it is (A synced directory that is no longer declared): nothing is replaced, nor when the hook fails" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'true'
@@ -351,7 +351,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: The checkout stays where it is — A pull or a stop — neither runs the hooks, so neither replaces the sandbox" {
+@test "sandbox-lifecycle: The checkout stays where it is (A pull or a stop): neither runs the hooks, so neither replaces the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'true'
@@ -369,7 +369,7 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-lifecycle: Not replaced with unsynced work — Unsynced work — nothing is deleted, and oshbx names the two ways out" {
+@test "sandbox-lifecycle: Not replaced with unsynced work (Unsynced work): nothing is deleted, and oshbx names the two ways out" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   printf 'a\n' >"$d/a"
@@ -391,7 +391,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: Not replaced with unsynced work — Nothing to lose — a sandbox that does not start and holds no unsynced work is replaced" {
+@test "sandbox-lifecycle: Not replaced with unsynced work (Nothing to lose): a sandbox that does not start and holds no unsynced work is replaced" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   run oshbx "$d" rebuild
@@ -404,7 +404,7 @@ PLUGIN
   assert_output 2
 }
 
-@test "sandbox-lifecycle: Not replaced with unsynced work — An extra checkout that cannot be read — nothing is deleted, and oshbx names that checkout and the two ways out" {
+@test "sandbox-lifecycle: Not replaced with unsynced work (An extra checkout that cannot be read): nothing is deleted, and oshbx names that checkout and the two ways out" {
   local d="$BATS_TEST_TMPDIR/proj" n st
   ready proj a
   store_plugin
@@ -427,7 +427,7 @@ PLUGIN
   assert_file_exists "$st"
 }
 
-@test "sandbox-lifecycle: A pull before a replacement — The pull fails — the sandbox is not replaced" {
+@test "sandbox-lifecycle: A pull before a replacement (The pull fails): the sandbox is not replaced" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   printf 'a\n' >"$d/a"
@@ -444,7 +444,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: An unknown sandbox is left alone — A push — nothing is pushed into a sandbox without a state file, and its checkout stays as it is" {
+@test "sandbox-lifecycle: An unknown sandbox is left alone (A push): nothing is pushed into a sandbox without a state file, and its checkout stays as it is" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   rm "$OSHBX_STATE_DIR/$(sb_name "$d").env"
@@ -457,7 +457,7 @@ PLUGIN
   assert_file_contains "$(sb "$d")/a" "someone else's"
 }
 
-@test "sandbox-lifecycle: An unknown sandbox is left alone — A pull — oshbx refuses it and names oshbx discard" {
+@test "sandbox-lifecycle: An unknown sandbox is left alone (A pull): oshbx refuses it and names oshbx discard" {
   local d="$BATS_TEST_TMPDIR/proj"
   git init -q -b main "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -469,7 +469,7 @@ PLUGIN
   assert_not_called 'openshell sandbox download'
 }
 
-@test "sandbox-lifecycle: An unknown sandbox is left alone — A push while it cannot be read — oshbx names that, and does not call the sandbox unknown" {
+@test "sandbox-lifecycle: An unknown sandbox is left alone (A push while it cannot be read): oshbx names that, and does not call the sandbox unknown" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   rm "$OSHBX_STATE_DIR/$(sb_name "$d").env"
@@ -480,7 +480,7 @@ PLUGIN
   refute_output --partial 'has no state file'
 }
 
-@test "sandbox-lifecycle: An unknown sandbox is left alone — No sandbox at all — a pull without a state file and no sandbox says there is nothing to pull" {
+@test "sandbox-lifecycle: An unknown sandbox is left alone (No sandbox at all): a pull without a state file and no sandbox says there is nothing to pull" {
   local d="$BATS_TEST_TMPDIR/proj"
   git init -q -b main "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -489,7 +489,7 @@ PLUGIN
   assert_output --partial "nothing to pull (no state file for $(sb_name "$d"))"
 }
 
-@test "sandbox-lifecycle: Stopping an unknown sandbox loses nothing — Stop without a state file — the sandbox is stopped and no pull is made" {
+@test "sandbox-lifecycle: Stopping an unknown sandbox loses nothing (Stop without a state file): the sandbox is stopped and no pull is made" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -502,7 +502,7 @@ PLUGIN
   assert_not_called 'openshell sandbox download'
 }
 
-@test "sandbox-lifecycle: Stop at the end — A failed pull — the sandbox is stopped at the end of a pull that failed" {
+@test "sandbox-lifecycle: Stop at the end (A failed pull): the sandbox is stopped at the end of a pull that failed" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   gone_checkout_state "$d"
@@ -518,7 +518,7 @@ PLUGIN
   assert_output 1
 }
 
-@test "sandbox-lifecycle: Stop at the end — It cannot be stopped — oshbx prints a warning with openshell sandbox stop <name>" {
+@test "sandbox-lifecycle: Stop at the end (It cannot be stopped): oshbx prints a warning with openshell sandbox stop <name>" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -528,7 +528,7 @@ PLUGIN
   assert_output --partial "WARNING: $name is not stopped: run 'openshell sandbox stop $name'"
 }
 
-@test "sandbox-lifecycle: Discard keeps a copy first — What is kept — a ref holds the tree, and the state files, the conflict records and the extra checkouts are gone" {
+@test "sandbox-lifecycle: Discard keeps a copy first (What is kept): a ref holds the tree, and the state files, the conflict records and the extra checkouts are gone" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -547,7 +547,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/$name.mine-a.env"
 }
 
-@test "sandbox-lifecycle: Discard keeps a copy first — Nothing was pushed — nothing is kept, and oshbx says the next session starts it from the working tree" {
+@test "sandbox-lifecycle: Discard keeps a copy first (Nothing was pushed): nothing is kept, and oshbx says the next session starts it from the working tree" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -567,7 +567,7 @@ PLUGIN
   assert_output --partial 'nothing to pull'
 }
 
-@test "sandbox-lifecycle: Discard of a sandbox that is gone — Gone — oshbx says there was nothing left to keep, and removes its state file" {
+@test "sandbox-lifecycle: Discard of a sandbox that is gone (Gone): oshbx says there was nothing left to keep, and removes its state file" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   use_bundled plugin docker
@@ -589,7 +589,7 @@ PLUGIN
   assert_not_exists "$OSHBX_TEST_SBOX/volumes/$name-checkout.mine-one"
 }
 
-@test "sandbox-lifecycle: Discard keeps the whole tree of an unknown sandbox — Then oshbx makes it anew — the tree was kept under a ref, and oshbx creates the sandbox from the working tree" {
+@test "sandbox-lifecycle: Discard keeps the whole tree of an unknown sandbox (Then oshbx makes it anew): the tree was kept under a ref, and oshbx creates the sandbox from the working tree" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   ready proj
   name="$(sb_name "$d")"
@@ -611,7 +611,7 @@ PLUGIN
   assert_output 1
 }
 
-@test "sandbox-lifecycle: Discard keeps the whole tree of an unknown sandbox — In the SHA-256 object format — the tree is kept under a ref, compared with the empty tree of that form" {
+@test "sandbox-lifecycle: Discard keeps the whole tree of an unknown sandbox (In the SHA-256 object format): the tree is kept under a ref, compared with the empty tree of that form" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   git init -q -b main --object-format=sha256 "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -632,7 +632,7 @@ PLUGIN
   assert_success
 }
 
-@test "sandbox-lifecycle: Discard keeps what can be read — A base tree that is no tree id — the tree the sandbox holds is kept under a ref" {
+@test "sandbox-lifecycle: Discard keeps what can be read (A base tree that is no tree id): the tree the sandbox holds is kept under a ref" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   project proj a
   name="$(sb_name "$d")"
@@ -645,7 +645,7 @@ PLUGIN
   assert_equal "$(printf 'a\nagent')" "$(git -C "$d" show "$ref:a")"
 }
 
-@test "sandbox-lifecycle: Discard keeps what can be read — The tree of the last sync is gone from the sandbox — oshbx discard keeps its whole tree under a ref" {
+@test "sandbox-lifecycle: Discard keeps what can be read (The tree of the last sync is gone from the sandbox): oshbx discard keeps its whole tree under a ref" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   project proj a
   name="$(sb_name "$d")"
@@ -662,7 +662,7 @@ PLUGIN
   assert_equal "$(printf 'a\nuncommitted\nagent')" "$(git -C "$d" show "$ref:a")"
 }
 
-@test "sandbox-lifecycle: Discard keeps what can be read — An extra checkout whose host checkout is gone — that checkout is named as not kept, and the sandbox's own state file is dealt with as usual" {
+@test "sandbox-lifecycle: Discard keeps what can be read (An extra checkout whose host checkout is gone): that checkout is named as not kept, and the sandbox's own state file is dealt with as usual" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -674,7 +674,7 @@ PLUGIN
   assert_equal '' "$(state_of "$d" base_tree)"
 }
 
-@test "sandbox-lifecycle: A discard that cannot start the sandbox — It does not start — oshbx warns that its work is dropped, and the sandbox is forgotten" {
+@test "sandbox-lifecycle: A discard that cannot start the sandbox (It does not start): oshbx warns that its work is dropped, and the sandbox is forgotten" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -690,7 +690,7 @@ PLUGIN
   assert_output ''
 }
 
-@test "sandbox-lifecycle: Halt — Unused sandboxes — three oshbx sandboxes up, none with a session: all three are stopped" {
+@test "sandbox-lifecycle: Halt (Unused sandboxes): three oshbx sandboxes up, none with a session: all three are stopped" {
   mkdir -p -- "$OSHBX_STATE_DIR"
   export MOCK_SANDBOX_LIST='{"sandboxes":[
   {"name":"a","annotations":{"oshbx-repo":"/a"},"phase":"Ready"},
@@ -705,7 +705,7 @@ PLUGIN
   assert_equal "$(printf 'openshell sandbox stop a\nopenshell sandbox stop b')" "$output"
 }
 
-@test "sandbox-lifecycle: Halt — One with a session — that one is left running and the others are stopped" {
+@test "sandbox-lifecycle: Halt (One with a session): that one is left running and the others are stopped" {
   mkdir -p -- "$OSHBX_STATE_DIR"
   exec 9>"$OSHBX_STATE_DIR/e.claude.1.lock"
   flock 9
@@ -720,7 +720,7 @@ PLUGIN
   assert_output 'openshell sandbox stop a'
 }
 
-@test "sandbox-lifecycle: Halt — A sandbox being synced — one with its sync lock held by a running command is left alone" {
+@test "sandbox-lifecycle: Halt (A sandbox being synced): one with its sync lock held by a running command is left alone" {
   mkdir -p -- "$OSHBX_STATE_DIR"
   exec 7>"$OSHBX_STATE_DIR/f.sync.lock"
   flock 7
@@ -735,7 +735,7 @@ PLUGIN
   assert_output 'openshell sandbox stop a'
 }
 
-@test "sandbox-lifecycle: Halt — The gateway does not answer — after 30 tries oshbx stops and says that the OpenShell gateway does not answer" {
+@test "sandbox-lifecycle: Halt (The gateway does not answer): after 30 tries oshbx stops and says that the OpenShell gateway does not answer" {
   mkdir -p -- "$OSHBX_STATE_DIR"
   export MOCK_SANDBOX_LIST_FAIL=1
   agent_binary sleep 'exit 0'
@@ -745,7 +745,7 @@ PLUGIN
   assert_equal 31 "$(grep -c '^openshell sandbox list' "$MOCK_LOG")"
 }
 
-@test "sandbox-lifecycle: Prune — Nothing to lose — a stopped sandbox whose checkouts are as the last sync left them is deleted with its state" {
+@test "sandbox-lifecycle: Prune (Nothing to lose): a stopped sandbox whose checkouts are as the last sync left them is deleted with its state" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -759,7 +759,7 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" "^openshell sandbox exec --no-login-shell $name -- sh -c <text> oshbx unsynced /sandbox/proj$"
 }
 
-@test "sandbox-lifecycle: Prune — Unsynced work — a sandbox whose checkout differs from its last sync is skipped, and the message names the two ways out" {
+@test "sandbox-lifecycle: Prune (Unsynced work): a sandbox whose checkout differs from its last sync is skipped, and the message names the two ways out" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -779,7 +779,7 @@ PLUGIN
   assert_output --partial "==> pruned: $name ($d)"
 }
 
-@test "sandbox-lifecycle: Prune — Unsynced work — work in an extra checkout keeps the sandbox" {
+@test "sandbox-lifecycle: Prune (Unsynced work): work in an extra checkout keeps the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj a
   declared_store
@@ -794,7 +794,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: Prune — Unsynced work — an extra checkout whose state file names no sandbox directory keeps the sandbox" {
+@test "sandbox-lifecycle: Prune (Unsynced work): an extra checkout whose state file names no sandbox directory keeps the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj a
   declared_store
@@ -809,7 +809,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: Prune — Nothing was pushed — a sandbox nothing was pushed into is deleted without being started" {
+@test "sandbox-lifecycle: Prune (Nothing was pushed): a sandbox nothing was pushed into is deleted without being started" {
   local d="$BATS_TEST_TMPDIR/proj" name
   made_sandbox "$d"
   name="$(sb_name "$d")"
@@ -822,7 +822,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/$name.env"
 }
 
-@test "sandbox-lifecycle: Prune — Not stopped — a sandbox in another phase is skipped, and the message names the phase" {
+@test "sandbox-lifecycle: Prune (Not stopped): a sandbox in another phase is skipped, and the message names the phase" {
   local name
   name="$(sb_name "$BATS_TEST_TMPDIR/proj")"
   listed proj "$BATS_TEST_TMPDIR/proj" Ready
@@ -833,7 +833,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: Prune — A session — a sandbox a session uses is skipped, and the message names the agents" {
+@test "sandbox-lifecycle: Prune (A session): a sandbox a session uses is skipped, and the message names the agents" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -848,7 +848,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$name.env"
 }
 
-@test "sandbox-lifecycle: Prune — Being synced — a sandbox whose sync lock is held is left alone" {
+@test "sandbox-lifecycle: Prune (Being synced): a sandbox whose sync lock is held is left alone" {
   local d="$BATS_TEST_TMPDIR/proj" name
   made_sandbox "$d"
   name="$(sb_name "$d")"
@@ -863,7 +863,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$name.env"
 }
 
-@test "sandbox-lifecycle: Prune — An unknown sandbox — a sandbox without a state file is skipped, and the message names the two ways out" {
+@test "sandbox-lifecycle: Prune (An unknown sandbox): a sandbox without a state file is skipped, and the message names the two ways out" {
   local d="$BATS_TEST_TMPDIR/proj" name
   name="$(sb_name "$d")"
   touch "$OSHBX_TEST_SBOX/$name"
@@ -876,7 +876,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: Prune — It does not start — a sandbox that does not start is skipped, and the message says to delete it by hand" {
+@test "sandbox-lifecycle: Prune (It does not start): a sandbox that does not start is skipped, and the message says to delete it by hand" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -889,7 +889,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-lifecycle: Prune forgets a sandbox that is gone — A sandbox that is gone — the state of a sandbox OpenShell no longer lists is removed, and oshbx says so" {
+@test "sandbox-lifecycle: Prune forgets a sandbox that is gone (A sandbox that is gone): the state of a sandbox OpenShell no longer lists is removed, and oshbx says so" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -904,7 +904,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/$name.conflicts"
 }
 
-@test "sandbox-lifecycle: Prune forgets a sandbox that is gone — It is still there — a sandbox missing from the list but not gone keeps its state" {
+@test "sandbox-lifecycle: Prune forgets a sandbox that is gone (It is still there): a sandbox missing from the list but not gone keeps its state" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -915,7 +915,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$name.env"
 }
 
-@test "sandbox-lifecycle: Prune — A second page — the sandboxes of both pages are pruned" {
+@test "sandbox-lifecycle: Prune (A second page): the sandboxes of both pages are pruned" {
   local d="$BATS_TEST_TMPDIR/proj" o="$BATS_TEST_TMPDIR/other" page1 page2
   made_sandbox "$d"
   made_sandbox "$o"
@@ -928,7 +928,7 @@ PLUGIN
   assert_output --partial "==> pruned: $(sb_name "$o") ($o)"
 }
 
-@test "sandbox-lifecycle: Prune — The gateway does not answer — oshbx stops and says so, and nothing is touched" {
+@test "sandbox-lifecycle: Prune (The gateway does not answer): oshbx stops and says so, and nothing is touched" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -939,7 +939,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$name.env"
 }
 
-@test "sandbox-lifecycle: Prune — A delete that fails — oshbx warns with the command to run, keeps the state, and exits with 1" {
+@test "sandbox-lifecycle: Prune (A delete that fails): oshbx warns with the command to run, keeps the state, and exits with 1" {
   local d="$BATS_TEST_TMPDIR/proj" name
   made_sandbox "$d"
   name="$(sb_name "$d")"
@@ -953,7 +953,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$name.env"
 }
 
-@test "sandbox-lifecycle: Listing sandboxes — Sandbox and checkout — oshbx ls prints one line for each, with the top level of its checkout as the second field" {
+@test "sandbox-lifecycle: Listing sandboxes (Sandbox and checkout): oshbx ls prints one line for each, with the top level of its checkout as the second field" {
   export MOCK_SANDBOX_LIST='{"sandboxes":[
   {"name":"a","annotations":{"oshbx-repo":"/a"}},
   {"name":"b","annotations":{"oshbx-repo":"/b/inner"}},
@@ -966,7 +966,7 @@ PLUGIN
   refute_output --partial c
 }
 
-@test "sandbox-lifecycle: Listing sandboxes — A second page — oshbx ls prints the sandboxes of both pages" {
+@test "sandbox-lifecycle: Listing sandboxes (A second page): oshbx ls prints the sandboxes of both pages" {
   export MOCK_SANDBOX_LIST='{"sandboxes":[{"name":"a","annotations":{"oshbx-repo":"/a"}}],"next_page_token":"more"}'
   export MOCK_SANDBOX_LIST_PAGE2='{"sandboxes":[{"name":"b","annotations":{"oshbx-repo":"/b"}}]}'
   run oshbx "$BATS_TEST_TMPDIR" ls
@@ -979,7 +979,7 @@ PLUGIN
   assert_output 2
 }
 
-@test "sandbox-lifecycle: Listing sandboxes — A session — the third field of its line is the agent, and stays empty for the other" {
+@test "sandbox-lifecycle: Listing sandboxes (A session): the third field of its line is the agent, and stays empty for the other" {
   mkdir -p -- "$OSHBX_STATE_DIR" "$OSHBX_CFG/agents/claude"
   exec 8>"$OSHBX_STATE_DIR/a.claude.1.lock"
   flock 8
@@ -998,7 +998,7 @@ PLUGIN
   assert_line --index 0 "$(printf 'a\t/a\t')"
 }
 
-@test "sandbox-lifecycle: Listing sandboxes — A gateway that does not answer — oshbx stops and says so, and prints no list" {
+@test "sandbox-lifecycle: Listing sandboxes (A gateway that does not answer): oshbx stops and says so, and prints no list" {
   export MOCK_SANDBOX_LIST_FAIL=1
   run oshbx "$BATS_TEST_TMPDIR" ls
   assert_failure
@@ -1006,7 +1006,7 @@ PLUGIN
   assert_output 'ERROR: the OpenShell gateway does not answer'
 }
 
-@test "sandbox-lifecycle: A repository oshbx can work with — Line endings converted on checkin — oshbx stops and says to set core.autocrlf to false or input" {
+@test "sandbox-lifecycle: A repository oshbx can work with (Line endings converted on checkin): oshbx stops and says to set core.autocrlf to false or input" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   git -C "$d" config core.autocrlf true
@@ -1022,7 +1022,7 @@ PLUGIN
   refute_output --partial 'fatal:'
 }
 
-@test "sandbox-lifecycle: Stop at the end — No such sandbox — a command that ends makes no call to stop a sandbox that is not there" {
+@test "sandbox-lifecycle: Stop at the end (No such sandbox): a command that ends makes no call to stop a sandbox that is not there" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -1036,7 +1036,7 @@ PLUGIN
   assert_equal 1 "$(grep -c '^openshell sandbox stop' "$MOCK_LOG")"
 }
 
-@test "sandbox-lifecycle: Discard keeps a copy first — An orphan branch — the tree the sandbox holds on a branch without a commit is kept under a ref" {
+@test "sandbox-lifecycle: Discard keeps a copy first (An orphan branch): the tree the sandbox holds on a branch without a commit is kept under a ref" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   project proj a
   name="$(sb_name "$d")"
@@ -1050,7 +1050,7 @@ PLUGIN
   assert_equal "$(printf 'a\nagent')" "$(git -C "$d" show "$ref:a")"
 }
 
-@test "sandbox-lifecycle: Stop at the end — No such sandbox — a replacement whose creation fails makes no call to stop the sandbox it deleted" {
+@test "sandbox-lifecycle: Stop at the end (No such sandbox): a replacement whose creation fails makes no call to stop the sandbox it deleted" {
   local d="$BATS_TEST_TMPDIR/proj" n
   ready proj a
   agent_binary a 'true'
@@ -1067,7 +1067,7 @@ PLUGIN
   assert_not_called 'openshell sandbox stop'
 }
 
-@test "sandbox-lifecycle: Stop with open conflicts — Open conflicts — nothing is pulled, oshbx says why, and the sandbox is stopped" {
+@test "sandbox-lifecycle: Stop with open conflicts (Open conflicts): nothing is pulled, oshbx says why, and the sandbox is stopped" {
   local d="$BATS_TEST_TMPDIR/proj" n
   ready proj a
   run oshbx "$d" push

@@ -7,7 +7,7 @@ no_sandbox() {
   ready "$1"
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$BATS_TEST_TMPDIR/$1")"
 }
-@test "sandbox-volumes: A persisted volume — The sessions and the history — the sandbox mounts <sandbox>-data and <sandbox>-state where the agent persists them, read-write" {
+@test "sandbox-volumes: A persisted volume (The sessions and the history): the sandbox mounts <sandbox>-data and <sandbox>-state where the agent persists them, read-write" {
   local d="$BATS_TEST_TMPDIR/proj" name
   no_sandbox proj
   cat >>"$OSHBX_CFG/agents/a/plugin.sh" <<'PLUGIN'
@@ -23,7 +23,7 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_equal 2 "$(grep -c -E "^docker run .* --entrypoint /bin/chown -v $name-(data|state):/v " "$MOCK_LOG")"
 }
 
-@test "sandbox-volumes: An existing volume keeps its owner — The volume exists — oshbx neither creates it again nor changes its owner" {
+@test "sandbox-volumes: An existing volume keeps its owner (The volume exists): oshbx neither creates it again nor changes its owner" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -46,7 +46,7 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_file_contains "$MOCK_LOG" " --entrypoint /bin/chown -v $name-data:/v oshbx-sandbox 1000:1000 /v$"
 }
 
-@test "sandbox-volumes: A missing volume is created — A plugin mounts a volume — oshbx creates it with both labels and mounts it" {
+@test "sandbox-volumes: A missing volume is created (A plugin mounts a volume): oshbx creates it with both labels and mounts it" {
   local d="$BATS_TEST_TMPDIR/proj"
   no_sandbox proj
   write_plugin mine <<'PLUGIN'
@@ -61,7 +61,7 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_not_called '^docker run --rm --user 0:0'
 }
 
-@test "sandbox-volumes: The owner of a new persisted volume — User 1000 — the volume is changed to 1000:1000, by a container with no network, a read-only root and only the capability to change owners" {
+@test "sandbox-volumes: The owner of a new persisted volume (User 1000): the volume is changed to 1000:1000, by a container with no network, a read-only root and only the capability to change owners" {
   local d="$BATS_TEST_TMPDIR/proj" name
   no_sandbox proj
   write_plugin mine <<'PLUGIN'
@@ -86,7 +86,7 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-volumes: A mounted volume — Read-only — /mnt/tools is mounted read-only from shared-tools in the sandbox" {
+@test "sandbox-volumes: A mounted volume (Read-only): /mnt/tools is mounted read-only from shared-tools in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   no_sandbox proj
   write_plugin mine <<'PLUGIN'
@@ -98,7 +98,7 @@ PLUGIN
 $(checkout_mount "$d")" "$(mounts)"
 }
 
-@test "sandbox-volumes: Mounts go through the driver's configuration — The created sandbox — the call carries every declared volume with its directory and its read-only flag" {
+@test "sandbox-volumes: Mounts go through the driver's configuration (The created sandbox): the call carries every declared volume with its directory and its read-only flag" {
   local d="$BATS_TEST_TMPDIR/proj" name
   no_sandbox proj
   write_plugin mine <<'PLUGIN'
@@ -120,7 +120,7 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_file_matches "$MOCK_LOG" "^openshell sandbox create --detach --from oshbx-sandbox --provider one --provider two --policy \\S+ --driver-config-json \\{\"docker\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"shared-tools\",\"target\":\"/mnt/tools\",\"read_only\":true\\}\\S+ --name $name --annotation oshbx-repo=$(cd -- "$d" && pwd -P) --annotation oshbx-sync=/sandbox/proj$"
 }
 
-@test "sandbox-volumes: A changed set of volumes replaces the sandbox — A plugin turned on — the sandbox is replaced at its next start, after its pull" {
+@test "sandbox-volumes: A changed set of volumes replaces the sandbox (A plugin turned on): the sandbox is replaced at its next start, after its pull" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   agent_binary a 'true'
@@ -152,14 +152,14 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-volumes: Mounts go through the driver's configuration — The README — allow_driver_config = true is named" {
+@test "sandbox-volumes: Mounts go through the driver's configuration (The README): allow_driver_config = true is named" {
   local readme="$ROOT/README.md"
   assert_file_contains "$readme" 'allow_driver_config = true'
   assert_file_contains "$readme" 'configuration of the gateway'
   assert_file_contains "$readme" 'gateway.toml'
 }
 
-@test "sandbox-volumes: The volumes of the synced directories — A new sandbox — a volume left over from a former sandbox is removed and made anew, and one an agent persists is kept" {
+@test "sandbox-volumes: The volumes of the synced directories (A new sandbox): a volume left over from a former sandbox is removed and made anew, and one an agent persists is kept" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   no_sandbox proj
   write_plugin mine <<'PLUGIN'
@@ -177,7 +177,7 @@ PLUGIN
   assert_not_called "docker volume create.* $name-data"
 }
 
-@test "sandbox-volumes: The volumes of the synced directories — The container of the former sandbox — oshbx waits for the volume to come free, and makes it anew" {
+@test "sandbox-volumes: The volumes of the synced directories (The container of the former sandbox): oshbx waits for the volume to come free, and makes it anew" {
   local d="$BATS_TEST_TMPDIR/proj" n
   ready proj
   agent_binary a 'true'
@@ -195,7 +195,7 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" "^docker volume create --label openshell.ai/sandbox-attachable=true --label openshell.ai/sandbox-attachable-workspace=default $n-checkout$"
 }
 
-@test "sandbox-volumes: The volumes oshbx prune removes — Without --volumes — the volumes of its checkouts are removed after the delete, and those of its agents stay and are named" {
+@test "sandbox-volumes: The volumes oshbx prune removes (Without --volumes): the volumes of its checkouts are removed after the delete, and those of its agents stay and are named" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   project proj a
   use_bundled plugin docker
@@ -212,7 +212,7 @@ PLUGIN
   awk '/^openshell sandbox delete/{p = 1} /^docker volume rm/{exit !p}' "$MOCK_LOG"
 }
 
-@test "sandbox-volumes: Waiting for a volume to come free — The container of the pruned sandbox — a checkout volume still in use is tried again until it is gone" {
+@test "sandbox-volumes: Waiting for a volume to come free (The container of the pruned sandbox): a checkout volume still in use is tried again until it is gone" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   project proj a
   use_bundled plugin docker
@@ -228,7 +228,7 @@ PLUGIN
   assert_output 2
 }
 
-@test "sandbox-volumes: The volumes oshbx prune removes — With --volumes — the volumes of deleted and of gone sandboxes are removed; those of the sandboxes that stay, and mounted ones, are kept" {
+@test "sandbox-volumes: The volumes oshbx prune removes (With --volumes): the volumes of deleted and of gone sandboxes are removed; those of the sandboxes that stay, and mounted ones, are kept" {
   local d="$BATS_TEST_TMPDIR/proj" live="$BATS_TEST_TMPDIR/live" p l g n m list vols="$OSHBX_TEST_SBOX/volumes" v
   project proj a
   use_bundled plugin docker
@@ -258,7 +258,7 @@ PLUGIN
   for v in "$l-data" "$n-data" "$m-checkout" shared-tools; do assert_file_exists "$vols/$v"; done
 }
 
-@test "sandbox-volumes: The volumes oshbx prune removes — With --volumes — with nothing to prune, every volume stays" {
+@test "sandbox-volumes: The volumes oshbx prune removes (With --volumes): with nothing to prune, every volume stays" {
   local live="$BATS_TEST_TMPDIR/live" l vols="$OSHBX_TEST_SBOX/volumes"
   project proj a
   use_bundled plugin docker

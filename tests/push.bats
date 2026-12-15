@@ -3,7 +3,7 @@
 load 'test_helper'
 setup() { common_setup; }
 
-@test "push: What goes in — A deleted file — a file deleted on the host since the last commit is deleted in the sandbox too" {
+@test "push: What goes in (A deleted file): a file deleted on the host since the last commit is deleted in the sandbox too" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a a2
   echo untracked >"$d/u"
@@ -17,7 +17,7 @@ setup() { common_setup; }
   assert_equal "$(wt_tree "$d")" "$(wt_tree "$(sb "$d")")"
 }
 
-@test "push: What goes in — A staged rename — the old path is gone from the sandbox and the new path is there" {
+@test "push: What goes in (A staged rename): the old path is gone from the sandbox and the new path is there" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   git -C "$d" mv a c
@@ -27,7 +27,7 @@ setup() { common_setup; }
   assert_file_exists "$(sb "$d")/c"
 }
 
-@test "push: Commits go in as a bundle — A new commit on the host — the push uploads a bundle that carries it, and the checkout is at that commit" {
+@test "push: Commits go in as a bundle (A new commit on the host): the push uploads a bundle that carries it, and the checkout is at that commit" {
   local d="$BATS_TEST_TMPDIR/proj" head
   project proj a
   echo more >>"$d/a"
@@ -57,7 +57,7 @@ setup() { common_setup; }
   assert_not_called 'openshell sandbox upload .*repo\.bundle'
 }
 
-@test "push: The checkout is made anew — Untracked files in the sandbox — once its work is forgotten, what the agent left untracked is gone after the push" {
+@test "push: The checkout is made anew (Untracked files in the sandbox): once its work is forgotten, what the agent left untracked is gone after the push" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo agent >"$(sb "$d")/left-behind"
@@ -72,7 +72,7 @@ setup() { common_setup; }
   assert_file_exists "$(sb "$d")/a"
 }
 
-@test "push: The checkout is made anew — A repository in the SHA-256 object format — the checkout oshbx makes is in that form, and commits go in and come back" {
+@test "push: The checkout is made anew (A repository in the SHA-256 object format): the checkout oshbx makes is in that form, and commits go in and come back" {
   local d="$BATS_TEST_TMPDIR/proj" head
   git init -q -b main --object-format=sha256 "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -103,7 +103,7 @@ setup() { common_setup; }
   assert_success
 }
 
-@test "push: The checkout is made anew — A checkout in another object format — the push makes it anew, in the object format of the repository" {
+@test "push: The checkout is made anew (A checkout in another object format): the push makes it anew, in the object format of the repository" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   oshbx "$d" push
@@ -131,7 +131,7 @@ setup() { common_setup; }
   assert_file_exists "$(sb "$d")/a"
 }
 
-@test "push: Submodules go in as plain files — A submodule — the sandbox holds it as plain files, and no .git is inside" {
+@test "push: Submodules go in as plain files (A submodule): the sandbox holds it as plain files, and no .git is inside" {
   local d="$BATS_TEST_TMPDIR/proj" sub="$BATS_TEST_TMPDIR/sub"
   git init -q -b main "$sub"
   echo file >"$sub/f"
@@ -148,7 +148,7 @@ setup() { common_setup; }
   assert_not_exists "$(sb "$d")/sub/.git"
 }
 
-@test "push: A push pulls first — Unresolved conflicts — the push stops and says to resolve them first" {
+@test "push: A push pulls first (Unresolved conflicts): the push stops and says to resolve them first" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo brand-new >"$d/notes"
@@ -165,7 +165,7 @@ setup() { common_setup; }
   assert_output "openshell sandbox stop $(sb_name "$d")"
 }
 
-@test "push: The state is emptied before the upload — A push that fails after its pull — the state file is empty, and the push can be run again" {
+@test "push: The state is emptied before the upload (A push that fails after its pull): the state file is empty, and the push can be run again" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   state="$OSHBX_STATE_DIR/$(sb_name "$d").env"
@@ -180,7 +180,7 @@ setup() { common_setup; }
   grep -qx "base_tree=$(wt_tree "$d")" "$state"
 }
 
-@test "push: An empty checkout is not uploaded — No files — no upload is made, and an edit the agent makes still comes back" {
+@test "push: An empty checkout is not uploaded (No files): no upload is made, and an edit the agent makes still comes back" {
   local d="$BATS_TEST_TMPDIR/proj"
   git init -q -b main "$d"
   git -C "$d" commit -q --allow-empty -m init
@@ -197,7 +197,7 @@ setup() { common_setup; }
   assert_file_exists "$d/new"
 }
 
-@test "push: The tree that was pushed is recorded — Not a tree id — oshbx stops, names the reason, and the state file holds no tree" {
+@test "push: The tree that was pushed is recorded (Not a tree id): oshbx stops, names the reason, and the state file holds no tree" {
   local d="$BATS_TEST_TMPDIR/proj" state
   project proj a
   state="$OSHBX_STATE_DIR/$(sb_name "$d").env"
@@ -208,7 +208,7 @@ setup() { common_setup; }
   grep -qx 'base_tree=' "$state"
 }
 
-@test "push: What goes in — A detached HEAD — the checkout in the sandbox is detached at the same commit, and a commit of the agent moves the HEAD of the host" {
+@test "push: What goes in (A detached HEAD): the checkout in the sandbox is detached at the same commit, and a commit of the agent moves the HEAD of the host" {
   local d="$BATS_TEST_TMPDIR/proj" s head
   project proj a
   s="$(sb "$d")"
@@ -228,7 +228,7 @@ setup() { common_setup; }
   assert_file_contains "$d/a" agent
 }
 
-@test "push: What the upload left out is named — Files left out — the push warns and names the file" {
+@test "push: What the upload left out is named (Files left out): the push warns and names the file" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   echo more >>"$d/b"
@@ -238,7 +238,7 @@ setup() { common_setup; }
   assert_line '  b'
 }
 
-@test "push: What the upload left out is named — All carried — the push says nothing of it" {
+@test "push: What the upload left out is named (All carried): the push says nothing of it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   run oshbx "$d" push
@@ -246,7 +246,7 @@ setup() { common_setup; }
   refute_output --partial 'does not hold these'
 }
 
-@test "push: What the upload left out is named — A tree new to the host — files left out are named all the same" {
+@test "push: What the upload left out is named (A tree new to the host): files left out are named all the same" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a b
   echo more >>"$d/b"
@@ -258,7 +258,7 @@ setup() { common_setup; }
   refute_output --partial fatal
 }
 
-@test "push: The git identity goes along — Both set — the checkout in the sandbox names the same user as the host" {
+@test "push: The git identity goes along (Both set): the checkout in the sandbox names the same user as the host" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   git -C "$d" config user.name "Some One"
@@ -269,7 +269,7 @@ setup() { common_setup; }
   assert_equal 'some@one.example' "$(git -C "$(sb "$d")" config user.email)"
 }
 
-@test "push: The state after a push — After the upload — the state file names the branch, the commit and the tree that went in" {
+@test "push: The state after a push (After the upload): the state file names the branch, the commit and the tree that went in" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo uncommitted >>"$d/a"
@@ -281,7 +281,7 @@ setup() { common_setup; }
   assert_equal /sandbox/proj "$(state_of "$d" target)"
 }
 
-@test "push: The sandbox must start — Gone — the push stops, the state is cleared, and oshbx says to run oshbx <dir> again" {
+@test "push: The sandbox must start (Gone): the push stops, the state is cleared, and oshbx says to run oshbx <dir> again" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   echo x >>"$d/a"
@@ -295,7 +295,7 @@ setup() { common_setup; }
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").env"
 }
 
-@test "push: The sandbox must start — Cannot be read — oshbx names that, and does not call the sandbox gone" {
+@test "push: The sandbox must start (Cannot be read): oshbx names that, and does not call the sandbox gone" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   export MOCK_SANDBOX_GET_FAIL=boom
@@ -306,7 +306,7 @@ setup() { common_setup; }
   refute_output --partial 'gone'
 }
 
-@test "push: Submodules go in as plain files — A repository cloned inside the checkout — its files go in, without its .git, though git cannot upload a file of it" {
+@test "push: Submodules go in as plain files (A repository cloned inside the checkout): its files go in, without its .git, though git cannot upload a file of it" {
   local d="$BATS_TEST_TMPDIR/proj" s
   project proj a
   s="$(sb "$d")"
@@ -320,7 +320,7 @@ setup() { common_setup; }
   assert_not_called 'openshell sandbox exec .* oshbx subs'
 }
 
-@test "push: What goes in — A link to a directory — the link arrives as a link, and nothing of where it points goes in" {
+@test "push: What goes in (A link to a directory): the link arrives as a link, and nothing of where it points goes in" {
   local d="$BATS_TEST_TMPDIR/proj" s outside="$BATS_TEST_TMPDIR/outside"
   project proj a
   s="$(sb "$d")"
@@ -334,7 +334,7 @@ setup() { common_setup; }
   refute_output --partial 'does not hold these as they are here'
 }
 
-@test "push: What goes in — An ignored file stays home — the file is not in the sandbox after the push" {
+@test "push: What goes in (An ignored file stays home): the file is not in the sandbox after the push" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   printf 'ignored\n' >"$d/.gitignore"
@@ -345,7 +345,7 @@ setup() { common_setup; }
   assert_not_exists "$(sb "$d")/ignored"
 }
 
-@test "push: What goes in — A file behind a filter — the push does not count it as left out, and warns of nothing" {
+@test "push: What goes in (A file behind a filter): the push does not count it as left out, and warns of nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   printf '*.f filter=dummy\n' >"$d/.gitattributes"
@@ -359,7 +359,7 @@ setup() { common_setup; }
   refute_output --partial 'does not hold these as they are here'
 }
 
-@test "push: Host tool isolation — openshell and jq run from / during push, and relative up/down paths still resolve" {
+@test "push: Host tool isolation: openshell and jq run from / during push, and relative up/down paths still resolve" {
   local d="$BATS_TEST_TMPDIR/proj" bin="$BATS_TEST_TMPDIR/bin" trace="$BATS_TEST_TMPDIR/pwds" real_jq
   ready proj a
   declared_store

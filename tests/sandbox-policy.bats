@@ -14,7 +14,7 @@ linted_policy_is_created() {
   assert_file_contains "$MOCK_LOG" "^openshell sandbox create .*--policy $p "
 }
 
-@test "sandbox-policy: Assembly at each start — Two bring rules — the assembled policy holds the base's static half, then the entries of opencode, then those of mise" {
+@test "sandbox-policy: Assembly at each start (Two bring rules): the assembled policy holds the base's static half, then the entries of opencode, then those of mise" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
   run oshbx "$d" rebuild
@@ -45,7 +45,7 @@ linted_policy_is_created() {
   assert_failure
 }
 
-@test "sandbox-policy: Form of a network fragment — A fragment of the mise plugin — each key of the mise plugin's network.yaml starts with mise_" {
+@test "sandbox-policy: Form of a network fragment (A fragment of the mise plugin): each key of the mise plugin's network.yaml starts with mise_" {
   local f="$ROOT/plugins/mise/network.yaml" keys
   keys="$(grep -E '^  [A-Za-z0-9_-]+:' "$f")"
   [[ -n "$keys" ]]
@@ -54,7 +54,7 @@ linted_policy_is_created() {
   assert_output ''
 }
 
-@test "sandbox-policy: No middlewares in a fragment — A middleware declared — oshbx stops and names the file" {
+@test "sandbox-policy: No middlewares in a fragment (A middleware declared): oshbx stops and names the file" {
   local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/mine/network.yaml"
   ready proj
   write_plugin mine </dev/null
@@ -71,7 +71,7 @@ linted_policy_is_created() {
   assert_success
 }
 
-@test "sandbox-policy: A key that appears twice — Two plugins, one key — oshbx stops and names the two files" {
+@test "sandbox-policy: A key that appears twice (Two plugins, one key): oshbx stops and names the two files" {
   local d="$BATS_TEST_TMPDIR/proj" a z
   local p="$OSHBX_CFG/plugins"
   a="$p/aaa/network.yaml"
@@ -92,7 +92,7 @@ linted_policy_is_created() {
   assert_success
 }
 
-@test "sandbox-policy: The static half alone in the base — Rules in the base — oshbx stops and names the file" {
+@test "sandbox-policy: The static half alone in the base (Rules in the base): oshbx stops and names the file" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
   printf 'network_policies:\n  mine:\n    name: rules in the base\n' >>"$base"
@@ -105,7 +105,7 @@ linted_policy_is_created() {
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-policy: Landlock is a hard requirement — The base — the policy.yaml of the base oshbx ships makes landlock.compatibility a hard requirement" {
+@test "sandbox-policy: Landlock is a hard requirement (The base): the policy.yaml of the base oshbx ships makes landlock.compatibility a hard requirement" {
   local base
   for base in "$ROOT"/bases/*/policy.yaml; do
     run awk '/^landlock:/{l = 1; next} /^[^[:space:]#]/{l = 0}
@@ -114,7 +114,7 @@ linted_policy_is_created() {
   done
 }
 
-@test "sandbox-policy: Read-only mounts join the policy — A read-only mount — /mnt/tools is in the assembled policy's read_only list, once" {
+@test "sandbox-policy: Read-only mounts join the policy (A read-only mount): /mnt/tools is in the assembled policy's read_only list, once" {
   local d="$BATS_TEST_TMPDIR/proj" ro='^  read_only: \[/bin, /usr, /lib, /etc, /proc, /var/log, /dev/urandom'
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -138,7 +138,7 @@ PLUGIN
   assert_file_matches "$(assembled_policy)" '^  read_write: \[/tmp, /dev/null\]$'
 }
 
-@test "sandbox-policy: Read-only mounts join the policy — A list that cannot be extended — oshbx stops and names the file" {
+@test "sandbox-policy: Read-only mounts join the policy (A list that cannot be extended): oshbx stops and names the file" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
   cat >"$base" <<'YAML'
@@ -166,7 +166,7 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-policy: Linted before creation — The assembled policy is not valid — oshbx stops with what the lint printed, and no sandbox is created" {
+@test "sandbox-policy: Linted before creation (The assembled policy is not valid): oshbx stops with what the lint printed, and no sandbox is created" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   export MOCK_POLICY_LINT_FAIL='network_policies.mine_api.endpoints: unknown field "hosts"'
@@ -186,7 +186,7 @@ PLUGIN
         /^openshell sandbox create/{if (!b) exit 1; c = 1} END{exit !c}' "$MOCK_LOG"
 }
 
-@test "sandbox-policy: The policy is part of the marker — A rule added — the sandbox is replaced at its next start, after its pull" {
+@test "sandbox-policy: The policy is part of the marker (A rule added): the sandbox is replaced at its next start, after its pull" {
   local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/mine/network.yaml"
   ready proj a
   write_plugin mine </dev/null

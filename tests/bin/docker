@@ -37,6 +37,11 @@ case "$1 ${2:-}" in
   n=$((n + 1))
   echo "$n" >"$images/.n"
   [[ -n "$label" ]] || label="$([[ -z "$base" ]] || sed -n 1p "$images/$base")"
+  # As in Docker, the image a labeled tag moves from is left without a tag.
+  if [[ -s "$images/$tag" && -n "$(sed -n 1p "$images/$tag")" ]]; then
+    mkdir -p -- "$images/dangling"
+    mv -- "$images/$tag" "$images/dangling/$(sed -n 2p "$images/$tag")"
+  fi
   printf '%s\nsha256:%s\n' "$label" "$n" >"$images/$tag"
   ;;
 "image inspect")
@@ -63,7 +68,29 @@ case "$1 ${2:-}" in
   fi
   ;;
 "image rm"*)
-  for arg in "${@:3}"; do rm -f -- "$images/$arg"; done
+  # As Docker refuses an image a container uses, an image without a tag is refused on request.
+  for arg in "${@:3}"; do
+    if [[ -n "${MOCK_IMAGE_RM_FAIL:-}" && -e "$images/dangling/$arg" ]]; then
+      echo "Error response from daemon: conflict: unable to delete $arg (cannot be forced) - image is in use" >&2
+      exit 1
+    fi
+    rm -f -- "$images/dangling/$arg" "$images/$arg"
+    rmdir -- "$images/dangling" 2>/dev/null || true
+  done
+  ;;
+"image ls"*)
+  case "$*" in
+  'image ls oshbx-base --format {{.Tag}}')
+    for f in "$images"/oshbx-base:*; do [[ ! -e "$f" ]] || printf '%s\n' "${f##*:}"; done
+    ;;
+  'image ls --filter dangling=true --filter label=oshbx.inputs --format {{.ID}}')
+    for f in "$images"/dangling/*; do [[ ! -e "$f" ]] || printf '%s\n' "${f##*/}"; done
+    ;;
+  *)
+    echo "mock docker: unsupported: $*" >&2
+    exit 2
+    ;;
+  esac
   ;;
 "volume rm"*)
   for arg in "${@:2}"; do
