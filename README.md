@@ -56,8 +56,8 @@ curl -LsSf "$url" | sh
 1. Add an OpenShell provider profile and store its key (`plugins/pass` reads from `pass`).
 
    ```sh
-   cp "$src/examples/profiles/zai-coding-plan.yaml" "$cfg/openshell/profiles/"
-   pass insert openshell/ZAI_CODING_PLAN_API_KEY
+   cp "$src/examples/profiles/<provider>.yaml" "$cfg/openshell/profiles/"
+   pass insert openshell/PROVIDER_API_KEY
    ```
 
 1. Sync profiles to OpenShell and verify the setup.
@@ -74,6 +74,14 @@ curl -LsSf "$url" | sh
 
 Works as a dotfiles git submodule too.
 Update with `git pull`.
+
+Shell completion, for bash, zsh and fish:
+
+```sh
+source "$src/completions/oshbx.bash" # ~/.bashrc
+fpath=("$src/completions" $fpath) # ~/.zshrc, before compinit
+mkdir -p "$cfg/fish/completions" && ln -s "$src/completions/oshbx.fish" "$cfg/fish/completions/"
+```
 
 ## Usage
 
