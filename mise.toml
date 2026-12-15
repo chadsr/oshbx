@@ -17,5 +17,29 @@ typos = "1.53.0"
 yamlfmt = "0.21.0"
 zizmor = "1.33.1"
 
+[tools."http:bats-assert"]
+version = "2.2.4"
+url = "https://github.com/bats-core/bats-assert/archive/refs/tags/v{{ version }}.tar.gz"
+
+[tools."http:bats-file"]
+version = "0.4.0"
+url = "https://github.com/bats-core/bats-file/archive/refs/tags/v{{ version }}.tar.gz"
+
+[tools."http:bats-support"]
+version = "0.3.0"
+url = "https://github.com/bats-core/bats-support/archive/refs/tags/v{{ version }}.tar.gz"
+
+[env]
+BATS_LIB_PATH = "{{config_root}}/.bats"
+
+[hooks]
+postinstall = """
+  mkdir -p "{{config_root}}/.bats"
+  for lib in bats-support bats-assert bats-file; do
+    p="$(mise where "http:$lib")" || continue
+    ln -sfn "$p" "{{config_root}}/.bats/$lib"
+  done
+"""
+
 [settings]
 lockfile = true
