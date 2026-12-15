@@ -176,7 +176,7 @@ PLUGIN
   assert_failure
   assert_output --partial 'mock openshell: the policy is not valid: network_policies.mine_api.endpoints: unknown field "hosts"'
   assert_output --partial "the policy assembled for $(sb_name "$d") does not pass 'openshell policy lint', which said so above."
-  assert_output --partial 'No sandbox was created'
+  assert_output --partial 'oshbx stops before it creates a sandbox'
   assert_not_called 'openshell sandbox create'
   assert_not_called '^docker build --'
   unset MOCK_POLICY_LINT_FAIL

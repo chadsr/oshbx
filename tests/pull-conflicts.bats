@@ -194,7 +194,7 @@ setup() { common_setup; }
   run oshbx "$d" push
   assert_failure
   assert_output --partial 'not pushing'
-  assert_output --partial '1 conflict(s) of the last pull of'
+  assert_output --partial '1 to resolve from the last pull of'
   assert_line '  notes'
   run oshbx "$d" pull
   assert_failure
@@ -260,7 +260,7 @@ setup() { common_setup; }
   assert_output --partial "refs/oshbx-sync/$(sb_name "$d").sandbox)"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "1 conflict(s) of the last pull of $(sb_name "$d") are unresolved"
+  assert_output --partial "1 to resolve from the last pull of $(sb_name "$d")"
   sed -i '/^<<<<<<< /,/^>>>>>>> /d' "$d/a"
   run oshbx "$d" pull
   assert_success
@@ -323,7 +323,7 @@ setup() { common_setup; }
   assert_output --partial "git show refs/oshbx-sync/$(sb_name "$d").host:<file> > <file>"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial '1 conflict(s) of the last pull'
+  assert_output --partial '1 to resolve from the last pull'
   sed -i '/^<<<<<<< /,/^>>>>>>> /d' "$d/sub/f"
   run oshbx "$d" pull
   assert_success

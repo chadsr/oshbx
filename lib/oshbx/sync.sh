@@ -4,7 +4,7 @@ gone() {
   GONE=$1
   echo "ERROR: ${SANDBOX_NAME}:${TARGET} is gone: its unsynced changes are lost" >&2
   rm -f -- "$CONFLICTS"
-  # Keep the project's state file empty so oshbx still knows the sandbox; remove extra-checkout ones.
+  # Keep the project's state file empty so that oshbx still knows the sandbox. Remove the extra-checkout ones.
   if [[ "$1" == checkout && "$STATE" != "$STATE_DIR/$SANDBOX_NAME.env" ]]; then
     rm -f -- "$STATE"
   else
@@ -56,8 +56,8 @@ stage_dir() {
   mapfile -d '' -t listed < <(git -C "$dir" ls-files -z --cached --others --exclude-standard)
   mapfile -d '' -t repos < <(git -C "$dir" ls-files -z --cached --others --exclude-standard | own_repos "$dir")
   mkdir -p -- "$STAGE/$rel"
-  # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays; keep symlinks.
-  # A cp per directory: tar --null and cp --parents, which did this in one go, are GNU's alone.
+  # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays. Keep symlinks.
+  # One cp per directory. GNU tools alone have tar --null and cp --parents, which did this in one go.
   (
     cd -- "$dir" && for f in "${listed[@]}"; do
       [[ -z "$f" || (-d "$f" && ! -L "$f") || (! -e "$f" && ! -L "$f") ]] && continue
@@ -194,7 +194,7 @@ discard() {
       fi
       r=0
       in_checkout "$dir" "$st" "$target" keep_tree || r=$?
-      ((r == 0)) || echo "  ${st##*/}: its tree cannot be read (is ${dir} still a checkout?); it is not kept" >&2
+      ((r == 0)) || echo "  ${st##*/}: its tree is unreadable (is ${dir} still a checkout?). This one is not kept" >&2
     done
   fi
   rm -f -- "$CONFLICTS" "$STATE_DIR/$SANDBOX_NAME."*.env "$STATE_DIR/$SANDBOX_NAME."*.conflicts
@@ -209,7 +209,7 @@ discard() {
 # Run a command for an extra checkout ($1 host, $2 state, $3 target); returns 2 missing, 3 locked, 4 sandbox gone.
 in_checkout() (
   local id="${2#"$STATE_DIR/$SANDBOX_NAME."}" rc
-  # Lock per plugin and id since multiple sandboxes can share the same extra checkout.
+  # Lock per plugin and id, because sandboxes can share one extra checkout.
   { exec 8>"$STATE_DIR/${id%.env}.lock"; } 2>/dev/null ||
     die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
   flock -n 8 || {
@@ -227,7 +227,8 @@ in_checkout() (
   exit "$rc"
 )
 
-# Delete the sandbox $SANDBOX_NAME ($1 its repository on the host, $2 its phase) unless it is in use or holds work.
+# Delete the sandbox $SANDBOX_NAME ($1 its repository on the host, $2 its phase)
+# unless someone uses it or it holds work.
 prune_one() (
   local top=$1 phase=${2:-Unknown} st rc=0 pushed=""
   trap '[[ -z "$SANDBOX_UP" ]] || stop_sandbox' EXIT
@@ -251,7 +252,7 @@ prune_one() (
       "'oshbx discard ${top}' to keep that, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
     exit 0
   fi
-  # Nothing was pushed into it, so it cannot hold work that is not on the host.
+  # Without a push into it, the sandbox cannot hold work that is not on the host.
   for st in "$STATE" "$STATE_DIR/$SANDBOX_NAME".*.env; do
     [[ -f "$st" ]] && pushed+="$(state base_tree "$st")"
   done
@@ -291,13 +292,14 @@ forget_state() {
   fi
 }
 
-# Forget a sandbox that is no longer listed: nothing of it can be read.
+# Forget a sandbox that is no longer listed, since an unreadable sandbox has nothing left to give up.
 forget_gone() (
   local rc=0
   { exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"; } 2>/dev/null ||
     die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
   flock -n 7 || exit 0
-  # The list was read before the loop, so a sandbox made since is still there: forget only what OpenShell lacks.
+  # The code read the list before the loop, so a sandbox made since is still there.
+  # Forget the sandboxes that OpenShell lacks.
   sandbox_info >/dev/null || rc=$?
   ((rc == 2)) || exit "$rc"
   forget_state
@@ -305,7 +307,7 @@ forget_gone() (
   log "forgotten: ${SANDBOX_NAME} (its sandbox is gone)"
 )
 
-# Delete the stopped sandboxes that nobody uses and that hold no work; forget the sandboxes that are gone.
+# Delete the stopped sandboxes without a user and without work. Forget the sandboxes that have disappeared.
 prune() {
   local list names name phase repo st failed=0
   local filter='select(.annotations["oshbx-repo"]) | "\(.name)\t\(.phase // "Unknown")\t\(.annotations["oshbx-repo"])"'
@@ -327,7 +329,8 @@ prune() {
     forget_gone || failed=$((failed + 1))
   done
   if [[ -n "${PRUNE_VOLUMES:-}" ]] && driver_has driver_volumes_rm_orphans; then
-    # A sandbox being made has volumes before it is listed or has state, so keep what a command holds the lock of.
+    # A sandbox under creation has volumes before the listing or the state file knows it.
+    # Keep what a command holds the lock of.
     names="$(grep -v -x -F -f "$WORK/pruned" <<<"$names" || true)"
     for st in "$STATE_DIR"/osb-*.env "$STATE_DIR"/osb-*.sync.lock; do
       [[ -f "$st" ]] || continue
@@ -416,7 +419,7 @@ checkout_target() {
   [[ -s "$1" ]] || return 2
   t="$(state target "$1")"
   [[ -n "$t" ]] || {
-    echo "ERROR: ${1##*/} names no sandbox directory (no target= line): it is from an older version." \
+    echo "ERROR: ${1##*/} comes from an older version and lacks a target= line, so its sandbox directory is unknown." \
       "Pull with that one, or delete the file to drop what the sandbox holds of that checkout" >&2
     return 1
   }
@@ -460,7 +463,8 @@ pull_all() {
     rc=0
     in_checkout "$dir" "$st" "$target" pull || rc=$?
     if ((rc == 2)); then
-      echo "WARNING: cannot pull ${st##*/}: its host checkout ${dir} is gone; the work stays in ${SANDBOX_NAME}" >&2
+      echo "WARNING: cannot pull ${st##*/}: its host checkout ${dir} has disappeared." \
+        "The work stays in ${SANDBOX_NAME}" >&2
     fi
     if ((rc == 4)); then GONE=sandbox; fi
     ((rc == 0 || rc == 4)) || status=1

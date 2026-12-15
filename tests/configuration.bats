@@ -20,7 +20,7 @@ snapshot() {
     find oshbx -type f -exec sha256sum {} + | LC_ALL=C sort -k2
   )
 }
-# Match hardcoded $HOME/.config etc. paths outside ${XDG_*_HOME:-...} fallbacks.
+# Match hardcoded $HOME/.config and similar paths outside the fallbacks of ${XDG_*_HOME}.
 home_paths() {
   grep -nE '\$HOME/\.(config|cache|local/share|local/state)' "$@" |
     grep -v '\${XDG_[A-Z_]*_HOME:-\$HOME/\.\(config\|cache\|local/share\|local/state\)}'
@@ -271,7 +271,7 @@ PLUGIN
 @test "configuration: Globals for plugins (A plugin finds the state folder): a hook reads the resolved oshbx-sync folder, wherever the XDG variables point" {
   local d="$BATS_TEST_TMPDIR/proj" st="$BATS_TEST_TMPDIR/elsewhere/state"
   export XDG_STATE_HOME="$st"
-  # shellcheck disable=SC2034  # oshbx reads it as the global it is
+  # shellcheck disable=SC2034  # oshbx reads it as a global
   OSHBX_STATE_DIR="$st/oshbx-sync"
   project proj a
   write_plugin mine <<'PLUGIN'
@@ -322,11 +322,11 @@ PLUGIN
 oshbx_persist /sandbox/.local/share/a data
 PLUGIN
   agent_binary a 'true'
-  # Hide docker from PATH to prove core needs no docker binary.
+  # Hide docker from PATH to prove that the core runs without a docker binary.
   eval 'command() { [[ "$1 $2" != "-v docker" ]] || return 1; builtin command "$@"; }'
   export -f command
 
-  # Without a driver plugin and without from=/template=, rebuild and diagnose fail clearly.
+  # Without a driver plugin and without from=/template=, rebuild and diagnose fail with a clear message.
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'no compute driver plugin is on and config sets neither from= nor template='
@@ -358,7 +358,7 @@ PLUGIN
   assert_output --partial 'external volume mounts (oshbx_mount) require a driver plugin that supports volumes'
   rm -rf -- "$OSHBX_CFG/plugins/mnt"
 
-  # With from= set (and oshbx_persist present), diagnose and session succeed with zero docker calls and no --driver-config-json.
+  # With from= set (and oshbx_persist present), diagnose and session succeed without a docker call and without --driver-config-json.
   forget_calls
   run oshbx "$d" diagnose
   assert_success

@@ -176,7 +176,7 @@ oshbx_persist /sandbox/x
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_persist: DIR SUFFIX'
+  assert_output --partial 'usage: oshbx_persist DIR SUFFIX'
 }
 
 @test "plugin-api: Declarations (A mode that is not allowed): oshbx stops and prints the form oshbx_mount VOLUME DIR [ro]" {
@@ -187,13 +187,13 @@ oshbx_mount shared-tools /mnt/tools rw
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_mount: VOLUME DIR [ro]'
+  assert_output --partial 'usage: oshbx_mount VOLUME DIR [ro]'
   write_plugin tools <<'PLUGIN'
 oshbx_mount shared-tools
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_mount: VOLUME DIR [ro]'
+  assert_output --partial 'usage: oshbx_mount VOLUME DIR [ro]'
   write_plugin tools <<'PLUGIN'
 oshbx_mount shared-tools /mnt/tools
 PLUGIN
@@ -339,21 +339,22 @@ PLUGIN
   git -C "$store" commit -qm init
   write_plugin mine <<'PLUGIN'
 mine_checkouts() { printf 'one\t%s\t/sandbox/mine-one\n' "$STORE"; }
-mine_push_all_post() { log "all pushed: ${#CHECKOUTS[@]} checkout(s), ${CHECKOUTS[0]}"; }
+mine_push_all_post() { log "all pushed (${#CHECKOUTS[@]}): ${CHECKOUTS[0]}"; }
 PLUGIN
   export STORE="$store"
   run oshbx "$d" push
   assert_success
   out="$output"
-  assert_output --partial '==> all pushed: 1 checkout(s), mine'
-  run grep -c '^==> all pushed: ' <<<"$out"
+  assert_output --partial '==> all pushed (1): mine'
+  run grep -c '^==> all pushed (' <<<"$out"
   assert_success
   assert_output 1
   assert_file_exists "$OSHBX_STATE_DIR/$(sb_name "$d").mine-one.env"
   run grep -n -E '^==> (all pushed|push .*:/sandbox/mine-one)' <<<"$out"
   assert_success
   mapfile -t hits <<<"$output"
-  [[ "${#hits[@]}" == 2 && "${hits[0]}" == *':==> push '*':/sandbox/mine-one '* && "${hits[1]}" == *':==> all pushed'* ]]
+  [[ "${#hits[@]}" == 2 ]] &&
+    [[ "${hits[0]}" == *':==> push '*':/sandbox/mine-one '* && "${hits[1]}" == *':==> all pushed'* ]]
 }
 
 @test "plugin-api: Setup hooks (A credential provided first): a plugin that must provide a credential runs its setup_pre before the first profile is imported" {

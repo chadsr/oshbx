@@ -381,7 +381,7 @@ PLUGIN
   export MOCK_SANDBOX_START_FAIL=boom
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'holds unsynced work or cannot be read; nothing was deleted'
+  assert_output --partial 'holds unsynced work or is unreadable. This command stops before it deletes anything.'
   assert_output --partial "Pull it with 'oshbx pull $d'"
   assert_output --partial "oshbx discard $d"
   assert_not_called 'openshell sandbox delete'
@@ -421,7 +421,7 @@ PLUGIN
   forget_calls
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial "the checkout of ${n}.p-s.env in ${n} holds unsynced work or cannot be read; nothing was deleted"
+  assert_output --partial "the checkout of ${n}.p-s.env in ${n} holds unsynced work or is unreadable. This command stops before it deletes anything."
   assert_output --partial "Run 'oshbx pull $d'"
   assert_output --partial "run 'oshbx discard $d' to drop the work"
   assert_not_called 'openshell sandbox delete'
@@ -1083,7 +1083,7 @@ PLUGIN
   forget_calls
   run oshbx "$d" stop
   assert_success
-  assert_output --partial "not pulled: 1 conflict(s) of the last pull of $n are unresolved (git status shows them)"
+  assert_output --partial "not pulled: 1 to resolve from the last pull of $n (git status shows them)"
   assert_file_exists "$OSHBX_TEST_SBOX/$n.stopped"
   assert_not_called 'openshell sandbox download'
   assert_file_exists "$OSHBX_STATE_DIR/$n.conflicts"

@@ -233,11 +233,11 @@ PLUGIN
   project proj a
   use_bundled plugin docker
   made_sandbox "$live"
-  # Made since the list was read: one has its state file, one is still being made and only holds its lock.
+  # Made since the code read the list: one has its state file, one is still in the making and has its lock alone.
   made_sandbox "$BATS_TEST_TMPDIR/new"
   p="$(sb_name "$d")" l="$(sb_name "$live")" g="$(sb_name "$BATS_TEST_TMPDIR/gone")" \
     n="$(sb_name "$BATS_TEST_TMPDIR/new")" m="$(sb_name "$BATS_TEST_TMPDIR/making")"
-  # Gone: its state is left, OpenShell no longer has it.
+  # Gone: its state remains, OpenShell no longer has it.
   made_sandbox "$BATS_TEST_TMPDIR/gone"
   rm -- "$OSHBX_TEST_SBOX/$g"
   mkdir -p -- "$vols"

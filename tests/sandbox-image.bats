@@ -27,7 +27,7 @@ four_stages() {
 }
 builds() { grep -E '^docker build -' "$MOCK_LOG"; }
 tag_of() { sed -E 's/.* -t (\S+) \S+$/\1/' <<<"$1"; }
-# Run hk.pkl's image-digests step script on the given Dockerfiles.
+# Run the image-digests step script of hk.pkl on these Dockerfiles.
 digest_check() {
   local script="$BATS_TEST_TMPDIR/image-digests"
   sed -n '/\["image-digests"\]/,/^  }$/p' "$ROOT/hk.pkl" | sed '1,/#"""/d; /"""#/,$d' | sed "s|{{files}}|$*|" >"$script"
@@ -520,14 +520,14 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock docker: the build of oshbx-sandbox fails'
-  assert_output --partial 'the layer mine does not build: Docker said so above. No sandbox was created'
+  assert_output --partial 'the layer mine does not build: Docker said so above. oshbx stops before it creates a sandbox'
   assert_not_called 'openshell sandbox create'
   assert_file_matches "$MOCK_LOG" '^docker image rm oshbx-tmp-[0-9]+-1$'
   export MOCK_DOCKER_BUILD_FAIL=Dockerfile
   forget_calls
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'the base alpine does not build: Docker said so above. No sandbox was created'
+  assert_output --partial 'the base alpine does not build: Docker said so above. oshbx stops before it creates a sandbox'
   assert_not_called 'openshell sandbox create'
 }
 

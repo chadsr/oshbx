@@ -35,7 +35,7 @@ wait_session() {
   SESSION_STATUS=0
   wait "$1" || SESSION_STATUS=$?
 }
-# Emit a bounded 10s wait snippet for agent_binary so failed tests never orphan background sessions.
+# Emit a bounded wait snippet (10 seconds) for agent_binary so that failed tests never orphan background sessions.
 await_go() { printf 'for i in $(seq 200); do [[ -e "%s" ]] && break; sleep 0.05; done\n' "$1"; }
 
 @test "sessions: The sequence of a session (In that order): the hooks run before anything is built, the push ends before the agent starts, and the pull runs after the agent ends" {
@@ -500,7 +500,7 @@ PLUGIN
 @test "sessions: The sync lock (A folder that cannot be written): oshbx stops at once and says so" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  # Remove existing lock files so opening one requires creating a new file in the read-only dir.
+  # Remove existing lock files so that opening one requires creating a new file in the readonly dir.
   rm -f -- "$OSHBX_STATE_DIR"/*.lock
   chmod 500 "$OSHBX_STATE_DIR"
   forget_calls

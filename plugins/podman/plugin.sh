@@ -3,7 +3,8 @@
 
 oshbx_driver podman
 
-# Podman has no daemon to ask: a container of the sandbox image answers once it is built, and podman info until then.
+# Podman has no daemon to ask.
+# A container of the sandbox image answers once the image exists, and podman info answers until then.
 podman_diagnose() {
   local check=(info)
   podman image inspect "$IMAGE" >/dev/null 2>&1 && check=(run --rm --network none "$IMAGE" true)

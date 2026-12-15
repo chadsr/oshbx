@@ -96,7 +96,7 @@ dockerfiles() { find "$ROOT/bases" "$ROOT/agents" "$ROOT/plugins" -name Dockerfi
 @test "portability: The host side runs on busybox (Tested on busybox): where the tests are set to run on busybox, coreutils, findutils and flock on PATH are busybox's" {
   local t
   [[ -n "${OSHBX_TEST_BUSYBOX:-}" ]] || skip "not a busybox host"
-  # GNU tools answer --version; busybox's refuse it.
+  # GNU tools answer --version. The busybox ones refuse it.
   for t in cp find stat sha256sum xargs flock; do
     run "$t" --version
     assert_failure

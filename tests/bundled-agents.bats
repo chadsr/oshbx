@@ -143,7 +143,8 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   printf 'rules\n' >"$cfg/AGENTS.md"
   printf '{}\n' >"$cfg/opencode.jsonc"
   printf '{"token": "a secret of the host"}\n' >"$cfg/auth.json"
-  printf '# rev\n' >"$BATS_TEST_TMPDIR/my-agents/rev/README.md"
+  readme="$BATS_TEST_TMPDIR/my-agents/rev/README.md"
+  printf '# rev\n' >"$readme"
   ln -s "$BATS_TEST_TMPDIR/my-agents" "$cfg/agents"
   run oshbx "$d" push
   assert_success

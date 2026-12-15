@@ -28,7 +28,7 @@ sandbox_text() {
 build() {
   local -a arg=()
   local stage="$stages/$3"
-  # As cp_follow does in the build of oshbx: a link in the layer, such as the instructions of an agent, is followed.
+  # As cp_follow does in the build of oshbx, the code follows a link in the layer, an agent's instructions included.
   mkdir -- "$stage" && cp -RL "$1/." "$stage/"
   [[ -z "${2:-}" ]] || arg=(--build-arg "BASE=$2")
   docker build --progress=plain "${arg[@]}" -t "$3" "$stage"

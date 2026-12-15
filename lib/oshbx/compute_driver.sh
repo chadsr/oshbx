@@ -1,8 +1,8 @@
 # shellcheck shell=bash
-# The driver hooks of a plugin that names its compute driver in oshbx_driver. Every call runs the command
-# COMPUTE_DRIVER names: a test fails when a core file names a tool.
+# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command that a call runs.
+# COMPUTE_DRIVER. A test fails when a core file mentions a tool by name.
 
-# The hooks a plugin that names a compute driver gets from this file, when it does not define them itself.
+# The hooks a plugin with a compute driver gets from this file, when it does not define them itself.
 # shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
 COMPUTE_DRIVER_HOOKS=(preflight image_cleanup image_prune image_stale image_id image_run image_build
   volumes_prepare volumes_rm_synced volumes_rm_orphans volumes_leftover marker_fragment create_args)
@@ -30,7 +30,7 @@ compute_driver_image_cleanup() {
   [[ -z "${CHAIN_HASHES:-}" ]] || compute_driver_images_prune >/dev/null
 }
 
-# Print the images of former chains as they are removed.
+# Print the images of former chains while the code removes them.
 # Never with -f: the refusal of the compute driver keeps the image a sandbox still runs from.
 compute_driver_images_prune() {
   local tag id
@@ -121,11 +121,11 @@ compute_driver_image_build() {
     log "image build: ${IMAGE} (inputs ${INPUTS})"
     base_tag="oshbx-base:${CHAIN_HASHES[0]}"
     prev="$base_tag"
-    # Rebuild the base only when its hash changed, on --no-cache rebuild, or when it is the sole stage.
+    # Rebuild the base when its hash changed, on a --no-cache rebuild, or when the base is the one stage.
     if ((REBUILD)) || ((${#CHAIN[@]} == 1)) || ! "$COMPUTE_DRIVER" image inspect "$base_tag" >/dev/null 2>&1; then
       ((${#CHAIN[@]} != 1)) || prev="$IMAGE"
       compute_driver_stage_build "$prev" "$BASE_DIR" "" ||
-        die "the base ${BASE} does not build: ${COMPUTE_DRIVER^} said so above. No sandbox was created"
+        die "the base ${BASE} does not build: ${COMPUTE_DRIVER^} said so above. oshbx stops before it creates a sandbox"
     fi
     for ((i = 1; i < ${#CHAIN[@]}; i++)); do
       n=$((n + 1))
@@ -135,7 +135,8 @@ compute_driver_image_build() {
       fi
       log "image build: layer ${CHAIN[$i]#*/}"
       compute_driver_stage_build "$tag" "${CHAIN_DIRS[$i]}" "$prev" ||
-        die "the layer ${CHAIN[$i]#*/} does not build: ${COMPUTE_DRIVER^} said so above. No sandbox was created"
+        die "the layer ${CHAIN[$i]#*/} does not build: ${COMPUTE_DRIVER^} said so above." \
+          "oshbx stops before it creates a sandbox"
       prev="$tag"
     done
     compute_driver_rm_tmp_tags
@@ -150,7 +151,7 @@ compute_driver_volume_create() {
     --label openshell.ai/sandbox-attachable-workspace=default "$1" >/dev/null
 }
 
-# Create missing volumes; synced checkout volumes are recreated fresh and persisted ones chowned to DRIVER_IMAGE_USER.
+# Create missing volumes. Recreate synced checkout volumes fresh and chown persisted ones to DRIVER_IMAGE_USER.
 compute_driver_volumes_prepare() {
   local m p v rest owner i img="${CFG_FROM:-$IMAGE}" dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
   if [[ -z "$DRIVER_IMAGE_USER" ]] && ((${#OSHBX_PERSIST[@]})); then
@@ -159,7 +160,7 @@ compute_driver_volumes_prepare() {
     compute_driver_image_user "$img"
   fi
   owner="$DRIVER_IMAGE_USER"
-  # shortcut: USER without a gid reuses uid as gid; set USER uid:gid in bases that need another group.
+  # USER without a gid reuses the uid as the gid (a shortcut). Set USER uid:gid in bases that need another group.
   [[ "$owner" == *:* ]] || owner="$owner:$owner"
   for m in "${OSHBX_MOUNTS[@]}"; do
     read -r v rest <<<"$m"

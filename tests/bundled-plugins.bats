@@ -158,12 +158,12 @@ pass_entry() {
   bundled_plugins openspec
   mkdir -p -- "$cfg/rules" "$sb_cfg/rules"
   printf 'schema: 1\n' >"$cfg/config.yaml"
-  printf '# mine\n' >"$cfg/rules/mine.md"
+  printf '# own\n' >"$cfg/rules/own.md"
   printf 'planted\n' >"$sb_cfg/rules/planted.md"
   run oshbx "$d" push
   assert_success
   assert_file_contains "$sb_cfg/config.yaml" 'schema: 1'
-  assert_file_contains "$sb_cfg/rules/mine.md" '# mine'
+  assert_file_contains "$sb_cfg/rules/own.md" '# own'
   assert_not_exists "$sb_cfg/rules/planted.md"
 }
 
@@ -229,7 +229,8 @@ pass_entry() {
   assert_not_exists "$sb_skills/planted"
   rm -rf -- "$skills" "$OSHBX_TEST_ROOT/.agents"
   mkdir -p -- "$BATS_TEST_TMPDIR/my-skills/y"
-  printf '# y\n' >"$BATS_TEST_TMPDIR/my-skills/y/SKILL.md"
+  skill_md="$BATS_TEST_TMPDIR/my-skills/y/SKILL.md"
+  printf '# y\n' >"$skill_md"
   ln -s "$BATS_TEST_TMPDIR/my-skills" "$skills"
   run oshbx "$d" push
   assert_success

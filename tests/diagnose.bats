@@ -67,7 +67,7 @@ podman_failing() {
   assert_line "FAIL  podman: can Podman run a container? Run 'podman info' to see why"
   assert_line 'pending image: built at the next oshbx'
   assert_line 'a link failed: fix it, then run oshbx diagnose again'
-  # With the image built, a container of it is the question.
+  # With the image built, ask a container of it.
   run oshbx "$d" rebuild
   assert_success
   podman_failing run
@@ -95,7 +95,7 @@ podman_failing() {
   assert_success
   assert_line 'ok    compute driver of the gateway: not checked, the gateway does not say which one it runs'
   refute_output --partial 'FAIL'
-  # Two names are no answer either.
+  # Names alone are no answer either.
   unset MOCK_GATEWAY_INFO_FAIL
   export MOCK_GATEWAY_DRIVER='docker podman'
   run oshbx "$d" diagnose

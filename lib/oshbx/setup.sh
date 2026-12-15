@@ -33,7 +33,7 @@ profiles() {
     "(examples/profiles of the oshbx repository has one to start from)"
 }
 
-# Verify both checksums and file count so newly added profiles are caught.
+# Verify both checksums and file count to catch newly added profiles.
 # -c with the output dropped: --status is GNU's and -s is busybox's.
 profiles_current() {
   [[ -s "$STATE_DIR/profiles.sha256" ]] && sha256sum -c "$STATE_DIR/profiles.sha256" >/dev/null 2>&1 &&
@@ -104,7 +104,7 @@ setup() {
         if ((${#create_env[@]})); then export "${create_env[@]}"; fi
         cd / && exec openshell provider update "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&- >/dev/null
       ) || die "provider update ${id} failed"
-      # Only wait on Ready sandboxes; stopped ones apply updates on start and would time out.
+      # Wait on Ready sandboxes alone. Stopped ones apply updates on start and would time out.
       while read -r name; do
         if out="$(osx sandbox provider status "$name" "$id" --wait 2>&1)"; then
           log "${id}: applied in ${name}"

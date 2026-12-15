@@ -24,7 +24,7 @@ interrupted_pull() {
   assert_output --partial 'offers them again'
   rmdir "$OSHBX_STATE_DIR/$(sb_name "$d").env.tmp"
   name="$(sb_name "$d")"
-  # Simulate a crash before z was written, followed by a local host edit on z.
+  # Simulate a crash before the write of z, followed by a local host edit on z.
   git -C "$d" show "refs/oshbx-sync/$name.host:z" >"$d/z"
   sed -i 's/^5$/five/' "$d/z"
   run oshbx "$d" pull
@@ -293,7 +293,7 @@ interrupted_pull() {
   local d="$BATS_TEST_TMPDIR/proj" sbx inode
   project proj a b z
   sbx="$(sb "$d")"
-  # Give a and b identical content so only the symlink target distinguishes them.
+  # Give a and b identical content so that the symlink target alone distinguishes them.
   printf 'same\n' >"$d/a"
   printf 'same\n' >"$d/b"
   ln -s a "$d/l"

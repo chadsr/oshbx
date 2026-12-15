@@ -5,7 +5,7 @@ setup() { common_setup; }
 
 dev_home="$HOME"
 
-# Run hk.pkl's openshell-policy step script against the mock openshell CLI.
+# Run the openshell-policy step script of hk.pkl against the mock openshell binary.
 policy_lint_step() {
   local script="$BATS_TEST_TMPDIR/policy-lint" list=""
   printf -v list '%q ' "$@"
