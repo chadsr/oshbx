@@ -22,7 +22,7 @@ The lint SHALL read it as busybox ash as well as `sh`.
 
 #### Scenario: Parsed as sh
 
-- **WHEN** the assembled text of a sandbox call is parsed with `sh -n`
+- **WHEN** `sh -n` parses the assembled text of a sandbox call
 - **THEN** it parses without error
 
 #### Scenario: Ash
@@ -33,15 +33,16 @@ The lint SHALL read it as busybox ash as well as `sh`.
 #### Scenario: Read as ash
 
 - **WHEN** shellcheck runs over the sandbox side as busybox ash
-- **THEN** it reports no error
+- **THEN** it finishes without an error
 
 ### Requirement: What oshbx needs on the host
 
 The README SHALL state what oshbx needs on the host: Linux with coreutils and findutils from GNU or busybox,
-bash 4.4 or newer, `flock` from util-linux or busybox, git 2.38 or newer, `jq`, the `openshell` CLI with its gateway,
-and (when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
+bash 4.4 or newer, `flock` from util-linux or busybox, git 2.38 or newer, `jq`,
+the `openshell` command with its gateway, and
+(when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
 
 #### Scenario: The requirements in the README
 
-- **WHEN** the requirements in the README are read
-- **THEN** each of these is named
+- **WHEN** someone reads the requirements in the README
+- **THEN** the README lists each of these

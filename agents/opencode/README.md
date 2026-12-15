@@ -20,7 +20,7 @@ The layer adds the `opencode` binary, copied from the image upstream publishes, 
 pinned by digest.
 It adds `/etc/opencode`, which belongs to root.
 It installs nothing else.
-The plugin package, the toolchain and node all stay out.
+The plugin package stays out, as do the toolchain and node.
 A tool that OpenCode runs, such as node for an MCP server, comes from a layer of your own.
 
 **Upstream builds the binary of that image for musl**, so this agent runs on the alpine base, the one oshbx bundles.
@@ -34,8 +34,7 @@ read before the configuration of the user (`opencode debug config` lists the sou
 It points at the instructions file.
 It lets the agent read outside the checkout
 (where the plugins mount what they bring), and it denies the agent every MCP server.
-It contains neither a provider nor an MCP server: both are comments in it,
-for a layer to copy into `/etc/opencode/opencode.json`.
+It has no provider and no MCP server: both are comments in it, for a layer to copy into `/etc/opencode/opencode.json`.
 The layer also appends the server's `mcp.use` allow to the `policies` of this file,
 because OpenCode ignores it anywhere else.
 

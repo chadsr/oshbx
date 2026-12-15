@@ -3,7 +3,8 @@
 The tools of a repository, installed by mise in the sandbox after each push.
 
 - **Needs on the host:** nothing.
-- **Needs in the sandbox:** its layer, which brings `mise` at `/usr/local/bin/mise` and `/etc/profile.d/mise.sh`,
+- **Needs in the sandbox:** its layer.
+  The layer brings `mise` at `/usr/local/bin/mise` and `/etc/profile.d/mise.sh`
   and puts the shims first on the PATH of a login shell.
 - **Declares:** a network fragment, `network.yaml`, with the hosts mise downloads tools from, and `oshbx_mise`,
   the sandbox command that installs the tools.
@@ -19,7 +20,7 @@ a replacement sandbox installs them again at its first push.
 
 ## The hosts
 
-A sandbox reaches the hosts that its policy names, and no others.
+A sandbox can talk to the hosts that its policy names, and to no others.
 `network.yaml` names the ones mise downloads from: its registry, GitHub releases, PyPI, nodejs.org and the rest.
 A tool that downloads from elsewhere needs that host in a `network.yaml` of your own.
 

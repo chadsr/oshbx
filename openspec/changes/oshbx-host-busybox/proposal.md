@@ -2,27 +2,30 @@
 
 ## Why
 
-The host side of oshbx used a few options that only the GNU tools have
+The host side of oshbx used options that the GNU tools alone have
 (`cp --parents`, `tar --null`, `grep -z`, `sha256sum --status`),
 so it didn't run on Alpine, whose coreutils and findutils are busybox's.
 The runtime side turned out to be ten lines in four files.
 
-## What Changes
+## What changes
 
-- **The host side runs where the tools are busybox's**, as on Alpine: files are copied per directory,
-  NUL-separated records are read in bash, and checksums are verified with the output dropped.
+- **The host side runs where the tools are busybox's**, as on Alpine. oshbx copies files per directory,
+  bash reads NUL-separated records, and it verifies checksums with the output dropped.
 - **CI runs the test suite in an Alpine container**, where every coreutils tool on PATH is busybox's.
 - **The lint reads the sandbox side as busybox ash too**, on top of `sh`.
 - **The tests no longer use Python or `find -printf`**, so that they run on that host.
-- **The README** names the tools of GNU or of busybox as what oshbx needs.
+- **The README** gives the tools of GNU or of busybox as what oshbx needs.
 
-No command changes, so nothing is **BREAKING**. macOS stays out of scope.
+The commands remain as they are.
+Nothing is **BREAKING**. macOS stays out of scope.
 
 ## Capabilities
 
-### Modified Capabilities
+### Modified capabilities
 
-- `portability`: the host side runs on busybox; the sandbox side is linted as ash; what oshbx needs on the host.
+- `portability`: the host side runs on busybox.
+  `shellcheck` lints the sandbox side as ash.
+  The README says what oshbx needs on the host.
 
 ## Impact
 

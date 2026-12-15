@@ -3,6 +3,7 @@ amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
 
 fail_fast = false
+exclude = List(".styles", ".bats")
 
 steps = new Mapping {
   ["biome"] = (Builtins.biome) {
@@ -73,6 +74,10 @@ steps = new Mapping {
   ["pkl-format"] = Builtins.pkl_format
   ["rumdl-format"] = Builtins.rumdl_format
   ["shellcheck"] = Builtins.shellcheck
+  ["shellcheck-busybox"] = new Step {
+    glob = List("lib/oshbx/sandbox.sh", "agents/*/sandbox.sh", "plugins/*/sandbox.sh")
+    check = "shellcheck --shell=busybox {{files}}"
+  }
   ["shfmt"] = Builtins.shfmt
   // shellharden misparses quoted heredocs inside bats files.
   ["shellharden"] = (Builtins.shellharden) {
@@ -82,6 +87,7 @@ steps = new Mapping {
   }
   ["taplo-format"] = Builtins.taplo_format
   ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["vale"] = Builtins.vale
   ["typos"] = (Builtins.typos) {
     apply_check_diff = false
     fix = "typos --force-exclude {{files}}"

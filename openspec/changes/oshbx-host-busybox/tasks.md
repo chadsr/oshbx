@@ -1,11 +1,11 @@
 # Tasks
 
-The scenario `Tested on busybox` is checked by the `test-busybox` job of CI alone.
+The `test-busybox` job of CI alone checks the scenario `Tested on busybox`.
 The other tests of `tests/portability.bats` check the lint step and the README.
 
 ## 1. The host side
 
-- [x] 1.1 Replace the GNU-only options in `lib/oshbx/pull.sh`, `lib/oshbx/sync.sh`,
+- [x] 1.1 Replace the options that GNU alone has in `lib/oshbx/pull.sh`, `lib/oshbx/sync.sh`,
       `lib/oshbx/lifecycle.sh` and `lib/oshbx/setup.sh`: `cp --parents`, `tar --null`, `grep -z`, `cut -z`,
       `sed -z` and `sha256sum --status`.
       Verify that `bats --print-output-on-failure tests` passes with the busybox applets first on PATH
