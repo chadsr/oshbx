@@ -26,12 +26,12 @@ Every layer's `Dockerfile` SHALL start with `ARG BASE` and then `FROM ${BASE}`. 
 
 ### Requirement: What a base holds
 
-A base SHALL hold only what oshbx and OpenShell need: `bash`, `git` and `ca-certificates`, a passwd entry for uid 1000 whose shell is `/bin/bash`, `HOME=/sandbox`, a numeric `USER`, and the `/sandbox` skeleton (`.config`, `.cache`, `.local/share`, `.local/state`). Its `git` SHALL know both object formats of git, SHA-1 and SHA-256.
+A base SHALL hold only what oshbx and OpenShell need: `bash`, `git` and `ca-certificates`, a passwd entry for uid 1000 whose shell is `/bin/bash`, `HOME=/sandbox` and `DO_NOT_TRACK=1`, a numeric `USER`, the `/sandbox` skeleton (`.config`, `.cache`, `.local/share`, `.local/state`) and `/etc/profile.d/oshbx.sh`. Its `git` SHALL know both object formats of git, SHA-1 and SHA-256.
 
 #### Scenario: A new sandbox
 
 - **WHEN** a command runs in a sandbox made from a base alone
-- **THEN** `bash` and `git` run with no network, and `$HOME` is `/sandbox`
+- **THEN** `bash` and `git` run with no network, `$HOME` is `/sandbox`, and `DO_NOT_TRACK` is `1`
 
 ### Requirement: The XDG variables stay unset in a sandbox
 
@@ -41,6 +41,15 @@ A base SHALL leave the XDG variables unset. The persisted folders are mounted at
 
 - **WHEN** a tool in the sandbox asks for `$XDG_STATE_HOME`
 - **THEN** it is unset, and the tool falls back to `/sandbox/.local/state`
+
+### Requirement: Pinned variables
+
+A variable that a base or a layer sets with `ENV` SHALL also be held `readonly` by a file of it under `/etc/profile.d`, which belongs to root. A login shell reads that file before the profile of the home, and there the variable keeps its value.
+
+#### Scenario: A profile tries to override
+
+- **WHEN** a login shell starts and a profile of the home assigns the variable
+- **THEN** the assignment fails and the variable keeps its value
 
 ### Requirement: The base
 
