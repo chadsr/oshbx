@@ -4,12 +4,12 @@
 
 ### Requirement: Declarations
 
-While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`, `oshbx_driver [COMPUTE_DRIVER]`,
-`oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
-Only a plugin MAY call `oshbx_driver`, and at most one driver plugin SHALL be on.
-A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two.
+While oshbx sources `plugin.sh`, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`,
+`oshbx_driver [COMPUTE_DRIVER]`, `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
+A plugin alone MAY call `oshbx_driver`, and at most one driver plugin SHALL be on.
+A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and print the two.
 A name with a blank or a quote, or a directory that is not absolute or has a blank, SHALL stop oshbx,
-which names the value.
+which prints the value.
 
 #### Scenario: A directory persisted twice
 
@@ -18,26 +18,26 @@ which names the value.
 
 #### Scenario: A mode that is not allowed
 
-- **WHEN** `oshbx_mount` is called with a third argument other than `ro`
+- **WHEN** a hook calls `oshbx_mount` with a third argument other than `ro`
 - **THEN** oshbx stops and prints the form `oshbx_mount VOLUME DIR [ro]`
 
 #### Scenario: A name with a blank in it
 
-- **WHEN** `oshbx_mount` or `oshbx_persist` is called with a name or a directory that holds a blank or a quote
+- **WHEN** a plugin calls `oshbx_mount` or `oshbx_persist` with a name or a directory that contains a blank or a quote
 - **THEN** oshbx stops and names the value
 
 #### Scenario: A name of a compute driver that is not one
 
-- **WHEN** `oshbx_driver` is called with a name that is not a lowercase letter, then lowercase letters, digits and `-`
+- **WHEN** a plugin calls `oshbx_driver` with a name that is not a lowercase letter, then lowercase letters,
+  digits and `-`
 - **THEN** oshbx stops and names the value
 
 ## ADDED Requirements
 
 ### Requirement: A named compute driver
 
-A driver plugin MAY name the compute driver it is for,
-with the value the gateway is set to. oshbx SHALL then provide
-that plugin with every driver hook it does not define itself,
+A driver plugin MAY name the compute driver it's for,
+with the value the gateway uses. oshbx SHALL then provide that plugin with every driver hook it doesn't define itself,
 and a hook the plugin defines SHALL replace the one provided.
 The hooks provided SHALL run the compute driver as the command,
 name it in the driver configuration they pass to OpenShell and in what they say,
@@ -46,14 +46,15 @@ A hook MAY read `COMPUTE_DRIVER`.
 
 #### Scenario: A plugin without hooks
 
-- **WHEN** a plugin names a compute driver whose command answers like Docker, defines no driver hook,
-  and a session starts
-- **THEN** oshbx builds the image chain, prepares the volumes and prunes images through that command
+- **WHEN** a session starts with a plugin that declares a compute driver whose command answers like Docker
+  and defines no driver hook
+- **THEN** oshbx builds the image chain and prepares the volumes through that command,
+  and it prunes images through it as well
 
 #### Scenario: The key of the driver configuration
 
-- **WHEN** a plugin names a compute driver and a sandbox is created with persisted volumes
-- **THEN** the driver configuration oshbx passes is keyed by that name
+- **WHEN** a plugin declares a compute driver and oshbx creates a sandbox with persisted volumes
+- **THEN** oshbx keys the driver configuration it passes by that name
 
 #### Scenario: A hook of the plugin replaces one
 
@@ -63,4 +64,4 @@ A hook MAY read `COMPUTE_DRIVER`.
 #### Scenario: A driver without a name
 
 - **WHEN** a plugin calls `oshbx_driver` without a name
-- **THEN** it provides its own driver hooks, and one it does not define is not there
+- **THEN** it provides its own driver hooks, and one it doesn't define isn't there

@@ -17,19 +17,18 @@ so `plugins/docker` builds its images in a store that the driver of the gateway 
   where every call goes through `COMPUTE_DRIVER`.
   The core still names no tool.
 - `oshbx_driver` takes the optional name of a compute driver, the value the gateway is set to: `oshbx_driver docker`.
-  A plugin that names one gets that implementation of every driver hook it does not define itself.
-- `plugins/docker` keeps what is Docker's alone:
-  the build arguments of BuildKit and the question of its `diagnose` hook.
-- `plugins/podman` ships, off by default like `plugins/docker`, with what is Podman's alone.
+  A plugin that names one gets that implementation of every driver hook it doesn't define itself.
+- `plugins/docker` keeps what's Docker's alone: the build arguments of BuildKit and the question of its `diagnose` hook.
+- `plugins/podman` ships, off by default like `plugins/docker`, with what's Podman's alone.
 - The three messages that hardcoded `plugins/docker` name the plugin that is on.
 - `oshbx diagnose` and every session ask the gateway which compute driver it runs.
   On another driver than the one the plugin that is on is for, oshbx stops and names the two and their fix.
-  When the gateway does not say, `oshbx diagnose` prints that the check was skipped and a session goes on.
+  When the gateway doesn't say, `oshbx diagnose` prints that the check was skipped and a session goes on.
 
 One configuration is **BREAKING**: a gateway on another compute driver than the plugin
 that is on. oshbx ran on such a machine and stops now, before the sandbox is touched.
 Otherwise nothing is **BREAKING**: `oshbx_driver` without a name means what it does today, and with `plugins/docker` on,
-no command, option, message or call changes.
+no command, option, message, or call changes.
 
 ## Capabilities
 
@@ -55,9 +54,9 @@ None.
   `gateway_driver` in `lib/oshbx/diagnose.sh` asks the gateway which compute driver it runs,
   for `oshbx diagnose` and for the preflight of a session.
 - **Tests:** the 43 cases of `sandbox-image` and `sandbox-volumes` that record the calls of the Docker mock stay
-  as they are and keep passing unchanged.
+  as they're and keep passing unchanged.
   New cases land in `plugin-api`, `bundled-plugins`, `diagnose` and `sessions`,
-  among them "Another compute driver on the gateway" and "The gateway does not say" in `diagnose` and in `sessions`.
+  among them “Another compute driver on the gateway” and “The gateway doesn't say” in `diagnose` and in `sessions`.
 - **Documentation:** the `oshbx_driver` row,
   the paragraph on driver hooks and what `oshbx diagnose` checks in `docs/reference.md`;
   the row of the plugins and the needs of the host in `README.md`;

@@ -2,43 +2,44 @@
 
 ## Purpose
 
-One run of an agent: what happens before it starts and after it ends,
+A session is one run of an agent.
+The requirements below cover what happens before it starts and after it ends,
 the locks that keep commands and sessions from working against each other,
-and several agents side by side in one sandbox.
+and more than one agent side by side in one sandbox.
 
 ## ADDED Requirements
 
 ### Requirement: The sequence of a session
 
 A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date, push, release the sync lock,
-and run the agent in the sandbox with the directory the user named as its working directory.
-That directory SHALL be made first when the upload left it out, as one that is gitignored or empty.
+and run the agent in the sandbox with the directory the user named as its working directory. oshbx SHALL make
+that directory first when the upload left it out, as one that is gitignored or empty.
 At the end it SHALL pull and stop the sandbox.
 
 #### Scenario: In that order
 
 - **WHEN** `oshbx` runs
-- **THEN** the hooks run before anything is built, the push ends before the agent starts,
+- **THEN** the hooks run before oshbx builds anything, the push ends before the agent starts,
   and the pull runs after the agent ends
 
-#### Scenario: A directory the upload does not send
+#### Scenario: A directory the upload doesn't send
 
-- **WHEN** a session starts in a directory that the upload does not send, because it is gitignored or empty
-- **THEN** the directory is made in the sandbox, and the agent runs in it
+- **WHEN** a session starts in a directory that the upload doesn't send, because it's gitignored or empty
+- **THEN** oshbx makes the directory in the sandbox, and the agent runs in it
 
-### Requirement: The sandbox is brought up to date
+### Requirement: Bringing the sandbox up to date
 
 Before the push, a session SHALL check that the profiles are as `oshbx setup` left them, that Docker is there,
 that the image is current, and that the sandbox exists, runs, and matches its layout marker.
 
 #### Scenario: A profile changed
 
-- **WHEN** a profile changed or was added since the last `oshbx setup`
-- **THEN** the session stops before the sandbox is touched and says to run `oshbx setup`
+- **WHEN** a profile changed since the last `oshbx setup`, or a new one exists
+- **THEN** the session stops before it touches the sandbox and says to run `oshbx setup`
 
 #### Scenario: No Docker
 
-- **WHEN** the `docker` command is not found
+- **WHEN** the `docker` command isn't found
 - **THEN** the session stops and says `docker not found`
 
 ### Requirement: Pull at exit
@@ -51,17 +52,17 @@ A pull that fails SHALL name the command that brings the work back.
 - **WHEN** the agent ended and the pull at exit fails
 - **THEN** oshbx prints that the work is still in the sandbox, with `oshbx pull <dir>` to retry with
 
-#### Scenario: The lock is held at exit
+#### Scenario: Another command holds the lock at exit
 
 - **WHEN** the agent ends and another command holds the sync lock for a minute
-- **THEN** oshbx says the work is still in the sandbox, names `oshbx stop <dir>`,
+- **THEN** oshbx says the work is still in the sandbox and names `oshbx stop <dir>`,
   and leaves the sandbox running for that command
 
 ### Requirement: The sync lock
 
 Every command SHALL hold the sync lock, `<sandbox>.sync.lock`, for its whole run.
 A session SHALL hold it while it starts and while it pulls at exit, and release it while the agent runs.
-A command that finds it held SHALL wait up to 60 seconds, then stop and say so.
+A command that finds the lock taken SHALL wait up to 60 seconds, then stop and say so.
 
 #### Scenario: A sync in flight
 
@@ -73,31 +74,31 @@ A command that finds it held SHALL wait up to 60 seconds, then stop and say so.
 - **WHEN** the sync lock is still held after 60 seconds
 - **THEN** oshbx stops and says another command has held the lock for a minute
 
-#### Scenario: A folder that cannot be written
+#### Scenario: A folder without write access
 
-- **WHEN** a lock file cannot be opened in the state folder
+- **WHEN** oshbx can't open a lock file in the state folder
 - **THEN** oshbx stops at once and says so
 
 ### Requirement: The session lock
 
-A session SHALL hold the lock `<sandbox>.<agent>.lock` for its whole life.
+A session SHALL hold the lock `<sandbox>.<agent>.lock` for its whole run.
 It SHALL take it under the sync lock,
-so that a session which waits holds no lock of its own and is not taken for one that runs.
+so that a session which waits has no lock of its own and isn't taken for one that runs.
 
 #### Scenario: A session runs
 
 - **WHEN** a session of the agent `claude` runs
-- **THEN** `<sandbox>.claude.lock` is held for as long as the agent runs
+- **THEN** the session holds `<sandbox>.claude.lock` for as long as the agent runs
 
 ### Requirement: One session per agent
 
-A second session of the same agent on the same repository SHALL be refused at once,
+oshbx SHALL refuse a second session of the same agent on the same repository at once,
 and the message SHALL say that a session of that agent is already running.
 
 #### Scenario: The same agent twice
 
 - **WHEN** `oshbx claude` runs while a session of the `claude` agent runs on that repository
-- **THEN** oshbx refuses at once and nothing is synced
+- **THEN** oshbx refuses at once and doesn't sync
 
 ### Requirement: oshbx pull runs alongside a session
 
@@ -107,7 +108,8 @@ It takes the sync lock alone, and SHALL NOT stop the sandbox at its end while a 
 #### Scenario: Work comes back meanwhile
 
 - **WHEN** `oshbx pull` runs while the agent's interface is up
-- **THEN** the work of the agent comes back, the sandbox stays up, and the pull at exit brings the rest
+- **THEN** the work of the agent comes back and the sandbox stays up.
+  The pull at exit brings the rest
 
 ### Requirement: Commands refused under a live session
 
@@ -118,34 +120,34 @@ The message SHALL name the agents that run.
 #### Scenario: A push under a session
 
 - **WHEN** `oshbx push` runs while a session runs on that sandbox
-- **THEN** the push stops, nothing is uploaded, and the message names the agent of the session
+- **THEN** the push stops without an upload, and the message gives the agent of the session
 
 ### Requirement: Joining a running sandbox
 
 A session that finds a session of another agent running on the sandbox SHALL join it: it pulls,
 then starts its agent in the same sandbox.
 It SHALL NOT upload the tree again, so the edits of the running agent stay.
-When it stops before its agent runs, the sandbox SHALL be left to the session that runs.
+When it stops before its agent runs, the session that runs SHALL keep the sandbox.
 
 #### Scenario: Side by side
 
 - **WHEN** `oshbx claude` runs while a session of the `opencode` agent is up
-- **THEN** oshbx pulls, makes no upload, and starts the `claude` agent in the same sandbox
+- **THEN** oshbx pulls without an upload and starts the `claude` agent in the same sandbox
 
 #### Scenario: A pull that fails
 
 - **WHEN** `oshbx claude` runs while a session of the `opencode` agent is up, and the pull it begins with fails
-- **THEN** oshbx stops, and the sandbox is not stopped under the session that runs
+- **THEN** oshbx stops, and the sandbox isn't stopped under the session that runs
 
 ### Requirement: A joining session never rebuilds or replaces
 
 A joining session SHALL NOT build the image again nor replace the sandbox.
-When either would be needed, it SHALL stop and name the session that runs.
+When it would need either, it SHALL stop and give the session that runs.
 
 #### Scenario: The image changed
 
-- **WHEN** a file of a layer changed since the image was built and `oshbx claude` runs while another session is up
-- **THEN** oshbx stops, and the message names the session that runs
+- **WHEN** a file of a layer changed since oshbx built the image and `oshbx claude` runs while another session is up
+- **THEN** oshbx stops, and the message gives the session that runs
 
 ### Requirement: Leaving
 
@@ -177,10 +179,10 @@ since that session pulled at its exit.
 
 When a step before the agent runs fails, oshbx SHALL stop the sandbox before it exits.
 
-#### Scenario: The image does not pass its check
+#### Scenario: The image doesn't pass its check
 
 - **WHEN** the check of the image fails as a session starts
-- **THEN** no sandbox is left running
+- **THEN** the session ends with the sandbox stopped
 
 ### Requirement: The scratch folder
 
@@ -191,44 +193,44 @@ When that folder belongs to another user, or is writable by others, oshbx SHALL 
 
 #### Scenario: Writable by others
 
-- **WHEN** `${TMPDIR:-/tmp}/oshbx` can be written by another user
+- **WHEN** another user can write `${TMPDIR:-/tmp}/oshbx`
 - **THEN** oshbx stops and says so
 
 #### Scenario: Removed at exit
 
 - **WHEN** a command ends and no step asked to keep the scratch directory
-- **THEN** the directory is gone
+- **THEN** the directory no longer exists
 
-#### Scenario: Extra checkouts only
+#### Scenario: Extra checkouts alone
 
 - **WHEN** a pull has nothing to pull from the project and pulls an extra checkout
-- **THEN** one scratch directory was made, and it is gone at exit
+- **THEN** oshbx made one scratch directory, and it no longer exists at exit
 
 #### Scenario: A relative TMPDIR
 
 - **WHEN** `TMPDIR` is a relative path
-- **THEN** the scratch directory is made under that directory, taken from where oshbx was started,
-  and nothing is left in the repository
+- **THEN** oshbx makes the scratch directory under that directory, taken from where oshbx started,
+  and the repository has nothing new in it
 
-### Requirement: Agents are not isolated from each other
+### Requirement: Agents aren't isolated from each other
 
-The agents on a sandbox SHALL share one image, one policy and one HOME.
+The agents on a sandbox SHALL share one image, one policy, and one HOME.
 One can run the binary of another or edit its configuration, and each can steer the others through files in the tree,
 such as `CLAUDE.md` or `AGENTS.md`.
 The README SHALL say so.
 
 #### Scenario: The README says so
 
-- **WHEN** the README's section on sessions is read
-- **THEN** it states that the agents of a sandbox are not isolated from each other
+- **WHEN** a user reads the README's section on sessions
+- **THEN** it states that the agents of a sandbox aren't isolated from each other
 
-### Requirement: Nothing syncs on its own
+### Requirement: No automatic sync
 
 oshbx SHALL NOT sync while the agent runs.
-Edits made on the host reach the sandbox at the next start that pushes.
+Edits made on the host arrive in the sandbox at the next start that pushes.
 `oshbx pull` in another terminal brings work back meanwhile.
 
 #### Scenario: An edit on the host during a session
 
 - **WHEN** the host edits a file while a session runs
-- **THEN** the agent does not see it until a session starts that pushes
+- **THEN** the agent doesn't see it until a session starts that pushes

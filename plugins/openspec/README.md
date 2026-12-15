@@ -12,34 +12,38 @@ The OpenSpec store a repository declares, and the OpenSpec configuration of the 
 A repository whose `openspec/config.yaml`
 (or `config.yml`)
 holds `store: ID` gets the checkout of that store on the host, at the path the host's `openspec context --json` names.
-In the sandbox it is `/sandbox/openspec-store-ID`, directly below `/sandbox/`: there it is the mount point of a volume,
+In the sandbox it's `/sandbox/openspec-store-ID`, directly below `/sandbox/`: there it's the mount point of a volume,
 which the agent can neither move nor remove.
-It is pushed and pulled like the project, with its own state file, `<sandbox>.openspec-<id>.env`.
+It's pushed and pulled like the project, with its own state file, `<sandbox>.openspec-<id>.env`.
 
-A repository with specs of its own declares no store: no extra checkout is declared for it.
+A repository with specs of its own does not declare a store, and without a store there is no extra checkout.
 
 **A repository chooses which of your stores oshbx syncs**, by that `store:` id,
 and the edits of the agent to that store come back into your checkout of it.
-**Open a repository with oshbx only when you trust it with that.**
+**Open a repository with oshbx when you trust it with that, and not before.**
 
-Nothing here is fatal: a store that cannot be found is a warning, and it is not synced.
+Nothing here is fatal.
+When oshbx can't find a store, it warns and skips the sync.
 
 ## The configuration of the host
 
 After each push, `push_clean` removes `/sandbox/.config/openspec`,
 and `push_post` puts a copy of the host's openspec configuration there, links followed.
-What the agent planted there before is gone.
+Nothing of what the agent planted there before remains.
 A failure is a warning.
 
-When every checkout is pushed, `push_all_post` registers each store the sandbox holds: `openspec store register`.
+When oshbx has pushed every checkout, `push_all_post` registers each store that the sandbox contains:
+`openspec store register`.
 
 ## The layer
 
 `openspec` is the npm package `@fission-ai/openspec`, installed at a pinned version,
 run by a Node.js of the official image.
-Node.js is built for one libc, so the layer keeps the node that runs on the base,
-and fails the build naming the base when neither does.
-After the image is built, `openspec --version` runs in it with no network.
-The layer sets `OPENSPEC_TELEMETRY=0`, so `openspec` sends no telemetry.
+Node.js targets one libc.
+The layer keeps the node that runs on the base,
+and when neither runs it fails the build and prints the base in the error.
+After the build of the image, `openspec --version` runs in it without a network.
+The layer sets `OPENSPEC_TELEMETRY=0`, which turns the telemetry of `openspec` off.
 
-The package is installed under `/usr/local`, as the sandbox policy lets the sandbox user read `/usr` and not `/opt`.
+The layer installs the package under `/usr/local`,
+because the sandbox policy lets the sandbox user read `/usr` and not `/opt`.

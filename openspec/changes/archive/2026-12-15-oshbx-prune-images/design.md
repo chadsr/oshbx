@@ -18,9 +18,9 @@ What shapes the approach:
 - A sandbox runs from the image it was created with.
   Once a new image is built, the sandbox is replaced at its next start, after its pull.
   Until then it needs the old one.
-- Docker refuses to remove an image that a container uses, stopped or running.
+- Docker refuses to remove an image that a container uses, stopped, or running.
   With `-f` it removes one that a stopped container uses.
-- `tests/bin/docker` keeps an image as a file named after its tag, holding its label and an id.
+- `tests/bin/docker` keeps an image as a file named after its tag, holding its label, and an id.
   It has no `image ls`, and an overwritten tag leaves nothing behind.
 - `oshbx` runs under `set -euo pipefail`, the exit trap included.
 
@@ -36,7 +36,7 @@ What shapes the approach:
 
 - Freeing disk.
   The layers an old image shares with the new one stay, and so does the build cache of Docker.
-- Removing what is not oshbx's: no `docker image prune` and no `docker builder prune`.
+- Removing what's not oshbx's: no `docker image prune` and no `docker builder prune`.
 - Rebuilding fewer stages when one layer changes, by keying every stage by its hash.
 - Changing the names of the images.
 
@@ -52,8 +52,8 @@ It says nothing.
 - Only after a command that built would miss the sandbox that another command replaces or discards later.
   That command is the one that frees the image.
 - The condition on `CHAIN_HASHES` is one test and covers every command that knows the chain.
-  The other commands keep their exit as it is.
-- It is silent because the output of a session should not end with lines about Docker.
+  The other commands keep their exit as it's.
+- It's silent because the output of a session shouldn't end with lines about Docker.
   `oshbx prune` reports instead (decision 4).
 
 ### 2. A superseded image is found by its name or its label, not remembered
@@ -67,7 +67,7 @@ Alternatives:
 - Record the id of the previous final image in a file under the state directory.
   That is a second source of truth to keep in step, and the label already marks what oshbx built.
 - Tag the final image with its inputs too, `oshbx-sandbox:<inputs>`, and remove the other tags.
-  That puts two rows in `docker images` for one image, and the names are not this change's to change.
+  That puts two rows in `docker images` for one image, and the names aren't this change's to change.
 - List images without a tag and no label filter.
   That reaches the images of other projects.
 
@@ -84,7 +84,7 @@ The base tags need no such care, since no sandbox is created from a base that is
 `prune()` runs `chain_stages` and `chain_inputs`, then `driver_call driver_image_prune`,
 a new optional hook of a driver, after its sandboxes are deleted and before its last line.
 The hook prints `pruned image: <tag or id>` for each image and appends it to `$WORK/pruned`,
-so `oshbx prune` does not say that there was nothing to prune.
+so `oshbx prune` doesn't say that there was nothing to prune.
 With `from=` or `template=` in `config` there is no chain and no call.
 
 Alternatives:
@@ -93,11 +93,11 @@ Alternatives:
   A command whose only effect is invisible is a poor command.
 - A variable the plugin sets and the core reads.
   It couples the core to one plugin's names.
-- A status from the hook that means "nothing removed".
+- A status from the hook that means “nothing removed.”
   Every other hook uses its status for failure.
 
-A chain that does not resolve stops `oshbx prune` with the remedy it gives everywhere, after its sandboxes were handled.
-Computing it in a subshell to skip it on failure is not possible: the stop is an exit,
+A chain that doesn't resolve stops `oshbx prune` with the remedy it gives everywhere, after its sandboxes were handled.
+Computing it in a subshell to skip it on failure isn't possible: the stop is an exit,
 and the hashes would not come back.
 
 ### 5. The mock keeps images without a tag, and refuses on request
@@ -120,10 +120,10 @@ The unit tests run against the mock, so this is the only place where the behavio
 - [The OpenShell Docker driver may keep no container for a stopped sandbox,
   so Docker would let go of an image that sandbox still needs to start] → Before a release,
   with a real Docker and OpenShell: build, change a layer,
-  and check that the previous image stays while the old sandbox exists and goes once it is replaced.
-  If it does not hold, drop the listing of the images without a tag from `docker_images_prune`
+  and check that the previous image stays while the old sandbox exists and goes once it's replaced.
+  If it doesn't hold, drop the listing of the images without a tag from `docker_images_prune`
   and keep the removal of the base tags.
-- [`oshbx prune` now stops on a chain that does not resolve] → It happens after its sandboxes were handled,
+- [`oshbx prune` now stops on a chain that doesn't resolve] → It happens after its sandboxes were handled,
   with the usual remedy.
   The same fault stops every session already.
 - [Little disk is freed] → The gain is a `docker images` without rows of oshbx that nothing uses.
@@ -136,6 +136,6 @@ The unit tests run against the mock, so this is the only place where the behavio
 
 None.
 The first command with the new version removes what earlier versions left behind.
-Nothing is built again and no sandbox is replaced, since the image and its id do not change.
+Nothing is built again and no sandbox is replaced, since the image and its id don't change.
 Rolling back is a revert: an older version builds a base again when it needs a tag that was removed,
 from the cache of Docker.

@@ -2,16 +2,16 @@
 
 ## Purpose
 
-The edits a pull refuses to decide: the work of the host that the sandbox would undo, the lines both sides changed,
-and the files that decide what oshbx carries.
-How they are recorded, and how oshbx waits for the user.
+A pull refuses to decide between the work of the host that the sandbox would undo and the lines both sides changed,
+and between the files that say what oshbx brings back.
+The requirements below cover how oshbx records such edits and how it waits for the user.
 
 ## ADDED Requirements
 
 ### Requirement: A clash in a file
 
 When the host and the sandbox changed the same lines of a file, the file SHALL get conflict markers,
-and the conflict SHALL be recorded in the index as a merge leaves it.
+and the index SHALL record the conflict as a merge leaves it.
 The pull counts as done.
 
 #### Scenario: Both edited the same lines
@@ -22,57 +22,57 @@ The pull counts as done.
 ### Requirement: Uncommitted work is never undone
 
 When the sandbox set a file back to its committed state, or deleted it,
-while the copy on the host held work that was not committed at the push,
-the host's version SHALL be kept and the file listed as `CONFLICT (undone)`.
+while the copy on the host had work that wasn't committed at the push,
+oshbx SHALL keep the host's version and list the file as `CONFLICT (undone)`.
 The rest arrives.
 
 #### Scenario: Deleted there, edited here
 
 - **WHEN** the agent deleted a file the host had edited without committing it at the push
-- **THEN** the host keeps its file, the pull lists it as `CONFLICT (undone)`, and the other changes arrive
+- **THEN** the host keeps its file and the pull lists it as `CONFLICT (undone)`, and the other changes arrive
 
 #### Scenario: Set back to the committed state
 
-- **WHEN** the agent set a file back to its committed state while the host still held an uncommitted edit of it
-- **THEN** the edit of the host is kept and the file is listed as a conflict
+- **WHEN** the agent set a file back to its committed state while the host still had an uncommitted edit of it
+- **THEN** the host keeps the edit and the pull lists the file as a conflict
 
 #### Scenario: A file the host had untracked
 
-- **WHEN** the host removed a file from the index alone, with `git rm --cached`,
-  before the push and the agent deleted it
+- **WHEN** the host removed a file from the index alone, with `git rm --cached`, before the push,
+  and the agent deleted it
 - **THEN** the file stays as the host has it, as a conflict
 
 #### Scenario: A clean deletion goes through
 
-- **WHEN** the agent deleted a file that held no uncommitted work of the host
-- **THEN** the file is deleted on the host
+- **WHEN** the agent deleted a file that didn't contain uncommitted work of the host
+- **THEN** oshbx deletes the file on the host
 
-### Requirement: Modes are kept too
+### Requirement: Modes count as well
 
-An uncommitted change of mode the sandbox undid SHALL be kept as the host had it, listed as a conflict,
-while a change of mode the agent made itself is applied.
+oshbx SHALL keep an uncommitted change of mode the sandbox undid as the host had it and list it as a conflict,
+while the change of mode the agent made itself goes in.
 
 #### Scenario: Modes
 
 - **WHEN** the host changed a file's mode without committing it and the sandbox set it back
 - **THEN** the host keeps its mode as a conflict, and a change of mode the agent made to another file arrives
 
-### Requirement: Files that decide what oshbx carries
+### Requirement: Files that say what oshbx brings back
 
-A `.gitignore` or `.gitattributes` the sandbox changed SHALL NOT be applied silently.
+oshbx SHALL NOT apply a `.gitignore` or `.gitattributes` the sandbox changed on its own.
 The version of the host stays, the version of the sandbox is in stage 3,
-and the file is listed as `CONFLICT (kept yours)`.
+and oshbx lists the file as `CONFLICT (kept yours)`.
 
 #### Scenario: A changed gitignore
 
 - **WHEN** the agent edited `.gitignore`
 - **THEN** the `.gitignore` of the host stays, the version of the agent is in stage 3,
-  and the file is listed as a conflict
+  and the pull lists the file as a conflict
 
-### Requirement: Conflicts are recorded
+### Requirement: Recording of conflicts
 
-The conflicts of a pull SHALL be recorded in `<sandbox>.conflicts`,
-or `<sandbox>.<plugin>-<id>.conflicts` for an extra checkout, for as long as they are unresolved.
+oshbx SHALL record the conflicts of a pull in `<sandbox>.conflicts`,
+or `<sandbox>.<plugin>-<id>.conflicts` for an extra checkout, for as long as they're unresolved.
 
 #### Scenario: After a pull with conflicts
 
@@ -81,12 +81,12 @@ or `<sandbox>.<plugin>-<id>.conflicts` for an extra checkout, for as long as the
 
 ### Requirement: Unresolved conflicts block
 
-While conflicts of the last pull are unresolved, oshbx SHALL refuse to pull, to push and to start a session.
+While conflicts of the last pull remain open, oshbx SHALL refuse to pull, to push and to start a session.
 The message SHALL list the conflicts and the commands to resolve them.
 
 #### Scenario: A push waits
 
-- **WHEN** `oshbx push` runs while a conflict of the last pull is unresolved
+- **WHEN** `oshbx push` runs while a conflict of the last pull remains open
 - **THEN** the push refuses and names the conflict
 
 #### Scenario: Keeping the file goes in
@@ -94,11 +94,12 @@ The message SHALL list the conflicts and the commands to resolve them.
 - **WHEN** the user resolved the conflict and runs `oshbx push`
 - **THEN** the push runs
 
-### Requirement: Resolution is detected
+### Requirement: Detection of a resolution
 
 A conflict recorded in the index SHALL count as resolved once its path is no longer unmerged.
-One that could not be recorded SHALL count as resolved once the file no longer holds the content oshbx wrote,
-unless the version of the host is kept: that file is no conflict that is pending, since nothing is left to the user.
+One that git couldn't record SHALL count as resolved once the file no longer contains the content oshbx wrote,
+unless the user keeps the version of the host: that file is no conflict that is pending,
+since the user has nothing left to do.
 
 #### Scenario: Keep yours
 
@@ -107,37 +108,39 @@ unless the version of the host is kept: that file is no conflict that is pending
 
 #### Scenario: A kept file
 
-- **WHEN** a conflicted file whose version of the host is kept could not be recorded in the index
+- **WHEN** git couldn't record a conflicted file in the index and the file keeps the version of the host
 - **THEN** the file is no conflict that is pending: the next pull runs without an edit of it
 
-### Requirement: The index is left alone when it must be
+### Requirement: An index oshbx leaves alone
 
 When git holds a merge of the user's own, or a conflicted file has a staged version that exists nowhere else,
-the conflict SHALL go into the file only.
-The index is not touched, and the message says `not in the index`.
+the conflict SHALL go into the file alone.
+The index isn't touched, and the message says `not in the index`.
 A file inside a submodule, or inside a repository left in the checkout, at any depth, is in no index of the host:
-its conflict SHALL go into the file only, and the entry of the submodule SHALL stay in the index.
+its conflict SHALL go into the file alone, and the entry of the submodule SHALL stay in the index.
 
 #### Scenario: A staged version of its own
 
 - **WHEN** a file that conflicts had a staged version of its own
-- **THEN** the index is left as it is, the file holds the conflict, and the message says `not in the index`
+- **THEN** oshbx leaves the index as it's and the file contains the conflict.
+  The message says `not in the index`
 
 #### Scenario: A file inside a submodule
 
 - **WHEN** a pull ends in a conflict on a file under a submodule, which no index of the host holds
-- **THEN** no index is touched, the file holds both sides, and the conflict is resolved once the file is edited
+- **THEN** the index of the host doesn't change and the file contains both sides.
+  The conflict counts as resolved once the user edits the file
 
 #### Scenario: A submodule below the top level
 
 - **WHEN** a pull ends in a conflict on a file under a submodule that is not at the top level
-- **THEN** no index is touched, the entry of the submodule stays in the index of the host, the file holds both sides,
-  and the conflict is resolved once the file is edited
+- **THEN** the index of the host doesn't change and the entry of the submodule stays in it.
+  The file contains both sides, and the conflict counts as resolved once the user edits the file
 
 ### Requirement: How to resolve a conflict
 
-With each conflict oshbx SHALL print the commands to keep the version of the host or take the version of the sandbox,
-for one file or for all of them, and name the refs that hold each version.
+With each conflict oshbx SHALL print the commands to keep the version of the host or to take the version of the sandbox,
+for one file or for every file, together with the refs of each version.
 
 #### Scenario: The hints
 

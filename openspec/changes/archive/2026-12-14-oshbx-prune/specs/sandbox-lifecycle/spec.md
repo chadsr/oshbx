@@ -2,79 +2,80 @@
 
 ### Requirement: Prune
 
-`oshbx prune` SHALL delete every sandbox of oshbx that is Stopped, whose sync lock is free, that no session uses,
-and whose project checkout and extra checkouts are as the last push or pull left them,
-with its state and the volumes of its checkouts.
-It SHALL read every page of the list first, and SHALL touch nothing when the gateway does not answer.
-Every sandbox it keeps SHALL be named with the command that deals with it.
+`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped, whose sync lock is free,
+that no session uses, and whose project checkout and extra checkouts are as the last push or pull left them,
+with its state, and the volumes of its checkouts.
+It SHALL read every page of the list first, and SHALL do nothing when the gateway doesn't answer.
+For every sandbox it keeps, oshbx SHALL give the command that deals with it.
 
 #### Scenario: Nothing to lose
 
-- **WHEN** a stopped sandbox holds no checkout that differs from its last sync
-- **THEN** it is deleted, its state is gone, and oshbx says it was pruned
+- **WHEN** a stopped sandbox has no checkout that differs from its last sync
+- **THEN** oshbx deletes it and its state, and says that it pruned the sandbox
 
-#### Scenario: Nothing was pushed
+#### Scenario: No push
 
-- **WHEN** nothing was pushed into a stopped sandbox
-- **THEN** it is deleted without being started
+- **WHEN** oshbx never pushed into a stopped sandbox
+- **THEN** oshbx deletes it without starting it
 
 #### Scenario: Unsynced work
 
 - **WHEN** the checkout of a stopped sandbox, or that of one of its extra checkouts,
-  differs from its last sync or cannot be read
-- **THEN** the sandbox is kept, and the message names `oshbx pull` and `openshell sandbox delete`
+  differs from its last sync or is unreadable
+- **THEN** oshbx keeps the sandbox, and the message gives `oshbx pull` and `openshell sandbox delete`
 
 #### Scenario: A session
 
 - **WHEN** a session uses the sandbox
-- **THEN** it is kept, and the message names the agents
+- **THEN** oshbx keeps it, and the message gives the agents
 
-#### Scenario: Being synced
+#### Scenario: Under sync
 
-- **WHEN** the sync lock of the sandbox is held
-- **THEN** it is kept, and the message says another oshbx command syncs it
+- **WHEN** a running oshbx command holds the sync lock of the sandbox
+- **THEN** oshbx keeps it, and the message says another oshbx command syncs it
 
 #### Scenario: Not stopped
 
 - **WHEN** the sandbox is in another phase
-- **THEN** it is kept, and the message names the phase
+- **THEN** oshbx keeps it, and the message gives the phase
 
 #### Scenario: An unknown sandbox
 
 - **WHEN** the sandbox has no state file
-- **THEN** it is kept, and the message names `oshbx discard` and `openshell sandbox delete`
+- **THEN** oshbx keeps it, and the message gives `oshbx discard` and `openshell sandbox delete`
 
-#### Scenario: It does not start
+#### Scenario: It doesn't start
 
-- **WHEN** the sandbox does not start
-- **THEN** it is kept, and the message names `openshell sandbox delete`
+- **WHEN** the sandbox doesn't start
+- **THEN** oshbx keeps it, and the message gives `openshell sandbox delete`
 
 #### Scenario: A second page
 
 - **WHEN** OpenShell lists its sandboxes on two pages
-- **THEN** the sandboxes of both pages are pruned
+- **THEN** oshbx prunes the sandboxes of both pages
 
-#### Scenario: The gateway does not answer
+#### Scenario: The gateway doesn't answer
 
-- **WHEN** `oshbx prune` runs and the OpenShell gateway does not answer
-- **THEN** oshbx stops and says so, and nothing is touched
+- **WHEN** `oshbx prune` runs and the OpenShell gateway doesn't answer
+- **THEN** oshbx stops and says so, and leaves the sandboxes alone
 
 #### Scenario: A delete that fails
 
-- **WHEN** OpenShell cannot delete a sandbox
-- **THEN** oshbx warns with `openshell sandbox delete <name>`, keeps its state, and exits with status 1
+- **WHEN** OpenShell can't delete a sandbox
+- **THEN** oshbx keeps the state of the sandbox and exits with status 1.
+  The warning gives `openshell sandbox delete <name>`.
 
-### Requirement: Prune forgets a sandbox that is gone
+### Requirement: Prune forgets a sandbox that no longer exists
 
 `oshbx prune` SHALL remove the state of a sandbox of oshbx that OpenShell no longer lists,
 with the volumes of its checkouts, and SHALL say so.
 
-#### Scenario: A sandbox that is gone
+#### Scenario: A sandbox that no longer exists
 
 - **WHEN** a sandbox of oshbx is no longer listed
-- **THEN** its state is removed, and oshbx says it was forgotten
+- **THEN** oshbx removes its state, and says that it forgot the sandbox
 
-#### Scenario: It is still there
+#### Scenario: It's still there
 
 - **WHEN** a sandbox of oshbx is missing from the list but still exists, or a command syncs it
 - **THEN** its state stays

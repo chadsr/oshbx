@@ -80,7 +80,7 @@ In order, a session:
 1. Runs the `session_pre` hooks of the agent and of the plugins.
 1. Brings the sandbox up to date, when no other session uses it: the image is built when what goes into it changed,
    and the sandbox is created, started, or replaced (after a pull of the work it still holds).
-   It is replaced when its layout, image, policy or volumes changed,
+   It's replaced when its layout, image, policy or volumes changed,
    and when it lacks the volume of a directory oshbx syncs into.
 1. Pushes the working tree, when the session is the first on the sandbox.
 1. Runs the agent, in the directory that was named.
@@ -113,8 +113,8 @@ The sandbox stays up until the last one is gone.
 
 ### What sharing costs
 
-The agents on a sandbox share one image, one policy and one HOME.
-They are not isolated from each other: one can run the binary of another, change its configuration,
+The agents on a sandbox share one image, one policy, and one HOME.
+They're not isolated from each other: one can run the binary of another, change its configuration,
 and steer the others through the files in the tree, such as `CLAUDE.md` or `AGENTS.md`.
 Put two agents on one tree only when each may be trusted with that.
 
@@ -127,19 +127,19 @@ A session pushes before the agent starts.
 1. Starts the sandbox, and sends it the commits it lacks, as a bundle.
 1. Makes the checkout in the sandbox a copy of the branch, in the object format of the repository,
    and deletes there the files deleted here.
-1. Uploads the working tree as it is, uncommitted edits included, from a copy it makes first.
-   Gitignored files are not sent and an empty checkout is not sent.
+1. Uploads the working tree as it's, uncommitted edits included, from a copy it makes first.
+   Gitignored files aren't sent and an empty checkout isn't sent.
    A submodule, and a repository cloned inside the checkout, arrive as a plain directory without its `.git`:
    read as a git of their own reads them.
 1. Runs `push_clean` of every agent and plugin, then every `push_post`: what they add goes in through them.
 1. Records the tree the sandbox holds.
-   It is the base of the next pull.
+   It's the base of the next pull.
 
-After the upload, oshbx names the files the sandbox does not hold as they are here,
+After the upload, oshbx names the files the sandbox doesn't hold as they're here,
 when the upload left some out or changed some.
 A link goes in as the link, and nothing of where it points.
 A file that goes through a clean filter here
-(git-lfs, git-crypt) goes in as it is on disk, since the sandbox has no filter, and is not named.
+(git-lfs, git-crypt) goes in as it's on disk, since the sandbox has no filter, and isn't named.
 The git identity of the repository (`user.name` and `user.email`) goes along.
 The sandbox is stopped when the command ends.
 
@@ -149,13 +149,13 @@ The sandbox is stopped when the command ends.
 The base is the tree at the push, yours is the working tree, and theirs is the tree of the sandbox.
 
 - A file that only the sandbox changed is updated.
-  One that only you changed stays as it is.
+  One that only you changed stays as it's.
   One that both changed, differently, is a conflict.
-- Edits come back uncommitted: they are read, then committed.
+- Edits come back uncommitted: they're read, then committed.
   Your index is never touched to read your working tree.
 - The commits of the agent move the branch forward when they sit on top of the commit that was pushed,
   and nothing is in the way: a merge of your own, or a file both staged and modified.
-  Otherwise they are kept under `refs/oshbx-sync/<sandbox>`, and the message says so.
+  Otherwise they're kept under `refs/oshbx-sync/<sandbox>`, and the message says so.
 - A sandbox whose history left the pushed commit behind (a reset, a checkout, an amended commit) is refused.
   `oshbx pull --force` merges its tree anyway, with the same protection.
 - A submodule counts as its files: an edit below it comes back into the working tree of the host's submodule,
@@ -164,21 +164,21 @@ The base is the tree at the push, yours is the working tree, and theirs is the t
 - Before anything is written, the pull refuses, naming the path and the way out:
   a path a sparse checkout leaves out here, an ignored file in the way of one the sandbox added,
   a file the sandbox made under a submodule that is not checked out here,
-  or a directory that the sandbox made a file of while it still holds files the merge does not delete.
-- A file behind a clean filter here (git-lfs, git-crypt) goes in as it is on disk,
+  or a directory that the sandbox made a file of while it still holds files the merge doesn't delete.
+- A file behind a clean filter here (git-lfs, git-crypt) goes in as it's on disk,
   and one the sandbox adds comes back that way.
-  An edit the sandbox made to one is not merged: yours is kept, as a conflict whose other version is in stage 3.
+  An edit the sandbox made to one isn't merged: yours is kept, as a conflict whose other version is in stage 3.
 - A checkout on a branch without a commit, as after `git checkout --orphan`, is pulled as uncommitted work.
-- A checkout in another object format than the repository here cannot be read: a pull pulls nothing and says so.
+- A checkout in another object format than the repository here can't be read: a pull pulls nothing and says so.
   `oshbx discard` forgets the sandbox.
 
 What a pull never does:
 
-- Undo work that was not committed here.
+- Undo work that wasn't committed here.
 - Take over `.gitignore` or `.gitattributes`: the ones here decide.
 - Write an ignored path, a rename onto an ignored name, or anything under `.git`.
 - Write through a link.
-- Write a path the merge does not name.
+- Write a path the merge doesn't name.
 
 ### Conflicts
 
@@ -191,15 +191,15 @@ git checkout --theirs -- <file> && git add <file>          # take the sandbox's
 
 When yours deleted the file and the sandbox edited it, keep yours with `git rm -- <file>`.
 
-Until every conflict is resolved, oshbx refuses to pull, push or start.
-`oshbx stop` is the exception: it pulls nothing while they are unresolved, says so, and stops the sandbox.
-A conflict that could not go into the index, because a merge of your own is in progress, a staged version would be lost,
+Until every conflict is resolved, oshbx refuses to pull, push, or start.
+`oshbx stop` is the exception: it pulls nothing while they're unresolved, says so, and stops the sandbox.
+A conflict that couldn't go into the index, because a merge of your own is in progress, a staged version would be lost,
 or the file is inside a submodule at any depth, is listed as not in the index: its file keeps the content oshbx wrote,
 so edit it, or take a side with `git restore --source=<ref> --worktree -- <file>`
 (for a file inside a submodule, `git show <ref>:<file> > <file>`).
 That is not so for a file whose version of the host is kept: `.gitignore`, `.gitattributes`,
 or an edit of yours that the sandbox undid.
-When one of them could not go into the index, nothing is left to you, and it blocks nothing.
+When one of them couldn't go into the index, nothing is left to you, and it blocks nothing.
 
 A pull that stops leaves the work in the sandbox, and the next `oshbx pull` offers it again.
 A pull that was interrupted is finished by the next `oshbx pull`.
@@ -210,7 +210,7 @@ A pull that was interrupted is finished by the next `oshbx pull`.
 
 | File                           | What it holds                                                            |
 | ------------------------------ | ------------------------------------------------------------------------ |
-| `<sandbox>.env`                | What was pushed: the directories, the branch, the commit and the tree    |
+| `<sandbox>.env`                | What was pushed: the directories, the branch, the commit, and the tree    |
 | `<sandbox>.<plugin>-<id>.env`  | The same, for an extra checkout                                          |
 | `<sandbox>.conflicts`          | The conflicts of the last pull that are unresolved, or a pull cut short  |
 | `<sandbox>.<plugin>-<id>.conflicts` | The same, for an extra checkout                                     |
@@ -219,7 +219,7 @@ A pull that was interrupted is finished by the next `oshbx pull`.
 | `<plugin>-<id>.lock`           | Held while an extra checkout is synced                                   |
 | `profiles.sha256`              | The profiles, as last set up                                             |
 
-A sandbox that oshbx finds without a state file is refused as unknown: what it holds cannot be known.
+A sandbox that oshbx finds without a state file is refused as unknown: what it holds can't be known.
 
 ### The refs of a pull
 
@@ -230,20 +230,20 @@ Each pull leaves versions of the tree in the repository on the host, so that not
 | `refs/oshbx-sync/<sandbox>.host`                | Yours, as it was before the pull                |
 | `refs/oshbx-sync/<sandbox>.sandbox`             | The tree of the sandbox                         |
 | `refs/oshbx-sync/<sandbox>.merged`              | What the merge meant to write                   |
-| `refs/oshbx-sync/<sandbox>`                     | Commits that could not move the branch          |
+| `refs/oshbx-sync/<sandbox>`                     | Commits that couldn't move the branch          |
 | `refs/oshbx-sync/<sandbox>-<commit>`            | Commits of a later pull, while earlier ones are kept under the plain ref |
 | `refs/oshbx-sync/<sandbox>.discarded-<stamp>`   | What `oshbx discard` kept                       |
 
 ### The limits of the pull
 
 - Gitignored paths are neither sent nor brought back.
-- With `core.autocrlf` on, oshbx refuses to run: it could not tell an edit from a conversion of line endings.
+- With `core.autocrlf` on, oshbx refuses to run: it couldn't tell an edit from a conversion of line endings.
 - A clean filter (git-lfs, git-crypt) runs here only.
   An edit the sandbox makes to a file behind one comes back as a conflict that keeps yours.
-  A commit the sandbox makes of such a file is fast-forwarded as it is,
-  with the file as it is on disk and not what the filter would have put there: tell the agent not to commit such files.
+  A commit the sandbox makes of such a file is fast-forwarded as it's,
+  with the file as it's on disk and not what the filter would have put there: tell the agent not to commit such files.
 - The repository needs a commit.
-  A shallow clone is refused, since a bundle cannot carry cut history: run `git fetch --unshallow` first.
+  A shallow clone is refused, since a bundle can't carry cut history: run `git fetch --unshallow` first.
 - `$HOME` and `/` are refused as the repository.
 
 ## Extra checkouts
@@ -259,25 +259,25 @@ store-abc123	/home/me/stores/abc123	/sandbox/store-abc123
 oshbx checks each line before anything is synced:
 
 - The id is a letter or a digit, then letters, digits and `-`.
-- The sandbox directory is directly below `/sandbox/`, and does not overlap the project.
-  It is a volume of its own, mounted there: the agent cannot move it.
+- The sandbox directory is directly below `/sandbox/`, and doesn't overlap the project.
+  It's a volume of its own, mounted there: the agent can't move it.
 - No other checkout names the same sandbox directory.
 - The host directory is a git repository.
 
 A hook that fails, or a line that fails a check, is a warning: that checkout is left out.
 
 An extra checkout is pushed after the project and pulled with it.
-The `push_clean` and `push_post` hooks do not run for it, and `push_all_post` runs once everything is pushed.
+The `push_clean` and `push_post` hooks don't run for it, and `push_all_post` runs once everything is pushed.
 Its state file is `<sandbox>.<plugin>-<id>.env`.
 
 A store that is declared while its sandbox exists means the sandbox is made anew at its next start, after its pull:
-its volumes are fixed when it is created.
+its volumes are fixed when it's created.
 
 ## `oshbx setup` and `oshbx diagnose`
 
 `oshbx setup` gives the sandboxes their credentials.
 It reads each profile in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`, and imports it into OpenShell,
-or updates it when it is there already.
+or updates it when it's there already.
 For each credential that a profile names, it asks every agent and plugin in turn for the value,
 through the `secret` hooks, then creates the provider of the profile with them, or updates it.
 A value never stands on a command line.
@@ -295,14 +295,14 @@ then runs `diagnose` hooks (`plugins/docker` checks Docker and `oshbx-sandbox`).
 
 `oshbx ls` prints one line per sandbox of oshbx: its name, the top level of its checkout,
 and the agents with a session on it.
-When the gateway does not answer, it stops with an error.
+When the gateway doesn't answer, it stops with an error.
 `oshbx halt` stops every sandbox of oshbx that no session uses.
 OpenShell starts again every sandbox that ran when its gateway stopped,
 so `oshbx halt` belongs in a script that runs at boot.
 
 `oshbx prune` deletes every sandbox of oshbx that is stopped, that no session or command uses,
 and whose checkouts are as the last push or pull left them.
-A sandbox that holds unsynced work, that cannot be read or that has no state file is kept and named,
+A sandbox that holds unsynced work, that can't be read or that has no state file is kept and named,
 with the command that deals with it.
 The state of a sandbox OpenShell no longer lists is removed.
 So are the images oshbx no longer uses.
@@ -318,7 +318,7 @@ which stays until that sandbox is gone.
 ### The base
 
 `bases/<name>/` holds a `Dockerfile` and `policy.yaml`,
-the half of the policy of a sandbox that does not depend on what is on.
+the half of the policy of a sandbox that doesn't depend on what's on.
 The base ends as a user with a fixed number (`USER 1000`), with `git` in it and `HOME=/sandbox`.
 The user of the image owns the volumes that oshbx creates.
 `base=` in `config` selects the base; `alpine` is the default.
@@ -338,7 +338,7 @@ A layer is built again when what goes into it changed, and the sandbox is replac
 after a pull of the work it still holds.
 
 `lib/oshbx/sandbox.AGENTS.md` holds the instructions of oshbx for every agent:
-what the sandbox it runs in is and what it cannot do.
+what the sandbox it runs in is and what it can't do.
 The file of instructions of an agent, under its `image/`, is a link to it: the build follows links.
 An agent outside the checkout links to it by absolute path, or copies it.
 
@@ -369,11 +369,11 @@ It runs no agent.
 
 The policy of a sandbox has two halves.
 
-`bases/<name>/policy.yaml` is the half that does not change with what is on: the rules of the file system and the rest.
+`bases/<name>/policy.yaml` is the half that doesn't change with what's on: the rules of the file system and the rest.
 It names no network rules.
 
 Each `network.yaml`, in the directory of an agent or a plugin, holds the network rules that its tool needs.
-They are written as the entries that go under `network_policies:` in a policy of OpenShell, two spaces in:
+They're written as the entries that go under `network_policies:` in a policy of OpenShell, two spaces in:
 
 ```yaml
   mine_api:
@@ -406,7 +406,7 @@ A volume keeps what must outlive a sandbox, or brings in what exists already.
 
 - `oshbx_persist DIR SUFFIX`, in `plugin.sh`: the volume `<sandbox>-SUFFIX` is mounted at DIR, read-write.
   DIR is an absolute path without blanks or quotes, and SUFFIX a name of letters, digits, `.`, `_` and `-`.
-  It is made when the sandbox is, and it outlives the sandbox.
+  It's made when the sandbox is, and it outlives the sandbox.
 - `oshbx_mount VOLUME DIR [ro]`: the volume VOLUME is mounted at DIR, read-only with `ro`.
   A volume that is missing is made when the sandbox is.
 
@@ -426,14 +426,14 @@ The volumes reach OpenShell via a volume-capable driver plugin
 
 A changed set of volumes, like a changed image or a changed policy, replaces the sandbox at its next start,
 after its pull.
-A synced directory the sandbox does not mount yet does the same; one that is no longer synced changes nothing.
+A synced directory the sandbox doesn't mount yet does the same; one that is no longer synced changes nothing.
 
 ## Writing a plugin
 
 An agent or a plugin is a directory in `agents/` or `plugins/` of the configuration folder.
 The smallest are `plugins/skills` and `plugins/pass`, in the repository of oshbx.
 
-| File               | What it is                                                                                 |
+| File               | What it's                                                                                 |
 | ------------------ | ------------------------------------------------------------------------------------------ |
 | `plugin.sh`        | Required for agents; optional for plugins that have `image/`, `network.yaml`, or `sandbox.sh` |
 | `sandbox.sh`       | Functions that run in the sandbox, in POSIX sh                                             |
@@ -449,7 +449,7 @@ The rules:
 - Functions and globals start with that name, with `-` as `_`, as `skills_push_clean`.
 - Hooks are functions named `<name>_<hook>`.
 - `plugin.sh` is sourced by every command but `oshbx ls` and `oshbx halt`.
-  It is fast, and it is safe to source.
+  It's fast, and it's safe to source.
 - A hook that fails ends the command, as a failed command would.
   What must not stop a session warns, and returns 0.
 - Plugins share one shell with the core and with each other: there is no isolation.
@@ -461,7 +461,7 @@ The declarations, called from `plugin.sh` while oshbx sources it:
 | ------------------------------ | ------------------------------------------------------------------------------------ |
 | `oshbx_agent CMD [ARG...]`     | What a session of the agent runs in the sandbox. An agent calls it once, a plugin never |
 | `oshbx_driver [COMPUTE_DRIVER]` | Declares this plugin as the compute driver. One that names it gets the driver hooks of oshbx, which a hook of the plugin may replace |
-| `oshbx_persist DIR SUFFIX`     | A volume `<sandbox>-SUFFIX` at DIR, read-write: what is in it outlives the sandbox    |
+| `oshbx_persist DIR SUFFIX`     | A volume `<sandbox>-SUFFIX` at DIR, read-write: what's in it outlives the sandbox    |
 | `oshbx_mount VOLUME DIR [ro]`  | The volume VOLUME at DIR, read-only with `ro`                                        |
 
 Driver plugins may also define optional `<name>_driver_*` hooks
@@ -473,7 +473,7 @@ Driver plugins may also define optional `<name>_driver_*` hooks
 The hooks. oshbx calls each one that is defined: the agents first, then the plugins, each in name order.
 
 - `setup_pre` runs in `oshbx setup`, before the profiles.
-- `setup_post` runs in `oshbx setup`, after the profiles and before the stamp that says they are set up.
+- `setup_post` runs in `oshbx setup`, after the profiles and before the stamp that says they're set up.
 - `secret` is asked for a credential of a profile, until a hook gives it.
 - `diagnose` runs in `oshbx diagnose`, after the checks of the core.
 - `session_pre` runs when a session starts: the agent of the session, then the plugins,
@@ -488,7 +488,7 @@ Three of them are read by oshbx rather than just run:
 
 | Hook            | What oshbx reads                                                                                                      |
 | --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `secret NAME`   | The value of the credential NAME, one line. Exit 0 with the value, 1 when the hook does not give it, 2 after printing why the credential is missing, which ends the setup with that text. `PROFILE_ID` names the profile asked about |
+| `secret NAME`   | The value of the credential NAME, one line. Exit 0 with the value, 1 when the hook doesn't give it, 2 after printing why the credential is missing, which ends the setup with that text. `PROFILE_ID` names the profile asked about |
 | `checkouts`     | One line per extra checkout: `id<TAB>host directory<TAB>sandbox directory`. Exit 0                                    |
 | `diagnose`      | Lines `ok NAME` or `FAIL NAME: what to do`, which `link NAME REMEDY CMD...` prints for a command; follow it with `|| DIAG_FAILED=1` |
 
@@ -498,7 +498,7 @@ The agent of a session runs in a login shell, so what `/etc/profile.d` puts on t
 
 What a hook can read:
 
-| Name                              | What it is                                                                  |
+| Name                              | What it's                                                                  |
 | --------------------------------- | --------------------------------------------------------------------------- |
 | `SANDBOX_NAME`                    | The sandbox                                                                 |
 | `TOP`                             | The top level of the repository, on the host                                |
@@ -508,7 +508,7 @@ What a hook can read:
 | `AGENT`                           | The agent of a session; empty for every other command                       |
 | `STATE`, `STATE_DIR`              | The state file of the checkout being synced, and its folder                 |
 | `WORK`                            | The scratch directory, once `work_dir` ran                                  |
-| `CHECKOUTS`                       | The extra checkouts of the push, the rebuild and the session                |
+| `CHECKOUTS`                       | The extra checkouts of the push, the rebuild, and the session                |
 | `PROFILE_ID`                      | The profile whose credential is asked for                                   |
 | `IMAGE`                           | The final image of the chain                                                |
 | `INPUTS`                          | The hash of what the image is built from, in `image_built`                  |
@@ -524,25 +524,25 @@ The helpers:
 | `up SRC PARENT [--no-git-ignore]`    | Uploads the file or directory SRC of the host into the sandbox directory PARENT        |
 | `down SRC DST`                       | Downloads SRC of the sandbox to DST on the host                                        |
 | `work_dir`                           | Makes the scratch directory, in `WORK`                                                 |
-| `oshbx_runs [CMD]`                   | Runs CMD, by default the plugin, as `CMD --version` in the final image with no network, and stops oshbx when it does not run |
+| `oshbx_runs [CMD]`                   | Runs CMD, by default the plugin, as `CMD --version` in the final image with no network, and stops oshbx when it doesn't run |
 | `oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` | Puts the entries named of the host directory HOSTDIR, or all of it, into `SANDBOXDIR/NAME` in the sandbox, links followed. Returns 1 when that fails |
 | `cp_follow SRC NAME STAGE`           | Puts the entry NAME of the host directory SRC, or all of it when NAME is `.`, into the existing directory STAGE. Links are followed |
 | `log TEXT`                           | Prints `==> TEXT`                                                                     |
 | `clean`                              | Strips control characters from what it reads: use it for what the sandbox prints       |
-| `osx ARGS...`                        | The `openshell` CLI, with nothing on its input and no lock handed on                   |
+| `osx ARGS...`                        | The `openshell` CLI, with nothing on its input, and no lock handed on                   |
 | `die TEXT...`                        | Prints the error and ends the command                                                  |
 
 ## Limits
 
-- Linux, with the tools of GNU or of busybox: oshbx is not tested elsewhere.
+- Linux, with the tools of GNU or of busybox: oshbx isn't tested elsewhere.
 - One image for the machine.
   Turning an agent or a plugin with a layer on or off builds the image again, for every repository.
-- A session that joins does not push: what changed on the host reaches the sandbox when a session starts that pushes.
-- The agents on a sandbox are not isolated from each other, and neither are the plugins.
+- A session that joins doesn't push: what changed on the host reaches the sandbox when a session starts that pushes.
+- The agents on a sandbox aren't isolated from each other, and neither are the plugins.
 - A sync lock is waited for up to a minute, then the command gives up.
 - A submodule arrives in the sandbox as a plain directory, without its `.git`.
-  An agent cannot commit inside it there: edits below it come back uncommitted.
-- The agent can delete the files of a synced directory, though it cannot move the directory.
-- Gitignored paths are not synced.
+  An agent can't commit inside it there: edits below it come back uncommitted.
+- The agent can delete the files of a synced directory, though it can't move the directory.
+- Gitignored paths aren't synced.
 - The sandbox is stopped when the last command or session ends.
 - The `claude` agent and the `mise` plugin bring binaries for x86_64 only.

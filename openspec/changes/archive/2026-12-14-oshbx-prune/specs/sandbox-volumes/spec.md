@@ -2,21 +2,22 @@
 
 ### Requirement: The volumes of the synced directories
 
-The checkout of the project and every extra checkout SHALL be mounted from the volumes `<sandbox>-checkout`
-and `<sandbox>-checkout.<plugin>.<id>`, read-write.
+The volumes `<sandbox>-checkout` and `<sandbox>-checkout.<plugin>.<id>`, read-write,
+SHALL contain the checkout of the project and every extra checkout.
 A sandbox oshbx creates SHALL NOT inherit the checkout of a former one,
-so a volume of a synced directory that exists is removed and made anew.
-Those, and the volumes `oshbx prune --volumes` removes, SHALL be the only volumes oshbx removes.
+so oshbx removes a volume of a synced directory that exists and makes it anew.
+Besides those and the volumes `oshbx prune --volumes` removes, oshbx SHALL leave every volume alone.
 
 #### Scenario: A new sandbox
 
-- **WHEN** a sandbox is created and a volume of a synced directory is left over from a former sandbox
-- **THEN** that volume is removed and made anew, empty, and a volume an agent persists is kept
+- **WHEN** oshbx creates a sandbox and a volume of a synced directory remains from a former sandbox
+- **THEN** oshbx removes that volume and makes it anew, empty, and a volume an agent persists remains
 
 #### Scenario: The container of the former sandbox
 
-- **WHEN** a sandbox is replaced and the volume of its checkout is still in use for a moment
-- **THEN** oshbx waits, the volume is removed and made anew, and the sandbox is created
+- **WHEN** oshbx replaces a sandbox and the volume of its checkout is still in use for a moment
+- **THEN** oshbx waits until it has removed the volume and made it anew.
+  Then it creates the sandbox
 
 ## ADDED Requirements
 
@@ -28,7 +29,7 @@ so oshbx SHALL try for up to 30 seconds before it stops.
 #### Scenario: The container of the pruned sandbox
 
 - **WHEN** `oshbx prune` deletes a sandbox and the volume of its checkout is still in use for a moment
-- **THEN** oshbx waits until the volume is removed
+- **THEN** oshbx waits until OpenShell has removed the volume
 
 ### Requirement: The volumes oshbx prune removes
 
@@ -39,13 +40,13 @@ The other volumes it made SHALL stay, and oshbx SHALL name them.
 whose sandbox is no longer listed.
 The volumes of the sandboxes that stay, and the volumes a plugin mounts, SHALL stay.
 
-#### Scenario: Without --volumes
+#### Scenario: Without `--volumes`
 
 - **WHEN** `oshbx prune` deletes a sandbox
-- **THEN** the volumes of its checkouts are removed, and the volumes of its agents stay and are named
+- **THEN** oshbx removes the volumes of its checkouts, and the volumes of its agents stay, and oshbx names them
 
-#### Scenario: With --volumes
+#### Scenario: With `--volumes`
 
 - **WHEN** `oshbx prune --volumes` runs
-- **THEN** the volumes of the deleted sandboxes and of those that were gone are removed,
-  and the volumes of the sandboxes that stay are kept, and so is a volume a plugin mounts
+- **THEN** oshbx removes the volumes of the deleted sandboxes and of those that no longer exist,
+  and oshbx leaves the volumes of the sandboxes that remain and the volumes a plugin mounts as they are

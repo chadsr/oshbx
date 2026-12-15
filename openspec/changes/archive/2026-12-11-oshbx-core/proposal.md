@@ -29,9 +29,9 @@ several agents side by side on one working tree, and a sandbox image built in la
   Each agent and plugin brings its network rules in a `network.yaml`.
   The result is linted offline before a sandbox is created.
 - **A `push_clean` hook.**
-  Removals run for every agent and plugin before any install, so two agents cannot delete what each other put in.
+  Removals run for every agent and plugin before any install, so two agents can't delete what each other put in.
 - **The image's numeric user** replaces a hard-coded uid for the volumes oshbx creates.
-- **Bundled:** the OpenCode and Claude Code agents, and the mise, openspec, pass and skills plugins.
+- **Bundled:** the OpenCode and Claude Code agents, and the mise, openspec, pass, and skills plugins.
   The first two plugins bring a layer of their own.
 - **Either object format of git.**
   A repository in the SHA-1 or in the SHA-256 object format is worked with alike:
@@ -51,8 +51,8 @@ Every capability is new, so nothing is **BREAKING**.
 - `plugin-api`: how an agent or a plugin extends oshbx: its directory, its declarations,
   its hooks and the helpers it may call.
 - `sandbox-calls`: how oshbx talks to a sandbox, and the care it takes with everything that comes back from it.
-- `sandbox-lifecycle`: the sandbox oshbx keeps for a repository: its name, when it is created, started, replaced,
-  stopped, discarded and listed.
+- `sandbox-lifecycle`: the sandbox oshbx keeps for a repository: its name, when it's created, started, replaced,
+  stopped, discarded, and listed.
 - `sandbox-volumes`: what outlives a sandbox: the volumes an agent or plugin persists,
   and the existing volumes it mounts.
 - `sandbox-image`: the image a sandbox runs from: a base, one layer per agent and per plugin with a tool,
@@ -61,16 +61,16 @@ Every capability is new, so nothing is **BREAKING**.
   checked before a sandbox is created.
 - `push`: what goes into the sandbox: the host's branch and working tree, uncommitted edits included.
 - `pull`: what comes back: the sandbox's commits and edits as a three-way merge in git's own way.
-- `pull-conflicts`: the edits a pull refuses to decide, how they are recorded, and how oshbx waits for the user.
-- `pull-recovery`: a pull that did not finish, a write that stopped, a sandbox that is gone,
+- `pull-conflicts`: the edits a pull refuses to decide, how they're recorded, and how oshbx waits for the user.
+- `pull-recovery`: a pull that didn't finish, a write that stopped, a sandbox that is gone,
   and how the work is offered again.
 - `sessions`: one run of an agent, the locks that keep commands and sessions apart, and several agents side by side.
-- `extra-checkouts`: checkouts besides the project that a plugin declares, synced in and out like the project.
+- `extra-checkouts`: checkouts besides the project that a plugin declares, synced in, and out like the project.
 - `setup`: the profiles oshbx imports or updates, and the providers that hold their credentials.
 - `diagnose`: one command that checks every link a session needs and names the fix of each one that fails.
 - `bundled-agents`: the OpenCode and Claude Code agents that ship with oshbx.
 - `bundled-plugins`: the mise, openspec, pass and skills plugins that ship with oshbx.
-- `portability`: which interpreter each part needs: bash on the host, POSIX sh in the sandbox and in the image.
+- `portability`: which interpreter each part needs: bash on the host, POSIX sh in the sandbox, and in the image.
 - `verification`: how the repository checks itself: lint, the test suite and a run against a real gateway.
 
 ### Modified Capabilities
@@ -91,4 +91,4 @@ No specification exists yet.
   Everything it prints, and every path it names, is checked before it reaches the host's git or its filesystem.
   The specifications for `sandbox-calls` and `pull-recovery` carry those rules.
 - **Plugin API:** declarations, hooks and helpers are the contract with plugin writers.
-  This change adds a hook, `push_clean`, and changes the agent declaration from "declared once" to "one per agent".
+  This change adds a hook, `push_clean`, and changes the agent declaration from “declared once” to “one per agent.”

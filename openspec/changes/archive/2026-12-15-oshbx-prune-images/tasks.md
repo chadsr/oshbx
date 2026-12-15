@@ -34,9 +34,10 @@ The task group of a change covers the tests and the documentation its own work c
       Add the cases “A sandbox still runs from it” of “An image a sandbox still runs from stays”
       and “A prebuilt source” of “Prebuilt sources keep their images” too,
       with `MOCK_IMAGE_RM_FAIL` set for the first command of each.
-      Verify the three cases pass; that “A prebuilt source” fails when `docker_driver_image_prune` lacks the condition on `from=`
-      and `template=`; and that the scenario of `command-interface` “Usage” named “The option of prune” still
-      passes, since `oshbx prune` says `nothing to prune` when there is no such image.
+      Verify the three cases pass; that “A prebuilt source” fails
+      when `docker_driver_image_prune` lacks the condition on `from=` and `template=`;
+      and that the scenario of `command-interface` “Usage” named “The option of prune” still passes,
+      since `oshbx prune` says `nothing to prune` when there is no such image.
 - [x] 1.4 Document the removal in `docs/reference.md` alone, in one sentence each:
       the paragraph on `oshbx prune` says that it also removes the images oshbx no longer uses,
       the section “The image” says that oshbx removes old images when a command ends and
@@ -47,6 +48,8 @@ The task group of a change covers the tests and the documentation its own work c
 ## 2. Real Docker
 
 - [x] 2.1 Make `tests/image.sh` check the refusal the removal relies on (design 6).
-      At the end of the loop over the stages of a base, the script creates a stopped container from the image built there
-      and checks that `docker image rm` of its tag fails. It removes the container afterwards.
+      At the end of the loop over the stages of a base,
+      the script creates a stopped container from the image built there and checks
+      that `docker image rm` of its tag fails.
+      It removes the container afterwards.
       Verify `tests/image.sh` passes with a real Docker, and fails when that `docker image rm` has `-f`.

@@ -1,8 +1,8 @@
 ## MODIFIED Requirements
 
-### Requirement: Commands that need no agent
+### Requirement: Commands without an agent
 
-`pull`, `push`, `stop`, `discard`, `prune`, `setup`, `ls` and `halt` SHALL run with no agent on.
+`pull`, `push`, `stop`, `discard`, `prune`, `setup`, `ls` and `halt` SHALL run without an agent on.
 
 #### Scenario: A stop with no agent
 
