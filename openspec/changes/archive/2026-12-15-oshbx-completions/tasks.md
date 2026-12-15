@@ -42,9 +42,9 @@ task 4.2 loads those two in their shells by hand.
 
 ## 4. Checks before the change is archived
 
-- [ ] 4.1 Run `hk check --all` and `bats --recursive --print-output-on-failure tests`.
+- [x] 4.1 Run `hk check --all` and `bats --recursive --print-output-on-failure tests`.
       Verify both pass.
-- [ ] 4.2 In a zsh and a fish, outside CI, load the scripts as the README says,
+- [x] 4.2 In a zsh and a fish, outside CI, load the scripts as the README says,
       with an agent linked and a directory in the current directory.
       Complete `oshbx `, `oshbx pull `, `oshbx pull --force `, `oshbx prune `,
       `oshbx ls` and `oshbx` followed by the agent's name.
