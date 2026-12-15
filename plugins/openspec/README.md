@@ -45,7 +45,8 @@ sandbox holds: `openspec store register`.
 version, run by a Node.js of the official image. Node.js is built for one
 libc, so the layer keeps the node that runs on the base, and fails the build
 naming the base when neither does. After the image is built,
-`openspec --version` runs in it with no network.
+`openspec --version` runs in it with no network. The layer sets
+`OPENSPEC_TELEMETRY=0`, so `openspec` sends no telemetry.
 
 The package is installed under `/usr/local`, as the sandbox policy lets the
 sandbox user read `/usr` and not `/opt`.

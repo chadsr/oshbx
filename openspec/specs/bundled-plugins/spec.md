@@ -68,12 +68,12 @@ The `network.yaml` of the mise plugin SHALL hold the hosts mise downloads tools 
 
 ### Requirement: The openspec layer
 
-The openspec plugin SHALL bring a layer with the `openspec` binary.
+The openspec plugin SHALL bring a layer with the `openspec` binary, `OPENSPEC_TELEMETRY=0` and `/etc/profile.d/openspec.sh`, which holds it `readonly`.
 
 #### Scenario: The binary runs
 
 - **WHEN** the final image is built with the plugin on
-- **THEN** `openspec --version` runs in it, with no network
+- **THEN** `openspec --version` runs in it, with no network, and `OPENSPEC_TELEMETRY` is `0`
 
 ### Requirement: The store a repository declares
 

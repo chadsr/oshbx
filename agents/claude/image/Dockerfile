@@ -19,4 +19,5 @@ RUN --mount=type=bind,from=package,source=/package/node_modules/@anthropic-ai/cl
     else echo "ERROR: the layer of the claude agent has no binary for this base: $(. /etc/os-release && echo "$ID $VERSION_ID"). Claude Code is published for x86_64 and aarch64 Linux with glibc or musl" >&2; exit 1; fi \
     && install -m 755 "$bin" /usr/local/bin/claude
 ENV CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude
+COPY profile.sh /etc/profile.d/claude.sh
 USER 1000

@@ -17,7 +17,7 @@ Each bundled agent SHALL be a directory with `plugin.sh`, `image/`, `network.yam
 
 ### Requirement: The OpenCode layer
 
-The layer of the OpenCode agent SHALL add the `opencode` binary, copied from an upstream image pinned by digest, and `/etc/opencode/` with `opencode.jsonc` and `sandbox.AGENTS.md`. It SHALL merge no configuration of the host and install no plugin package and no toolchain.
+The layer of the OpenCode agent SHALL add the `opencode` binary, copied from an upstream image pinned by digest, `/etc/opencode/` with `opencode.jsonc` and `sandbox.AGENTS.md`, and `/etc/profile.d/opencode.sh`, which holds `OPENCODE_DISABLE_AUTOUPDATE=1` `readonly`. It SHALL merge no configuration of the host and install no plugin package and no toolchain.
 
 #### Scenario: The binary runs
 
@@ -31,12 +31,17 @@ The layer of the OpenCode agent SHALL add the `opencode` binary, copied from an 
 
 ### Requirement: The sandbox configuration of OpenCode
 
-`/etc/opencode/opencode.jsonc` SHALL name the instructions file, hold the permissions and the MCP policies, and nothing that belongs to one user. The provider block and the MCP server SHALL be commented examples in it.
+`/etc/opencode/opencode.jsonc` SHALL name the instructions file, hold the permissions and the MCP policies, and nothing that belongs to one user. The provider block and the MCP server SHALL be commented examples in it. It SHALL turn off the self-updater of OpenCode: the binary is not updated from inside the sandbox, and an update belongs in a new layer.
 
 #### Scenario: No provider baked in
 
 - **WHEN** the file in the image is read
 - **THEN** it holds no provider block and no MCP server, and each is there as a comment
+
+#### Scenario: No update from inside
+
+- **WHEN** the file in the image is read
+- **THEN** it turns off the self-updater of OpenCode
 
 ### Requirement: The endpoints of OpenCode
 
@@ -114,7 +119,7 @@ The agent SHALL also be told that the checkout, and every other directory oshbx 
 
 ### Requirement: The Claude Code agent
 
-The Claude Code agent SHALL have the same shape: the `claude` binary and its configuration under `/etc`, owned by root; its state in volumes that outlive the sandbox; its endpoints in `network.yaml`; a `push_clean` that removes what it may have planted and a `push_post` that copies the configuration of the host in; and an `image_built` that runs `claude --version`.
+The Claude Code agent SHALL have the same shape: the `claude` binary and its configuration under `/etc`, owned by root, with `/etc/profile.d/claude.sh` holding `CLAUDE_CONFIG_DIR` `readonly`; its state in volumes that outlive the sandbox; its endpoints in `network.yaml`; a `push_clean` that removes what it may have planted and a `push_post` that copies the configuration of the host in; and an `image_built` that runs `claude --version`.
 
 #### Scenario: The binary runs
 
