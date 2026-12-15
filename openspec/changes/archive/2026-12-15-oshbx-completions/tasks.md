@@ -1,0 +1,56 @@
+# Tasks
+
+Each specification has a test file under `tests/`, named after it,
+and each of its scenarios is a test case. bash runs in CI and zsh and fish do not,
+so the cases of `tests/shell-completion.bats` run `oshbx.bash` for real and read `_oshbx` and `oshbx.fish` as text;
+task 4.2 loads those two in their shells by hand.
+
+## 1. The bash script and the tests
+
+- [x] 1.1 Write `completions/oshbx.bash`
+      (designs 1 to 4 and 6)
+      and `tests/shell-completion.bats`: a helper sets `COMP_WORDS` and `COMP_CWORD` to a command line,
+      calls the completion function with stderr dropped and prints `COMPREPLY` sorted.
+      Add the bash case of each scenario of "The words offered" and of "An agent linked later":
+      the first word with `stub_agent` for `claude` and `opencode`,
+      a directory and a plain file in the current directory; the word after `pull`; the word after `push`,
+      after an agent and after `pull --force`, with a name of the current directory, with `../` and with `~/`;
+      the word after `prune`; the word after `ls`, after `--version`, after `prune --volumes`,
+      after a directory and after the directory of an agent; and an agent linked after the function ran once.
+      Verify the file passes, with `bats --print-output-on-failure tests/shell-completion.bats`;
+      that "The first word" fails when a command is left out of the script;
+      and that `hk check --all` passes on the script.
+
+## 2. The zsh and the fish scripts
+
+- [x] 2.1 Write `completions/_oshbx` and `completions/oshbx.fish`
+      (designs 1 to 4 and 6),
+      each with the table of decision 2 and the agents read from the agents folder when a word is completed.
+      Add to `tests/shell-completion.bats` the case of "Every command and option is named":
+      read `COMMANDS` from the entry point and assert that each of the three files names every command, `--force`,
+      `--volumes`, `-v` and `--version`.
+      Verify it passes; that it fails when a command is removed from either file; and that `hk check --all` passes.
+
+## 3. The README
+
+- [x] 3.1 In `README.md`, after the steps of Installation,
+      add a short paragraph on shell completion with one line per shell
+      (design 7):
+      `source "$src/completions/oshbx.bash"` for bash, `fpath=("$src/completions" $fpath)` before `compinit` for zsh,
+      and a link to `oshbx.fish` in `$cfg/fish/completions/` for fish.
+      Verify that `hk check --all` passes, and that each line is one task 4.2 loads.
+
+## 4. Checks before the change is archived
+
+- [x] 4.1 Run `hk check --all` and `bats --recursive --print-output-on-failure tests`.
+      Verify both pass.
+- [x] 4.2 In a zsh and a fish, outside CI, load the scripts as the README says,
+      with an agent linked and a directory in the current directory.
+      Complete `oshbx `, `oshbx pull `, `oshbx pull --force `, `oshbx prune `,
+      `oshbx ls` and `oshbx` followed by the agent's name.
+      Verify the words offered are those of the scenarios, and nothing where a scenario offers nothing.
+
+## Workflow follow-up
+
+- Archive the change once the delta spec is agreed on.
+  That merges it into the main specifications.
