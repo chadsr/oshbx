@@ -1,15 +1,15 @@
-# oshbx
+# Oshbx
 
 [![CI](https://github.com/chadsr/oshbx/actions/workflows/ci.yml/badge.svg)](https://github.com/chadsr/oshbx/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**A CLI helper for OpenShell, with full isolation and plugin support.**
+**A helper for the OpenShell command line, with full isolation, and plugin support.**
 
 [Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) · [Troubleshooting](#troubleshooting) ·
 [Uninstall](#uninstall) · [Reference](docs/reference.md)
 
-oshbx wraps the `openshell` CLI to build a sandbox image and network policy,
+oshbx wraps the `openshell` command to build a sandbox image and network policy,
 push your git working tree into a per-repository sandbox, launch a coding agent, and pull its changes back.
 
 - **One sandbox per repository**, shared across enabled agents, with a checkout mounted where pulls read it.
@@ -22,7 +22,8 @@ push your git working tree into a per-repository sandbox, launch a coding agent,
 - Linux with coreutils and findutils, GNU or busybox (Alpine)
 - bash 4.4+, `flock` (util-linux or busybox)
 - git 2.38+, `jq`
-- The `openshell` CLI and gateway ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
+- The `openshell` command and gateway
+  ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
 - Docker or Podman as the `compute_driver` of the gateway, and `allow_driver_config = true`,
   both in the configuration of the gateway (`gateway.toml`), when using `plugins/docker` or `plugins/podman`
 
@@ -41,7 +42,7 @@ curl -LsSf "$url" | sh
    ```
 
 1. Symlink agents and plugins into `~/.config/oshbx/`
-   (bundled `bases/alpine` is used by default unless overridden in `~/.config/oshbx/bases/`).
+   (oshbx uses the bundled `bases/alpine` by default unless `~/.config/oshbx/bases/` overrides it).
 
    ```sh
    src=~/.local/share/oshbx
@@ -92,7 +93,8 @@ oshbx claude   # start a session with a specific agent
 ```
 
 `dir` defaults to the current directory.
-The default agent comes from `agent=` in `config`, or the sole enabled agent.
+The default agent comes from `agent=` in `config`.
+If the config enables one agent and no other, that one is the default.
 
 | Command                    | Action                                                      |
 | -------------------------- | ----------------------------------------------------------- |
@@ -104,22 +106,22 @@ The default agent comes from `agent=` in `config`, or the sole enabled agent.
 | `oshbx stop [dir]`         | Pull, then stop the sandbox                                 |
 | `oshbx rebuild [dir]`      | Rebuild the image and recreate the sandbox                  |
 | `oshbx discard [dir]`      | Remove the sandbox, saving unpulled changes under a git ref |
-| `oshbx prune [--volumes]`  | Delete stopped sandboxes that hold no unsynced work         |
+| `oshbx prune [--volumes]`  | Delete stopped sandboxes without unsynced work                  |
 | `oshbx setup`              | Configure OpenShell profiles and providers                  |
 | `oshbx ls`                 | List oshbx sandboxes                                        |
 | `oshbx halt`               | Stop all idle sandboxes                                     |
 | `oshbx diagnose`           | Check host, gateway, profile, and config prerequisites      |
 | `oshbx --version` (`-v`)   | Print the oshbx version                                     |
 
-The last six commands do not take a directory.
+The last six commands don't take a directory.
 
 ## Sessions
 
 > [!CAUTION]
 > Agents on the same repository share one sandbox, image, network policy, and `HOME`.
-> They are **not isolated** from each other.
+> They're **not isolated** from each other.
 > One agent can influence another through shared files such as `AGENTS.md`.
-> Only enable multiple agents on a repository if you trust them together.
+> Do not enable two or more agents on a repository unless you trust them together.
 
 ## Writing a plugin
 
@@ -127,7 +129,7 @@ Agents and plugins live in `agents/` and `plugins/` under `${XDG_CONFIG_HOME:-$H
 Agents require `plugin.sh`; plugins need at least one of `plugin.sh`, `image/`, `network.yaml`, or `sandbox.sh`.
 See `plugins/skills`, `plugins/pass`, and `plugins/docker`.
 
-Hooks run in order, with agents first and then plugins.
+Hooks run in order, with agents first, and then plugins.
 
 - `setup_pre` runs in `oshbx setup` before profiles
 - `setup_post` runs in `oshbx setup` after profiles
@@ -136,7 +138,7 @@ Hooks run in order, with agents first and then plugins.
 - `session_pre` runs on session start before building
 - `push_clean` runs after uploading the working tree
 - `push_post` runs after all `push_clean` hooks
-- `push_all_post` runs after the repo and all extra checkouts are pushed
+- `push_all_post` runs after oshbx pushes the repo and all extra checkouts
 - `checkouts` declares extra checkouts to sync
 - `image_built` runs once per build on the final image
 
@@ -147,8 +149,8 @@ See [the reference](docs/reference.md#writing-a-plugin) for declarations, variab
 ## Troubleshooting
 
 Error messages print their own recovery step.
-Common issues are listed below.
-See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
+The table below lists common issues.
+See [the reference](docs/reference.md#pulls) for pull edge cases.
 
 | Problem                                        | Fix                                                                                  |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -157,7 +159,7 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
 | End-of-session pull failed                     | Changes stay in the sandbox. Run `oshbx pull <dir>` to retry                         |
 | Command refused while another session is open  | Wait for the session to exit, or run `oshbx pull <dir>` alongside it                 |
 | A provider profile changed                     | Run `oshbx setup`                                                                    |
-| Stopped sandboxes pile up                      | Run `oshbx prune --volumes`; any that holds unsynced work is kept and named          |
+| Stopped sandboxes pile up                      | Run `oshbx prune --volumes`; oshbx keeps and names any that holds unsynced work |
 
 ## Uninstall
 
@@ -166,7 +168,8 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
 > Run `oshbx pull <dir>` first for any repository with unsynced work.
 
 1. Remove sandboxes and their Docker volumes.
-   `oshbx prune --volumes` keeps a sandbox that holds unsynced work; the first line deletes those too.
+   `oshbx prune --volumes` keeps a sandbox that holds unsynced work.
+   The first line deletes those too.
    Re-run the last line if a volume is still releasing.
 
    ```sh
@@ -191,7 +194,7 @@ See [the reference](docs/reference.md#how-a-pull-works) for pull edge cases.
    ```
 
 OpenShell profiles and providers (`openshell profile delete <id>`, `openshell provider delete <id>`), keys in `pass`,
-`allow_driver_config = true`, and any boot hook running `oshbx halt` are left untouched.
+`allow_driver_config = true`, and any boot hook running `oshbx halt` stay in place.
 
 See [the reference](docs/reference.md) for push/pull mechanics, config layout, extra checkouts, images, policies,
 volumes, and limits.

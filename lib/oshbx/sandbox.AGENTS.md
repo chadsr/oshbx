@@ -11,8 +11,8 @@ Your work returns through a git merge when the session ends.
 
 ## The checkout
 
-- It is a snapshot, without the user's later edits and gitignored files.
-- `.gitignore` and `.gitattributes` edits return as conflicts: change them when the task asks for it, and say so.
+- It's a snapshot, without the user's later edits and gitignored files.
+- `.gitignore` and `.gitattributes` edits return as conflicts: change them when the task requires it, and say so.
 - To rename or move the repository, ask the user.
 
 ## Limits
@@ -21,5 +21,5 @@ Your work returns through a git merge when the session ends.
   Install what you need under your home directory.
 - The hosts in the sandbox's policy are reachable, and the rest are not.
 - An HTTP 403 comes from the egress proxy.
-  Report the host to the user and ask for it to be allowed.
+  Report the host to the user and request access.
 - Never switch mirrors or turn off TLS verification to get past it.

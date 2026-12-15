@@ -1,5 +1,7 @@
 /.bats
-/.hk
-/.mise
 /.rumdl_cache
+/.styles/*
+!/.styles/config/
+/.styles/config/*
+!/.styles/config/vocabularies/
 /coverage
