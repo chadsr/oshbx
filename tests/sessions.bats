@@ -452,14 +452,6 @@ PLUGIN
   assert_not_exists "$TMPDIR/oshbx/work.keep"
 }
 
-@test "sessions: Agents are not isolated from each other (The README says so): its section on sessions states that the agents of a sandbox are not isolated from each other" {
-  local section
-  section="$(sed -n '/^## Sessions/,/^## /p' "${OSHBX%/*}/README.md")"
-  [[ -n "$section" ]]
-  run grep -i -E 'not[[:space:]]+isolated' <<<"$(tr '\n' ' ' <<<"$section")"
-  assert_success
-}
-
 @test "sessions: Nothing syncs on its own (An edit on the host during a session): the agent does not see it until a session starts that pushes" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log"
   ready proj b

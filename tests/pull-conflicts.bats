@@ -13,7 +13,7 @@ setup() { common_setup; }
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'CONFLICT (content): Merge conflict in a'
-  assert_output --partial '1 conflict(s)'
+  assert_output --partial '1 to resolve'
   assert_file_contains "$d/a" '<<<<<<<'
   assert_file_contains "$d/a" '>>>>>>>'
   assert_file_contains "$d/a" host
@@ -100,7 +100,7 @@ setup() { common_setup; }
   assert_file_contains "$d/a" mine
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'are unresolved'
+  assert_output --partial 'to resolve from the last pull'
   git -C "$d" checkout --ours -- a && git -C "$d" reset -q -- a
   run oshbx "$d" pull
   assert_success
@@ -119,7 +119,7 @@ setup() { common_setup; }
   assert_success
   assert_output --partial 'CONFLICT (undone): the sandbox set c back to its committed state; yours is kept'
   assert_output --partial 'CONFLICT (undone): the sandbox set d back to its committed state; yours is kept'
-  assert_output --partial '2 conflict(s)'
+  assert_output --partial '2 to resolve'
   assert_line '  M c'
   assert_line '  M d'
   assert_line '  M b'
@@ -198,11 +198,11 @@ setup() { common_setup; }
   assert_line '  notes'
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'are unresolved'
+  assert_output --partial 'to resolve from the last pull'
   agent_binary a 'true'
   run oshbx "$d"
   assert_failure
-  assert_output --partial 'are unresolved'
+  assert_output --partial 'to resolve from the last pull'
   assert_file_not_exists "$OSHBX_TEST_ROOT/ran"
 }
 
@@ -234,7 +234,7 @@ setup() { common_setup; }
   oshbx "$d" pull
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial '1 conflict(s)'
+  assert_output --partial '1 to resolve'
   git -C "$d" checkout -q --ours -- a && git -C "$d" reset -q -- a
   run oshbx "$d" pull
   assert_success

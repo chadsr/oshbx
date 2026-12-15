@@ -181,7 +181,7 @@ discard() {
     echo "WARNING: ${SANDBOX_NAME} does not start: its work cannot be kept, and is dropped" >&2
   else
     log "keeping what ${SANDBOX_NAME} still holds"
-    keep_tree || echo "  ${TARGET}: its tree cannot be read; it is not kept" >&2
+    keep_tree || echo "  ${TARGET}: its tree is unreadable. This one is not kept" >&2
     for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
       [[ -f "$st" ]] || continue
       dir="$(state dir "$st")"

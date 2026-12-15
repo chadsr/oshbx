@@ -670,7 +670,7 @@ PLUGIN
   gone_checkout_state "$d"
   run oshbx "$d" discard
   assert_success
-  assert_output --partial 'mine-a.env: its tree cannot be read'
+  assert_output --partial 'mine-a.env: its tree is unreadable'
   assert_not_exists "$OSHBX_STATE_DIR/$name.mine-a.env"
   assert_equal '' "$(state_of "$d" base_tree)"
 }
@@ -1078,7 +1078,7 @@ PLUGIN
   echo agent >>"$(sb "$d")/a"
   run oshbx "$d" pull
   assert_success
-  assert_output --partial '1 conflict(s); git status shows them'
+  assert_output --partial '1 to resolve; git status shows them'
   rm -f -- "$OSHBX_TEST_SBOX/$n.stopped"
   forget_calls
   run oshbx "$d" stop

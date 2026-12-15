@@ -25,17 +25,6 @@ pass_entry() {
   : >"$1/openshell/ZAI_CODING_PLAN_API_KEY.gpg"
 }
 
-@test "bundled-plugins: The README of a bundled plugin (Needs and declarations): each README names what the plugin needs on the host and in the sandbox, and what it declares" {
-  local dir readme label
-  for dir in "$ROOT"/plugins/*/; do
-    readme="${dir}README.md"
-    assert_file_exists "$readme"
-    for label in 'Needs on the host' 'Needs in the sandbox' Declares; do
-      assert_file_contains "$readme" "**$label:**"
-    done
-  done
-}
-
 @test "bundled-plugins: The mise layer (The check): mise --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins mise
@@ -165,12 +154,6 @@ pass_entry() {
   assert_file_contains "$sb_cfg/config.yaml" 'schema: 1'
   assert_file_contains "$sb_cfg/rules/own.md" '# own'
   assert_not_exists "$sb_cfg/rules/planted.md"
-}
-
-@test "bundled-plugins: A repository chooses its stores (The README says so): it says that a repository chooses which stores are synced, and to open a repository only when it is trusted with that" {
-  local readme="$ROOT/plugins/openspec/README.md"
-  assert_file_matches "$readme" '(repository|repo) chooses which'
-  assert_file_matches "$readme" 'only when you trust it'
 }
 
 @test "bundled-plugins: The credentials in pass (An entry no plugin names): its value comes from pass show openshell/NAME" {

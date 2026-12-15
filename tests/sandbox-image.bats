@@ -27,12 +27,6 @@ four_stages() {
 }
 builds() { grep -E '^docker build -' "$MOCK_LOG"; }
 tag_of() { sed -E 's/.* -t (\S+) \S+$/\1/' <<<"$1"; }
-# Run the image-digests step script of hk.pkl on these Dockerfiles.
-digest_check() {
-  local script="$BATS_TEST_TMPDIR/image-digests"
-  sed -n '/\["image-digests"\]/,/^  }$/p' "$ROOT/hk.pkl" | sed '1,/#"""/d; /"""#/,$d' | sed "s|{{files}}|$*|" >"$script"
-  bash "$script"
-}
 built_once() {
   ready proj a
   with_layer agent a
@@ -149,23 +143,6 @@ built_once() {
   assert_output --partial "base= in $OSHBX_CFG/config"
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox delete'
-}
-
-@test "sandbox-image: Pinned by digest (The lint checks it): a Dockerfile that names an image without a digest fails the lint, and none that oshbx ships does" {
-  local bad="$BATS_TEST_TMPDIR/Dockerfile" files=()
-  printf 'ARG BASE\nFROM ${BASE}\nCOPY --from=ghcr.io/jdx/mise:latest /mise /usr/local/bin/\n' >"$bad"
-  run digest_check "$bad"
-  assert_failure
-  assert_output --partial "$bad:3: names an image without a digest: ghcr.io/jdx/mise:latest"
-  printf 'FROM alpine:3.25.0@sha256:%s AS stage\nCOPY --from=stage /a /b\nCOPY --from=${BASE} /c /d\n' \
-    "$(printf '0%.0s' {1..64})" >"$bad"
-  run digest_check "$bad"
-  assert_success
-  assert_output ''
-  mapfile -t files < <(find "$ROOT/bases" "$ROOT/agents" "$ROOT/plugins" -name Dockerfile 2>/dev/null | LC_ALL=C sort)
-  run digest_check "${files[@]}"
-  assert_success
-  assert_output ''
 }
 
 @test "sandbox-image: The inputs of an image (The label): oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {

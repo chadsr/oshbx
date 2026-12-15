@@ -852,7 +852,7 @@ pull() {
     fi
   done | clean
   if ((pending)); then
-    echo "${pending} conflict(s); git status shows them. oshbx refuses to pull, push or start until they are resolved:"
+    echo "${pending} to resolve; git status shows them. oshbx refuses to pull, push or start until then:"
     resolve_hint
     [[ -z "$late" ]] ||
       echo "  not in the index (a staged version was kept, a merge of your own is in progress, or the file is inside" \

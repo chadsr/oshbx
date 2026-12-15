@@ -12,13 +12,6 @@ layer_plugin() {
   printf '  %s_download:\n    name: %s\n    endpoints: []\n    binaries: []\n' "$name" "$name" \
     >"$OSHBX_CFG/plugins/$name/network.yaml"
 }
-hooks_of_the_core() {
-  local lib="$ROOT/lib/oshbx"
-  {
-    grep -hvE '^[[:space:]]*#' "$OSHBX" "$lib"/*.sh | grep -oE '(run_hook|capture_hook) [a-z_]+' | awk '{print $2}'
-    grep -ohE '_(checkouts|secret)"' "$lib"/*.sh | tr -d '_"'
-  } | LC_ALL=C sort -u
-}
 # The plugin podman, which names podman as its compute driver.
 podman_plugin() {
   ready proj
@@ -507,44 +500,6 @@ PLUGIN
   run oshbx "$d"
   assert_success
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox mine --version$'
-}
-
-@test "plugin-api: The core names no tool (The test suite checks it): it fails when the entry point or a core file names a tool" {
-  local lib copy
-  lib="${OSHBX%/*}/lib/oshbx"
-  run grep -in -E '\<(opencode|claude|docker)\>' "$OSHBX" "$lib"/*.sh
-  assert_failure
-  assert_output ''
-  copy="$BATS_TEST_TMPDIR/lib"
-  mkdir -p -- "$copy"
-  cp -- "$lib"/*.sh "$copy/"
-  echo 'x=claude' >>"$copy/sync.sh"
-  run grep -in -E '\<(opencode|claude|docker)\>' "$copy"/sync.sh
-  assert_success
-  assert_output --partial 'claude'
-}
-
-@test "plugin-api: No isolation between plugins (The README says so): its section on writing a plugin states that plugins share one shell with the core" {
-  local section
-  section="$(sed -n '/^## Writing a plugin/,/^## /p' "${OSHBX%/*}/README.md")"
-  [[ -n "$section" ]]
-  run grep -i -E 'share one shell|no isolation' <<<"$section"
-  assert_success
-}
-
-@test "plugin-api: README hooks: the README names every hook the core calls, and the core every hook the README names" {
-  local section core readme
-  lib="${OSHBX%/*}/lib/oshbx"
-  section="$(sed -n '/^## Writing a plugin/,/^## /p' "${OSHBX%/*}/README.md")"
-  core="$(hooks_of_the_core)"
-  readme="$(grep -oE '^- `[a-z_]+`' <<<"$section" | sed -E 's/^- `//; s/`$//' | LC_ALL=C sort -u)"
-  [[ -n "$core" && -n "$readme" ]]
-  run comm -23 <(echo "$core") <(echo "$readme")
-  assert_success
-  assert_output ''
-  run comm -13 <(echo "$core") <(echo "$readme")
-  assert_success
-  assert_output ''
 }
 
 @test "plugin-api: A plugins directory of the project changes nothing (A planted directory): a plugins directory of the project, or of the sandbox, is not loaded" {

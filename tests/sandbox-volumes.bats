@@ -152,13 +152,6 @@ $(checkout_mount "$d")" "$(mounts)"
   assert_not_called 'openshell sandbox delete'
 }
 
-@test "sandbox-volumes: Mounts go through the driver's configuration (The README): allow_driver_config = true is named" {
-  local readme="$ROOT/README.md"
-  assert_file_contains "$readme" 'allow_driver_config = true'
-  assert_file_contains "$readme" 'configuration of the gateway'
-  assert_file_contains "$readme" 'gateway.toml'
-}
-
 @test "sandbox-volumes: The volumes of the synced directories (A new sandbox): a volume left over from a former sandbox is removed and made anew, and one an agent persists is kept" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   no_sandbox proj

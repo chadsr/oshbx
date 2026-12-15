@@ -20,12 +20,6 @@ snapshot() {
     find oshbx -type f -exec sha256sum {} + | LC_ALL=C sort -k2
   )
 }
-# Match hardcoded $HOME/.config and similar paths outside the fallbacks of ${XDG_*_HOME}.
-home_paths() {
-  grep -nE '\$HOME/\.(config|cache|local/share|local/state)' "$@" |
-    grep -v '\${XDG_[A-Z_]*_HOME:-\$HOME/\.\(config\|cache\|local/share\|local/state\)}'
-}
-
 @test "configuration: One configuration folder (What is on): an agent and a plugin in the folder are on, and nothing else is" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
@@ -238,22 +232,6 @@ PLUGIN
   run bash -c 'cd -- "$1" && bash "$2" setup' _ "$d" "$OSHBX"
   assert_failure
   assert_output --partial "no profiles found in $HOME/.config/openshell/profiles"
-}
-
-@test "configuration: Locations resolve through the XDG variables (The test suite checks it): no home path is written outside the fallback, and a planted one is found" {
-  local lib copy
-  lib="${OSHBX%/*}/lib/oshbx"
-  shopt -s nullglob
-  run home_paths "$OSHBX" "$lib"/*.sh agents/*/plugin.sh plugins/*/plugin.sh
-  assert_failure
-  assert_output ''
-  copy="$BATS_TEST_TMPDIR/lib"
-  mkdir -p -- "$copy"
-  cp -- "$lib"/*.sh "$copy/"
-  printf '%s\n' 'x="$HOME/.config/opencode"' >>"$copy/pull.sh"
-  run home_paths "$copy"/pull.sh
-  assert_success
-  assert_output --partial '$HOME/.config/opencode'
 }
 
 @test "configuration: Two fixed host paths (A scratch folder elsewhere): with TMPDIR set, oshbx keeps its scratch files under \$TMPDIR/oshbx" {

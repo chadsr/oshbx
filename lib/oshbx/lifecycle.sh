@@ -174,7 +174,7 @@ recreate_sandbox() {
   if [[ ! -f "$STATE" ]]; then
     unknown_sandbox deleted
   elif unsynced; then
-    die "${SANDBOX_NAME} holds unsynced work or cannot be read; nothing was deleted." \
+    die "${SANDBOX_NAME} holds unsynced work or is unreadable. This command stops before it deletes anything." \
       "Pull it with 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop it"
   fi
   # Check all extra checkouts too, including ones no longer declared by plugins.

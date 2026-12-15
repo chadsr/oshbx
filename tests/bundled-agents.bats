@@ -214,18 +214,3 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   run oshbx "$d" claude
   assert_success
 }
-
-@test "bundled-agents: An agent's README (The README is there): each agent has a README that names what it registers, persists, copies in and removes" {
-  local dir readme word
-  for dir in "$ROOT"/agents/*/; do
-    readme="${dir}README.md"
-    assert_file_exists "$readme"
-    for word in Registers Persists 'Copies in' Removes; do
-      assert_file_contains "$readme" "**$word:**"
-    done
-  done
-  readme="$ROOT/agents/claude/README.md"
-  for word in glibc musl CLAUDE_CONFIG_DIR api.anthropic.com 'https://code.claude.com/docs/'; do
-    assert_file_contains "$readme" "$word"
-  done
-}

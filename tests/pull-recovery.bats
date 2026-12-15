@@ -126,7 +126,7 @@ interrupted_pull() {
   assert_equal 'UU a' "$(git -C "$d" status --short)"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'are unresolved'
+  assert_output --partial 'to resolve from the last pull'
   git -C "$d" checkout --ours -- a && git -C "$d" reset -q -- a
   run oshbx "$d" pull
   assert_success
