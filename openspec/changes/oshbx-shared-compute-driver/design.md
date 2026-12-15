@@ -23,6 +23,11 @@ What shapes the approach:
   and the cases of `sandbox-image` and `sandbox-volumes` assert those lines.
 - `oshbx-prune-images` adds the pruning of images to the same file.
   This change starts once it is archived, and the pruning moves with the rest.
+- A gateway runs one compute driver.
+  With `compute_driver` unset it picks Kubernetes, then Podman, then Docker,
+  and it forwards to the driver only the block of `--driver-config-json` that carries its name.
+  `openshell gateway info -o json` names the driver as the one entry of `compute_drivers`,
+  when the gateway is new enough and the caller is its admin.
 
 ## Goals / Non-Goals
 
@@ -34,8 +39,9 @@ What shapes the approach:
 
 **Non-Goals:**
 
-- A plugin for the VM driver of OpenShell, or for anything that does not speak the command line of Docker.
-  Such a plugin calls `oshbx_driver` without a name and defines its hooks, as today.
+- A plugin for another compute driver of OpenShell: the VM driver, which is legacy, and Kubernetes, not now.
+  Or for anything that does not speak the command line of Docker:
+  such a plugin calls `oshbx_driver` without a name and defines its hooks, as today.
 - Choosing between `plugins/docker` and `plugins/podman` from `config`.
 - Splitting what faces OpenShell out of the shared file: the driver configuration,
   the marker fragment and the names `<sandbox>-<suffix>`.
@@ -105,10 +111,40 @@ A case links it as `podman`, and the same mock answers a plugin that names `podm
 the log shows `podman image inspect ...`.
 The 43 cases that assert lines starting with `docker` see no difference.
 
+### 6. The gateway says which compute driver it runs
+
+`gateway_driver` asks the gateway, with `osx gateway info -o json`.
+It prints the one name in `compute_drivers`, or nothing when the command fails or there is not exactly one.
+
+- The name comes from the gateway, not from `gateway.toml`.
+  The gateway may be remote, and with the driver picked for the user the file does not say it.
+- `oshbx diagnose` prints one line: `ok` with the name; `FAIL` with the two and their fix on another driver;
+  `ok` with `not checked` when the gateway does not say, which is no failure.
+- A session makes the same check in its preflight, after the rules on the driver plugin.
+  It stops on another driver, before the sandbox is touched, and goes on when the gateway does not say.
+- The check is in the core.
+  A plugin may replace `driver_preflight`, and this check must stay.
+- It runs whenever a plugin that names a compute driver is on, whatever `from=` and `template=` say:
+  the volumes of that plugin come from the store of its driver.
+
+Alternatives:
+
+- Read `compute_driver` from `gateway.toml`.
+  The gateway may be remote, and a driver the gateway picked itself is not in the file.
+- Stop when the gateway does not say.
+  Every session would stop on an old gateway.
+
+### 7. The mock answers `gateway info`
+
+`tests/bin/openshell` answers with `compute_drivers: [{name: MOCK_GATEWAY_DRIVER}]`,
+`docker` when the variable is unset, and fails on `MOCK_GATEWAY_INFO_FAIL`.
+No case of today changes; the cases that turn `plugins/podman` on, or a plugin that names `podman`,
+set `MOCK_GATEWAY_DRIVER=podman`.
+
 ## Risks / Trade-offs
 
-- [Nothing has run on a real Podman.
-  Five behaviors are read, not seen] → Task 3.2 checks each with a real Podman and OpenShell:
+- [Nothing has run on a real Podman, nor against a real gateway.
+  Six behaviors are read, not seen] → Task 4.2 checks each with a real Podman and OpenShell:
   - `build --progress=plain` is accepted.
     If not, `--progress=plain` moves to `DRIVER_BUILD_ARGS` of `plugins/docker`.
   - `image ls --filter dangling=true --filter label=...` works.
@@ -117,12 +153,17 @@ The 43 cases that assert lines starting with `docker` see no difference.
     If not, `plugins/podman` defines `driver_volumes_prepare` its own way.
   - The Podman driver takes `{"podman":{"mounts":[...]}}` and the labels of the volumes OpenShell attaches.
     If the key differs, `COMPUTE_DRIVER` becomes two variables.
+  - `openshell gateway info -o json` names the driver `podman` as the one entry of `compute_drivers`,
+    so the check of decision 6 passes.
+    If the form differs, `gateway_driver` follows it.
 - [`plugins/docker` and `plugins/podman` are both on] → `oshbx_driver` stops and names the two,
   as for any two driver plugins.
-- [The gateway runs another compute driver than the plugin that is on] → oshbx does not read `gateway.toml`.
-  The README of each plugin names the setting, and OpenShell refuses the sandbox.
+- [The gateway runs another compute driver than the plugin that is on] → oshbx asks the gateway and stops (decision 6).
+  The case "Another compute driver on the gateway" pins it.
+- [The gateway does not say which compute driver it runs] → no failure, so that an old gateway stops no session.
+  The case "The gateway does not say" pins it.
 - [The move changes a call or a message for Docker] → The 43 cases stay as written.
-  `tests/image.sh` and a session run with a real Docker (task 3.3).
+  `tests/image.sh` and a session run with a real Docker (task 4.3).
 
 ## Migration Plan
 

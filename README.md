@@ -23,8 +23,8 @@ push your git working tree into a per-repository sandbox, launch a coding agent,
 - bash 4.4+, `flock` (util-linux or busybox)
 - git 2.38+, `jq`
 - The `openshell` CLI and gateway ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
-- Docker or Podman, and `allow_driver_config = true` in the configuration of the gateway (`gateway.toml`)
-  when using `plugins/docker` or `plugins/podman`
+- Docker or Podman as the `compute_driver` of the gateway, and `allow_driver_config = true`,
+  both in the configuration of the gateway (`gateway.toml`), when using `plugins/docker` or `plugins/podman`
 
 ```sh
 url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh

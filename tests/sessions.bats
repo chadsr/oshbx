@@ -93,6 +93,7 @@ PLUGIN
   ready proj
   rm -rf -- "$OSHBX_CFG/plugins/docker"
   use_bundled plugin podman
+  export MOCK_GATEWAY_DRIVER=podman
   eval 'command() { [[ "$1 $2" != "-v podman" ]] || return 1; builtin command "$@"; }'
   export -f command
   run bash -c 'command -v podman'
@@ -101,6 +102,26 @@ PLUGIN
   assert_failure
   assert_output --partial 'podman not found'
   assert_not_called 'openshell sandbox create'
+}
+
+@test "sessions: The sandbox is brought up to date (Another compute driver on the gateway): the session stops before the sandbox is touched and names the two and their fix" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  export MOCK_GATEWAY_DRIVER=podman
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'the gateway runs podman, and plugins/docker is for docker: set compute_driver = "docker" in gateway.toml'
+  assert_not_called 'openshell sandbox delete'
+  assert_not_called '^docker build --'
+}
+
+@test "sessions: The sandbox is brought up to date (The gateway does not say): the session goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  export MOCK_GATEWAY_INFO_FAIL=1
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial 'image build'
 }
 
 @test "sessions: Pull at exit (The pull fails at exit): oshbx prints that the work is still in the sandbox, with oshbx pull <dir> to retry with" {

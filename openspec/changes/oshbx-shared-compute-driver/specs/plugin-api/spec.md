@@ -8,7 +8,7 @@ While `plugin.sh` is sourced, an agent or plugin MAY call `oshbx_agent CMD [ARG.
 `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
 Only a plugin MAY call `oshbx_driver`, and at most one driver plugin SHALL be on.
 A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and name the two.
-A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx,
+A name with a blank or a quote, or a directory that is not absolute or has a blank, SHALL stop oshbx,
 which names the value.
 
 #### Scenario: A directory persisted twice

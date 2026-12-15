@@ -263,6 +263,7 @@ pass_entry() {
   ready proj
   rm -rf -- "$OSHBX_CFG/plugins/docker"
   use_bundled plugin podman
+  export MOCK_GATEWAY_DRIVER=podman
   write_plugin tools <<'PLUGIN'
 oshbx_persist /sandbox/.local/share/tools data
 PLUGIN

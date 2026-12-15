@@ -149,6 +149,11 @@ case "$cmd $sub" in
     printf '%s\n' "$MOCK_SANDBOX_LIST_PAGE2"
   else printf '%s\n' "${MOCK_SANDBOX_LIST:-}"; fi
   ;;
+"gateway info")
+  # One entry per blank-separated name in MOCK_GATEWAY_DRIVER.
+  [[ -z "${MOCK_GATEWAY_INFO_FAIL:-}" ]] || exit 1
+  jq -n --arg names "${MOCK_GATEWAY_DRIVER:-docker}" '{compute_drivers: [$names | split(" ")[] | {name: .}]}'
+  ;;
 "sandbox create")
   [[ -z "${MOCK_SANDBOX_CREATE_FAIL:-}" ]] || {
     echo "Error: mock openshell: cannot create the sandbox" >&2

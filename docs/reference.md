@@ -289,9 +289,9 @@ oshbx keeps a stamp of the profiles as they were set up.
 A profile added or changed since stops the next session with `run 'oshbx setup'`, before the sandbox is touched.
 The change takes effect when oshbx replaces the sandbox.
 
-`oshbx diagnose` checks the `openshell` CLI, gateway, profiles, providers, agents,
-and the active driver or sandbox source (`from=`/`template=`), then runs `diagnose` hooks
-(`plugins/docker` checks Docker and `oshbx-sandbox`).
+`oshbx diagnose` checks the `openshell` CLI, gateway, profiles, providers, agents, the active driver
+or sandbox source (`from=`/`template=`), and that the gateway runs the compute driver the plugin that is on names,
+then runs `diagnose` hooks (`plugins/docker` checks Docker and `oshbx-sandbox`).
 
 `oshbx ls` prints one line per sandbox of oshbx: its name, the top level of its checkout,
 and the agents with a session on it.

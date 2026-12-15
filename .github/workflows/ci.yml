@@ -90,11 +90,11 @@ jobs:
       - run: |
           echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
           apk add --no-cache gcompat libstdc++ bash git mise
+          adduser -D runner
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
-      # Naming the tools keeps mise exec from installing the rest
-      - run: mise exec bats jq -- bats --print-output-on-failure tests
+      - run: chown -R runner "$GITHUB_WORKSPACE"
+      - run: su runner -c 'mise exec bats jq -- bats --print-output-on-failure tests'
         env:
           OSHBX_TEST_BUSYBOX: 1

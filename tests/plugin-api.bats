@@ -23,6 +23,7 @@ hooks_of_the_core() {
 podman_plugin() {
   ready proj
   rm -rf -- "$OSHBX_CFG/plugins/docker"
+  export MOCK_GATEWAY_DRIVER=podman
   write_plugin podman <<'PLUGIN'
 oshbx_driver podman
 PLUGIN

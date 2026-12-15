@@ -386,7 +386,7 @@ compute_marker() {
 }
 
 preflight() {
-  local name has_layers=""
+  local name has_layers="" got
   resolve_base
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     if ! driver_has driver_image_build; then
@@ -414,6 +414,10 @@ preflight() {
   profiles
   profiles_current ||
     die "run 'oshbx setup': a profile in ${PROFILES_DIR} changed or was added since the last setup, or there was none"
+  if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
+    got="$(gateway_driver)"
+    [[ -z "$got" || "$got" == "$COMPUTE_DRIVER" ]] || die "$(gateway_driver_mismatch "$got")"
+  fi
   work_dir
   if driver_has driver_preflight; then
     driver_call driver_preflight
