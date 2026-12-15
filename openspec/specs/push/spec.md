@@ -2,13 +2,15 @@
 
 ## Purpose
 
-What goes into the sandbox: the host's branch and working tree, uncommitted edits included, made into the sandbox's checkout before an agent runs, and what oshbx records so that the work can come back.
+What goes into the sandbox: the host's branch and working tree, uncommitted edits included,
+made into the sandbox's checkout before an agent runs, and what oshbx records so that the work can come back.
 
 ## Requirements
 
 ### Requirement: What goes in
 
-A push SHALL send the host's branch and working tree, uncommitted edits included. A file deleted on the host since the last commit SHALL be deleted in the sandbox too.
+A push SHALL send the host's branch and working tree, uncommitted edits included.
+A file deleted on the host since the last commit SHALL be deleted in the sandbox too.
 
 #### Scenario: A deleted file
 
@@ -38,11 +40,14 @@ A push SHALL send the host's branch and working tree, uncommitted edits included
 #### Scenario: A detached HEAD
 
 - **WHEN** the HEAD of the host is detached
-- **THEN** the checkout in the sandbox is detached at the same commit, and a commit of the agent moves the HEAD of the host
+- **THEN** the checkout in the sandbox is detached at the same commit,
+  and a commit of the agent moves the HEAD of the host
 
 ### Requirement: Commits go in as a bundle
 
-When the sandbox does not hold the host's commit, the commits SHALL go in as a git bundle with what the sandbox lacks, and the checkout SHALL be made from it. Otherwise the checkout is made from the commit the sandbox already holds.
+When the sandbox does not hold the host's commit, the commits SHALL go in as a git bundle with what the sandbox lacks,
+and the checkout SHALL be made from it.
+Otherwise the checkout is made from the commit the sandbox already holds.
 
 #### Scenario: A new commit on the host
 
@@ -51,7 +56,9 @@ When the sandbox does not hold the host's commit, the commits SHALL go in as a g
 
 ### Requirement: The checkout is made anew
 
-The sandbox's checkout SHALL be made a copy of the host's branch: checked out by force, and untracked files removed. `.oshbx-sync-out/` SHALL be excluded from git in that checkout. A checkout that is made anew SHALL be in the object format of the repository on the host, SHA-1 or SHA-256.
+The sandbox's checkout SHALL be made a copy of the host's branch: checked out by force, and untracked files removed.
+`.oshbx-sync-out/` SHALL be excluded from git in that checkout.
+A checkout that is made anew SHALL be in the object format of the repository on the host, SHA-1 or SHA-256.
 
 #### Scenario: Untracked files in the sandbox
 
@@ -70,7 +77,10 @@ The sandbox's checkout SHALL be made a copy of the host's branch: checked out by
 
 ### Requirement: Submodules go in as plain files
 
-A submodule, and a repository cloned inside the checkout, SHALL go in as a plain directory, read as a git of their own reads them: what they track, and what they ignore by their own rules. No `.git` SHALL go in, at any depth. The previous copy of a submodule SHALL be removed first.
+A submodule, and a repository cloned inside the checkout, SHALL go in as a plain directory,
+read as a git of their own reads them: what they track, and what they ignore by their own rules.
+No `.git` SHALL go in, at any depth.
+The previous copy of a submodule SHALL be removed first.
 
 #### Scenario: A submodule
 
@@ -84,7 +94,8 @@ A submodule, and a repository cloned inside the checkout, SHALL go in as a plain
 
 ### Requirement: A push pulls first
 
-A push into a sandbox that has a state file SHALL pull first. It SHALL stop when that pull fails, or ends in conflicts that are not resolved.
+A push into a sandbox that has a state file SHALL pull first.
+It SHALL stop when that pull fails, or ends in conflicts that are not resolved.
 
 #### Scenario: Unresolved conflicts
 
@@ -93,7 +104,9 @@ A push into a sandbox that has a state file SHALL pull first. It SHALL stop when
 
 ### Requirement: The state is emptied before the upload
 
-The upload makes the sandbox's checkout anew. Before it, the state file SHALL be emptied, so that a push that fails after its pull offers no tree as the base of the next pull.
+The upload makes the sandbox's checkout anew.
+Before it, the state file SHALL be emptied,
+so that a push that fails after its pull offers no tree as the base of the next pull.
 
 #### Scenario: A push that fails after its pull
 
@@ -102,7 +115,8 @@ The upload makes the sandbox's checkout anew. Before it, the state file SHALL be
 
 ### Requirement: An empty checkout is not uploaded
 
-An empty checkout SHALL NOT be uploaded. What the agent adds there comes back with the pull.
+An empty checkout SHALL NOT be uploaded.
+What the agent adds there comes back with the pull.
 
 #### Scenario: No files
 
@@ -111,7 +125,9 @@ An empty checkout SHALL NOT be uploaded. What the agent adds there comes back wi
 
 ### Requirement: The tree that was pushed is recorded
 
-After the upload and the hooks, oshbx SHALL record as the base of the next pull the tree the sandbox reports. It SHALL accept only a tree id. Anything else SHALL stop oshbx, which names the reason and keeps the text out of the state.
+After the upload and the hooks, oshbx SHALL record as the base of the next pull the tree the sandbox reports.
+It SHALL accept only a tree id.
+Anything else SHALL stop oshbx, which names the reason and keeps the text out of the state.
 
 #### Scenario: Not a tree id
 
@@ -120,7 +136,8 @@ After the upload and the hooks, oshbx SHALL record as the base of the next pull 
 
 ### Requirement: What the upload left out is named
 
-oshbx SHALL name, as a warning that never stops the push, the files the upload left out or changed: at most 20 of them, and the number of the rest.
+oshbx SHALL name, as a warning that never stops the push, the files the upload left out or changed: at most 20 of them,
+and the number of the rest.
 
 #### Scenario: Files left out
 
@@ -139,7 +156,8 @@ oshbx SHALL name, as a warning that never stops the push, the files the upload l
 
 ### Requirement: The git identity goes along
 
-oshbx SHALL copy the host's `user.name` and `user.email` into the sandbox's checkout, each that is set, so that the agent's commits name the user.
+oshbx SHALL copy the host's `user.name` and `user.email` into the sandbox's checkout, each that is set,
+so that the agent's commits name the user.
 
 #### Scenario: Both set
 
@@ -157,7 +175,9 @@ A push SHALL record in the state file the branch, the host's commit and the push
 
 ### Requirement: The sandbox must start
 
-A push SHALL start the sandbox. One that is gone SHALL have its state cleared, and oshbx SHALL say to run `oshbx` again. One that cannot be read SHALL be named as such.
+A push SHALL start the sandbox.
+One that is gone SHALL have its state cleared, and oshbx SHALL say to run `oshbx` again.
+One that cannot be read SHALL be named as such.
 
 #### Scenario: Gone
 

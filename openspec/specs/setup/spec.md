@@ -2,13 +2,17 @@
 
 ## Purpose
 
-`oshbx setup`: the OpenShell profiles oshbx imports or updates, and the providers that hold their credentials, so that a sandbox can be created with them.
+`oshbx setup`: the OpenShell profiles oshbx imports or updates, and the providers that hold their credentials,
+so that a sandbox can be created with them.
 
 ## Requirements
 
 ### Requirement: The profiles
 
-The profiles SHALL be every `*.yaml` in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`. With none, oshbx SHALL stop and name the directory. An `id:` or `env_vars:` value that YAML quotes SHALL be read without its quotes. `env_vars:` SHALL be read as an inline list and as a block list, which `openshell profile export` writes.
+The profiles SHALL be every `*.yaml` in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`.
+With none, oshbx SHALL stop and name the directory.
+An `id:` or `env_vars:` value that YAML quotes SHALL be read without its quotes.
+`env_vars:` SHALL be read as an inline list and as a block list, which `openshell profile export` writes.
 
 #### Scenario: No profile
 
@@ -46,7 +50,10 @@ The profiles SHALL be every `*.yaml` in `${XDG_CONFIG_HOME:-$HOME/.config}/opens
 
 ### Requirement: The credential protocol
 
-For each credential a profile's `env_vars` names, oshbx SHALL ask the `secret` hook of every plugin in name order. Exit 0 prints the value, 1 is "not mine", 2 is "mine" after the remedy was printed. Any other status stops the setup. The first plugin that gives the credential wins.
+For each credential a profile's `env_vars` names, oshbx SHALL ask the `secret` hook of every plugin in name order.
+Exit 0 prints the value, 1 is "not mine", 2 is "mine" after the remedy was printed.
+Any other status stops the setup.
+The first plugin that gives the credential wins.
 
 #### Scenario: A plugin names the credential
 
@@ -65,7 +72,8 @@ For each credential a profile's `env_vars` names, oshbx SHALL ask the `secret` h
 
 ### Requirement: A plugin that names a credential is asked first
 
-A plugin that names its credentials SHALL sort before any plugin that answers for any credential, so that it is asked first and its answer wins.
+A plugin that names its credentials SHALL sort before any plugin that answers for any credential,
+so that it is asked first and its answer wins.
 
 #### Scenario: The order
 
@@ -74,7 +82,8 @@ A plugin that names its credentials SHALL sort before any plugin that answers fo
 
 ### Requirement: No credential on a command line
 
-The value of a credential SHALL reach OpenShell as an environment variable that `--credential` names by name. It SHALL never appear in the arguments of a command.
+The value of a credential SHALL reach OpenShell as an environment variable that `--credential` names by name.
+It SHALL never appear in the arguments of a command.
 
 #### Scenario: A provider is created
 
@@ -83,7 +92,8 @@ The value of a credential SHALL reach OpenShell as an environment variable that 
 
 ### Requirement: Providers follow their credential
 
-`oshbx setup` SHALL create a missing provider and update an existing one, so that the stored copy follows a rotated credential.
+`oshbx setup` SHALL create a missing provider and update an existing one,
+so that the stored copy follows a rotated credential.
 
 #### Scenario: A rotated key
 
@@ -92,7 +102,9 @@ The value of a credential SHALL reach OpenShell as an environment variable that 
 
 ### Requirement: Running sandboxes apply the update
 
-After a provider update, oshbx SHALL have every sandbox of oshbx that is Ready confirm that it applies the update. One that does not is a warning, and the setup goes on. A stopped sandbox gets the update when it starts.
+After a provider update, oshbx SHALL have every sandbox of oshbx that is Ready confirm that it applies the update.
+One that does not is a warning, and the setup goes on.
+A stopped sandbox gets the update when it starts.
 
 #### Scenario: Only the running ones
 
@@ -111,7 +123,9 @@ After a provider update, oshbx SHALL have every sandbox of oshbx that is Ready c
 
 ### Requirement: The stamp of the last setup
 
-oshbx SHALL store a checksum of the profiles in `profiles.sha256` of the state folder. A session SHALL stop, before the sandbox is replaced, when a profile changed or was added since the last setup, or when there was none.
+oshbx SHALL store a checksum of the profiles in `profiles.sha256` of the state folder.
+A session SHALL stop, before the sandbox is replaced, when a profile changed or was added since the last setup,
+or when there was none.
 
 #### Scenario: A profile was added
 
@@ -125,7 +139,8 @@ oshbx SHALL store a checksum of the profiles in `profiles.sha256` of the state f
 
 ### Requirement: A failed setup leaves no stamp
 
-A setup that fails SHALL leave no stamp, so that the next session asks for `oshbx setup` instead of trusting the old one.
+A setup that fails SHALL leave no stamp,
+so that the next session asks for `oshbx setup` instead of trusting the old one.
 
 #### Scenario: It fails halfway
 
@@ -139,4 +154,5 @@ A setup that fails SHALL leave no stamp, so that the next session asks for `oshb
 #### Scenario: A sandbox that is not ours
 
 - **WHEN** a sandbox without the annotation of oshbx is Ready
-- **THEN** `oshbx setup` does not ask it to confirm an update, `oshbx halt` does not stop it, and `oshbx prune` does not delete it
+- **THEN** `oshbx setup` does not ask it to confirm an update, `oshbx halt` does not stop it,
+  and `oshbx prune` does not delete it

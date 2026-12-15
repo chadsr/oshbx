@@ -2,7 +2,8 @@
 
 ### Requirement: Command set
 
-oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [dir]`; `push`, `pull`, `pull --force`, `stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt` and `diagnose`, without one.
+oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [dir]`; `push`, `pull`, `pull --force`,
+`stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt` and `diagnose`, without one.
 
 #### Scenario: A repository command without a directory
 
@@ -21,7 +22,11 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 
 ### Requirement: Usage
 
-An option SHALL print the usage to stderr and exit with status 1. The options oshbx accepts are `--force`, after `pull` alone, `--volumes`, after `prune` alone, and `-v` or `--version`, alone. The usage SHALL name every command, with `pull --force` and `prune --volumes` apart. `ls`, `halt`, `prune`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
+An option SHALL print the usage to stderr and exit with status 1.
+The options oshbx accepts are `--force`, after `pull` alone, `--volumes`, after `prune` alone, and `-v` or `--version`,
+alone.
+The usage SHALL name every command, with `pull --force` and `prune --volumes` apart.
+`ls`, `halt`, `prune`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
 
 #### Scenario: The option of prune
 

@@ -2,13 +2,17 @@
 
 ## Purpose
 
-`oshbx diagnose`: one command that checks every link a session needs and names the fix of each one that fails, so that nobody has to guess which piece is missing.
+`oshbx diagnose`: one command that checks every link a session needs and names the fix of each one that fails,
+so that nobody has to guess which piece is missing.
 
 ## Requirements
 
 ### Requirement: Every link is checked
 
-`oshbx diagnose` SHALL check, each on its own line: the OpenShell CLI, the gateway, the profiles, the provider of each profile, that an agent is on, and the sandbox source (`from=` or `template=`) or active driver plugin. When `plugins/docker` is on, its `diagnose` hook SHALL check Docker and the sandbox image.
+`oshbx diagnose` SHALL check, each on its own line: the OpenShell CLI, the gateway, the profiles,
+the provider of each profile, that an agent is on, and the sandbox source
+(`from=` or `template=`) or active driver plugin.
+When `plugins/docker` is on, its `diagnose` hook SHALL check Docker and the sandbox image.
 
 #### Scenario: All in place
 
@@ -26,7 +30,8 @@ A failed link SHALL print `FAIL NAME: REMEDY`, with the remedy that fixes it.
 
 ### Requirement: It goes on after a failure
 
-A failed link SHALL NOT stop the checks. Every one that fails is named.
+A failed link SHALL NOT stop the checks.
+Every one that fails is named.
 
 #### Scenario: The CLI is missing
 
@@ -35,7 +40,9 @@ A failed link SHALL NOT stop the checks. Every one that fails is named.
 
 ### Requirement: The profiles
 
-With no profile, `oshbx diagnose` SHALL fail and name the profiles directory. With a profile changed or added since the last setup, it SHALL fail and say to run `oshbx setup`. Otherwise it SHALL say the profiles are as last set up.
+With no profile, `oshbx diagnose` SHALL fail and name the profiles directory.
+With a profile changed or added since the last setup, it SHALL fail and say to run `oshbx setup`.
+Otherwise it SHALL say the profiles are as last set up.
 
 #### Scenario: Changed since the setup
 
@@ -44,7 +51,8 @@ With no profile, `oshbx diagnose` SHALL fail and name the profiles directory. Wi
 
 ### Requirement: A missing image is pending
 
-A missing image SHALL be no failure: oshbx SHALL print `pending image: built at the next oshbx`, since the next session builds it.
+A missing image SHALL be no failure: oshbx SHALL print `pending image: built at the next oshbx`,
+since the next session builds it.
 
 #### Scenario: No image yet
 
@@ -71,7 +79,8 @@ With no agent on, `oshbx diagnose` SHALL report a failure and name the agents fo
 
 ### Requirement: The checks of agents and plugins
 
-After the checks of the core, the `diagnose` hook of every agent and plugin that is on SHALL run, and each of its failures SHALL count.
+After the checks of the core, the `diagnose` hook of every agent and plugin that is on SHALL run,
+and each of its failures SHALL count.
 
 #### Scenario: A plugin's link
 

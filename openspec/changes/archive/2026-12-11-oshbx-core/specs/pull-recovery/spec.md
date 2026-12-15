@@ -2,13 +2,17 @@
 
 ## Purpose
 
-A pull that did not finish: one cut short by a signal, one whose write stopped, one whose state could not be recorded, and a sandbox that is gone. The work of the host is never lost and the work of the sandbox is offered again.
+A pull that did not finish: one cut short by a signal, one whose write stopped, one whose state could not be recorded,
+and a sandbox that is gone.
+The work of the host is never lost and the work of the sandbox is offered again.
 
 ## ADDED Requirements
 
 ### Requirement: An interrupted pull is finished by the next one
 
-A pull cut short by a signal or a power loss SHALL be gone on with by the next pull. That pull SHALL start from the tree the earlier one started from, the one kept under `refs/oshbx-sync/<sandbox>.host`, never from text the earlier one wrote.
+A pull cut short by a signal or a power loss SHALL be gone on with by the next pull.
+That pull SHALL start from the tree the earlier one started from, the one kept under `refs/oshbx-sync/<sandbox>.host`,
+never from text the earlier one wrote.
 
 #### Scenario: Something is missing
 
@@ -37,7 +41,9 @@ A pull cut short by a signal or a power loss SHALL be gone on with by the next p
 
 ### Requirement: The index could not be written
 
-When git cannot write its index, because a git command of the user or a stale lock holds it, the changes SHALL stay applied and the conflicts SHALL not be recorded yet. The next pull SHALL record them and go on from where this one stopped.
+When git cannot write its index, because a git command of the user or a stale lock holds it,
+the changes SHALL stay applied and the conflicts SHALL not be recorded yet.
+The next pull SHALL record them and go on from where this one stopped.
 
 #### Scenario: A locked index
 
@@ -56,7 +62,8 @@ When git cannot write its index, because a git command of the user or a stale lo
 
 ### Requirement: The state file before the merge
 
-When the state file cannot be written before anything is applied, nothing SHALL be pulled. The state stays as it was and the work is offered again.
+When the state file cannot be written before anything is applied, nothing SHALL be pulled.
+The state stays as it was and the work is offered again.
 
 #### Scenario: Unwritable
 
@@ -65,7 +72,8 @@ When the state file cannot be written before anything is applied, nothing SHALL 
 
 ### Requirement: The state file after the merge
 
-When the state file cannot be written after the changes are applied, the changes SHALL stay. The old state remains and offers them again at the next pull, and oshbx says so.
+When the state file cannot be written after the changes are applied, the changes SHALL stay.
+The old state remains and offers them again at the next pull, and oshbx says so.
 
 #### Scenario: Unwritable at the end
 
@@ -74,7 +82,8 @@ When the state file cannot be written after the changes are applied, the changes
 
 ### Requirement: A write that stopped is put back
 
-When `git apply` stops on an error or is killed midway, oshbx SHALL put the files back as they were and keep the state, so that the pull is offered again.
+When `git apply` stops on an error or is killed midway, oshbx SHALL put the files back as they were and keep the state,
+so that the pull is offered again.
 
 #### Scenario: An error
 
@@ -88,7 +97,8 @@ When `git apply` stops on an error or is killed midway, oshbx SHALL put the file
 
 ### Requirement: Copies that cannot be put back
 
-When a file cannot be put back after a stopped write, its copy from before the pull SHALL stay in the scratch folder, which is kept, and oshbx SHALL name the files and the folder.
+When a file cannot be put back after a stopped write, its copy from before the pull SHALL stay in the scratch folder,
+which is kept, and oshbx SHALL name the files and the folder.
 
 #### Scenario: Not put back
 
@@ -97,7 +107,10 @@ When a file cannot be put back after a stopped write, its copy from before the p
 
 ### Requirement: What is put back, exactly
 
-A path the apply never reached SHALL NOT be touched. A link SHALL be put back by what it points to. A directory that was to become a file SHALL be put back as it was, and a directory put back in part SHALL be completed by the copy of the file in it.
+A path the apply never reached SHALL NOT be touched.
+A link SHALL be put back by what it points to.
+A directory that was to become a file SHALL be put back as it was,
+and a directory put back in part SHALL be completed by the copy of the file in it.
 
 #### Scenario: A file the apply never reached
 
@@ -126,7 +139,9 @@ A path the apply never reached SHALL NOT be touched. A link SHALL be put back by
 
 ### Requirement: Signals while the files are written
 
-From the moment the files are put back until the write is done, oshbx SHALL ignore INT, TERM and HUP, so that a signal cannot cut the write short. Then it SHALL handle them as it found them.
+From the moment the files are put back until the write is done, oshbx SHALL ignore INT, TERM and HUP,
+so that a signal cannot cut the write short.
+Then it SHALL handle them as it found them.
 
 #### Scenario: Handled as found
 
@@ -144,7 +159,8 @@ A pull that was stopped at the exit of a session SHALL NOT resurrect, at the nex
 
 ### Requirement: What comes from the sandbox is checked
 
-oshbx SHALL apply nothing when what the sandbox hands to a pull is not as expected. The message SHALL name the step that failed.
+oshbx SHALL apply nothing when what the sandbox hands to a pull is not as expected.
+The message SHALL name the step that failed.
 
 #### Scenario: A link in the sync directory
 
@@ -183,7 +199,9 @@ oshbx SHALL apply nothing when what the sandbox hands to a pull is not as expect
 
 ### Requirement: Never through a link
 
-A pull SHALL NOT write through a link. When a path to be written has a link among the directories above it, nothing SHALL be applied, and the message SHALL name the link and the way out.
+A pull SHALL NOT write through a link.
+When a path to be written has a link among the directories above it, nothing SHALL be applied,
+and the message SHALL name the link and the way out.
 
 #### Scenario: A link above a path
 
@@ -197,7 +215,8 @@ A pull SHALL NOT write through a link. When a path to be written has a link amon
 
 ### Requirement: Nothing is written when it cannot be kept
 
-When oshbx cannot keep an uncommitted file inside a directory the sandbox made a file, or a modified file where the sandbox made a directory, it SHALL name both paths and apply nothing.
+When oshbx cannot keep an uncommitted file inside a directory the sandbox made a file,
+or a modified file where the sandbox made a directory, it SHALL name both paths and apply nothing.
 
 #### Scenario: A file inside a directory that became a file
 
@@ -211,7 +230,8 @@ When oshbx cannot keep an uncommitted file inside a directory the sandbox made a
 
 ### Requirement: Nothing is copied aside, nothing is written
 
-Before the merge is written, oshbx copies each file it will touch. When a copy cannot be made, for want of space, nothing SHALL be applied and the state SHALL stay.
+Before the merge is written, oshbx copies each file it will touch.
+When a copy cannot be made, for want of space, nothing SHALL be applied and the state SHALL stay.
 
 #### Scenario: No space left
 

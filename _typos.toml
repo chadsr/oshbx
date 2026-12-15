@@ -3,3 +3,4 @@ extend-exclude = ["mise*.lock"]
 
 [default.extend-words]
 wrk = "wrk" # opencode workspace ID
+ot = "ot"

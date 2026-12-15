@@ -2,13 +2,15 @@
 
 ## Purpose
 
-What outlives a sandbox: the volumes an agent or plugin persists, which a replacement sandbox mounts again, and the existing volumes a plugin mounts, such as one the host shares with the sandbox.
+What outlives a sandbox: the volumes an agent or plugin persists, which a replacement sandbox mounts again,
+and the existing volumes a plugin mounts, such as one the host shares with the sandbox.
 
 ## Requirements
 
 ### Requirement: A persisted volume
 
-`oshbx_persist DIR SUFFIX` SHALL mount the volume `<sandbox>-SUFFIX` read-write at DIR. What is in it outlives the sandbox.
+`oshbx_persist DIR SUFFIX` SHALL mount the volume `<sandbox>-SUFFIX` read-write at DIR.
+What is in it outlives the sandbox.
 
 #### Scenario: The sessions and the history
 
@@ -26,7 +28,8 @@ A mounted volume keeps the owner it has: whoever made it gave it that. oshbx SHA
 
 ### Requirement: A missing volume is created
 
-A volume oshbx mounts and that does not exist SHALL be created with the labels OpenShell's resource admission looks for, `openshell.ai/sandbox-attachable=true` and `openshell.ai/sandbox-attachable-workspace=default`.
+A volume oshbx mounts and that does not exist SHALL be created with the labels OpenShell's resource admission looks for,
+`openshell.ai/sandbox-attachable=true` and `openshell.ai/sandbox-attachable-workspace=default`.
 
 #### Scenario: A plugin mounts a volume
 
@@ -35,12 +38,14 @@ A volume oshbx mounts and that does not exist SHALL be created with the labels O
 
 ### Requirement: The owner of a new persisted volume
 
-A persisted volume that oshbx creates SHALL be made the property of the user of the final image, so that the agent can write in it.
+A persisted volume that oshbx creates SHALL be made the property of the user of the final image,
+so that the agent can write in it.
 
 #### Scenario: User 1000
 
 - **WHEN** the final image's user is 1000 and oshbx creates `<sandbox>-data`
-- **THEN** the volume is changed to 1000:1000, by a container with no network, a read-only root and only the capability to change owners
+- **THEN** the volume is changed to 1000:1000, by a container with no network,
+  a read-only root and only the capability to change owners
 
 ### Requirement: A mounted volume
 
@@ -53,7 +58,8 @@ A persisted volume that oshbx creates SHALL be made the property of the user of 
 
 ### Requirement: Mounts go through the driver's configuration
 
-The volumes SHALL reach OpenShell when the sandbox is created, as the driver's own configuration. This needs `allow_driver_config = true` in the gateway's configuration, which the README SHALL name as a requirement.
+The volumes SHALL reach OpenShell when the sandbox is created, as the driver's own configuration.
+This needs `allow_driver_config = true` in the gateway's configuration, which the README SHALL name as a requirement.
 
 #### Scenario: The created sandbox
 
@@ -67,7 +73,8 @@ The volumes SHALL reach OpenShell when the sandbox is created, as the driver's o
 
 ### Requirement: A changed set of volumes replaces the sandbox
 
-The volumes and their flags SHALL be part of the layout marker, so that a changed declaration replaces the sandbox at its next start.
+The volumes and their flags SHALL be part of the layout marker,
+so that a changed declaration replaces the sandbox at its next start.
 
 #### Scenario: A plugin turned on
 
@@ -76,7 +83,11 @@ The volumes and their flags SHALL be part of the layout marker, so that a change
 
 ### Requirement: The volumes of the synced directories
 
-The checkout of the project and every extra checkout SHALL be mounted from the volumes `<sandbox>-checkout` and `<sandbox>-checkout.<plugin>.<id>`, read-write. A sandbox oshbx creates SHALL NOT inherit the checkout of a former one, so a volume of a synced directory that exists is removed and made anew. Those, and the volumes `oshbx prune --volumes` removes, SHALL be the only volumes oshbx removes.
+The checkout of the project and every extra checkout SHALL be mounted from the volumes `<sandbox>-checkout`
+and `<sandbox>-checkout.<plugin>.<id>`, read-write.
+A sandbox oshbx creates SHALL NOT inherit the checkout of a former one,
+so a volume of a synced directory that exists is removed and made anew.
+Those, and the volumes `oshbx prune --volumes` removes, SHALL be the only volumes oshbx removes.
 
 #### Scenario: A new sandbox
 
@@ -90,7 +101,8 @@ The checkout of the project and every extra checkout SHALL be mounted from the v
 
 ### Requirement: Waiting for a volume to come free
 
-The container of a deleted sandbox may go a moment after the sandbox did, so oshbx SHALL try for up to 30 seconds before it stops.
+The container of a deleted sandbox may go a moment after the sandbox did,
+so oshbx SHALL try for up to 30 seconds before it stops.
 
 #### Scenario: The container of the pruned sandbox
 
@@ -99,7 +111,12 @@ The container of a deleted sandbox may go a moment after the sandbox did, so osh
 
 ### Requirement: The volumes oshbx prune removes
 
-`oshbx prune` SHALL remove the volumes of the checkouts of every sandbox it deletes, and of every sandbox of oshbx that OpenShell no longer lists. The other volumes it made SHALL stay, and oshbx SHALL name them. `oshbx prune --volumes` SHALL remove every volume oshbx made, those of the agents and plugins included, whose sandbox is no longer listed. The volumes of the sandboxes that stay, and the volumes a plugin mounts, SHALL stay.
+`oshbx prune` SHALL remove the volumes of the checkouts of every sandbox it deletes,
+and of every sandbox of oshbx that OpenShell no longer lists.
+The other volumes it made SHALL stay, and oshbx SHALL name them.
+`oshbx prune --volumes` SHALL remove every volume oshbx made, those of the agents and plugins included,
+whose sandbox is no longer listed.
+The volumes of the sandboxes that stay, and the volumes a plugin mounts, SHALL stay.
 
 #### Scenario: Without --volumes
 
@@ -109,4 +126,5 @@ The container of a deleted sandbox may go a moment after the sandbox did, so osh
 #### Scenario: With --volumes
 
 - **WHEN** `oshbx prune --volumes` runs
-- **THEN** the volumes of the deleted sandboxes and of those that were gone are removed, and the volumes of the sandboxes that stay are kept, and so is a volume a plugin mounts
+- **THEN** the volumes of the deleted sandboxes and of those that were gone are removed,
+  and the volumes of the sandboxes that stay are kept, and so is a volume a plugin mounts
