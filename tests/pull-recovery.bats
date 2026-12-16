@@ -26,7 +26,7 @@ interrupted_pull() {
   name="$(sb_name "$d")"
   # Simulate a crash before the write of z, followed by a local host edit on z.
   git -C "$d" show "refs/oshbx-sync/$name.host:z" >"$d/z"
-  sed -i 's/^5$/five/' "$d/z"
+  sed_i 's/^5$/five/' "$d/z"
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'state file updated'
@@ -83,7 +83,7 @@ interrupted_pull() {
   run oshbx "$d" pull
   assert_failure
   assert_output --partial 'nothing was applied'
-  assert_output --partial "yours from before the pull: refs/oshbx-sync/$name.host"
+  assert_output --partial "Yours from before the pull: refs/oshbx-sync/$name.host"
   assert_equal mine "$(cat "$d/a")"
   assert_not_exists "$d/z"
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
@@ -304,13 +304,13 @@ interrupted_pull() {
   ln -s b "$sbx/l"
   echo agent >>"$sbx/a"
   echo agent >>"$sbx/z"
-  inode="$(stat -c %i "$d/z")"
+  inode="$(file_inode "$d/z")"
   PATH="$(git_apply_stops z):$PATH" run oshbx "$d" pull
   assert_failure
   assert_output --partial 'back as they were'
   assert_equal a "$(readlink -- "$d/l")"
   assert_equal same "$(cat "$d/a")"
-  assert_equal "$inode" "$(stat -c %i "$d/z")"
+  assert_equal "$inode" "$(file_inode "$d/z")"
 }
 
 @test "pull-recovery: What is put back, exactly (A directory that was to become a file): the directory is back as it was" {
@@ -487,7 +487,7 @@ interrupted_pull() {
 @test "pull-recovery: What comes from the sandbox is checked (A base tree that is no tree id): oshbx pulls nothing, and names oshbx discard as the way to keep what the sandbox holds" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  sed -i 's/^base_tree=.*/base_tree=HEAD/' "$OSHBX_STATE_DIR/$(sb_name "$d").env"
+  sed_i 's/^base_tree=.*/base_tree=HEAD/' "$OSHBX_STATE_DIR/$(sb_name "$d").env"
   echo agent >>"$(sb "$d")/a"
   run oshbx "$d" pull
   assert_failure
