@@ -1,6 +1,6 @@
 # Tasks
 
-The scenarios of `packaging` and of the new requirement of `verification` are checked by `packaging/build.sh`
+The scenarios of `packaging` and of the new requirement of `verification` are checked by `packaging/stage.sh`
 and by the workflows, not by a bats file: the `package` job of a pull request is their test,
 since the packages are built and installed in CI alone.
 
@@ -20,12 +20,12 @@ since the packages are built and installed in CI alone.
 
 ## 2. The build script
 
-- [x] 2.1 Write the `stage` half of `packaging/build.sh`.
+- [x] 2.1 Write the `stage` half of `packaging/stage.sh`.
       It stops on a tag that is not of the form `vX.Y.Z`, and takes version `0.0.0` where no tag is.
       It extracts `git archive HEAD` into a staging folder.
       Verify that the staging folder contains the files of the archive and none of `packaging/`, `tests/` or `.github/`,
       and that `hk check --all` passes.
-- [x] 2.2 Write the `check` half of `packaging/build.sh`.
+- [x] 2.2 Write the `check` half of `packaging/stage.sh`.
       It checks an installed package, on the runner after the deb and inside the Fedora step after the rpm.
       It takes the version to expect as its argument, where there is one.
       It checks that `readlink -f /usr/bin/oshbx` prints `/usr/share/oshbx/oshbx`;
@@ -39,13 +39,13 @@ since the packages are built and installed in CI alone.
 ## 3. CI
 
 - [x] 3.1 Add a `package` job to `.github/workflows/ci.yml`, after `lint`.
-      It begins with a checkout without stored credentials, `packaging/build.sh stage` and a `dist/` it creates.
+      It begins with a checkout without stored credentials, `packaging/stage.sh stage` and a `dist/` it creates.
       Then two steps `uses: docker://ghcr.io/goreleaser/nfpm:<tag>@sha256:<digest>`, one per package,
       at the current release tag and at its digest, that pass the version and run nFPM into `dist/`.
       Then a step that installs the deb with `apt-get install`, with bash-completion, zsh and fish beside it,
-      and runs `packaging/build.sh check`.
+      and runs `packaging/stage.sh check`.
       Last a step `uses: docker://fedora:<tag>@sha256:<digest>` that installs the rpm with `dnf install`,
-      with the same three packages, and runs `packaging/build.sh check` inside the container. nFPM is not installed on
+      with the same three packages, and runs `packaging/stage.sh check` inside the container. nFPM is not installed on
       the runner.
       Verify that the job passes on a pull request, and that `hk check --all` passes.
 
@@ -71,7 +71,7 @@ since the packages are built and installed in CI alone.
       `sha256sum -c SHA256SUMS` and `gh attestation verify <package>` against the repository.
       Add to Uninstall how the packages are removed.
       Verify that `hk check --all` passes,
-      and that each command is one the release workflow or `packaging/build.sh` runs.
+      and that each command is one the release workflow or `packaging/stage.sh` runs.
 
 ## Workflow follow-up
 

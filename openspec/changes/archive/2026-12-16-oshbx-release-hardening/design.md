@@ -41,7 +41,7 @@ The requirements are in `specs/`, and this document doesn't restate them.
 
 ### 1. The commit time is the build date, and the rpm gets a fixed build host
 
-`packaging/build.sh stage` writes the time of the commit to `GITHUB_OUTPUT` next to the version.
+`packaging/stage.sh stage` writes the time of the commit to `GITHUB_OUTPUT` next to the version.
 Both workflows pass it to each nFPM step as `SOURCE_DATE_EPOCH`.
 `packaging/nfpm.yaml` sets `buildhost` of the rpm to `localhost`,
 since the name of a hosted runner changes with every run.

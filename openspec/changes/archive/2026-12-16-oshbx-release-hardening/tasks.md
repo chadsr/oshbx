@@ -1,15 +1,15 @@
 # Tasks
 
-The scenarios of `packaging` are checked by `packaging/build.sh` and by the workflows.
+The scenarios of `packaging` are checked by `packaging/stage.sh` and by the workflows.
 On a pull request, the `package` job compares two builds of the packages and installs the packages.
 The first release shows the signing, the attestation and the draft.
 
 ## 1. The same bytes from every build
 
-- [x] 1.1 In `packaging/build.sh`, make `stage` write the time of the commit to `GITHUB_OUTPUT` as `epoch`,
+- [x] 1.1 In `packaging/stage.sh`, make `stage` write the time of the commit to `GITHUB_OUTPUT` as `epoch`,
       next to `version`.
       In `packaging/nfpm.yaml`, set `buildhost` of the rpm to `localhost`.
-      Verify that `hk check packaging/build.sh packaging/nfpm.yaml` passes.
+      Verify that `hk check packaging/stage.sh packaging/nfpm.yaml` passes.
 - [x] 1.2 Pass `SOURCE_DATE_EPOCH` from the `epoch` output to the two nFPM steps of the `package` job in
       `.github/workflows/ci.yml` and of `.github/workflows/release.yml`.
       In the `package` job, build each package a second time into `dist-again/` with the same inputs,

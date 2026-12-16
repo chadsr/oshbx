@@ -4,7 +4,7 @@
 
 See proposal.md, Why.
 `oshbx` sources seven libraries before it reads its first argument, and defines `usage()` after them.
-Only `.github/workflows/ci.yml` and `.github/workflows/release.yml` call `packaging/build.sh`.
+Only `.github/workflows/ci.yml` and `.github/workflows/release.yml` call `packaging/stage.sh`.
 The archived change `oshbx-completions` rejected a command that prints a script,
 because oshbx would load its libraries for a shell at each start.
 

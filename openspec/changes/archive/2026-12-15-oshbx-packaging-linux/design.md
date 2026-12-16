@@ -83,11 +83,11 @@ The archive and the packages then leave out the files that make them.
 ### 4. One build script, in two halves, serves CI and the release
 
 A step that runs an image is a `uses:` line, which cannot be in a script.
-Both workflows, the `package` job of `ci.yml` and the release workflow, run `packaging/build.sh stage`,
+Both workflows, the `package` job of `ci.yml` and the release workflow, run `packaging/stage.sh stage`,
 which guards the tag and extracts the `git archive`.
 They then run the nFPM steps and the installs with their checks.
 The deb is installed on the runner, the rpm by a step that runs a Fedora image.
-`packaging/build.sh check` runs after each, on the runner and inside that step.
+`packaging/stage.sh check` runs after each, on the runner and inside that step.
 The checks are written once, in the script, and not in the workflow.
 *Alternative: one script that runs the images itself.*
 Renovate reads `uses:` lines and not scripts, and the tags would then move by hand.
@@ -101,7 +101,7 @@ or write a file into it and nowhere else, so what they write as root is in the w
 ### 5. A package is tested by installing it
 
 The deb is installed on the runner and the rpm in the step that runs the Fedora image, each with bash-completion,
-zsh and fish beside it, and `packaging/build.sh check` runs in the same place.
+zsh and fish beside it, and `packaging/stage.sh check` runs in the same place.
 An install proves what a file list cannot: that the dependencies resolve,
 and that the entry point runs from the installed tree and prints the version of its tag.
 It also proves that each shell finds its completion script where the package put it.

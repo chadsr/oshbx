@@ -48,7 +48,7 @@ None.
 ## Impact
 
 Code: `.github/workflows/release.yml`, the `package` job of `.github/workflows/ci.yml`,
-`packaging/build.sh` and `packaging/nfpm.yaml`.
+`packaging/stage.sh` and `packaging/nfpm.yaml`.
 A third-party action joins the two the repository has, `sigstore/cosign-installer`, pinned by commit like them.
 
 Docs: `README.md`.
