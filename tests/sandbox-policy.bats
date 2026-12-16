@@ -61,7 +61,7 @@ linted_policy_is_created() {
   printf 'network_middlewares:\n  - name: mine\n' >"$f"
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial "$f declares network middlewares, which a fragment cannot."
+  assert_output --partial "$f declares network middlewares, which a fragment cannot do."
   assert_output --partial 'Take its network_middlewares line out'
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox create'
@@ -87,7 +87,7 @@ linted_policy_is_created() {
   assert_output --partial 'Rename it in one of them'
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox create'
-  sed -i 's/^  tools_download:/  zzz_tools_download:/' "$z"
+  sed_i 's/^  tools_download:/  zzz_tools_download:/' "$z"
   run oshbx "$d" rebuild
   assert_success
 }
@@ -161,8 +161,7 @@ PLUGIN
   forget_calls
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial "$base does not write read_only as a list on one line, and a volume is mounted read-only: oshbx adds its target to that list."
-  assert_output --partial "Write the list on one line in the base's policy.yaml"
+  assert_output --partial "$base must write read_only as a list on one line: a volume is mounted read-only, and oshbx adds its target to that list"
   assert_not_called 'openshell sandbox create'
 }
 
@@ -175,8 +174,7 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock openshell: the policy is not valid: network_policies.mine_api.endpoints: unknown field "hosts"'
-  assert_output --partial "the policy assembled for $(sb_name "$d") does not pass 'openshell policy lint', which said so above."
-  assert_output --partial 'oshbx stops before it creates a sandbox'
+  assert_output --partial "the policy assembled for $(sb_name "$d") does not pass 'openshell policy lint', which said so above"
   assert_not_called 'openshell sandbox create'
   assert_not_called '^docker build --'
   unset MOCK_POLICY_LINT_FAIL

@@ -20,7 +20,7 @@ resolve_base() {
   local user_base="$OSHBX_CFG/bases/$BASE"
   if [[ -L "$user_base" && ! -e "$user_base" ]]; then
     die "bases/${BASE} is a link whose target is gone: ${user_base} -> $(readlink -- "$user_base")" \
-      "(put the directory it points to back, or remove the link)"
+      "Restore the directory it points to, or remove the link"
   fi
   if [[ -d "$user_base" ]]; then
     BASE_DIR="$user_base"
@@ -28,7 +28,7 @@ resolve_base() {
     BASE_DIR="$OSHBX_ROOT/bases/$BASE"
   else
     die "the base ${BASE} is not in ${OSHBX_CFG}/bases or ${OSHBX_ROOT}/bases: the bases there are$(bases_there)." \
-      "Copy one into ${OSHBX_CFG}/bases, or name one that is with base= in ${OSHBX_CFG}/config"
+      "Copy one into ${OSHBX_CFG}/bases, or set base= in ${OSHBX_CFG}/config to one of them"
   fi
 }
 
@@ -62,7 +62,9 @@ bases_there() {
 stage_hash() {
   {
     printf '%s\n' "$2"
-    (cd -- "$1" && find -L . -type f -exec sha256sum {} + | LC_ALL=C sort | sha256sum)
+    # sha256sum can be a function of the entry point, which find -exec can't run.
+    (cd -- "$1" && find -L . -type f -print0 | while IFS= read -r -d '' f; do sha256sum "$f" || exit; done) |
+      LC_ALL=C sort | sha256sum
   } |
     sha256sum | cut -c1-12
 }
@@ -74,7 +76,7 @@ chain_inputs() {
   for i in "${!CHAIN[@]}"; do
     CHAIN_HASHES+=("$(stage_hash "${CHAIN_DIRS[$i]}" "${CHAIN[$i]}")") ||
       die "cannot read the files of the stage ${CHAIN[$i]} in ${CHAIN_DIRS[$i]}:" \
-        "make them readable, or take the layer off"
+        "make them readable, or remove the layer"
     printf '%s %s\n' "${CHAIN[$i]}" "${CHAIN_HASHES[$i]}" >>"$WORK/inputs"
   done
   # shellcheck disable=SC2034  # read by driver plugins and image_built hooks
@@ -174,8 +176,8 @@ recreate_sandbox() {
   if [[ ! -f "$STATE" ]]; then
     unknown_sandbox deleted
   elif unsynced; then
-    die "${SANDBOX_NAME} holds unsynced work or is unreadable. This command stops before it deletes anything." \
-      "Pull it with 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop it"
+    die "${SANDBOX_NAME} holds unsynced work or is unreadable: nothing was deleted." \
+      "Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop it"
   fi
   # Check all extra checkouts too, including ones no longer declared by plugins.
   for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
@@ -185,17 +187,16 @@ recreate_sandbox() {
     sdir="$(checkout_target "$st")" || rc=$?
     ((rc != 2)) || continue
     ((rc == 0)) ||
-      die "${st##*/} has no sandbox directory behind it. This command stops before it deletes anything." \
+      die "${st##*/} has no sandbox directory: nothing was deleted." \
         "Delete the file to drop what the sandbox holds of that checkout, or pull with the version that wrote it"
     rc=0
     in_checkout "$dir" "$st" "$sdir" unsynced || rc=$?
     if ((rc == 2)); then
-      die "the host checkout ${dir} of ${st##*/} has disappeared. This command stops before it deletes anything." \
+      die "the host checkout ${dir} of ${st##*/} has disappeared: nothing was deleted." \
         "Restore it and run 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop the work"
     fi
-    ((rc == 1)) || die "the checkout of ${st##*/} in ${SANDBOX_NAME} holds unsynced work or is unreadable." \
-      "This command stops before it deletes anything." \
-      "Run 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop the work"
+    ((rc == 1)) || die "the checkout of ${st##*/} in ${SANDBOX_NAME} holds unsynced work or is unreadable:" \
+      "nothing was deleted. Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop the work"
   done
   log "$1: replacing ${SANDBOX_NAME}"
   osx sandbox delete "$SANDBOX_NAME" >/dev/null || return 1
@@ -304,7 +305,7 @@ assemble_policy() {
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     any=x
-    ! grep -q '^network_middlewares:' "$f" || die "${f} declares network middlewares, which a fragment cannot." \
+    ! grep -q '^network_middlewares:' "$f" || die "${f} declares network middlewares, which a fragment cannot do." \
       "Take its network_middlewares line out"
     # Reject duplicate two-space policy keys across fragments before concatenating YAML.
     while IFS= read -r line; do
@@ -331,16 +332,14 @@ assemble_policy() {
   done
   [[ -z "$add" ]] || policy_read_only "$add" "$base_policy"
   osx policy lint "$POLICY" ||
-    die "the policy assembled for ${SANDBOX_NAME} does not pass 'openshell policy lint', which said so above." \
-      "oshbx stops before it creates a sandbox"
+    die "the policy assembled for ${SANDBOX_NAME} does not pass 'openshell policy lint', which said so above"
 }
 
 # Append the targets ($1) of mounts marked ro to the single-line read_only list in $POLICY.
 policy_read_only() {
   grep -q -E '^[[:space:]]*read_only:[[:space:]]*\[[^]]*\][[:space:]]*(#.*)?$' "$POLICY" ||
-    die "${2} does not write read_only as a list on one line, and a volume is mounted read-only:" \
-      "oshbx adds its target to that list." \
-      "Write the list on one line in the base's policy.yaml"
+    die "${2} must write read_only as a list on one line: a volume is mounted read-only," \
+      "and oshbx adds its target to that list"
   awk -v add="$1" '
     match($0, /^[[:space:]]*read_only:[[:space:]]*\[/) {
       rest = substr($0, RLENGTH + 1)
@@ -480,8 +479,8 @@ join_check() {
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     chain_inputs
     if driver_call driver_image_stale; then
-      join_refused "the image would be built again: a file of a layer changed since it was built" \
-        "or an agent or a plugin with a layer was turned on"
+      join_refused "the image would be built again: a file of a layer changed, or an agent or a plugin" \
+        "with a layer was turned on"
     fi
   fi
   compute_marker
@@ -493,6 +492,6 @@ join_check() {
 join_refused() {
   local who
   who="$(running_agents "$SESSION_LOCK" | paste -sd' ' -)"
-  die "$*, and a session of ${who} runs on ${SANDBOX_NAME}: a session that joins never rebuilds nor replaces." \
-    "End that session, then start yours again"
+  die "not joining: $*, and a session of ${who} runs on ${SANDBOX_NAME}. A session that joins never rebuilds the" \
+    "image nor replaces the sandbox. End that session, then start yours again"
 }

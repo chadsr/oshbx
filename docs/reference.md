@@ -192,10 +192,13 @@ The stages of a conflict go into the index, so `git status` shows them:
 
 ```sh
 git checkout --ours -- <file> && git reset -q -- <file>    # keep yours
-git checkout --theirs -- <file> && git add <file>          # take the sandbox's
+git checkout --theirs -- <file> && git add -- <file>  # take the sandbox's
 ```
 
 When yours deleted the file and the sandbox edited it, keep yours with `git rm -- <file>`.
+When the sandbox deleted the file and you edited it, take the sandbox's with `git rm -- <file>`.
+
+The message of a pull prints the commands that apply to its conflicts, each with its paths.
 
 Until you resolve every conflict, oshbx refuses to pull, push, or start.
 `oshbx stop` is the exception.

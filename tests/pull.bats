@@ -85,8 +85,8 @@ mid_git() {
   FORMAT=sha256 project proj a b
   seq 7 >"$(sb "$d")/a"
   seq 7 >"$d/a"
-  sed -i 's/^4$/agent/' "$(sb "$d")/a"
-  sed -i 's/^4$/host/' "$d/a"
+  sed_i 's/^4$/agent/' "$(sb "$d")/a"
+  sed_i 's/^4$/host/' "$d/a"
   echo agent >>"$(sb "$d")/b"
   run oshbx "$d" pull
   assert_success
@@ -390,7 +390,7 @@ mid_git() {
   run oshbx "$d" pull
   assert_failure
   assert_output --partial 'the sandbox moved a to b, which is ignored here'
-  assert_output --partial 'Commit it there, or stop ignoring b here, and pull again'
+  assert_output --partial 'Commit a in the sandbox, or stop ignoring b here, then pull again'
   assert_output --partial "oshbx discard $d"
   assert_file_contains "$d/a" mine
   assert_file_not_exists "$d/b"

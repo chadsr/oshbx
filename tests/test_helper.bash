@@ -9,6 +9,20 @@ ROOT="${TESTS_DIR%/*}"
 # shellcheck disable=SC2034
 OSHBX="$ROOT/oshbx"
 
+# The same fallbacks as the entry point, so the suite runs wherever oshbx does.
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
+# shellcheck disable=SC2120  # the helper calls it on standard input alone
+command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
+# The mode, the inode and the kind of a file: the stat of BSD answers -f where that of GNU answers -c.
+file_mode() { stat -c %a -- "$@" 2>/dev/null || stat -f %Lp -- "$@"; }
+file_inode() { stat -c %i -- "$@" 2>/dev/null || stat -f %i -- "$@"; }
+file_kind() { stat -c %F -- "$@" 2>/dev/null || stat -f %HT -- "$@"; }
+# Edit a file in place: the sed of BSD takes -i only with an extension, which leaves a backup to remove.
+sed_i() {
+  local file="${*: -1}"
+  sed -i.bak "$@" && rm -f -- "${file}.bak"
+}
+
 common_setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" TMPDIR="$BATS_TEST_TMPDIR/tmp"

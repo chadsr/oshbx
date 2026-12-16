@@ -31,10 +31,13 @@ oshbx_stdin_open() {
   run grep '^LEAK' "$MOCK_LOG"
   assert_success
   assert_output --partial 'LEAK: descriptor 7 is open'
-  run bash -c 'openshell sandbox get x' <<<"open"
-  run grep '^LEAK' "$MOCK_LOG"
-  assert_success
-  assert_output --partial 'LEAK: standard input is open'
+  # The mock can't see standard input where there is no /proc.
+  if [[ -d /proc ]]; then
+    run bash -c 'openshell sandbox get x' <<<"open"
+    run grep '^LEAK' "$MOCK_LOG"
+    assert_success
+    assert_output --partial 'LEAK: standard input is open'
+  fi
 }
 
 @test "sandbox-calls: The sandbox call (An unknown command): rsh nope fails with unknown command: nope on stderr" {

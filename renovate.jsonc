@@ -23,6 +23,7 @@
   ],
   "extends": [
     "config:recommended",
+    "docker:pinDigests",
     ":rebaseStalePrs",
     ":semanticCommits",
     "helpers:pinGitHubActionDigests"

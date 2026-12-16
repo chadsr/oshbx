@@ -167,7 +167,7 @@ default_agent() {
   else
     for a in "${OSHBX_AGENTS[@]}"; do list+=$'\n  oshbx '"$a"; done
     die "two agents or more are on and config names none:" \
-      "$list"$'\n  '"Name one with agent= in ${OSHBX_CFG}/config, or run oshbx <agent>"
+      "$list"$'\n  '"Set agent= in ${OSHBX_CFG}/config, or run oshbx <agent>"
   fi
 }
 
@@ -245,9 +245,9 @@ finish() {
     pull_all || echo "ERROR: the work is still in sandbox ${SANDBOX_NAME}: retry with 'oshbx pull ${TOP}'" >&2
     session_runs || stop_sandbox
   else
-    echo "ERROR: an oshbx pull of ${TOP} did not end within a minute; the work is still in sandbox ${SANDBOX_NAME}:" \
-      "retry with 'oshbx pull ${TOP}'. The sandbox is left running for the pull that holds the lock: stop it with" \
-      "'oshbx stop ${TOP}' once that pull has ended" >&2
+    echo "ERROR: an oshbx pull of ${TOP} has run for over a minute, so the work is still in sandbox ${SANDBOX_NAME}." \
+      "Retry with 'oshbx pull ${TOP}'" >&2
+    echo "  The sandbox stays running for that pull. Stop it with 'oshbx stop ${TOP}' once it has ended" >&2
   fi
   cleanup
   exit "$status"
@@ -328,8 +328,8 @@ halt() {
 refuse_under_session() {
   local who
   who="$(running_agents | paste -sd' ' -)"
-  die "not $1: a session of ${who} runs on ${SANDBOX_NAME}. Only oshbx pull runs alongside a session;" \
-    "wait for it to end"
+  die "not $1: a session of ${who} runs on ${SANDBOX_NAME}. Only oshbx pull runs alongside a session." \
+    "Wait for it to end"
 }
 
 CMD=session
@@ -447,8 +447,8 @@ stop)
   if [[ ! -f "$STATE" ]]; then
     log "not pulled (no state file for ${SANDBOX_NAME})"
   elif conflicts_pending; then
-    log "not pulled: ${#OPEN[@]} to resolve from the last pull of ${SANDBOX_NAME} (git status shows" \
-      "them). 'oshbx pull ${TOP}' brings what the sandbox holds since, once they are"
+    log "not pulled: ${#OPEN[@]} to resolve from the last pull of ${SANDBOX_NAME} (git status shows them)." \
+      "Resolve them, then run 'oshbx pull ${TOP}' for what the sandbox holds since"
   else
     pull_all || die "not stopping ${SANDBOX_NAME}: the pull failed and its work would stay inside"
   fi

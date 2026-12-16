@@ -188,7 +188,7 @@ PLUGIN
   export MOCK_SANDBOX_START_FAIL=boom
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'has disappeared. This command stops before it deletes anything.'
+  assert_output --partial 'has disappeared: nothing was deleted.'
   assert_output --partial "Restore it and run 'oshbx pull $d'"
   assert_output --partial "oshbx discard $d"
   assert_not_called 'openshell sandbox delete'

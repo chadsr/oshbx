@@ -34,6 +34,17 @@ build() {
   docker build --progress=plain "${arg[@]}" -t "$3" "$stage"
 }
 
+# A digest of one architecture puts a binary of x86_64 in an image built on a Mac, and Rosetta hides it from the builds.
+while IFS= read -r ref; do
+  index="$(docker buildx imagetools inspect --raw "$ref")"
+  jq -e '[.manifests[]?.platform | .os == "linux" and .architecture == "arm64"] | any' <<<"$index" >/dev/null ||
+    {
+      echo "ERROR: $ref has no linux/arm64, which a build on a Mac needs: pin the digest of its index" >&2
+      exit 1
+    }
+done < <(grep -ohE '[^ ="]+@sha256:[0-9a-f]{64}' "$root"/bases/*/Dockerfile "$root"/agents/*/image/Dockerfile \
+  "$root"/plugins/*/image/Dockerfile | sort -u)
+
 for base; do
   prev=
   n=0

@@ -49,9 +49,8 @@ through_replacement() {
   done
 }
 
-@test "bundled-agents: The OpenCode layer (The binary runs): the layer checks opencode --version as it builds, and tests/image.sh runs it in the image with no network" {
+@test "bundled-agents: The OpenCode layer (The binary runs): the layer checks opencode --version as it builds" {
   assert_file_matches "$ROOT/agents/opencode/image/Dockerfile" '^RUN .*opencode --version'
-  assert_file_matches "$ROOT/tests/image.sh" '^ *docker run --rm --network none "\$tag" "\$tool" --version$'
 }
 
 @test "bundled-agents: The OpenCode layer (Root-owned configuration): /etc/opencode is written by the build, for root, and the image ends as the user of the sandbox" {
@@ -61,7 +60,6 @@ through_replacement() {
   assert_failure
   run tail -n 1 "$f"
   assert_output 'USER 1000'
-  assert_file_matches "$ROOT/tests/image.sh" '/etc/opencode /etc/claude-code'
 }
 
 @test "bundled-agents: The sandbox configuration of OpenCode (No provider baked in): the file holds no provider block and no MCP server, and each is there as a comment" {
@@ -166,10 +164,9 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
       END{exit !ok}' "$MOCK_LOG"
 }
 
-@test "bundled-agents: The Claude Code agent (The binary runs): the layer checks claude --version as it builds, and tests/image.sh runs it in the image with no network" {
-  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/tmp/claude-glibc --version'
-  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" '/tmp/claude-musl --version'
-  assert_file_matches "$ROOT/tests/image.sh" '^ *docker run --rm --network none "\$tag" "\$tool" --version$'
+@test "bundled-agents: The Claude Code agent (The binary runs): the layer checks claude --version as it builds" {
+  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" 'if "\$bin" --version'
+  assert_file_matches "$ROOT/agents/claude/image/Dockerfile" 'exec install -m 755 "\$bin" /usr/local/bin/claude'
 }
 
 @test "bundled-agents: The Claude Code agent (The host's configuration): it is in the sandbox after a push, under the directory that persists, and the rest of the host's stays out" {

@@ -41,7 +41,10 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y ./dist/*.deb
-      - run: oshbx --version
+      - run: oshbx --version | grep -Fx "oshbx ${TAG}"
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
       - uses: docker://fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c # 45
         with:
           entrypoint: /bin/sh

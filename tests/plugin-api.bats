@@ -625,13 +625,13 @@ oshbx_persist /sandbox/mine checkout
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "oshbx_persist: a suffix 'checkout' that is checkout or starts with checkout. is oshbx's own"
+  assert_output --partial "oshbx_persist: the suffix 'checkout' is reserved"
   write_plugin mine <<'PLUGIN'
 oshbx_persist /sandbox/mine checkout.mine
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "oshbx_persist: a suffix 'checkout.mine' that is checkout or starts with checkout. is oshbx's own"
+  assert_output --partial "oshbx_persist: the suffix 'checkout.mine' is reserved"
 }
 
 @test "plugin-api: Optional plugin.sh: a plugin with only image/ or network.yaml loads, and an empty plugin dir fails" {

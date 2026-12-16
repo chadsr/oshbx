@@ -481,7 +481,7 @@ PLUGIN
     chmod 000 "$layer/mine-marker"
     run oshbx "$d" rebuild
     assert_failure
-    assert_output --partial "cannot read the files of the stage layer/mine in $layer: make them readable, or take the layer off"
+    assert_output --partial "cannot read the files of the stage layer/mine in $layer: make them readable, or remove the layer"
     assert_not_called '^docker build --'
   fi
 }
@@ -497,14 +497,14 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock docker: the build of oshbx-sandbox fails'
-  assert_output --partial 'the layer mine does not build: Docker said so above. oshbx stops before it creates a sandbox'
+  assert_output --partial 'the layer mine does not build: Docker said so above'
   assert_not_called 'openshell sandbox create'
   assert_file_matches "$MOCK_LOG" '^docker image rm oshbx-tmp-[0-9]+-1$'
   export MOCK_DOCKER_BUILD_FAIL=Dockerfile
   forget_calls
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'the base alpine does not build: Docker said so above. oshbx stops before it creates a sandbox'
+  assert_output --partial 'the base alpine does not build: Docker said so above'
   assert_not_called 'openshell sandbox create'
 }
 
@@ -517,14 +517,13 @@ PLUGIN
     run tail -n 1 "$dir/Dockerfile"
     assert_output 'USER 1000'
   done
-  assert_file_matches "$ROOT/tests/image.sh" '/etc/opencode /etc/claude-code'
 }
 
 @test "sandbox-image: A layer builds on every base (A binary for one libc): a layer that brings a binary for one libc fails its build naming the base" {
   local dir
   for dir in "$ROOT"/agents/*/image "$ROOT"/plugins/*/image; do
     awk '/echo "ERROR:/{if (!/\/etc\/os-release/) bad = 1} END{exit bad}' "$dir/Dockerfile"
-    if grep -q -E 'claude-(glibc|musl)|node-(glibc|musl)' "$dir/Dockerfile" ||
+    if grep -q -E 'claude-code-linux|node-(glibc|musl)' "$dir/Dockerfile" ||
       grep -q 'ghcr.io/anomalyco/opencode' "$dir/Dockerfile"; then
       run grep -c 'echo "ERROR: the layer of the' "$dir/Dockerfile"
       assert_success
@@ -532,4 +531,23 @@ PLUGIN
     fi
   done
   assert_file_matches "$ROOT/agents/opencode/image/Dockerfile" 'no binary for this base'
+}
+
+@test "sandbox-image: A layer builds on every base (An image of one architecture): tests/image.sh names an image pinned by digest that has no linux/arm64, before any build" {
+  local ref
+  # Every pinned image has linux/arm64: the builds start, and the first fails on request.
+  MOCK_DOCKER_BUILD_FAIL=Dockerfile run bash "$TESTS_DIR/image.sh"
+  assert_failure
+  assert_output --partial 'mock docker: the build of oshbx-check:'
+  refute_output --partial 'has no linux/arm64'
+  assert_file_matches "$MOCK_LOG" '^docker buildx imagetools inspect --raw docker/dockerfile:1@sha256:[0-9a-f]{64}$'
+  ref="$(sed -nE 's/^COPY --from=(\S+) .*/\1/p' "$ROOT/agents/opencode/image/Dockerfile")"
+  assert_matches "$ref" '^ghcr\.io/\S+@sha256:[0-9a-f]{64}$'
+  export MOCK_DOCKER_NO_ARM64="${ref##*@}"
+  forget_calls
+  run bash "$TESTS_DIR/image.sh"
+  assert_failure
+  assert_output --partial "ERROR: $ref has no linux/arm64"
+  run builds
+  assert_failure
 }

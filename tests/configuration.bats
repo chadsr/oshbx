@@ -15,9 +15,9 @@ two_agents() {
 snapshot() {
   (
     cd -- "$1" && find oshbx | LC_ALL=C sort | while IFS= read -r p; do
-      printf '%s %s %s %s\n' "$(stat -c %F "$p")" "$(stat -c %a "$p")" "$p" "$(readlink "$p" || true)"
+      printf '%s %s %s %s\n' "$(file_kind "$p")" "$(file_mode "$p")" "$p" "$(readlink "$p" || true)"
     done
-    find oshbx -type f -exec sha256sum {} + | LC_ALL=C sort -k2
+    find oshbx -type f -print0 | while IFS= read -r -d '' f; do sha256sum "$f"; done | LC_ALL=C sort -k2
   )
 }
 @test "configuration: One configuration folder (What is on): an agent and a plugin in the folder are on, and nothing else is" {
@@ -242,7 +242,7 @@ PLUGIN
   run oshbx "$d" pull
   assert_success
   [[ -d "$other/oshbx" ]]
-  assert_equal 700 "$(stat -c %a -- "$other/oshbx")"
+  assert_equal 700 "$(file_mode "$other/oshbx")"
   assert_equal '' "$(ls -A -- "$other/oshbx")"
 }
 

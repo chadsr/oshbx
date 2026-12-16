@@ -95,10 +95,10 @@ A name in `base=` with no directory in `bases/` SHALL stop oshbx with a remedy t
 
 A base or a layer SHALL pin every image it refers to by digest, in `FROM` and in `COPY --from` alike.
 
-#### Scenario: The lint checks it
+#### Scenario: An image without a digest
 
-- **WHEN** a layer's `FROM` has no digest
-- **THEN** the lint of the repository fails
+- **WHEN** a `FROM` or a `COPY --from` of a base or a layer has no digest
+- **THEN** Renovate proposes its digest
 
 ### Requirement: A layer adds one thing
 

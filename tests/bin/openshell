@@ -24,8 +24,10 @@ leaks() {
     (: >&"$fd") 2>/dev/null && echo "LEAK: descriptor ${fd} is open: openshell $*" >>"$MOCK_LOG"
   done
   if [[ " $* " != *" --no-login-shell "* && "$1 $2" == "sandbox exec" ]]; then return 0; fi
-  [[ "$(readlink -- /proc/self/fd/0 2>/dev/null)" == /dev/null ]] ||
+  # Without /proc the leak of standard input goes unseen.
+  if [[ -d /proc && "$(readlink -- /proc/self/fd/0 2>/dev/null)" != /dev/null ]]; then
     echo "LEAK: standard input is open: openshell $*" >>"$MOCK_LOG"
+  fi
 }
 leaks "$@"
 cmd=$1 sub=$2

@@ -19,9 +19,9 @@ The tests never run the real tools of the developer.
 ### Requirement: The lint steps
 
 The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint,
-the digests of their images with image-digests, the sandbox side as busybox ash with shellcheck,
-the workflow with actionlint, the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl,
-the prose with vale, the typos with typos, the workflow's security with zizmor, and the `check-*` steps.
+the sandbox side as busybox ash with shellcheck, the workflow with actionlint, the formatting with editorconfig-checker,
+biome, yamlfmt, taplo, pkl and rumdl, the prose with vale, the typos with typos, the workflow's security with zizmor,
+and the `check-*` steps.
 
 #### Scenario: A shell error
 

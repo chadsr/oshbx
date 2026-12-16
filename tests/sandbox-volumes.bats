@@ -138,7 +138,7 @@ PLUGIN
   assert_file_contains "$d/a" agent
   assert_equal "$(mount_entry shared-tools /mnt/tools)
 $(checkout_mount "$d")" "$(mounts)"
-  sed -i 's|/mnt/tools$|/mnt/tools ro|' "$OSHBX_CFG/plugins/mine/plugin.sh"
+  sed_i 's|/mnt/tools$|/mnt/tools ro|' "$OSHBX_CFG/plugins/mine/plugin.sh"
   forget_calls
   run oshbx "$d"
   assert_success
@@ -201,7 +201,7 @@ PLUGIN
   assert_not_exists "$vols/$name-checkout"
   assert_not_exists "$vols/$name-checkout.mine-one"
   assert_file_exists "$vols/$name-data"
-  assert_output --partial "the volumes of its agents stay; remove them with 'docker volume rm' when you want that: $name-data"
+  assert_output --partial "WARNING: volumes kept: $name-data (remove with 'docker volume rm')"
   awk '/^openshell sandbox delete/{p = 1} /^docker volume rm/{exit !p}' "$MOCK_LOG"
 }
 

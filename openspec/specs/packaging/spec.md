@@ -113,7 +113,7 @@ A release SHALL be made from an annotated tag of the form `vX.Y.Z` and from noth
 Its packages SHALL be built from the `git archive` of the tag,
 so that `oshbx --version` reports the tag from an installed package,
 as `command-interface` requires of a release archive.
-It SHALL create the release as a draft and publish it as its last step.
+It SHALL publish the release as its last step.
 It SHALL leave a published release as it is.
 
 #### Scenario: A tag of the right form
@@ -186,7 +186,7 @@ Built twice from one commit, the `.deb` SHALL give the same bytes, and so shall 
 
 #### Scenario: A second build of one commit
 
-- **WHEN** the workflow builds the packages of one commit a second time
+- **WHEN** the packages of one commit are built a second time
 - **THEN** the two `.deb` files have the same SHA-256, and so do the two `.rpm` files
 
 ### Requirement: The release has a tarball of the tag

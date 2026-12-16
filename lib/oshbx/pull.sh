@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 
 pull_fail() {
-  echo "ERROR: cannot read the changes in ${SANDBOX_NAME}:${TARGET} (step: $1); nothing was pulled from it." \
-    "'oshbx discard ${TOP}' keeps a copy of what the sandbox holds under a ref, when its checkout can still be read" >&2
+  printf '%s\n' "ERROR: cannot read the changes in ${SANDBOX_NAME}:${TARGET} (step: $1); nothing was pulled from it." \
+    "  'oshbx discard ${TOP}' saves what the sandbox holds under a ref, if its checkout can still be read" >&2
   return 1
 }
 
@@ -322,21 +322,65 @@ conflicts_pending() {
   OPEN=("${left[@]}")
 }
 
+# Print the arguments quoted for the shell, separated by spaces.
+quoted() {
+  local q
+  printf -v q '%q ' "$@"
+  printf '%s' "${q% }"
+}
+
+# Print the commands that resolve the paths $@, each when it applies to one of them.
 resolve_hint() {
-  echo "  keep yours:         git checkout --ours -- <file> && git reset -q -- <file>" >&2
-  echo "  keep yours, when yours deleted it: git rm -- <file>" >&2
-  echo "  take the sandbox's: git checkout --theirs -- <file> && git add <file>" >&2
-  local take="git diff --name-only --diff-filter=U -z | xargs -0 -r"
-  printf "  all of them, the sandbox's: %s git checkout --theirs --\n" "$take" >&2
-  printf "                          then the same with 'git add --' in place of 'git checkout --theirs --'\n" >&2
-  echo "  a file git status does not show keeps its staged version: edit it, or take one side with" >&2
-  echo "    git restore --source=refs/oshbx-sync/${SANDBOX_NAME}.host --worktree -- <file>  (yours;" >&2
-  echo "    the sandbox's: --source=refs/oshbx-sync/${SANDBOX_NAME}.sandbox)" >&2
-  echo "  a file inside a repository of its own is in no index here: edit it, or take a side with" >&2
-  echo "    git show refs/oshbx-sync/${SANDBOX_NAME}.host:<file> > <file>   (the sandbox's:" \
-    "${SANDBOX_NAME}.sandbox)" >&2
-  echo "  yours as it was before the pull: refs/oshbx-sync/${SANDBOX_NAME}.host; the sandbox's:" \
-    "${SANDBOX_NAME}.sandbox; what the merge wrote: ${SANDBOX_NAME}.merged" >&2
+  local path rec s recorded
+  local ref="refs/oshbx-sync/${SANDBOX_NAME}"
+  local -a paths=("$@") all=() keep=() take=() host_gone=() sandbox_gone=() unindexed=() own=()
+  local -A stages=() late=()
+  while IFS= read -r -d '' rec; do
+    s="${rec%%$'\t'*}"
+    stages["${rec#*$'\t'}"]+=" ${s##* }"
+  done < <(git ls-files -u -z)
+  # A merge of the user's own can leave a path unmerged that oshbx didn't record: the conflicts file says what it did.
+  recorded="$(sed -n 's/^r=//p' "$CONFLICTS")"
+  mapfile -d '' -t all < <(tail -n +3 "$CONFLICTS")
+  for path in "${all[@]:recorded}"; do late["$path"]=x; done
+  repo_dirs
+  for path in "${paths[@]}"; do
+    s="${stages[$path]-}"
+    if [[ -z "$s" || -n "${late[$path]-}" ]]; then
+      if repo_above "$path" >/dev/null; then own+=("$path"); else unindexed+=("$path"); fi
+    else
+      # Stage 2 is yours and stage 3 the sandbox's. A missing one means that side deleted the file.
+      if [[ "$s" == *" 2"* ]]; then keep+=("$path"); else host_gone+=("$path"); fi
+      if [[ "$s" == *" 3"* ]]; then take+=("$path"); else sandbox_gone+=("$path"); fi
+    fi
+  done
+  {
+    if ((${#keep[@]})); then
+      echo "  keep yours:         git checkout --ours -- $(quoted "${keep[@]}")" \
+        "&& git reset -q -- $(quoted "${keep[@]}")"
+    fi
+    if ((${#take[@]})); then
+      echo "  take the sandbox's: git checkout --theirs -- $(quoted "${take[@]}")" \
+        "&& git add -- $(quoted "${take[@]}")"
+    fi
+    ((${#host_gone[@]})) && echo "  keep yours, when yours deleted it: git rm -- $(quoted "${host_gone[@]}")"
+    ((${#sandbox_gone[@]})) && echo "  take the sandbox's, when it deleted the file:" \
+      "git rm -- $(quoted "${sandbox_gone[@]}")"
+    if ((${#unindexed[@]})); then
+      echo "  not in the index, so git status does not list it as a conflict: edit it, or take a side with"
+      echo "    keep yours:         git restore --source=$ref.host --worktree -- $(quoted "${unindexed[@]}")"
+      echo "    take the sandbox's: git restore --source=$ref.sandbox --worktree -- $(quoted "${unindexed[@]}")"
+    fi
+    if ((${#own[@]})); then
+      echo "  inside a repository of its own, so no index here holds it: edit the file, or take a side with"
+      for path in "${own[@]}"; do
+        echo "    keep yours:         git show $ref.host:$(quoted "$path") > $(quoted "$path")"
+        echo "    take the sandbox's: git show $ref.sandbox:$(quoted "$path") > $(quoted "$path")"
+      done
+    fi
+    echo "  then run 'oshbx pull' again. Yours as it was before the pull: $ref.host; the sandbox's: $ref.sandbox;" \
+      "what the merge wrote: $ref.merged"
+  } | clean >&2
 }
 
 index_free() {
@@ -364,7 +408,7 @@ pull() {
   local base head0 branch0 have now="" c ff="" out="" tip ref parked rc=0 host="" cur="" prev="" merged final goal
   local from after err pending=0 late="" kept=""
   local off="" traps path rec e link repo free="" bad="" half=0 p want
-  local -a paths=() lost=() wrong=() left=() changed=() left_dirs=()
+  local -a paths=() open=() lost=() wrong=() left=() changed=() left_dirs=()
   local -A E_B=() E_H=() E_O=() E_N=() E_A=() E_F=() E_C=() E_P=() E_R=() BACK=() SKIP=() IDX=() HENT=() CONF=()
   local -A E_T=() IGNORED=() E_M=() RENAMED=() SPARSE=() FILTERED=() REPO_DIRS=() DELETED=()
   local -A EDITED=()
@@ -386,7 +430,7 @@ pull() {
     echo "ERROR: nothing was pulled: ${#OPEN[@]} to resolve from the last pull of ${SANDBOX_NAME} (git" \
       "status shows them):" >&2
     printf '  %s\n' "${OPEN[@]}" | clean >&2
-    resolve_hint
+    resolve_hint "${OPEN[@]}"
     return 1
   fi
   start_sandbox || rc=$?
@@ -412,8 +456,8 @@ pull() {
   esac
   base="$(state base_tree)"
   is_id "$base" || {
-    echo "ERROR: the state file of ${SANDBOX_NAME} holds no tree id (base_tree): nothing was pulled. 'oshbx discard" \
-      "${TOP}' keeps a copy of what the sandbox holds under a ref" >&2
+    echo "ERROR: the state file of ${SANDBOX_NAME} holds no tree id (base_tree), so nothing was pulled." \
+      "'oshbx discard ${TOP}' saves what the sandbox holds under a ref" >&2
     return 1
   }
   head0="$(state host_head)"
@@ -501,7 +545,7 @@ pull() {
   rc=$?
   if ((rc == 2)); then
     rm -f -- "$CONFLICTS"
-    echo "ERROR: git could not merge the sandbox's tree onto yours; nothing was applied and the pull is offered" \
+    echo "ERROR: git could not merge the sandbox's tree onto yours: nothing was applied and the pull is offered" \
       "again" >&2
     return 1
   fi
@@ -606,9 +650,12 @@ pull() {
       # Dropping a rename onto an ignored path would lose merged host edits.
       [[ -z "${RENAMED[$path]-}" ]] || {
         rm -f -- "$CONFLICTS"
-        echo "ERROR: nothing was applied: the sandbox moved ${RENAMED[$path]} to ${path}, which is ignored here, so" \
-          "pulling it would drop your ${RENAMED[$path]}. Commit it there, or stop ignoring ${path} here, and pull" \
-          "again; 'oshbx discard ${TOP}' keeps a copy of what the sandbox holds under a ref" | clean >&2
+        {
+          echo "ERROR: nothing was applied: the sandbox moved ${RENAMED[$path]} to ${path}, which is ignored here, so" \
+            "the pull would drop your ${RENAMED[$path]}."
+          echo "  Commit ${RENAMED[$path]} in the sandbox, or stop ignoring ${path} here, then pull again"
+          echo "  'oshbx discard ${TOP}' saves what the sandbox holds under a ref"
+        } | clean >&2
         return 1
       }
       left+=("$path")
@@ -636,14 +683,14 @@ pull() {
     # Block writes into .git (hooks included) or through existing host symlinks.
     if [[ "$path" == .git || "$path" == .git/* || "$path" == */.git || "$path" == */.git/* ]]; then
       rm -f -- "$CONFLICTS"
-      echo "ERROR: nothing was applied: ${path} is under .git, which a pull never writes. The state is unchanged and" \
-        "the pull is offered again; 'oshbx discard ${TOP}' drops the work of the sandbox" | clean >&2
+      echo "ERROR: nothing was applied: ${path} is under .git, which a pull never writes. 'oshbx discard ${TOP}'" \
+        "drops the work of the sandbox" | clean >&2
       return 1
     fi
     if link="$(link_above "$path")"; then
       rm -f -- "$CONFLICTS"
-      echo "ERROR: nothing was applied: ${path} would be written through the link ${link}. Remove the link here" \
-        "(git rm -- ${link}) and pull again; the state is unchanged and the pull is offered again" | clean >&2
+      echo "ERROR: nothing was applied: ${path} would be written through the link ${link}. Remove the link" \
+        "(git rm -- ${link}) and pull again" | clean >&2
       return 1
     fi
     if repo="$(repo_above "$path")" && [[ ! -e "$repo/.git" ]]; then
@@ -680,8 +727,8 @@ pull() {
       if [[ -e "$path" || -L "$path" ]] &&
         ! { mkdir -p -- "$WORK/before/$(dirname -- "$path")" && cp -pRP -- "$path" "$WORK/before/$path"; }; then
         rm -f -- "$CONFLICTS"
-        echo "ERROR: cannot copy ${path} aside to write the merge (no space left?): nothing was applied. The state is" \
-          "unchanged and the pull is offered again" | clean >&2
+        echo "ERROR: cannot copy ${path} aside before writing the merge (no space left?): nothing was applied and the" \
+          "pull is offered again" | clean >&2
         return 1
       fi
     done
@@ -692,13 +739,15 @@ pull() {
       trap - INT TERM HUP
       eval "$traps"
       rm -f -- "$CONFLICTS"
-      echo "ERROR: nothing was applied: git cannot write the merge into the working tree (a file changed since the" \
-        "pull began, or one it may not write). The state is unchanged and the pull is offered again; yours from" \
-        "before the pull: refs/oshbx-sync/${SANDBOX_NAME}.host" >&2
+      {
+        echo "ERROR: nothing was applied: git cannot write the merge into the working tree (a file changed since the" \
+          "pull began, or one it may not write). The state is unchanged and the pull is offered again."
+        echo "  Yours from before the pull: refs/oshbx-sync/${SANDBOX_NAME}.host"
+      } >&2
       [[ -z "$PULLING" ]] ||
-        echo "  a file you changed after the interrupted pull keeps its change: restore it from before the pull" \
+        echo "  A file you changed after the interrupted pull keeps its change. Restore it from before the pull" \
           "(git restore --source=refs/oshbx-sync/${SANDBOX_NAME}.host --worktree -- <file>) or as the" \
-          "interrupted pull wrote it (--source=refs/oshbx-sync/${SANDBOX_NAME}.merged), pull, and make the" \
+          "interrupted pull wrote it (--source=refs/oshbx-sync/${SANDBOX_NAME}.merged), then pull and make the" \
           "change again" >&2
       clean <<<"$err" | sed 's/^/  /' >&2
       return 1
@@ -729,7 +778,8 @@ pull() {
       else
         keep_work
         echo "ERROR: git apply stopped on an error or was interrupted (no space left?). The state is unchanged and" \
-          "the pull is offered again; not put back as they were (git status shows them): ${lost[*]}." \
+          "the pull is offered again" >&2
+        echo "  Files not put back as they were (git status shows them): ${lost[*]}." \
           "Their copies from before are in ${WORK}/before" | clean >&2
       fi
       clean <<<"$err" | LC_ALL=C grep -E '^(error|fatal): ' | sed 's/^/  /' >&2 || true
@@ -764,9 +814,11 @@ pull() {
     fi
   fi
   if ((${#wrong[@]})); then
-    echo "ERROR: not as the merge meant to write them (a filter, or something wrote them meanwhile): ${wrong[*]}." \
-      "Meant: refs/oshbx-sync/${SANDBOX_NAME}.merged; yours from before: refs/oshbx-sync/${SANDBOX_NAME}.host." \
-      "The state is unchanged and the pull is offered again" | clean >&2
+    printf '%s\n' \
+      "ERROR: not as the merge meant to write them (a filter, or something wrote them meanwhile): ${wrong[*]}." \
+      "  Meant: refs/oshbx-sync/${SANDBOX_NAME}.merged." \
+      "  Yours from before the pull: refs/oshbx-sync/${SANDBOX_NAME}.host" \
+      "  The state is unchanged and the pull is offered again" | clean >&2
     return 1
   fi
   if [[ -f "$out/repo.bundle" ]]; then
@@ -814,9 +866,9 @@ pull() {
     if [[ -s "$WORK/stages" ]] && ! git update-index -z --index-info <"$WORK/stages" 2>"$WORK/err"; then
       clean <"$WORK/err" >&2
       printf 'pulling=1\n' >"$CONFLICTS"
-      echo "ERROR: git could not write its index (locked by a git command of yours, or by a stale lock): the changes" \
-        "are applied, but the conflicts are not recorded yet. Pull again when it can: that pull goes on from where" \
-        "this one stopped" >&2
+      echo "ERROR: git could not write its index (locked by a git command of yours, or by a stale lock). The changes" \
+        "are applied, but the conflicts are not recorded yet and the state is unchanged. Pull again once the lock" \
+        "is gone: that pull goes on from where this one stopped" >&2
       return 1
     fi
     # Store index-recorded conflicts first, then unrecorded non-BACK conflicts.
@@ -852,14 +904,15 @@ pull() {
     fi
   done | clean
   if ((pending)); then
+    mapfile -d '' -t open < <(tail -n +3 "$CONFLICTS")
     echo "${pending} to resolve; git status shows them. oshbx refuses to pull, push or start until then:"
-    resolve_hint
+    resolve_hint "${open[@]}"
     [[ -z "$late" ]] ||
       echo "  not in the index (a staged version was kept, a merge of your own is in progress, or the file is inside" \
         "a repository of its own):${late}" | clean >&2
   fi
   [[ -z "$kept" ]] ||
-    echo "  not in the index, and kept as yours, so nothing is left to you about:${kept}" | clean >&2
+    echo "  not in the index, and kept as yours, so there is nothing for you to resolve:${kept}" | clean >&2
   # Record the sandbox tip as the next pull's base even when the pull parked commits.
   save_state "$branch0" "$tip" "$now" || {
     # Mark interrupted so the next pull resumes from .host instead of re-applying over written files.
