@@ -96,3 +96,15 @@ jobs:
       - run: su runner -c 'mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --print-output-on-failure tests'
         env:
           OSHBX_TEST_BUSYBOX: 1
+  test-macos:
+    name: Test (macOS)
+    needs: lint
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - run: brew install bash flock mise
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
+      - run: mise exec bats jq -- bats --print-output-on-failure tests

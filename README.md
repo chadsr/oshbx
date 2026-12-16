@@ -19,9 +19,13 @@ push your git working tree into a per-repository sandbox, launch a coding agent,
 
 ## Requirements
 
-- Linux with coreutils and findutils, GNU or busybox (Alpine)
-- bash 4.4+, `flock` (util-linux or busybox)
-- git 2.38+, `jq`
+- Linux on x86_64 or aarch64, with coreutils and findutils, GNU or busybox (Alpine),
+  or macOS on Apple Silicon with Docker Desktop.
+  Intel Macs aren't supported
+- bash 4.4+, `flock` (util-linux, busybox or Homebrew), `jq`.
+  On macOS they come from Homebrew (`brew install bash flock jq`).
+  Homebrew's bash has to be first on `PATH`, since `oshbx` runs with the first `bash` it finds
+- git 2.38+
 - The `openshell` command and gateway
   ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
 - Docker or Podman as the `compute_driver` of the gateway, and `allow_driver_config = true`,
@@ -31,6 +35,8 @@ push your git working tree into a per-repository sandbox, launch a coding agent,
 url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh
 curl -LsSf "$url" | sh
 ```
+
+On a Mac, that installer runs the gateway as a service of Homebrew: ask for it with `brew services list`.
 
 ## Installation
 

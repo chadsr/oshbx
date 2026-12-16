@@ -43,6 +43,7 @@ hadolint's
 hk
 hostname
 image_built
+inode
 jactionlint
 jq
 json
