@@ -68,7 +68,7 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   test-image:
-    name: Test (image)
+    name: Test (sandbox images)
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
