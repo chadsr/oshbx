@@ -80,7 +80,9 @@ setup() {
     else
       # update requires the stored resource_version, injected into a temp copy.
       rv="$(osx profile export "$id" --global | sed -n 's/^resource_version: *//p')"
-      grep -v '^resource_version:' "$profile" | sed "/^id:/a resource_version: ${rv}" >"$WORK/profile.yaml"
+      # The a command of BSD sed takes its text on the next line alone.
+      grep -v '^resource_version:' "$profile" | sed "/^id:/a\\
+resource_version: ${rv}" >"$WORK/profile.yaml"
       log "profile update: ${id}"
       osx profile update -f "$WORK/profile.yaml" --global "$id" >/dev/null
     fi

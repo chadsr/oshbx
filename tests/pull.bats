@@ -58,12 +58,13 @@ mid_git() {
 }
 
 @test "pull: A three-way merge in git's own way (An old git): oshbx says that the pull needs git 2.38 or newer, and applies nothing" {
-  local d="$BATS_TEST_TMPDIR/proj"
+  local d="$BATS_TEST_TMPDIR/proj" min
   project proj a
   echo agent >>"$(sb "$d")/a"
   PATH="$(old_git):$PATH" run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx pull needs git 2.38 or newer'
+  min="$(sed -n 's/^GIT_MIN=//p' "$OSHBX")"
+  assert_output --partial "oshbx pull needs git ${min} or newer"
   assert_file_not_contains "$d/a" agent
 }
 
@@ -319,7 +320,7 @@ mid_git() {
   oshbx "$d" pull
   assert_file_contains "$d/a" two
   for ref in host sandbox merged; do
-    assert_equal 2 "$(wc -l <"$d/.git/logs/refs/oshbx-sync/$name.$ref")"
+    assert_equal 2 "$(wc -l <"$d/.git/logs/refs/oshbx-sync/$name.$ref" | tr -d ' ')"
   done
 }
 

@@ -102,9 +102,14 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - run: brew install bash flock mise
+      - run: brew install bash flock parallel mise
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
-      - run: mise exec bats jq -- bats --print-output-on-failure tests
+      # Largest file first, as test-unit does. BSD stat: %z size, %N name.
+      - run: |
+          set -o pipefail
+          find tests -name '*.bats' -exec stat -f '%z %N' {} + | sort -rn | cut -d' ' -f2- |
+            mise exec -- parallel --will-cite --tagstring '{/.}' -j "$(sysctl -n hw.ncpu)" \
+              bats --print-output-on-failure {}

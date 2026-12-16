@@ -24,6 +24,8 @@ sed_i() {
 }
 
 common_setup() {
+  # Physical, like the paths oshbx prints.
+  BATS_TEST_TMPDIR="$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)"
   export HOME="$BATS_TEST_TMPDIR/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p -- "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$TMPDIR"
@@ -50,11 +52,14 @@ common_setup() {
 
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
 sb() { echo "$OSHBX_TEST_ROOT/$(basename -- "$1")"; }
+# BSD readlink -f needs the last component to exist, so only the parent goes through it.
+real_path() {
+  [[ "$1" == /* ]] || set -- "$PWD/$1"
+  echo "$(readlink -f -- "${1%/*}")/${1##*/}"
+}
 sb_name() {
   local top
-  # Make it absolute: busybox readlink -f fails on a relative path that does not exist yet.
-  [[ "$1" == /* ]] || set -- "$PWD/$1"
-  top="$(readlink -f -- "$1")"
+  top="$(real_path "$1")"
   printf 'osb-%s-%s' "$(printf '%s' "$(basename -- "$top")" | cut -c1-5)" "$(printf '%s' "$top" | sha1sum | cut -c1-8)"
 }
 made_sandbox() {
@@ -62,7 +67,7 @@ made_sandbox() {
   name="$(sb_name "$1")"
   touch "$OSHBX_TEST_SBOX/$name"
   mkdir -p -- "$OSHBX_STATE_DIR"
-  printf 'dir=%s\ntarget=/sandbox/%s\nbranch=\nhost_head=\nbase_tree=\n' "$(readlink -f -- "$1")" \
+  printf 'dir=%s\ntarget=/sandbox/%s\nbranch=\nhost_head=\nbase_tree=\n' "$(real_path "$1")" \
     "$(basename -- "$1")" >"$OSHBX_STATE_DIR/$name.env"
   printf 'oshbx-sync=/sandbox/%s\n' "$(basename -- "$1")" >"$OSHBX_TEST_SBOX/$name.annotations"
 }

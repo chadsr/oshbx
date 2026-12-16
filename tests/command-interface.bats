@@ -313,13 +313,14 @@ two_agents() {
   done
 }
 @test "command-interface: The host side is bash (An old bash): oshbx stops before it reads its libraries, and the message says which bash it needs" {
-  local version
+  local version min
   # /bin/bash is the bash of the system, and the one that can be old.
+  min="$(sed -n 's/^BASH_MIN=//p' "$OSHBX")"
   version="$(/bin/bash -c 'echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))')"
-  ((version < 404)) || skip "/bin/bash is $(/bin/bash -c 'echo "$BASH_VERSION"')"
+  ((version < ${min%%.*} * 100 + ${min#*.})) || skip "/bin/bash is $(/bin/bash -c 'echo "$BASH_VERSION"')"
   run /bin/bash "$OSHBX" --version
   assert_failure
   assert_equal 1 "$status"
-  assert_output "ERROR: oshbx needs bash 4.4 or newer, and this is bash $(/bin/bash -c 'echo "$BASH_VERSION"'). Put bash 4.4 or newer first on PATH (brew install bash on macOS)"
+  assert_output "ERROR: oshbx needs bash ${min} or newer, and this is bash $(/bin/bash -c 'echo "$BASH_VERSION"')"
   assert_not_called 'openshell'
 }

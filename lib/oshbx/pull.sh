@@ -139,7 +139,7 @@ merge_tree() {
   local -a opt=()
   [[ "$(git merge-tree -h 2>&1)" == *--write-tree* ]] ||
     {
-      echo "ERROR: oshbx pull needs git 2.38 or newer (git merge-tree --write-tree)" >&2; return 2
+      echo "ERROR: oshbx pull needs git ${GIT_MIN} or newer (git merge-tree --write-tree)" >&2; return 2
     }
   if [[ "$(git merge-tree -h 2>&1)" == *"merge-base <tree-ish>"* ]]; then
     opt=("--merge-base=$1")
@@ -477,7 +477,7 @@ pull() {
   fi
   [[ "$(git merge-tree -h 2>&1)" == *--write-tree* ]] ||
     {
-      echo "ERROR: oshbx pull needs git 2.38 or newer (git merge-tree --write-tree); nothing was pulled" >&2
+      echo "ERROR: oshbx pull needs git ${GIT_MIN} or newer (git merge-tree --write-tree); nothing was pulled" >&2
       return 1
     }
   [[ -f "$out/worktree.pack" ]] || pull_fail pack || return

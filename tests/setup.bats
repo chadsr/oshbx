@@ -41,7 +41,7 @@ sandboxes() {
   [[ -n "$example" ]]
   run grep -E '^id: [a-z0-9-]+$' "$example"
   assert_success
-  id="$(sed -n 's/^id: *//p' "$example")"
+  id="$(sed -n 's/^id://p' "$example" | tr -d ' ')"
   mkdir -p -- "$cfg"
   cp -- "$example" "$cfg/"
   write_plugin pass <<'PLUGIN'

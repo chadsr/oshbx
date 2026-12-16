@@ -84,7 +84,7 @@ PLUGIN
   run oshbx "$d" push
   assert_success
   assert_output --partial "push $d -> $(sb_name "$d"):/sandbox/proj"
-  run bash -c 'find "$1" -name "osb-*.env" | wc -l' _ "$OSHBX_STATE_DIR"
+  run bash -c 'find "$1" -name "osb-*.env" | wc -l | tr -d " "' _ "$OSHBX_STATE_DIR"
   assert_output 1
 }
 

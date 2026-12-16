@@ -140,9 +140,9 @@ The suite gains nothing from one.
 
 ### 9. CI mirrors `test-busybox`
 
-A job `test-macos` runs on `macos-latest` and installs `bash`, `flock` and `mise` with Homebrew.
+A job `test-macos` runs on `macos-latest` and installs `bash`, `flock`, `parallel` and `mise` with Homebrew.
 As `test-busybox` does, mise then installs `bats`, `jq` and the libraries of bats from the lock file,
-and the job runs the suite.
+and the job runs the suite a file per slot, as `test-unit` does.
 It takes no `mise_env: ci`, which adds the OpenShell CLI for Linux alone.
 *Alternative: the `bats-core/bats-action` of `test-unit`.*
 `kcov` is for Linux alone, and the libraries of bats are in the lock file already.
