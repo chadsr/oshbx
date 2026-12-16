@@ -14,8 +14,7 @@ gone() {
 
 unknown_sandbox() {
   die "${SANDBOX_NAME} exists, but oshbx has no state file for it: nothing was $1." \
-    "Run 'oshbx discard ${TOP}' to keep a copy of what its project checkout holds under a ref and to forget it," \
-    "then run oshbx again"
+    "Run 'oshbx discard ${TOP}' to save its project checkout under a ref and forget it, then run oshbx again"
 }
 
 unknown_or_gone() {
@@ -131,8 +130,8 @@ push() {
   fi
   base="$(rsh tree "$TARGET")"
   is_id "$base" ||
-    die "cannot read the tree of ${SANDBOX_NAME}:${TARGET} (it printed no tree id). Remove the sandbox with" \
-      "'openshell sandbox delete ${SANDBOX_NAME}' and run oshbx again"
+    die "cannot read the tree of ${SANDBOX_NAME}:${TARGET}: the sandbox printed no tree id." \
+      "Delete the sandbox with 'openshell sandbox delete ${SANDBOX_NAME}' and run oshbx again"
   push_check "$base"
   for k in user.name user.email; do
     if v="$(git config "$k")" && [[ -n "$v" ]]; then sx -- git -C "$TARGET" config "$k" "$v"; fi
@@ -178,10 +177,10 @@ discard() {
       driver_call driver_volumes_leftover
     fi
   elif ((rc != 0)); then
-    echo "WARNING: ${SANDBOX_NAME} does not start: its work cannot be kept, and is dropped" >&2
+    echo "WARNING: ${SANDBOX_NAME} does not start: its work is dropped" >&2
   else
     log "keeping what ${SANDBOX_NAME} still holds"
-    keep_tree || echo "  ${TARGET}: its tree is unreadable. This one is not kept" >&2
+    keep_tree || echo "  ${TARGET}: its tree is unreadable, so it is not kept" >&2
     for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
       [[ -f "$st" ]] || continue
       dir="$(state dir "$st")"
@@ -194,7 +193,7 @@ discard() {
       fi
       r=0
       in_checkout "$dir" "$st" "$target" keep_tree || r=$?
-      ((r == 0)) || echo "  ${st##*/}: its tree is unreadable (is ${dir} still a checkout?). This one is not kept" >&2
+      ((r == 0)) || echo "  ${st##*/}: its tree is unreadable (is ${dir} still a checkout?), so it is not kept" >&2
     done
   fi
   rm -f -- "$CONFLICTS" "$STATE_DIR/$SANDBOX_NAME."*.env "$STATE_DIR/$SANDBOX_NAME."*.conflicts
@@ -248,8 +247,8 @@ prune_one() (
   }
   STATE="$STATE_DIR/$SANDBOX_NAME.env"
   if [[ ! -f "$STATE" ]]; then
-    echo "skipped: ${SANDBOX_NAME}: oshbx has no state file for it, so it cannot say what it holds. Run" \
-      "'oshbx discard ${top}' to keep that, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
+    echo "skipped: ${SANDBOX_NAME}: oshbx has no state file for it, so it cannot tell what it holds. Run" \
+      "'oshbx discard ${top}' to keep its work, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
     exit 0
   fi
   # Without a push into it, the sandbox cannot hold work that is not on the host.
@@ -262,7 +261,7 @@ prune_one() (
     if ((rc == 2)); then
       GONE=sandbox
     elif ((rc != 0)); then
-      echo "skipped: ${SANDBOX_NAME}: it does not start, so oshbx cannot say what it holds. Delete it with" \
+      echo "skipped: ${SANDBOX_NAME}: it does not start, so oshbx cannot tell what it holds. Delete it with" \
         "'openshell sandbox delete ${SANDBOX_NAME}' once nothing in it is needed" >&2
       exit 0
     elif holds_work; then
@@ -392,8 +391,8 @@ synced_mounts() {
 checkout_ok() {
   local c
   if [[ ! "$2" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]; then
-    echo "WARNING: checkout $2 of plugin $1 is not synced: its id is not a letter or digit, then letters," \
-      "digits and -" >&2
+    echo "WARNING: checkout $2 of plugin $1 is not synced: its id must start with a letter or digit and have" \
+      "only letters, digits and - after that" >&2
     return 1
   fi
   # Must sit directly under /sandbox/ (unmovable mount point) without commas (used in oshbx-sync annotation).

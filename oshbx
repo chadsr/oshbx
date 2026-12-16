@@ -8,6 +8,26 @@ PROFILES_DIR="$OPENSHELL_CFG/profiles"
 OSHBX_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
 OSHBX_ROOT="$(dirname "$(readlink -f "$0")")"
 LIB="$OSHBX_ROOT/lib/oshbx"
+
+usage() {
+  echo "usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir]" \
+    "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose" \
+    "| oshbx completion bash|zsh|fish" >&2
+  exit 1
+}
+
+# Before the libraries: a shell rc runs this at each start.
+if [[ "${1:-}" == completion ]]; then
+  ((${#} == 2)) || usage
+  case "$2" in
+  bash) cat "$OSHBX_ROOT/completions/oshbx.bash" ;;
+  zsh) cat "$OSHBX_ROOT/completions/_oshbx" ;;
+  fish) cat "$OSHBX_ROOT/completions/oshbx.fish" ;;
+  *) usage ;;
+  esac
+  exit 0
+fi
+
 # shellcheck source=lib/oshbx/lifecycle.sh
 source "$LIB/lifecycle.sh"
 # shellcheck source=lib/oshbx/sync.sh
@@ -28,7 +48,7 @@ SANDBOX_LIB="$LIB/sandbox.sh"
 LAYOUT="layers-1"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync"
 # Built-in commands; agents cannot share these names.
-COMMANDS="push pull stop rebuild discard prune setup ls halt diagnose"
+COMMANDS="push pull stop rebuild discard prune setup ls halt diagnose completion"
 # Final tag shared by all sandboxes on this machine.
 IMAGE="oshbx-sandbox"
 
@@ -63,11 +83,6 @@ die() {
 # Strip control characters, C1 included, regardless of locale.
 clean() { LC_ALL=C sed -e $'s/\t/ /g' -e 's/[[:cntrl:]]/?/g' -e $'s/\302[\200-\237]/?/g'; }
 is_id() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
-usage() {
-  echo "usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir]" \
-    "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose" >&2
-  exit 1
-}
 version() {
   # Rewritten by git archive (.gitattributes); checkouts keep the placeholder.
   local v='$Format:%(describe)$' root="$OSHBX_ROOT"
@@ -152,7 +167,7 @@ default_agent() {
   else
     for a in "${OSHBX_AGENTS[@]}"; do list+=$'\n  oshbx '"$a"; done
     die "two agents or more are on and config names none:" \
-      "$list"$'\n  '"Name one with agent= in ${OSHBX_CFG}/config, or run oshbx <agent>"
+      "$list"$'\n  '"Set agent= in ${OSHBX_CFG}/config, or run oshbx <agent>"
   fi
 }
 
@@ -230,9 +245,9 @@ finish() {
     pull_all || echo "ERROR: the work is still in sandbox ${SANDBOX_NAME}: retry with 'oshbx pull ${TOP}'" >&2
     session_runs || stop_sandbox
   else
-    echo "ERROR: an oshbx pull of ${TOP} did not end within a minute; the work is still in sandbox ${SANDBOX_NAME}:" \
-      "retry with 'oshbx pull ${TOP}'. The sandbox is left running for the pull that holds the lock: stop it with" \
-      "'oshbx stop ${TOP}' once that pull has ended" >&2
+    echo "ERROR: an oshbx pull of ${TOP} has run for over a minute, so the work is still in sandbox ${SANDBOX_NAME}." \
+      "Retry with 'oshbx pull ${TOP}'" >&2
+    echo "  The sandbox stays running for that pull. Stop it with 'oshbx stop ${TOP}' once it has ended" >&2
   fi
   cleanup
   exit "$status"
@@ -313,8 +328,8 @@ halt() {
 refuse_under_session() {
   local who
   who="$(running_agents | paste -sd' ' -)"
-  die "not $1: a session of ${who} runs on ${SANDBOX_NAME}. Only oshbx pull runs alongside a session;" \
-    "wait for it to end"
+  die "not $1: a session of ${who} runs on ${SANDBOX_NAME}. Only oshbx pull runs alongside a session." \
+    "Wait for it to end"
 }
 
 CMD=session
@@ -432,8 +447,8 @@ stop)
   if [[ ! -f "$STATE" ]]; then
     log "not pulled (no state file for ${SANDBOX_NAME})"
   elif conflicts_pending; then
-    log "not pulled: ${#OPEN[@]} to resolve from the last pull of ${SANDBOX_NAME} (git status shows" \
-      "them). 'oshbx pull ${TOP}' brings what the sandbox holds since, once they are"
+    log "not pulled: ${#OPEN[@]} to resolve from the last pull of ${SANDBOX_NAME} (git status shows them)." \
+      "Resolve them, then run 'oshbx pull ${TOP}' for what the sandbox holds since"
   else
     pull_all || die "not stopping ${SANDBOX_NAME}: the pull failed and its work would stay inside"
   fi

@@ -14,14 +14,17 @@ The lines cover the `openshell` command, the gateway, and the profiles.
 For each profile they give its provider.
 They also cover whether an agent is on, and whether the sandbox source
 (`from=` or `template=`) or an active driver plugin exists.
-When `plugins/docker` or `plugins/podman` is on,
-its `diagnose` hook SHALL check its compute driver and the sandbox image.
-When a driver plugin that declares a compute driver is on, oshbx SHALL also check that the gateway runs it.
 
 #### Scenario: All in place
 
 - **WHEN** every link is in place
 - **THEN** each line says `ok` and the exit status is 0
+
+### Requirement: Checks of the compute driver
+
+When `plugins/docker` or `plugins/podman` is on,
+its `diagnose` hook SHALL check its compute driver and the sandbox image.
+When a driver plugin that declares a compute driver is on, oshbx SHALL also check that the gateway runs it.
 
 #### Scenario: Podman isn't running
 

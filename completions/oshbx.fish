@@ -17,7 +17,7 @@ end
 
 complete -c oshbx -f
 
-complete -c oshbx -n '__fish_oshbx_before' -a 'push pull stop rebuild discard prune setup ls halt diagnose'
+complete -c oshbx -n '__fish_oshbx_before' -a 'push pull stop rebuild discard prune setup ls halt diagnose completion'
 complete -c oshbx -n '__fish_oshbx_before' -a '(__fish_oshbx_agents)'
 complete -c oshbx -n '__fish_oshbx_before' -s v -l version
 complete -c oshbx -n '__fish_oshbx_before' -a '(__fish_complete_directories)'
@@ -28,3 +28,4 @@ complete -c oshbx -n '__fish_oshbx_before pull; or __fish_oshbx_before pull --fo
 complete -c oshbx -n '__fish_oshbx_takes_dir' -a '(__fish_complete_directories)'
 
 complete -c oshbx -n '__fish_oshbx_before prune' -l volumes
+complete -c oshbx -n '__fish_oshbx_before completion' -a 'bash zsh fish'

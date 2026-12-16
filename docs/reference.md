@@ -76,7 +76,7 @@ after what the `openshell` command printed.
 `oshbx push` needs the sandbox that a session or a rebuild made.
 Without one it says to run `oshbx <dir>`, which makes it.
 `oshbx setup`, `oshbx ls`, `oshbx prune [--volumes]`, `oshbx halt`, `oshbx diagnose`,
-and `oshbx --version` (`-v`) take no directory: a word after them prints the usage.
+`oshbx completion bash|zsh|fish` and `oshbx --version` (`-v`) take no directory: a word after them prints the usage.
 
 In order, a session:
 
@@ -192,10 +192,13 @@ The stages of a conflict go into the index, so `git status` shows them:
 
 ```sh
 git checkout --ours -- <file> && git reset -q -- <file>    # keep yours
-git checkout --theirs -- <file> && git add <file>          # take the sandbox's
+git checkout --theirs -- <file> && git add -- <file>  # take the sandbox's
 ```
 
 When yours deleted the file and the sandbox edited it, keep yours with `git rm -- <file>`.
+When the sandbox deleted the file and you edited it, take the sandbox's with `git rm -- <file>`.
+
+The message of a pull prints the commands that apply to its conflicts, each with its paths.
 
 Until you resolve every conflict, oshbx refuses to pull, push, or start.
 `oshbx stop` is the exception.
@@ -317,6 +320,10 @@ that is unreadable or that has no state file,
 with the command that deals with it. oshbx removes the state of a sandbox that OpenShell no longer lists.
 It removes the images that oshbx no longer uses as well.
 `--volumes` also removes the volumes its agents persisted.
+
+`oshbx completion bash`, `oshbx completion zsh` and `oshbx completion fish` print the completion script of that shell.
+It works without a configuration and outside any repository.
+A shell rc can load the script at each start.
 
 ## The image
 

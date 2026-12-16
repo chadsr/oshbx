@@ -19,7 +19,7 @@ _oshbx_dirs() {
 _oshbx() {
   local dir="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/agents"
   local cur="${COMP_WORDS[COMP_CWORD]}" first="${COMP_WORDS[1]:-}" w
-  local cmds="push pull stop rebuild discard prune setup ls halt diagnose"
+  local cmds="push pull stop rebuild discard prune setup ls halt diagnose completion"
   local -a words=()
   COMPREPLY=()
   compopt -o filenames
@@ -34,6 +34,7 @@ _oshbx() {
       _oshbx_dirs "$cur"
       ;;
     prune) words=(--volumes) ;;
+    completion) words=(bash zsh fish) ;;
     push | stop | rebuild | discard) _oshbx_dirs "$cur" ;;
     setup | ls | halt | diagnose) ;;
     *) _oshbx_is_agent "$first" "$dir" && _oshbx_dirs "$cur" ;;

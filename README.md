@@ -7,7 +7,7 @@
 **A helper for the OpenShell command line, with full isolation, and plugin support.**
 
 [Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) · [Troubleshooting](#troubleshooting) ·
-[Uninstall](#uninstall) · [Reference](docs/reference.md)
+[Uninstall](#uninstall) · [Development](#development) · [Reference](docs/reference.md)
 
 oshbx wraps the `openshell` command to build a sandbox image and network policy,
 push your git working tree into a per-repository sandbox, launch a coding agent, and pull its changes back.
@@ -34,38 +34,52 @@ curl -LsSf "$url" | sh
 
 ## Installation
 
-1. Clone oshbx and symlink the script onto your `PATH`.
+The steps run in order, in one shell:
+the first sets `ver` to the version on the page of the
+[latest release](https://github.com/chadsr/oshbx/releases/latest).
+The checks need `gh` and [`cosign`](https://github.com/sigstore/cosign).
+`sha256sum -c` matches the files to the checksums, `cosign verify-blob` shows the release workflow signed the checksums,
+and `gh attestation verify` finds the provenance of a file at GitHub.
 
-   ```sh
-   git clone https://github.com/chadsr/oshbx.git ~/.local/share/oshbx
-   mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
-   ```
+```sh
+ver=X.Y.Z
+gh release download --repo chadsr/oshbx --pattern 'oshbx*' --pattern 'SHA256*'
+sha256sum -c SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json SHA256SUMS \
+  --certificate-identity "https://github.com/chadsr/oshbx/.github/workflows/release.yml@refs/tags/v$ver" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
-1. Symlink agents and plugins into `~/.config/oshbx/`
-   (oshbx uses the bundled `bases/alpine` by default unless `~/.config/oshbx/bases/` overrides it).
+### Debian and Ubuntu
 
-   ```sh
-   src=~/.local/share/oshbx
-   cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
-   mkdir -p "$cfg/oshbx/agents" "$cfg/oshbx/plugins" "$cfg/openshell/profiles"
+```sh
+gh attestation verify "oshbx_$ver-1_all.deb" --repo chadsr/oshbx \
+  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
+sudo apt install "./oshbx_$ver-1_all.deb" # to remove it: sudo apt remove oshbx
+```
 
-   ln -s "$src/agents/opencode" "$cfg/oshbx/agents/"
-   ln -s "$src/plugins/docker" "$cfg/oshbx/plugins/"
-   ln -s "$src/plugins/pass" "$cfg/oshbx/plugins/"
-   ```
+### Fedora
 
-1. Add an OpenShell provider profile and store its key (`plugins/pass` reads from `pass`).
+```sh
+gh attestation verify "oshbx-$ver-1.noarch.rpm" --repo chadsr/oshbx \
+  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
+sudo dnf install "./oshbx-$ver-1.noarch.rpm" # to remove it: sudo dnf remove oshbx
+```
 
-   ```sh
-   cp "$src/examples/profiles/<provider>.yaml" "$cfg/openshell/profiles/"
-   pass insert openshell/PROVIDER_API_KEY
-   ```
+### Other systems
 
-1. Sync profiles to OpenShell and verify the setup.
+For Alpine, macOS and any other Linux, the tarball has the same files as a package:
 
-   ```sh
-   oshbx setup && oshbx diagnose
-   ```
+```sh
+gh attestation verify "oshbx_$ver.tar.gz" --repo chadsr/oshbx \
+  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
+mkdir -p ~/.local/share/oshbx
+tar -xzf "oshbx_$ver.tar.gz" -C ~/.local/share/oshbx --strip-components=1
+mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
+# to remove it: rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx ~/.config/fish/completions/oshbx.fish
+```
+
+### Set up
 
 | Type    | Bundled                                                                                                                                                                     |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,15 +87,33 @@ curl -LsSf "$url" | sh
 | Plugins | [docker](plugins/docker/README.md), [podman](plugins/podman/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
 | Base    | `alpine`                                                                                                                                                                    |
 
-Works as a dotfiles git submodule too.
-Update with `git pull`.
-
-Shell completion, for bash, zsh and fish:
+Link the agents and plugins you want on.
+A package puts the tree under `/usr/share/oshbx`,
+with `/usr/bin/oshbx` a link into it. oshbx uses the bundled `bases/alpine`
+unless `~/.config/oshbx/bases/` overrides it.
 
 ```sh
-source "$src/completions/oshbx.bash" # ~/.bashrc
+src=/usr/share/oshbx # a tarball or a checkout: ~/.local/share/oshbx
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$cfg/oshbx/agents" "$cfg/oshbx/plugins" "$cfg/openshell/profiles"
+
+ln -s "$src/agents/opencode" "$cfg/oshbx/agents/"
+ln -s "$src/plugins/docker" "$cfg/oshbx/plugins/"
+ln -s "$src/plugins/pass" "$cfg/oshbx/plugins/"
+
+cp "$src/examples/profiles/<provider>.yaml" "$cfg/openshell/profiles/"
+pass insert openshell/PROVIDER_API_KEY # plugins/pass reads the key from pass
+
+oshbx setup && oshbx diagnose
+```
+
+bash, zsh and fish complete `oshbx` from a package on their own.
+For a tarball or a checkout, load the completions:
+
+```sh
+source <(oshbx completion bash) # ~/.bashrc
 fpath=("$src/completions" $fpath) # ~/.zshrc, before compinit
-mkdir -p "$cfg/fish/completions" && ln -s "$src/completions/oshbx.fish" "$cfg/fish/completions/"
+mkdir -p "$cfg/fish/completions" && oshbx completion fish > "$cfg/fish/completions/oshbx.fish"
 ```
 
 ## Usage
@@ -178,12 +210,12 @@ See [the reference](docs/reference.md#pulls) for pull edge cases.
    docker volume ls -q | grep '^osb-' | xargs -r docker volume rm
    ```
 
-1. Remove images, config, state, temp files, and the script.
+1. Remove the files as [the subheading of your install](#installation) says, then the images, config, state,
+   and temp files.
 
    ```sh
    docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^oshbx-' | xargs -r docker image rm
    rm -rf ~/.config/oshbx ~/.local/state/oshbx-sync /tmp/oshbx
-   rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx
    ```
 
 1. Delete sync refs in each repository where you used oshbx.
@@ -195,6 +227,19 @@ See [the reference](docs/reference.md#pulls) for pull edge cases.
 
 OpenShell profiles and providers (`openshell profile delete <id>`, `openshell provider delete <id>`), keys in `pass`,
 `allow_driver_config = true`, and any boot hook running `oshbx halt` stay in place.
+
+## Development
+
+To run oshbx from a checkout, clone it where a tarball goes and link the script onto your `PATH`.
+Then [Set up](#set-up) applies with `src=~/.local/share/oshbx`.
+
+```sh
+git clone https://github.com/chadsr/oshbx.git ~/.local/share/oshbx
+mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
+```
+
+A checkout works as a dotfiles git submodule too.
+Update it with `git pull`.
 
 See [the reference](docs/reference.md) for push/pull mechanics, config layout, extra checkouts, images, policies,
 volumes, and limits.

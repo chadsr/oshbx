@@ -124,14 +124,21 @@ so that edits the user makes now and gitignored files are absent.
 It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox,
 and that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
 
-The instructions SHALL also say that the checkout, and every other directory oshbx syncs into, stays where it's,
-so that the user gets the request for a rename or a move of the repository.
-
 #### Scenario: The limits are there
 
 - **WHEN** someone reads `/etc/opencode/sandbox.AGENTS.md` in the image
 - **THEN** it states the snapshot, the stashes and the branches that stay,
-  the conflict on `.gitignore` and `.gitattributes`, and that the checkout can't move
+  and the conflict on `.gitignore` and `.gitattributes`
+
+### Requirement: Instructions on the checkout that stays in place
+
+`/etc/opencode/sandbox.AGENTS.md` SHALL say that the checkout, and every other directory oshbx syncs into,
+stays where it's, so that the user gets the request for a rename or a move of the repository.
+
+#### Scenario: The checkout can't move
+
+- **WHEN** someone reads `/etc/opencode/sandbox.AGENTS.md` in the image
+- **THEN** it says that the checkout can't move, and that a rename or a move of the repository goes to the user
 
 ### Requirement: Instructions on the limits of the agent
 

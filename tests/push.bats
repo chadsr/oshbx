@@ -123,7 +123,7 @@ setup() { common_setup; }
   assert_file_contains "$(sb "$d")/a" agent
   run oshbx "$d" discard
   assert_success
-  assert_output --partial 'its tree is unreadable. This one is not kept'
+  assert_output --partial 'its tree is unreadable, so it is not kept'
   run oshbx "$d" push
   assert_success
   assert_equal sha256 "$(git -C "$(sb "$d")" rev-parse --show-object-format)"

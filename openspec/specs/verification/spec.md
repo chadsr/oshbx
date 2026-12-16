@@ -19,8 +19,9 @@ The tests never run the real tools of the developer.
 ### Requirement: The lint steps
 
 The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint,
-the workflow with actionlint, the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl,
-the typos with typos, the workflow's security with zizmor, and the `check-*` steps.
+the sandbox side as busybox ash with shellcheck, the workflow with actionlint, the formatting with editorconfig-checker,
+biome, yamlfmt, taplo, pkl and rumdl, the prose with vale, the typos with typos, the workflow's security with zizmor,
+and the `check-*` steps.
 
 #### Scenario: A shell error
 
@@ -85,3 +86,19 @@ A mise configuration with a lock file SHALL pin the development tools.
 
 - **WHEN** `mise install` runs
 - **THEN** it installs the pinned versions alone
+
+### Requirement: The packages install before anything is published
+
+Before the release workflow signs or publishes anything,
+it SHALL install the `.deb` on the runner and the `.rpm` in a container of a distribution that uses rpm.
+It SHALL fail when a package does not install or when `oshbx --version` does not run from it.
+
+#### Scenario: A package that does not install
+
+- **WHEN** the `.deb` or the `.rpm` does not install
+- **THEN** the workflow fails and publishes nothing
+
+#### Scenario: Both packages install
+
+- **WHEN** the `.deb` and the `.rpm` install
+- **THEN** `oshbx --version` exits with status 0 from each, and the workflow goes on

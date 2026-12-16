@@ -141,9 +141,22 @@ its conflict SHALL go into the file alone, and the entry of the submodule SHALL 
 
 With each conflict oshbx SHALL print the commands to keep the version of the host or to take the version of the sandbox,
 for one file or for every file, together with the refs of each version.
+Each command SHALL name the paths it resolves, quoted for the shell, and SHALL apply to a conflict that remains.
 
 #### Scenario: The hints
 
 - **WHEN** a pull ends in conflicts
 - **THEN** the output names `git checkout --ours`, `git checkout --theirs`,
   and the refs `refs/oshbx-sync/<sandbox>.host` and `refs/oshbx-sync/<sandbox>.sandbox`
+
+#### Scenario: A file the sandbox deleted
+
+- **WHEN** a conflict remains on a file the sandbox deleted and the host had edited
+- **THEN** the command to take the version of the sandbox is `git rm -- <file>`,
+  and no command names `git checkout --theirs`
+
+#### Scenario: A file the host deleted
+
+- **WHEN** a conflict remains on a file the host deleted and the agent edited
+- **THEN** the command to keep the version of the host is `git rm -- <file>`,
+  and the command to take the version of the sandbox names `git checkout --theirs`

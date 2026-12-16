@@ -16,7 +16,7 @@ load_plugin() {
   local kind=$1 dir=$2 name=$3
   [[ ! -L "$dir" || -e "$dir" ]] ||
     die "${kind}/${name} is a link whose target is gone: ${dir} -> $(readlink -- "$dir")" \
-      "(put the directory it points to back, or remove the link)"
+      "Restore the directory it points to, or remove the link"
   [[ -d "$dir" ]] || die "${kind}/${name} is not a directory: ${dir}"
   [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] ||
     die "not a name for a plugin: ${kind}/${name} (a lowercase letter, then lowercase letters, digits and -)"
@@ -55,7 +55,7 @@ oshbx_agent() {
     die "the plugin ${OSHBX_PLUGIN} calls oshbx_agent: only an agent says what its session runs in the sandbox"
   ((${#})) || die "oshbx_agent: the command the session of ${OSHBX_PLUGIN} runs is missing"
   [[ -z "${OSHBX_AGENT_CMD[$OSHBX_PLUGIN]+x}" ]] ||
-    die "the agent ${OSHBX_PLUGIN} says twice what its session runs in the sandbox: oshbx_agent is called once"
+    die "the agent ${OSHBX_PLUGIN} says twice what its session runs in the sandbox: call oshbx_agent once"
   OSHBX_AGENT_CMD["$OSHBX_PLUGIN"]="$(join_words "$@")"
 }
 
@@ -132,8 +132,8 @@ persist_add() {
 }
 oshbx_persist() {
   [[ "${2:-}" != checkout && "${2:-}" != checkout.* ]] ||
-    die "oshbx_persist: a suffix '${2}' that is checkout or starts with checkout. is oshbx's own, for the volumes" \
-      "of the directories it syncs"
+    die "oshbx_persist: the suffix '${2}' is reserved: oshbx uses checkout and checkout.* for the volumes of the" \
+      "directories it syncs"
   persist_add "$@"
 }
 is_synced() { [[ "$1" == checkout\ * || "$1" == checkout.*\ * ]]; }

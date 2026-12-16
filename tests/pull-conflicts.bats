@@ -8,8 +8,8 @@ setup() { common_setup; }
   project proj a
   seq 7 >"$(sb "$d")/a"
   seq 7 >"$d/a"
-  sed -i 's/^4$/agent/' "$(sb "$d")/a"
-  sed -i 's/^4$/host/' "$d/a"
+  sed_i 's/^4$/agent/' "$(sb "$d")/a"
+  sed_i 's/^4$/host/' "$d/a"
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'CONFLICT (content): Merge conflict in a'
@@ -39,6 +39,9 @@ setup() { common_setup; }
   assert_success
   assert_output --partial 'CONFLICT (undone): the sandbox deleted b,'
   refute_output --partial 'sandbox deleted a'
+  assert_line '  keep yours:         git checkout --ours -- b && git reset -q -- b'
+  assert_line "  take the sandbox's, when it deleted the file: git rm -- b"
+  refute_output --partial 'checkout --theirs'
   assert_file_contains "$d/b" host
   assert_not_exists "$d/a"
   assert_file_exists "$d/n"
@@ -229,8 +232,8 @@ setup() { common_setup; }
   project proj a
   seq 7 >"$(sb "$d")/a"
   seq 7 >"$d/a"
-  sed -i 's/^4$/agent/' "$(sb "$d")/a"
-  sed -i 's/^4$/host/' "$d/a"
+  sed_i 's/^4$/agent/' "$(sb "$d")/a"
+  sed_i 's/^4$/host/' "$d/a"
   oshbx "$d" pull
   run oshbx "$d" pull
   assert_failure
@@ -257,11 +260,13 @@ setup() { common_setup; }
   assert_output --partial 'file is inside a repository of its own): a'
   assert_equal staged "$(git -C "$d" show :a)"
   assert_file_contains "$d/a" '<<<<<<<'
-  assert_output --partial "refs/oshbx-sync/$(sb_name "$d").sandbox)"
+  assert_line "    keep yours:         git restore --source=refs/oshbx-sync/$(sb_name "$d").host --worktree -- a"
+  assert_line "    take the sandbox's: git restore --source=refs/oshbx-sync/$(sb_name "$d").sandbox --worktree -- a"
+  refute_output --partial 'git checkout --'
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "1 to resolve from the last pull of $(sb_name "$d")"
-  sed -i '/^<<<<<<< /,/^>>>>>>> /d' "$d/a"
+  sed_i '/^<<<<<<< /,/^>>>>>>> /d' "$d/a"
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'nothing to pull'
@@ -282,7 +287,7 @@ setup() { common_setup; }
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'CONFLICT (kept yours): .gitignore decides what oshbx carries'
-  assert_output --partial 'not in the index, and kept as yours, so nothing is left to you about: .gitignore'
+  assert_output --partial 'not in the index, and kept as yours, so there is nothing for you to resolve: .gitignore'
   refute_output --partial 'oshbx refuses to pull, push or start'
   assert_equal "$(printf 'cache/\nbuild/\ntmp/\n')" "$(cat "$d/.gitignore")"
   assert_equal "$(printf 'cache/\nbuild/\n')" "$(git -C "$d" show :.gitignore)"
@@ -297,15 +302,60 @@ setup() { common_setup; }
   project proj a
   seq 7 >"$(sb "$d")/a"
   seq 7 >"$d/a"
-  sed -i 's/^4$/agent/' "$(sb "$d")/a"
-  sed -i 's/^4$/host/' "$d/a"
+  sed_i 's/^4$/agent/' "$(sb "$d")/a"
+  sed_i 's/^4$/host/' "$d/a"
   run oshbx "$d" pull
   assert_success
-  assert_output --partial 'git checkout --ours'
-  assert_output --partial 'git checkout --theirs'
+  assert_line '  keep yours:         git checkout --ours -- a && git reset -q -- a'
+  assert_line "  take the sandbox's: git checkout --theirs -- a && git add -- a"
   assert_output --partial "refs/oshbx-sync/$(sb_name "$d").host"
   assert_output --partial "refs/oshbx-sync/$(sb_name "$d").sandbox"
-  assert_output --partial 'keep yours, when yours deleted it: git rm -- <file>'
+  refute_output --partial 'git rm --'
+  refute_output --partial 'not in the index'
+  git -C "$d" checkout --theirs -- a && git -C "$d" add -- a
+  run oshbx "$d" pull
+  assert_success
+  assert_output --partial 'nothing to pull'
+  assert_file_contains "$d/a" agent
+}
+
+@test "pull-conflicts: How to resolve a conflict (Yours deleted it): keeping yours is git rm, and taking the sandbox's is git checkout --theirs; both end the conflict" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  rm "$d/a"
+  echo agent >"$(sb "$d")/a"
+  run oshbx "$d" pull
+  assert_success
+  assert_equal 'DU a' "$(git -C "$d" status --short)"
+  assert_line '  keep yours, when yours deleted it: git rm -- a'
+  assert_line "  take the sandbox's: git checkout --theirs -- a && git add -- a"
+  refute_output --partial 'checkout --ours'
+  git -C "$d" rm -q -- a
+  run oshbx "$d" pull
+  assert_success
+  assert_output --partial 'nothing to pull'
+  assert_not_exists "$d/a"
+}
+
+@test "pull-conflicts: How to resolve a conflict (A merge of your own is in progress): a path that merge left unmerged gets no git checkout, since the stages are not the ones of oshbx" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$d" checkout -q -b theirs
+  echo branch >"$d/a"
+  git -C "$d" commit -qam theirs
+  git -C "$d" checkout -q main
+  echo main >"$d/a"
+  git -C "$d" commit -qam main
+  run git -C "$d" merge theirs
+  assert_failure
+  assert_equal 'UU a' "$(git -C "$d" status --short)"
+  echo agent >"$(sb "$d")/a"
+  run oshbx "$d" pull
+  assert_success
+  assert_output --partial 'not in the index, so git status does not list it as a conflict'
+  assert_line "    take the sandbox's: git restore --source=refs/oshbx-sync/$(sb_name "$d").sandbox --worktree -- a"
+  refute_output --partial 'git checkout --'
+  assert_equal 'UU a' "$(git -C "$d" status --short)"
 }
 
 @test "pull-conflicts: The index is left alone when it must be (A file inside a submodule): no index is touched, the file holds both sides, and an edit resolves it" {
@@ -320,11 +370,13 @@ setup() { common_setup; }
   assert_file_contains "$d/sub/f" '<<<<<<<'
   assert_equal '' "$(git -C "$d" ls-files -u)"
   assert_equal '' "$(git -C "$d/sub" ls-files -u)"
-  assert_output --partial "git show refs/oshbx-sync/$(sb_name "$d").host:<file> > <file>"
+  assert_output --partial "git show refs/oshbx-sync/$(sb_name "$d").host:sub/f > sub/f"
+  assert_output --partial "git show refs/oshbx-sync/$(sb_name "$d").sandbox:sub/f > sub/f"
+  refute_output --partial 'git restore'
   run oshbx "$d" pull
   assert_failure
   assert_output --partial '1 to resolve from the last pull'
-  sed -i '/^<<<<<<< /,/^>>>>>>> /d' "$d/sub/f"
+  sed_i '/^<<<<<<< /,/^>>>>>>> /d' "$d/sub/f"
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'nothing to pull'
@@ -344,7 +396,7 @@ setup() { common_setup; }
   assert_equal '' "$(git -C "$d/ext/lib" ls-files -u)"
   run git -C "$d" ls-files -s -- ext/lib
   assert_output --regexp $'^160000 [0-9a-f]{40} 0\text/lib$'
-  sed -i '/^<<<<<<< /,/^>>>>>>> /d' "$d/ext/lib/f"
+  sed_i '/^<<<<<<< /,/^>>>>>>> /d' "$d/ext/lib/f"
   run oshbx "$d" pull
   assert_success
   assert_output --partial 'nothing to pull'

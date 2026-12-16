@@ -1,0 +1,66 @@
+on:
+  push:
+    tags:
+      - v*
+name: Release
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: packaging/stage.sh
+        id: stage
+      - run: mkdir dist
+      - uses: docker://ghcr.io/goreleaser/nfpm:v2.49.2@sha256:e99e1949b642d2062086ad5d26e83259ff063ee5e05d7dfec2d031af6d3e9c61 # v2.49.2
+        with:
+          args: package -f packaging/nfpm.yaml -p deb -t dist
+        env:
+          VERSION: ${{ steps.stage.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.stage.outputs.epoch }}
+      - uses: docker://ghcr.io/goreleaser/nfpm:v2.49.2@sha256:e99e1949b642d2062086ad5d26e83259ff063ee5e05d7dfec2d031af6d3e9c61 # v2.49.2
+        with:
+          args: package -f packaging/nfpm.yaml -p rpm -t dist
+        env:
+          VERSION: ${{ steps.stage.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.stage.outputs.epoch }}
+      - run: git archive --format=tar.gz --prefix="oshbx_${VERSION}/" -o "dist/oshbx_${VERSION}.tar.gz" HEAD
+        env:
+          VERSION: ${{ steps.stage.outputs.version }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ./dist/*.deb
+      - run: oshbx --version | grep -Fx "oshbx ${TAG}"
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+      - uses: docker://fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c # 45
+        with:
+          entrypoint: /bin/sh
+          args: -c "dnf install -y ./dist/*.rpm && oshbx --version"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # The glob is expanded while the sums file does not exist yet, so it covers every other file of dist/.
+      - run: |
+          for file in dist/oshbx_*_all.deb dist/oshbx-*-1.noarch.rpm dist/oshbx_*.tar.gz; do
+            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
+          done
+          printf '%s\n' "$(cd dist && sha256sum -- *)" > dist/SHA256SUMS
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - run: gh release create "$TAG" dist/* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}

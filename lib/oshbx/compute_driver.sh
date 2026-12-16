@@ -125,7 +125,7 @@ compute_driver_image_build() {
     if ((REBUILD)) || ((${#CHAIN[@]} == 1)) || ! "$COMPUTE_DRIVER" image inspect "$base_tag" >/dev/null 2>&1; then
       ((${#CHAIN[@]} != 1)) || prev="$IMAGE"
       compute_driver_stage_build "$prev" "$BASE_DIR" "" ||
-        die "the base ${BASE} does not build: ${COMPUTE_DRIVER^} said so above. oshbx stops before it creates a sandbox"
+        die "the base ${BASE} does not build: ${COMPUTE_DRIVER^} said so above"
     fi
     for ((i = 1; i < ${#CHAIN[@]}; i++)); do
       n=$((n + 1))
@@ -135,8 +135,7 @@ compute_driver_image_build() {
       fi
       log "image build: layer ${CHAIN[$i]#*/}"
       compute_driver_stage_build "$tag" "${CHAIN_DIRS[$i]}" "$prev" ||
-        die "the layer ${CHAIN[$i]#*/} does not build: ${COMPUTE_DRIVER^} said so above." \
-          "oshbx stops before it creates a sandbox"
+        die "the layer ${CHAIN[$i]#*/} does not build: ${COMPUTE_DRIVER^} said so above"
       prev="$tag"
     done
     compute_driver_rm_tmp_tags
@@ -175,8 +174,7 @@ compute_driver_volumes_prepare() {
         sleep 1
       done
       "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 &&
-        die "cannot remove the volume ${v}, which held the checkout of a former sandbox: something still uses it." \
-          "Remove that, then run oshbx again"
+        die "cannot remove the volume ${v}: something still uses it. Stop that, then run oshbx again"
     fi
     "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 && continue
     compute_driver_volume_create "$v"
@@ -216,8 +214,7 @@ compute_driver_volumes_rm() {
     if ((${#try[@]})); then sleep 1; fi
   done
   if ((${#try[@]})); then
-    echo "WARNING: volumes still in use: ${try[*]}; remove them with '${COMPUTE_DRIVER} volume rm'" \
-      "when nothing uses them" >&2
+    echo "WARNING: volumes still in use: ${try[*]} (remove with '${COMPUTE_DRIVER} volume rm' once free)" >&2
   fi
 }
 
@@ -226,8 +223,7 @@ compute_driver_volumes_leftover() {
   left="$("$COMPUTE_DRIVER" volume ls --quiet 2>/dev/null | grep "^${SANDBOX_NAME}-" || true)"
   left="${left//$'\n'/ }"
   [[ -z "$left" ]] ||
-    echo "the volumes of its agents stay; remove them with '$COMPUTE_DRIVER volume rm' when you want" \
-      "that: ${left}" >&2
+    echo "WARNING: volumes kept: ${left} (remove with '$COMPUTE_DRIVER volume rm')" >&2
 }
 
 # Pass $1 to omit synced checkouts when hashing the layout marker, since removed checkouts do not force replacement.

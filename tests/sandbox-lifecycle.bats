@@ -381,8 +381,8 @@ PLUGIN
   export MOCK_SANDBOX_START_FAIL=boom
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'holds unsynced work or is unreadable. This command stops before it deletes anything.'
-  assert_output --partial "Pull it with 'oshbx pull $d'"
+  assert_output --partial 'holds unsynced work or is unreadable: nothing was deleted.'
+  assert_output --partial "Run 'oshbx pull $d'"
   assert_output --partial "oshbx discard $d"
   assert_not_called 'openshell sandbox delete'
   export MOCK_SANDBOX_GET_FAIL='cannot read'
@@ -421,9 +421,9 @@ PLUGIN
   forget_calls
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial "the checkout of ${n}.p-s.env in ${n} holds unsynced work or is unreadable. This command stops before it deletes anything."
+  assert_output --partial "the checkout of ${n}.p-s.env in ${n} holds unsynced work or is unreadable: nothing was deleted."
   assert_output --partial "Run 'oshbx pull $d'"
-  assert_output --partial "run 'oshbx discard $d' to drop the work"
+  assert_output --partial "'oshbx discard $d' to drop the work"
   assert_not_called 'openshell sandbox delete'
   assert_file_exists "$st"
 }
@@ -583,7 +583,7 @@ PLUGIN
   assert_output --partial 'is gone: there was nothing left to keep'
   assert_not_exists "$OSHBX_STATE_DIR/$name.env"
   assert_file_exists "$OSHBX_TEST_SBOX/volumes/$name-data"
-  assert_output --partial "the volumes of its agents stay; remove them with 'docker volume rm' when you want that: $name-data"
+  assert_output --partial "WARNING: volumes kept: $name-data (remove with 'docker volume rm')"
   run grep '^docker volume rm' "$MOCK_LOG"
   assert_output "$(printf 'docker volume rm %s-checkout\ndocker volume rm %s-checkout.mine-one' "$name" "$name")"
   assert_not_exists "$OSHBX_TEST_SBOX/volumes/$name-checkout"
@@ -637,7 +637,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" name ref
   project proj a
   name="$(sb_name "$d")"
-  sed -i 's/^base_tree=.*/base_tree=not-a-tree-id/' "$OSHBX_STATE_DIR/$name.env"
+  sed_i 's/^base_tree=.*/base_tree=not-a-tree-id/' "$OSHBX_STATE_DIR/$name.env"
   echo agent >>"$(sb "$d")/a"
   run oshbx "$d" discard
   assert_success
@@ -683,7 +683,7 @@ PLUGIN
   export MOCK_SANDBOX_START_FAIL=1
   run oshbx "$d" discard
   assert_success
-  assert_output --partial "WARNING: $name does not start: its work cannot be kept, and is dropped"
+  assert_output --partial "WARNING: $name does not start: its work is dropped"
   assert_output --partial "discarded: the next oshbx starts $name from your working tree"
   assert_equal '' "$(state_of "$d" base_tree)"
   run git -C "$d" for-each-ref --format='%(refname)' "refs/oshbx-sync/$name.discarded-*"
@@ -801,7 +801,7 @@ PLUGIN
   declared_store
   oshbx "$d" push
   name="$(sb_name "$d")"
-  sed -i '/^target=/d' "$OSHBX_STATE_DIR/$name.mine-one.env"
+  sed_i '/^target=/d' "$OSHBX_STATE_DIR/$name.mine-one.env"
   listed proj "$d"
   forget_calls
   run oshbx "$BATS_TEST_TMPDIR" prune

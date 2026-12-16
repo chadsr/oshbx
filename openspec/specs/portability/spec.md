@@ -23,6 +23,7 @@ and each sourced file with `# shellcheck shell=bash`.
 
 The text oshbx sends to the sandbox, its own and the `sandbox.sh` of every agent and plugin, SHALL be POSIX sh.
 It SHALL parse under `sh -n` where `/bin/sh` is dash, and run under busybox ash, the `sh` of the base.
+The lint SHALL read it as busybox ash as well as `sh`.
 
 #### Scenario: Parsed as sh
 
@@ -33,6 +34,11 @@ It SHALL parse under `sh -n` where `/bin/sh` is dash, and run under busybox ash,
 
 - **WHEN** the sandbox side runs on the `alpine` base
 - **THEN** it runs under busybox ash
+
+#### Scenario: Read as ash
+
+- **WHEN** shellcheck runs over the sandbox side as busybox ash
+- **THEN** it finishes without an error
 
 ### Requirement: The image layers are POSIX sh
 
@@ -64,11 +70,22 @@ Every executable file SHALL have a shebang.
 
 ### Requirement: What oshbx needs on the host
 
-The README SHALL state what oshbx needs on the host: Linux with GNU coreutils and findutils, bash 4.4 or newer,
-util-linux for `flock`, git 2.38 or newer, `jq`, the `openshell` command with its gateway, and
+The README SHALL state what oshbx needs on the host: Linux with coreutils and findutils from GNU or busybox,
+bash 4.4 or newer, `flock` from util-linux or busybox, git 2.38 or newer, `jq`,
+the `openshell` command with its gateway, and
 (when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
 
 #### Scenario: The requirements in the README
 
 - **WHEN** someone reads the requirements in the README
-- **THEN** each of these appears by name
+- **THEN** the README lists each of these
+
+### Requirement: The host side runs on busybox
+
+The host side SHALL run where coreutils, findutils and `flock` are busybox's, as on Alpine,
+and the tests SHALL run on such a host in CI.
+
+#### Scenario: Tested on busybox
+
+- **WHEN** the tests run on a host whose coreutils, findutils and `flock` are busybox's
+- **THEN** they pass

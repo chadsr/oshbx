@@ -306,7 +306,7 @@ PLUGIN
   assert_failure
   assert_output --partial 'the image would be built again'
   assert_output --partial "a session of opencode runs on $(sb_name "$d")"
-  assert_output --partial 'a session that joins never rebuilds nor replaces'
+  assert_output --partial 'A session that joins never rebuilds the image nor replaces the sandbox'
   assert_not_exists "$OSHBX_TEST_ROOT/claude-up"
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox delete'
@@ -448,7 +448,7 @@ PLUGIN
   run oshbx "$d" pull
   assert_success
   assert_equal '' "$(ls -A -- "$TMPDIR/oshbx")"
-  assert_equal 700 "$(stat -c %a -- "$TMPDIR/oshbx")"
+  assert_equal 700 "$(file_mode "$TMPDIR/oshbx")"
   assert_not_exists "$TMPDIR/oshbx/work.keep"
 }
 
@@ -484,8 +484,8 @@ PLUGIN
   wait_session "$SESSION_PID"
   exec 7>&-
   assert_equal 0 "$SESSION_STATUS"
-  assert_file_contains "$log" "ERROR: an oshbx pull of $d did not end within a minute; the work is still in sandbox $name"
-  assert_file_contains "$log" "The sandbox is left running for the pull that holds the lock: stop it with 'oshbx stop $d'"
+  assert_file_contains "$log" "ERROR: an oshbx pull of $d has run for over a minute, so the work is still in sandbox $name"
+  assert_file_contains "$log" "The sandbox stays running for that pull. Stop it with 'oshbx stop $d' once it has ended"
   assert_not_called 'openshell sandbox stop'
 }
 
