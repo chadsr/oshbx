@@ -134,16 +134,14 @@ and SHALL handle a path with a space in its name.
 
 ### Requirement: A pull refuses a path it can't write, by name
 
-Before a pull writes anything, it SHALL refuse, naming the path and the way out,
-when the host's index contains a submodule that is not checked out, at any depth, and the sandbox made a file under it.
-It also refuses when a sparse checkout on the host leaves a path to write out.
-It refuses when a file the host ignores is in the way of one the sandbox added.
-It refuses when a directory the sandbox made a file of still contains files the merge doesn't delete.
+Before a pull writes anything, it SHALL refuse a path it can't write,
+and the message SHALL give the path and the way out.
 The state SHALL not change, and the next pull SHALL offer the work again.
 
 #### Scenario: A submodule that is not checked out here
 
-- **WHEN** the host's index contains a submodule whose directory has no repository, and the sandbox made a file under it
+- **WHEN** the host's index contains a submodule, at any depth, whose directory has no repository,
+  and the sandbox made a file under it
 - **THEN** oshbx doesn't apply anything.
   The message gives the path and says to take the submodule out of the index here
   or to drop the work of the sandbox with `oshbx discard`

@@ -76,7 +76,7 @@ after what the `openshell` command printed.
 `oshbx push` needs the sandbox that a session or a rebuild made.
 Without one it says to run `oshbx <dir>`, which makes it.
 `oshbx setup`, `oshbx ls`, `oshbx prune [--volumes]`, `oshbx halt`, `oshbx diagnose`,
-and `oshbx --version` (`-v`) take no directory: a word after them prints the usage.
+`oshbx completion bash|zsh|fish` and `oshbx --version` (`-v`) take no directory: a word after them prints the usage.
 
 In order, a session:
 
@@ -317,6 +317,10 @@ that is unreadable or that has no state file,
 with the command that deals with it. oshbx removes the state of a sandbox that OpenShell no longer lists.
 It removes the images that oshbx no longer uses as well.
 `--volumes` also removes the volumes its agents persisted.
+
+`oshbx completion bash`, `oshbx completion zsh` and `oshbx completion fish` print the completion script of that shell.
+It works without a configuration and outside any repository.
+A shell rc can load the script at each start.
 
 ## The image
 

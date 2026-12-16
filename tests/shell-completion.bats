@@ -85,6 +85,17 @@ assert_directories() {
   done
 }
 
+@test "shell-completion: The words offered (The word after completion): bash, zsh and fish, and nothing else" {
+  local file
+  assert_offers "completion " bash fish zsh
+  assert_offers "completion b" bash
+  assert_offers "completion bash "
+  for file in oshbx.bash _oshbx oshbx.fish; do
+    run grep -c 'bash zsh fish' "$ROOT/completions/$file"
+    assert_success
+  done
+}
+
 @test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --volumes, -v and --version" {
   local file word i
   local -a cmds opts

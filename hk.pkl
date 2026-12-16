@@ -87,7 +87,24 @@ steps = new Mapping {
   }
   ["taplo-format"] = Builtins.taplo_format
   ["trailing-whitespace"] = Builtins.trailing_whitespace
-  ["vale"] = Builtins.vale
+  // Vale lints its arguments one at a time, so batch.
+  ["vale"] = (Builtins.vale) {
+    batch = true
+    batch_min_files = 16
+    check = new CommandSpec {
+      command = "vale {{ files }}"
+      effect = "read"
+    }
+    depends = "vale-sync"
+  }
+  // Syncs that overlap truncate .styles, so sync once before the batches.
+  ["vale-sync"] = (Builtins.vale) {
+    tests = new Mapping<String, StepTest> {}
+    check = new CommandSpec {
+      command = "vale sync --if-needed"
+      effect = "write"
+    }
+  }
   ["typos"] = (Builtins.typos) {
     apply_check_diff = false
     fix = "typos --force-exclude {{files}}"

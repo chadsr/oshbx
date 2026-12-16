@@ -2,7 +2,7 @@
 
 _oshbx() {
   local -a cmds agents
-  cmds=(push pull stop rebuild discard prune setup ls halt diagnose)
+  cmds=(push pull stop rebuild discard prune setup ls halt diagnose completion)
   agents=("${XDG_CONFIG_HOME:-$HOME/.config}"/oshbx/agents/[^.]*(N-/:t))
 
   case $CURRENT in
@@ -15,6 +15,7 @@ _oshbx() {
     case $words[2] in
     pull) compadd -- --force; _directories ;;
     prune) compadd -- --volumes ;;
+    completion) compadd bash zsh fish ;;
     push | stop | rebuild | discard) _directories ;;
     setup | ls | halt | diagnose) ;;
     *) (( ${agents[(Ie)$words[2]]} )) && _directories ;; # an agent

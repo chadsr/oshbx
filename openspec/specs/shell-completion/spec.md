@@ -58,3 +58,9 @@ An agent SHALL be a directory of the agents folder.
 - **WHEN** the user completes the word after `setup`, `ls`, `halt`, `diagnose`, `-v`, `--version` or `prune --volumes`,
   or after a command has its directory
 - **THEN** the script doesn't offer a word
+
+#### Scenario: The word after completion
+
+- **WHEN** the user completes the word after `completion`
+- **THEN** the script offers `bash`, `zsh` and `fish`.
+  It SHALL NOT offer anything else

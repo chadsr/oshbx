@@ -13,8 +13,6 @@
 /_typos.toml export-ignore
 /biome.json export-ignore
 /hk.pkl export-ignore
-/mise.ci.lock export-ignore
-/mise.ci.toml export-ignore
 /mise.lock export-ignore
 /mise.toml export-ignore
 /openspec export-ignore

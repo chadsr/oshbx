@@ -11,6 +11,7 @@ A word is a command, an agent, or a directory.
 
 oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [dir]`; `push`, `pull`, `pull --force`,
 `stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt` and `diagnose`, without one.
+`completion bash`, `completion zsh` and `completion fish` SHALL be commands too.
 
 #### Scenario: A repository command without a directory
 
@@ -147,4 +148,23 @@ Any word after `-v` or `--version` SHALL print the usage to stderr and exit with
 #### Scenario: A word after version
 
 - **WHEN** `oshbx --version extra` or `oshbx push --version` runs
+- **THEN** oshbx prints the usage to stderr and exits with status 1
+
+### Requirement: The completion command
+
+`oshbx completion bash`, `oshbx completion zsh` and `oshbx completion fish` SHALL print the completion script of
+that shell to stdout and exit with status 0.
+They SHALL work without a configuration file and outside any repository.
+`completion` SHALL take one of the three words alone: none,
+another word or a second word SHALL print the usage to stderr and exit with status 1.
+
+#### Scenario: The completion script
+
+- **WHEN** `oshbx completion bash`, `oshbx completion zsh` or `oshbx completion fish` runs outside any git repository
+  and without a configuration file
+- **THEN** it prints the completion script of that shell to stdout and exits with status 0
+
+#### Scenario: A word after completion
+
+- **WHEN** `oshbx completion`, `oshbx completion sh` or `oshbx completion bash extra` runs
 - **THEN** oshbx prints the usage to stderr and exits with status 1

@@ -27,6 +27,9 @@ contents:
     type: symlink
 suggests:
   - openshell
+rpm:
+  # The name of a hosted runner changes with every run.
+  buildhost: localhost
 overrides:
   deb:
     depends:

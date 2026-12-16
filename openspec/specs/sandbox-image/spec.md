@@ -192,14 +192,17 @@ After it builds the chain, oshbx SHALL run `git --version` in the final image, w
 and then the `image_built` hook of every agent and plugin that defines one.
 When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
 The next start then builds the image again.
-From the first build of a chain on, oshbx SHALL count whatever is under the tag as unchecked until the checks pass.
-An interrupt from the keyboard that ends oshbx before that counts too,
-and oshbx SHALL NOT leave such an image under the tag.
 
 #### Scenario: A tool doesn't run
 
 - **WHEN** the binary of an agent doesn't run in the new image
 - **THEN** oshbx removes the tag without creating a sandbox, and the next start builds the image again
+
+### Requirement: No unchecked image under the tag
+
+From the first build of a chain on, oshbx SHALL count whatever is under the tag as unchecked until the checks pass.
+An interrupt from the keyboard that ends oshbx before that counts too,
+and oshbx SHALL NOT leave such an image under the tag.
 
 #### Scenario: A signal during the build
 

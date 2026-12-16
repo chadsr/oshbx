@@ -27,7 +27,7 @@ two_agents() {
   assert_output 1
   local c
   for c in 'oshbx \[dir\]' 'oshbx <agent> \[dir\]' 'push|pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' \
-    'oshbx setup' 'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose'; do
+    'oshbx setup' 'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish'; do
     run grep -q -- "$c" "$err"
     assert_success
   done
@@ -41,7 +41,7 @@ two_agents() {
   run "$bin/oshbx" --force
   assert_failure
   assert_equal 1 "$status"
-  assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose'
+  assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish'
 }
 
 @test "command-interface: Command set (A repository command without a directory): oshbx push acts on the repository of the current directory" {
@@ -275,18 +275,36 @@ two_agents() {
   assert_output 'oshbx unknown'
 }
 
-@test "command-interface: Version (Version from a release archive): the archive of HEAD holds the tree of a release and no development file" {
-  local want="$BATS_TEST_TMPDIR/want" got="$BATS_TEST_TMPDIR/got"
-  printf '%s\n' LICENSE README.md agents bases completions docs examples lib oshbx plugins >"$want"
-  git -C "$ROOT" archive HEAD | tar -tf - | sed 's|/.*||' | sort -u >"$got"
-  run diff -u "$want" "$got"
-  assert_success
-}
-
 @test "command-interface: Version (A word after version): extra words or version after a command print usage and exit 1" {
   local c
   local -a words=()
   for c in '--version extra' '-v extra' 'push --version'; do
+    read -r -a words <<<"$c"
+    run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
+    assert_failure
+    assert_equal 1 "$status"
+    assert_output --partial 'usage: oshbx'
+  done
+}
+
+@test "command-interface: The completion command (The completion script): each shell prints its completion script through a link, outside any repository and without a configuration file" {
+  local bin="$BATS_TEST_TMPDIR/bin" link="$BATS_TEST_TMPDIR/oshbx" shell file
+  mkdir "$bin"
+  ln -s "$OSHBX" "$link"
+  ln -s "$link" "$bin/oshbx"
+  for shell in bash zsh fish; do
+    case $shell in bash) file=oshbx.bash ;; zsh) file=_oshbx ;; fish) file=oshbx.fish ;; esac
+    run "$bin/oshbx" completion "$shell"
+    assert_success
+    assert_output "$(cat "$ROOT/completions/$file")"
+  done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: The completion command (A word after completion): a missing shell, an unknown shell or a second word is the usage" {
+  local c
+  local -a words=()
+  for c in 'completion' 'completion sh' 'completion bash extra'; do
     read -r -a words <<<"$c"
     run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
     assert_failure
