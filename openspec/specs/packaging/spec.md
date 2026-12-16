@@ -139,8 +139,8 @@ It SHALL leave a published release as it is.
 
 #### Scenario: A pull request
 
-- **WHEN** the workflow runs for a pull request
-- **THEN** it builds the packages and publishes nothing
+- **WHEN** a pull request is opened or updated
+- **THEN** the release workflow does not run, and nothing is built or published
 
 #### Scenario: A re-run of a published release
 

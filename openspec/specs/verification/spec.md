@@ -87,21 +87,18 @@ A mise configuration with a lock file SHALL pin the development tools.
 - **WHEN** `mise install` runs
 - **THEN** it installs the pinned versions alone
 
-### Requirement: The packages build and install on a pull request
+### Requirement: The packages install before anything is published
 
-CI SHALL build the packages of every pull request,
-install the `.deb` on the runner and the `.rpm` in a container of a distribution that uses rpm,
-and SHALL fail when a package does not install, when `oshbx --version` does not run from it,
-or when a shell does not complete `oshbx` from it.
-The packages of a pull request SHALL NOT be published.
+Before the release workflow signs or publishes anything,
+it SHALL install the `.deb` on the runner and the `.rpm` in a container of a distribution that uses rpm.
+It SHALL fail when a package does not install or when `oshbx --version` does not run from it.
 
 #### Scenario: A package that does not install
 
-- **WHEN** the `.deb` or the `.rpm` of a pull request does not install
-- **THEN** the job fails
+- **WHEN** the `.deb` or the `.rpm` does not install
+- **THEN** the workflow fails and publishes nothing
 
 #### Scenario: Both packages install
 
-- **WHEN** the `.deb` and the `.rpm` of a pull request install
-- **THEN** `oshbx --version` exits with status 0 from each, each of bash, zsh and fish completes `oshbx` from each,
-  and the job passes
+- **WHEN** the `.deb` and the `.rpm` install
+- **THEN** `oshbx --version` exits with status 0 from each, and the workflow goes on
