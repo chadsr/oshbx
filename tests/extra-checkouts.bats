@@ -3,6 +3,34 @@
 load 'test_helper'
 setup() { common_setup; }
 
+# Make a committed store with one spec, and print its path.
+made_store() {
+  local store="$BATS_TEST_TMPDIR/store"
+  git init -q -b main "$store"
+  echo spec >"$store/s.md"
+  git -C "$store" add s.md
+  git -C "$store" commit -qm init
+  echo "$store"
+}
+# Push the projects $2.., whose sandboxes sync the checkout $1 at /sandbox/mine-<project>.
+syncing_store() {
+  local store="$1" p d
+  write_plugin mine <<PLUGIN
+mine_checkouts() { printf 'one\t$store\t/sandbox/mine-%s\n' "\$(basename -- "\$TOP")"; }
+PLUGIN
+  for p in "${@:2}"; do
+    ready "$p" a
+    oshbx "$BATS_TEST_TMPDIR/$p" push || fail "the push of $p failed"
+  done
+  # The mock has one root for all sandboxes, emptied when one is replaced: give each its checkouts back.
+  for p in "${@:2}"; do
+    d="$OSHBX_TEST_ROOT/$p"
+    rm -rf -- "$d" "$OSHBX_TEST_ROOT/mine-$p"
+    git clone -q "$BATS_TEST_TMPDIR/$p" "$d"
+    git clone -q "$store" "$OSHBX_TEST_ROOT/mine-$p"
+  done
+}
+
 @test "extra-checkouts: Declaring an extra checkout (A declared checkout is synced): it is pushed after the project, and its edits come back with the pull" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store" n
   ready proj a b
@@ -208,4 +236,163 @@ PLUGIN
   assert_success
   assert_not_called 'openshell sandbox download .* /sandbox/mine-one/'
   assert_file_exists "$OSHBX_STATE_DIR/$name.mine-one.env"
+}
+
+@test "extra-checkouts: A pull from the directory of a checkout (Sandboxes that sync the checkout): the edits of both sandboxes come back, and neither project is pulled" {
+  local store d1="$BATS_TEST_TMPDIR/p1" d2="$BATS_TEST_TMPDIR/p2"
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  echo by-p1 >"$OSHBX_TEST_ROOT/mine-p1/p1.md"
+  echo by-p2 >"$OSHBX_TEST_ROOT/mine-p2/p2.md"
+  echo agent >>"$OSHBX_TEST_ROOT/p1/a"
+  echo agent >>"$OSHBX_TEST_ROOT/p2/a"
+  run oshbx "$store" pull
+  assert_success
+  assert_output --partial "==> pull from $(sb_name "$d1"):/sandbox/mine-p1"
+  assert_output --partial "==> pull from $(sb_name "$d2"):/sandbox/mine-p2"
+  run grep -c '^==> pull from ' <<<"$output"
+  assert_output 2
+  assert_file_contains "$store/p1.md" by-p1
+  assert_file_contains "$store/p2.md" by-p2
+  assert_file_not_contains "$d1/a" agent
+  assert_file_not_contains "$d2/a" agent
+}
+
+@test "extra-checkouts: A pull from the directory of a checkout (A directory with a sandbox of its own): oshbx pulls from both sandboxes" {
+  local d1="$BATS_TEST_TMPDIR/p1" d2="$BATS_TEST_TMPDIR/p2"
+  syncing_store "$d1" p1 p2
+  echo agent >>"$OSHBX_TEST_ROOT/p1/a"
+  echo by-p2 >"$OSHBX_TEST_ROOT/mine-p2/p2.md"
+  run oshbx "$d1" pull
+  assert_success
+  assert_output --partial "==> pull from $(sb_name "$d1"):/sandbox/p1"
+  assert_output --partial "==> pull from $(sb_name "$d2"):/sandbox/mine-p2"
+  assert_file_contains "$d1/a" agent
+  assert_file_exists "$d1/p2.md"
+}
+
+@test "extra-checkouts: The sandboxes are left as they were found (A sandbox that runs): the checkout is pulled from it alongside the session, and it isn't stopped" {
+  local store n1 n2
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  n1="$(sb_name "$BATS_TEST_TMPDIR/p1")"
+  n2="$(sb_name "$BATS_TEST_TMPDIR/p2")"
+  rm -f -- "$OSHBX_TEST_SBOX/$n1.stopped" "$OSHBX_TEST_SBOX/$n2.stopped"
+  exec 8>"$OSHBX_STATE_DIR/$n1.a.999999.lock"
+  flock 8
+  echo by-p1 >"$OSHBX_TEST_ROOT/mine-p1/p1.md"
+  forget_calls
+  run oshbx "$store" pull
+  exec 8>&-
+  assert_success
+  assert_file_exists "$store/p1.md"
+  assert_not_called 'openshell sandbox stop'
+}
+
+@test "extra-checkouts: The sandboxes are left as they were found (A sandbox that was stopped): the pull starts it, pulls the checkout, then stops it again" {
+  local store n1 n2
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  n1="$(sb_name "$BATS_TEST_TMPDIR/p1")"
+  n2="$(sb_name "$BATS_TEST_TMPDIR/p2")"
+  rm -f -- "$OSHBX_TEST_SBOX/$n2.stopped"
+  echo by-p1 >"$OSHBX_TEST_ROOT/mine-p1/p1.md"
+  run oshbx "$store" pull
+  assert_success
+  assert_file_exists "$store/p1.md"
+  run grep -o -E '^==> sandbox (start|stop): .*' <<<"$output"
+  assert_output "==> sandbox start: $n1
+==> sandbox stop: $n1"
+  assert_file_exists "$OSHBX_TEST_SBOX/$n1.stopped"
+  assert_not_exists "$OSHBX_TEST_SBOX/$n2.stopped"
+}
+
+@test "extra-checkouts: A pull that fails for one sandbox (One of two fails): oshbx pulls from the other, exits with 1, and the message gives the project that failed" {
+  local store d1="$BATS_TEST_TMPDIR/p1"
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  sed_i '/^target=/d' "$OSHBX_STATE_DIR/$(sb_name "$d1").mine-one.env"
+  echo by-p1 >"$OSHBX_TEST_ROOT/mine-p1/p1.md"
+  echo by-p2 >"$OSHBX_TEST_ROOT/mine-p2/p2.md"
+  run oshbx "$store" pull
+  assert_failure
+  assert_output --partial 'lacks a target= line'
+  assert_output --partial "the checkout was not pulled from $(sb_name "$d1"), the sandbox of $d1. Run 'oshbx pull $d1'"
+  assert_not_exists "$store/p1.md"
+  assert_file_exists "$store/p2.md"
+}
+
+@test "extra-checkouts: A pull that fails for one sandbox (A sandbox that is busy): oshbx says so, pulls from the other, and exits with 1" {
+  local store d1="$BATS_TEST_TMPDIR/p1" n1
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  n1="$(sb_name "$d1")"
+  exec 7>"$OSHBX_STATE_DIR/$n1.sync.lock"
+  flock 7
+  agent_binary sleep 'exit 0'
+  echo by-p1 >"$OSHBX_TEST_ROOT/mine-p1/p1.md"
+  echo by-p2 >"$OSHBX_TEST_ROOT/mine-p2/p2.md"
+  run oshbx "$store" pull
+  exec 7>&-
+  assert_failure
+  assert_output --partial "another oshbx command has held the sync lock of $n1 for a minute"
+  assert_output --partial "the checkout was not pulled from $n1, the sandbox of $d1"
+  assert_not_exists "$store/p1.md"
+  assert_file_exists "$store/p2.md"
+}
+
+@test "extra-checkouts: A pull that fails for one sandbox (The message gives the project): the messages of a sandbox that does not start give its project, and not the checkout" {
+  local store d1="$BATS_TEST_TMPDIR/p1"
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  export MOCK_SANDBOX_START_FAIL=1
+  run oshbx "$store" pull
+  assert_failure
+  assert_output --partial "'oshbx discard $d1' saves what the sandbox holds under a ref"
+  run grep -F -- "oshbx discard $store" <<<"$output"
+  assert_failure
+}
+
+@test "extra-checkouts: A pull that fails for one sandbox (A checkout that another session syncs): the pull says so, exits with 1, and stops no sandbox" {
+  local store d1="$BATS_TEST_TMPDIR/p1"
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  exec 8>"$OSHBX_STATE_DIR/mine-one.lock"
+  flock 8
+  forget_calls
+  run oshbx "$store" pull
+  exec 8>&-
+  assert_failure
+  assert_output --partial 'checkout mine-one is being synced by another oshbx session; try again when it is done'
+  assert_output --partial "the checkout was not pulled from $(sb_name "$d1"), the sandbox of $d1"
+  assert_not_called 'openshell sandbox stop'
+}
+
+@test "extra-checkouts: A pull that fails for one sandbox (A sandbox that is gone): the pull says so, exits with 1, and the next pull passes over that checkout" {
+  local store d1="$BATS_TEST_TMPDIR/p1" n1
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  n1="$(sb_name "$d1")"
+  rm -f -- "$OSHBX_TEST_SBOX/$n1"
+  echo by-p2 >"$OSHBX_TEST_ROOT/mine-p2/p2.md"
+  run oshbx "$store" pull
+  assert_failure
+  assert_output --partial "$n1:/sandbox/mine-p1 is gone: its unsynced changes are lost"
+  assert_output --partial "the checkout was not pulled from $n1, the sandbox of $d1"
+  assert_file_contains "$OSHBX_STATE_DIR/$n1.mine-one.env" '^base_tree=$'
+  assert_file_exists "$store/p2.md"
+  run oshbx "$store" pull
+  assert_success
+  run grep -c -E 'is gone|not pulled' <<<"$output"
+  assert_output 0
+}
+
+@test "extra-checkouts: The other commands in that directory (Stop in the directory of a checkout): no sandbox that syncs it is stopped" {
+  local store
+  store="$(made_store)"
+  syncing_store "$store" p1 p2
+  forget_calls
+  run oshbx "$store" stop
+  assert_success
+  assert_not_called 'openshell sandbox stop'
 }

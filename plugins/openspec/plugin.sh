@@ -60,7 +60,7 @@ openspec_push_all_post() {
     id="${c#*$'\t'}"
     id="${id%%$'\t'*}"
     target="${c##*$'\t'}"
-    if out="$(sx -- openspec store register "$target" 2>&1)"; then
+    if out="$(sx -- openspec store register "$target" --id "$id" --yes 2>&1)"; then
       log "openspec store: ${id} at ${target}"
     else
       echo "WARNING: openspec in the sandbox did not register store ${id}: $(clean <<<"$out")" >&2

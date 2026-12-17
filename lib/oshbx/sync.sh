@@ -470,3 +470,47 @@ pull_all() {
   done
   return "$status"
 }
+
+# Print the state files of the extra checkouts that sandboxes sync from the directory $1.
+checkout_holders() {
+  local st
+  for st in "$STATE_DIR"/osb-*.env; do
+    [[ -f "$st" ]] || continue
+    [[ "${st##*/}" =~ ^osb-[a-z0-9-]{1,5}-[0-9a-f]{8}\.[a-z][a-z0-9-]*-[A-Za-z0-9][A-Za-z0-9-]*\.env$ ]] || continue
+    [[ "$(state dir "$st")" == "$1" ]] || continue
+    printf '%s\n' "$st"
+  done
+}
+
+# The phase of the sandbox, empty when it can't be read.
+sandbox_phase() { sandbox_info 2>/dev/null | awk '/Phase:/{print $NF; exit}'; }
+
+# Pull the checkout in $2 from the sandbox of state file $1 and leave that sandbox as it was. Runs in a subshell.
+pull_holder() (
+  local st=$1 dir=$2 rc=0 phase=""
+  # Without a push into it, the sandbox cannot hold work that is not on the host.
+  [[ -n "$(state base_tree "$st")" ]] || exit 0
+  SANDBOX_NAME="${st##*/}"
+  SANDBOX_NAME="${SANDBOX_NAME%%.*}"
+  # pull gives TOP in its messages, so TOP is the project of the sandbox.
+  TOP="$(state dir "$STATE_DIR/$SANDBOX_NAME.env" 2>/dev/null)"
+  [[ -n "$TOP" ]] || TOP="$dir"
+  TARGET="$(checkout_target "$st")" || holder_fail
+  sync_lock || {
+    echo "ERROR: another oshbx command has held the sync lock of ${SANDBOX_NAME} for a minute:" \
+      "try again when it is done" >&2
+    holder_fail
+  }
+  phase="$(sandbox_phase)"
+  in_checkout "$dir" "$st" "$TARGET" pull || rc=$?
+  ((rc != 4)) || GONE=sandbox
+  # A pull that gave up before it started the sandbox left it stopped.
+  [[ -n "$phase" && "$phase" != Ready && "$(sandbox_phase)" == Ready ]] && stop_sandbox
+  ((rc == 0)) || holder_fail
+)
+
+holder_fail() {
+  echo "ERROR: the checkout was not pulled from ${SANDBOX_NAME}, the sandbox of ${TOP}." \
+    "Run 'oshbx pull ${TOP}' there, or 'oshbx discard ${TOP}' to forget that sandbox" >&2
+  exit 1
+}

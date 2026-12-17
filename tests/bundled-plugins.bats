@@ -125,7 +125,8 @@ pass_entry() {
   assert_output --regexp "push .* -> ${n}:$target"
   assert_file_contains "$OSHBX_TEST_ROOT/openspec-store-team/s.md" 'a spec'
   assert_file_contains "$OSHBX_STATE_DIR/$n.openspec-team.env" "^target=$target\$"
-  assert_file_contains "$MOCK_LOG" "^openshell sandbox exec --no-login-shell $(sb_name "$d") -- openspec store register $target\$"
+  assert_not_exists "$store/.openspec-store"
+  assert_file_contains "$MOCK_LOG" "^openshell sandbox exec --no-login-shell $(sb_name "$d") -- openspec store register $target --id team --yes\$"
 }
 
 @test "bundled-plugins: The store a repository declares (A repository with specs of its own): no extra checkout is declared for it" {
