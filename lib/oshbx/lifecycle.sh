@@ -19,7 +19,7 @@ cp_follow() {
 resolve_base() {
   local user_base="$OSHBX_CFG/bases/$BASE"
   if [[ -L "$user_base" && ! -e "$user_base" ]]; then
-    die "bases/${BASE} is a link whose target is gone: ${user_base} -> $(readlink -- "$user_base")" \
+    die "bases/${BASE} is a link whose target is gone: ${user_base} -> $(readlink -- "$user_base")." \
       "Restore the directory it points to, or remove the link"
   fi
   if [[ -d "$user_base" ]]; then
@@ -394,12 +394,11 @@ preflight() {
         [[ ! -d "${OSHBX_DIR[$name]}/image" ]] || has_layers=1
       done
       if [[ -n "$has_layers" ]]; then
-        die "image layers require a driver plugin that builds images (the plugins/ of the oshbx repository has one)," \
+        die "image layers require a driver plugin that builds images: run 'oshbx plugins enable <plugin>'," \
           "or set from= or template= in ${OSHBX_CFG}/config"
       fi
-      die "no compute driver plugin is on and config sets neither from= nor template=: put a driver plugin into" \
-        "${OSHBX_CFG}/plugins (the plugins/ of the oshbx repository has one), or set from= or template= in" \
-        "${OSHBX_CFG}/config"
+      die "no compute driver plugin is on and config sets neither from= nor template=;" \
+        "run 'oshbx plugins enable <plugin>', or set from= or template= in ${OSHBX_CFG}/config"
     fi
     if ! { driver_has driver_image_id && driver_has driver_image_stale && driver_has driver_image_run; }; then
       die "the driver plugin ${OSHBX_DRIVER} builds images but is missing a required image hook" \
@@ -408,8 +407,8 @@ preflight() {
     chain_stages
   fi
   if ((${#OSHBX_MOUNTS[@]})) && ! driver_has driver_volumes_prepare; then
-    die "external volume mounts (oshbx_mount) require a driver plugin that supports volumes" \
-      "(the plugins/ of the oshbx repository has one)"
+    die "external volume mounts (oshbx_mount) require a driver plugin that supports volumes:" \
+      "run 'oshbx plugins enable <plugin>'"
   fi
   profiles
   profiles_current ||

@@ -62,17 +62,18 @@ PLUGIN
   assert_output --partial "tools ran with $OSHBX_TEST_ROOT/repo"
 }
 
-@test "plugin-api: The plugin file only declares (Two commands skip it): ls and halt source no plugin.sh" {
-  local marker="$BATS_TEST_TMPDIR/sourced"
+@test "plugin-api: The plugin file only declares (ls, halt and plugins skip it): ls, halt and plugins source no plugin.sh" {
+  local marker="$BATS_TEST_TMPDIR/sourced" cmd
   write_plugin mine <<PLUGIN
 touch "$marker"
 PLUGIN
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  run oshbx "$BATS_TEST_TMPDIR" ls
-  assert_success
-  run oshbx "$BATS_TEST_TMPDIR" halt
-  assert_success
-  assert_not_exists "$marker"
+  for cmd in 'ls' 'halt' 'plugins' 'plugins enable opencode' 'plugins disable opencode'; do
+    read -r -a words <<<"$cmd"
+    run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
+    assert_success
+    assert_not_exists "$marker"
+  done
 }
 
 @test "plugin-api: The plugin file only declares (Every other command loads it): before anything else is done, even where the command stops at once" {

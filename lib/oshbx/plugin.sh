@@ -15,8 +15,8 @@ load_plugins() {
 load_plugin() {
   local kind=$1 dir=$2 name=$3
   [[ ! -L "$dir" || -e "$dir" ]] ||
-    die "${kind}/${name} is a link whose target is gone: ${dir} -> $(readlink -- "$dir")" \
-      "Restore the directory it points to, or remove the link"
+    die "${kind}/${name} is a link whose target is gone: ${dir} -> $(readlink -- "$dir")." \
+      "Restore the directory it points to, or run 'oshbx plugins disable ${name}'"
   [[ -d "$dir" ]] || die "${kind}/${name} is not a directory: ${dir}"
   [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] ||
     die "not a name for a plugin: ${kind}/${name} (a lowercase letter, then lowercase letters, digits and -)"
@@ -50,6 +50,96 @@ load_plugin() {
   fi
 }
 
+# One line a bundled agent or plugin, and one line an entry of the configuration folder, a name once.
+plugin_list() {
+  local kind name entry on from
+  printf '%-7s %-5s %-24s %s\n' TYPE ON NAME FROM
+  for kind in agents plugins; do
+    while IFS= read -r name; do
+      entry="$OSHBX_CFG/$kind/$name"
+      if [[ -d "$entry" || -L "$entry" ]]; then
+        on=on
+        from="$entry"
+        # The readlink -f of BSD needs its target to exist. A link whose target is gone keeps its path.
+        [[ -e "$entry" && "$(readlink -f -- "$entry")" == "$(readlink -f -- "$OSHBX_ROOT/$kind/$name")" ]] &&
+          from=bundled
+      else
+        on=off from=bundled
+      fi
+      printf '%-7s %-5s %-24s %s\n' "${kind%s}" "$on" "$name" "$from"
+    done < <(
+      for entry in "$OSHBX_ROOT/$kind"/* "$OSHBX_CFG/$kind"/*; do
+        [[ -d "$entry" || -L "$entry" ]] || continue
+        printf '%s\n' "${entry##*/}"
+      done | LC_ALL=C sort -u
+    )
+  done
+}
+
+# A name lies in agents when it's bundled there or is an entry of that folder, and in plugins otherwise.
+plugin_kind() {
+  local name=$1
+  if [[ -d "$OSHBX_ROOT/agents/$name" || -d "$OSHBX_CFG/agents/$name" || -L "$OSHBX_CFG/agents/$name" ]]; then
+    echo agents
+  else
+    echo plugins
+  fi
+}
+
+plugin_name_ok() {
+  [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]] ||
+    die "not a name for an agent or a plugin: ${1} (a lowercase letter, then lowercase letters, digits and -)"
+}
+
+enable_plugins() {
+  local name kind entry
+  # The names are checked before the first link is made. A bad one stops the command.
+  for name in "$@"; do
+    plugin_name_ok "$name"
+    kind="$(plugin_kind "$name")"
+    entry="$OSHBX_CFG/$kind/$name"
+    [[ ! -L "$entry" || -e "$entry" ]] ||
+      die "${kind}/${name} is a link whose target is gone: run 'oshbx plugins disable ${name}' first"
+    [[ ! -e "$entry" || -d "$entry" ]] ||
+      die "${kind}/${name} is not a directory: oshbx leaves it (remove it with: rm -- ${entry})"
+    [[ -d "$OSHBX_ROOT/$kind/$name" || -e "$entry" ]] ||
+      die "no bundled agent or plugin is called ${name} (oshbx plugins lists them)"
+  done
+  for name in "$@"; do
+    kind="$(plugin_kind "$name")"
+    entry="$OSHBX_CFG/$kind/$name"
+    if [[ -d "$entry" ]]; then
+      log "${name} is on already"
+    else
+      mkdir -p -- "$OSHBX_CFG/$kind"
+      ln -s -- "$OSHBX_ROOT/$kind/$name" "$entry"
+      log "enabled ${name}"
+    fi
+  done
+}
+
+disable_plugins() {
+  local name kind entry
+  # The names are checked before the first link goes. A directory of the user's stops the command.
+  for name in "$@"; do
+    plugin_name_ok "$name"
+    kind="$(plugin_kind "$name")"
+    entry="$OSHBX_CFG/$kind/$name"
+    [[ ! -d "$entry" || -L "$entry" ]] ||
+      die "${kind}/${name} is a directory, not a link: oshbx leaves it (remove it with: rm -r -- ${entry})"
+  done
+  for name in "$@"; do
+    kind="$(plugin_kind "$name")"
+    entry="$OSHBX_CFG/$kind/$name"
+    if [[ -L "$entry" ]]; then
+      rm -- "$entry"
+      log "disabled ${name}"
+    else
+      log "${name} is off already"
+    fi
+  done
+}
+
 oshbx_agent() {
   [[ "$OSHBX_KIND" == agent ]] ||
     die "the plugin ${OSHBX_PLUGIN} calls oshbx_agent: only an agent says what its session runs in the sandbox"
@@ -63,7 +153,8 @@ oshbx_driver() {
   [[ "$OSHBX_KIND" == plugin ]] ||
     die "the agent ${OSHBX_PLUGIN} calls oshbx_driver: only a plugin can provide a compute driver"
   [[ -z "$OSHBX_DRIVER" ]] ||
-    die "two driver plugins are on: ${OSHBX_DRIVER} and ${OSHBX_PLUGIN} both call oshbx_driver (enable only one)"
+    die "two driver plugins are on: ${OSHBX_DRIVER} and ${OSHBX_PLUGIN} both call oshbx_driver" \
+      "(turn one off: run 'oshbx plugins disable NAME')"
   OSHBX_DRIVER="$OSHBX_PLUGIN"
   [[ -n "${1:-}" ]] || return 0
   [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]] ||

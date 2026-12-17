@@ -10,7 +10,9 @@ A word is a command, an agent, or a directory.
 ### Requirement: Command set
 
 oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [dir]`; `push`, `pull`, `pull --force`,
-`stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt` and `diagnose`, without one.
+`stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt`, `diagnose` and `plugins`,
+without one.
+`plugins` SHALL take either nothing, or `enable` or `disable` with one name or more, and none of them a directory.
 `completion bash`, `completion zsh` and `completion fish` SHALL be commands too.
 
 #### Scenario: A repository command without a directory
@@ -25,7 +27,8 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 
 #### Scenario: A command outside any repository
 
-- **WHEN** `oshbx ls`, `oshbx halt`, `oshbx prune`, `oshbx setup` or `oshbx diagnose` runs outside any git repository
+- **WHEN** `oshbx ls`, `oshbx halt`, `oshbx prune`, `oshbx setup`, `oshbx diagnose`, `oshbx plugins`,
+  `oshbx plugins enable <name>` or `oshbx plugins disable <name>` runs outside any git repository
 - **THEN** the command runs without resolving a directory
 
 ### Requirement: Usage
@@ -196,3 +199,18 @@ It SHALL be repeatable, and each PATH SHALL be relative to the directory oshbx r
 
 - **WHEN** `oshbx push --with local.env` runs in `pkg` of a repository, which ignores `pkg/local.env`
 - **THEN** the push sends `pkg/local.env`, at that path in the sandbox's checkout
+
+### Requirement: The words of the plugins command
+
+`plugins` SHALL take nothing, or `enable` or `disable` with one name or more and no option.
+Any other word, a missing name or an option SHALL print the usage to stderr and exit with status 1.
+
+#### Scenario: A word that is no subcommand
+
+- **WHEN** `oshbx plugins list` or `oshbx plugins some-directory` runs
+- **THEN** oshbx prints the usage to stderr and exits with status 1
+
+#### Scenario: No name
+
+- **WHEN** `oshbx plugins enable` or `oshbx plugins disable` runs without a name, or with an option where a name goes
+- **THEN** oshbx prints the usage to stderr and exits with status 1

@@ -26,13 +26,13 @@ a `network.yaml` with network rules, and a `README.md`.
 
 ### Requirement: The plugin file declares without acting
 
-`plugin.sh` is bash that oshbx sources for every command but `ls` and `halt`.
+`plugin.sh` is bash that oshbx sources for every command but `ls`, `halt` and `plugins`.
 It SHALL declare and do nothing else.
 Output and checks of the host belong in a hook.
 
 #### Scenario: `ls` and `halt` skip it
 
-- **WHEN** `oshbx ls` or `oshbx halt` runs
+- **WHEN** `oshbx ls`, `oshbx halt`, `oshbx plugins`, `oshbx plugins enable NAME` or `oshbx plugins disable NAME` runs
 - **THEN** oshbx doesn't source `plugin.sh`
 
 #### Scenario: Every other command loads it

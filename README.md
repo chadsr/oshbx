@@ -33,55 +33,47 @@ When the session ends, it merges the agent's changes back into your working tree
 
 ## Installation
 
-The steps need `gh` and [cosign](https://github.com/sigstore/cosign).
-Run them in order, in one shell.
-
-### Download and verify
-
-Set `ver` to the version of the [latest release](https://github.com/chadsr/oshbx/releases/latest).
-Then download the release and check that the files match `SHA256SUMS` and that the release workflow signed it:
-
-```sh
-ver=X.Y.Z
-gh release download --repo chadsr/oshbx --pattern 'oshbx*' --pattern 'SHA256*'
-sha256sum -c SHA256SUMS
-cosign verify-blob --bundle SHA256SUMS.sigstore.json SHA256SUMS \
-  --certificate-identity "https://github.com/chadsr/oshbx/.github/workflows/release.yml@refs/tags/v$ver" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-> [!NOTE]
-> As an optional check, `gh attestation verify` confirms that the release workflow built a release file.
-> Run it on the file you install:
->
-> ```sh
-> gh attestation verify <file> --repo chadsr/oshbx \
->   --signer-workflow chadsr/oshbx/.github/workflows/release.yml
-> ```
+Download the file for your system from the [latest release](https://github.com/chadsr/oshbx/releases/latest),
+then run its command below.
+`X.Y.Z` stands for the version of the release.
 
 ### Debian package
 
 For Debian and Ubuntu:
 
 ```sh
-sudo apt install "./oshbx_$ver-1_all.deb"
+sudo apt install ./oshbx_X.Y.Z-1_all.deb
 ```
 
 ### Fedora package
 
 ```sh
-sudo dnf install "./oshbx-$ver-1.noarch.rpm"
+sudo dnf install ./oshbx-X.Y.Z-1.noarch.rpm
 ```
 
 ### Other systems
 
-On Alpine, macOS, and any other Linux, install the tarball.
-It has the same files as the packages.
+On Alpine, macOS, and any other Linux, install the tarball:
 
 ```sh
 mkdir -p ~/.local/share/oshbx
-tar -xzf "oshbx_$ver.tar.gz" -C ~/.local/share/oshbx --strip-components=1
+tar -xzf oshbx_X.Y.Z.tar.gz -C ~/.local/share/oshbx --strip-components=1
 mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
+```
+
+### Verify a download
+
+A release also has checksums, signatures, and a build attestation.
+To check them, run this with `gh` and [cosign](https://github.com/sigstore/cosign):
+
+```sh
+gh release download --repo chadsr/oshbx --pattern 'oshbx*' --pattern 'SHA256*'
+sha256sum -c SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json SHA256SUMS \
+  --certificate-identity "https://github.com/chadsr/oshbx/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify ./oshbx_X.Y.Z-1_all.deb --repo chadsr/oshbx \
+  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
 ```
 
 ### Set up
@@ -103,16 +95,17 @@ Bundled agents and plugins:
 | Plugin | [pass](plugins/pass/README.md) | Provider credentials from `pass` |
 | Plugin | [skills](plugins/skills/README.md) | The skills of `~/.agents/skills` |
 
-Link the agents and plugins you want, add a provider profile, then run `oshbx setup`:
+Turn the agents and plugins on with `oshbx plugins enable`, which links a bundled one into the configuration folder.
+`oshbx plugins` lists each bundled one and each one of the folder with `on` or `off`,
+and `oshbx plugins disable NAME` turns one off.
+Add a provider profile, then run `oshbx setup`:
 
 ```sh
 src=/usr/share/oshbx # a tarball or a checkout: ~/.local/share/oshbx
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
-mkdir -p "$cfg/oshbx/agents" "$cfg/oshbx/plugins" "$cfg/openshell/profiles"
+mkdir -p "$cfg/openshell/profiles"
 
-ln -s "$src/agents/opencode" "$cfg/oshbx/agents/"
-ln -s "$src/plugins/docker" "$cfg/oshbx/plugins/"
-ln -s "$src/plugins/pass" "$cfg/oshbx/plugins/"
+oshbx plugins enable opencode docker pass
 
 cp "$src/examples/profiles/<provider>.yaml" "$cfg/openshell/profiles/"
 pass insert openshell/PROVIDER_API_KEY # plugins/pass reads the key from pass
@@ -169,6 +162,7 @@ These commands take no directory:
 | `oshbx prune [--volumes]` | Delete stopped sandboxes without unsynced work |
 | `oshbx halt` | Stop all idle sandboxes |
 | `oshbx diagnose` | Check host, gateway, profile, and config prerequisites |
+| `oshbx plugins [enable\|disable NAME...]` | List, enable or disable the bundled agents and plugins |
 | `oshbx --version` | Print the oshbx version |
 
 ## Sessions
@@ -181,8 +175,9 @@ These commands take no directory:
 
 ## Writing a plugin
 
-An agent or a plugin is a directory under `~/.config/oshbx/agents/`
-or `~/.config/oshbx/plugins/`. oshbx enables every directory it finds there.
+An agent or a plugin is a directory under `~/.config/oshbx/agents/` or `~/.config/oshbx/plugins/`,
+or a link to one. oshbx enables every directory it finds there.
+`oshbx plugins enable` makes the link for a bundled one.
 
 - An agent requires `plugin.sh`.
 - A plugin needs `plugin.sh`, `image/`, `network.yaml`, or `sandbox.sh`.

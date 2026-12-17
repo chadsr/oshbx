@@ -5,6 +5,9 @@ source "$ROOT/completions/oshbx.bash"
 setup() { common_setup; }
 
 commands() { sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX"; }
+# The word and its help text a line, as the script of zsh or of fish names them.
+zsh_texts() { sed -n "s/^    '\([a-z-]*\):\(.*\)'$/\1\t\2/p" "$ROOT/completions/_oshbx"; }
+fish_texts() { sed -n "/^function __fish_oshbx_[a-z]*\$/,/^end/{s/^    \([a-z-]*\) '\([^']*\)'.*/\1\t\2/p;}" "$ROOT/completions/oshbx.fish"; }
 
 # What completes the last word of oshbx $1, sorted.
 completed() {
@@ -128,6 +131,7 @@ assert_directories() {
   stub_agent claude
   local line
   for line in 'setup ' 'ls ' 'halt ' 'diagnose ' '-v ' '--version ' 'prune --volumes ' \
+    'plugins enable docker ' 'plugins disable docker ' \
     'push three ' 'pull --force three ' 'claude three ' 'three '; do
     assert_offers "$line"
   done
@@ -144,17 +148,62 @@ assert_directories() {
   done
 }
 
+@test "shell-completion: The words offered (The word after plugins): enable and disable, and nothing else" {
+  assert_offers "plugins " disable enable
+  assert_offers "plugins e" enable
+  assert_offers "plugins enable "
+  assert_offers "plugins disable "
+  # The checks don't run zsh or fish: look for the line by which each offers the two.
+  run grep -c -F "plugins) _describe 'command' subcmds" "$ROOT/completions/_oshbx"
+  assert_success
+  assert_output 1
+  run grep -c -F -- "-n '__fish_oshbx_before plugins' -a '(__fish_oshbx_plugins)'" "$ROOT/completions/oshbx.fish"
+  assert_success
+  assert_output 1
+}
+
+@test "shell-completion: The help text of the commands (The same texts): each word has the same text in the script of zsh and in that of fish, and the script of bash holds none" {
+  local word text
+  assert_equal "$(zsh_texts)" "$(fish_texts)"
+  while IFS=$'\t' read -r word text; do
+    run grep -cF -- "$text" "$ROOT/completions/oshbx.bash"
+    assert_failure
+  done < <(zsh_texts)
+}
+
+@test "shell-completion: The help text of the commands (The first word in zsh and fish): every command has its help text, and the one of plugins says what it does" {
+  local -a cmds
+  read -r -a cmds <<<"$(commands)"
+  assert_equal '' "$(zsh_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
+  assert_equal '' "$(fish_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
+  run zsh_texts
+  assert_line $'plugins\tlist, enable or disable the bundled agents and plugins'
+  run fish_texts
+  assert_line $'plugins\tlist, enable or disable the bundled agents and plugins'
+}
+
+@test "shell-completion: The help text of the commands (The word after plugins in zsh and fish): enable says it turns agents or plugins on, and disable off" {
+  run zsh_texts
+  assert_line $'enable\tturn agents or plugins on'
+  assert_line $'disable\tturn agents or plugins off'
+  run fish_texts
+  assert_line $'enable\tturn agents or plugins on'
+  assert_line $'disable\tturn agents or plugins off'
+}
+
 @test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --volumes, --with, -w, -v and --version" {
-  local file word i
+  local file word got
   local -a cmds opts
   read -r -a cmds <<<"$(commands)"
   ((${#cmds[@]} > 1)) || fail "COMMANDS was not read from the entry point"
   for file in oshbx.bash _oshbx oshbx.fish; do
-    # Commands in the order of the entry point, because a missing pair exposes a dropped one.
-    for ((i = 0; i < ${#cmds[@]} - 1; i++)); do
-      run grep -cE "(^|[^a-z-])${cmds[i]} ${cmds[i + 1]}([^a-z-]|$)" "$ROOT/completions/$file"
-      assert_success
-    done
+    # The commands of the first word, in the order of the entry point, because a dropped one shows.
+    case $file in
+    oshbx.bash) got="$(sed -n 's/^  local cmds="\(.*\)"$/\1/p' "$ROOT/completions/$file")" ;;
+    _oshbx) got="$(zsh_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
+    oshbx.fish) got="$(fish_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
+    esac
+    assert_equal "${cmds[*]}" "$got"
     # How each script offers --force, --volumes, -v and --version.
     case $file in
     oshbx.bash) opts=('--force)' '--volumes)' '-v --version' '--with -w') ;;

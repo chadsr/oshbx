@@ -22,7 +22,8 @@ gateway_driver() {
 gateway_driver_mismatch() {
   local dir="${OSHBX_DIR[$OSHBX_DRIVER]#"$OSHBX_CFG/"}"
   echo "the gateway runs $1, and ${dir} is for ${COMPUTE_DRIVER}:" \
-    "set compute_driver = \"${COMPUTE_DRIVER}\" in gateway.toml, or turn on the plugin for $1"
+    "set compute_driver = \"${COMPUTE_DRIVER}\" in gateway.toml, or switch plugins" \
+    "(run 'oshbx plugins disable ${OSHBX_DRIVER}', then 'oshbx plugins enable <plugin>')"
 }
 
 diagnose() {
@@ -48,8 +49,7 @@ diagnose() {
     link "provider ${id}" "run 'oshbx setup'" osx provider get "$id" || DIAG_FAILED=1
   done
   if ((${#OSHBX_AGENTS[@]} == 0)); then
-    echo "FAIL  agent: none is on; put one into ${OSHBX_CFG}/agents" \
-      "(the agents/ of the oshbx repository has the bundled ones)"
+    echo "FAIL  agent: none is on; run 'oshbx plugins enable <agent>'"
     DIAG_FAILED=1
   else
     echo "ok    agents: ${OSHBX_AGENTS[*]}"
@@ -59,9 +59,8 @@ diagnose() {
   elif [[ -n "$CFG_TEMPLATE" ]]; then
     echo "ok    sandbox source: template ${CFG_TEMPLATE}"
   elif ! driver_has driver_image_build; then
-    echo "FAIL  driver: no compute driver plugin is on and config sets neither from= nor template=; put a driver" \
-      "plugin into ${OSHBX_CFG}/plugins (the plugins/ of the oshbx repository has one), or set from= or template=" \
-      "in ${OSHBX_CFG}/config"
+    echo "FAIL  driver: no compute driver plugin is on and config sets neither from= nor template=;" \
+      "run 'oshbx plugins enable <plugin>', or set from= or template= in ${OSHBX_CFG}/config"
     DIAG_FAILED=1
   fi
   if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
