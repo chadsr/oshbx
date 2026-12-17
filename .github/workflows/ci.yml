@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fish zsh
       - uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
         id: bats
         with:
@@ -88,7 +89,7 @@ jobs:
       # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
       - run: |
           echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
-          apk add --no-cache gcompat libstdc++ bash git mise parallel
+          apk add --no-cache gcompat libstdc++ bash git mise parallel zsh fish
           adduser -D runner
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -104,7 +105,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - run: brew install bash flock parallel mise
+      - run: brew install bash flock parallel mise fish
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false

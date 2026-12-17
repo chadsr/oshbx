@@ -27,7 +27,7 @@ usage() {
   echo "usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir]" \
     "| oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir]" \
     "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose" \
-    "| oshbx completion bash|zsh|fish" >&2
+    "| oshbx completion bash|zsh|fish | oshbx plugins [enable|disable NAME...]" >&2
   exit 1
 }
 
@@ -63,7 +63,7 @@ SANDBOX_LIB="$LIB/sandbox.sh"
 LAYOUT="layers-1"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync"
 # Built-in commands; agents cannot share these names.
-COMMANDS="push pull stop rebuild discard prune setup ls halt diagnose completion"
+COMMANDS="push pull stop rebuild discard prune setup ls halt diagnose completion plugins"
 # Final tag shared by all sandboxes on this machine.
 IMAGE="oshbx-sandbox"
 
@@ -177,12 +177,11 @@ read_config() {
 
 default_agent() {
   local a list=""
-  ((${#OSHBX_AGENTS[@]})) ||
-    die "no agent is on: put one into ${OSHBX_CFG}/agents (the agents/ of the oshbx repository has the bundled ones)"
+  ((${#OSHBX_AGENTS[@]})) || die "no agent is on: run 'oshbx plugins enable <agent>'"
   if [[ -n "$CFG_AGENT" ]]; then
     [[ -n "${OSHBX_AGENT_CMD[$CFG_AGENT]+x}" ]] ||
-      die "the ${CFG_AGENT} agent that config names is not on: put it into ${OSHBX_CFG}/agents, or change agent= in" \
-        "${OSHBX_CFG}/config"
+      die "the ${CFG_AGENT} agent that config names is not on: run 'oshbx plugins enable ${CFG_AGENT}'," \
+        "or change agent= in ${OSHBX_CFG}/config"
     AGENT="$CFG_AGENT"
   elif ((${#OSHBX_AGENTS[@]} == 1)); then
     AGENT="${OSHBX_AGENTS[0]}"
@@ -356,7 +355,7 @@ refuse_under_session() {
 
 CMD=session
 case "${1:-}" in
-push | pull | stop | rebuild | discard | prune | setup | ls | halt | diagnose)
+push | pull | stop | rebuild | discard | prune | setup | ls | halt | diagnose | plugins)
   CMD=$1
   shift
   ;;
@@ -386,16 +385,32 @@ elif [[ "$CMD" == prune && "${1:-}" == --volumes ]]; then
   PRUNE_VOLUMES=1
   shift
 elif [[ "$CMD" != session && "${1:-}" == -* ]]; then usage; fi
-if [[ "$CMD" != session ]]; then ((${#} <= 1)) || usage; fi
-case "$CMD" in ls | halt | setup | diagnose | prune) ((${#} == 0)) || usage ;; esac
+if [[ "$CMD" != session && "$CMD" != plugins ]]; then ((${#} <= 1)) || usage; fi
+case "$CMD" in
+ls | halt | setup | diagnose | prune) ((${#} == 0)) || usage ;;
+plugins)
+  if ((${#})); then
+    if [[ "${1:-}" != enable && "${1:-}" != disable ]] || ((${#} < 2)); then usage; fi
+    for name in "$@"; do [[ "$name" != -* ]] || usage; done
+  fi
+  ;;
+esac
 
-# Run before load_plugins so ls and halt work without any config.
+# plugins must run before load_plugins to turn off a plugin that fails to load.
 if [[ "$CMD" == ls ]]; then
   list_sandboxes
   exit 0
 fi
 if [[ "$CMD" == halt ]]; then
   halt
+  exit 0
+fi
+if [[ "$CMD" == plugins ]]; then
+  case "${1:-}" in
+  "") plugin_list ;;
+  enable) enable_plugins "${@:2}" ;;
+  disable) disable_plugins "${@:2}" ;;
+  esac
   exit 0
 fi
 

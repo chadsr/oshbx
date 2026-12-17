@@ -28,7 +28,8 @@ two_agents() {
   local c
   for c in 'oshbx \[--with PATH\]\.\.\. \[dir\]' '\[--with PATH\]\.\.\. <agent> \[dir\]' \
     'oshbx push \[--with PATH\]\.\.\. \[dir\]' 'pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' 'oshbx setup' \
-    'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish'; do
+    'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish' \
+    'oshbx plugins \[enable|disable NAME\.\.\.\]'; do
     run grep -q -- "$c" "$err"
     assert_success
   done
@@ -42,7 +43,35 @@ two_agents() {
   run "$bin/oshbx" --force
   assert_failure
   assert_equal 1 "$status"
-  assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish'
+  assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish | oshbx plugins [enable|disable NAME...]'
+}
+
+# oshbx $1 prints the usage on standard error.
+usage_on_stderr() {
+  local -a words
+  read -r -a words <<<"$1"
+  echo "oshbx $1" # printed on failure
+  run bash -c 'cd -- "$1" && bash "$2" "${@:4}" 2>"$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$BATS_TEST_TMPDIR/err" "${words[@]}"
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output ''
+  run grep -c 'usage: oshbx' "$BATS_TEST_TMPDIR/err"
+  assert_success
+  assert_output 1
+}
+
+@test "command-interface: The words of the plugins command (A word that is no subcommand): oshbx plugins list and oshbx plugins some-directory are the usage, to stderr, with status 1" {
+  local words
+  for words in 'plugins list' 'plugins some-directory'; do usage_on_stderr "$words"; done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: The words of the plugins command (No name): oshbx plugins enable or disable without a name, or with an option, is the usage, to stderr, with status 1" {
+  local words
+  for words in 'plugins enable' 'plugins disable' 'plugins enable --force' 'plugins disable docker --force'; do
+    usage_on_stderr "$words"
+  done
+  assert_not_called 'openshell'
 }
 
 @test "command-interface: Command set (A repository command without a directory): oshbx push acts on the repository of the current directory" {
@@ -66,16 +95,23 @@ two_agents() {
   assert_output --regexp '^base_tree=[0-9a-f]{40}$'
 }
 
-@test "command-interface: Command set (A command that needs no repository): ls, halt, prune, setup and diagnose run outside any git repository, and resolve no directory" {
+@test "command-interface: Command set (A command that needs no repository): ls, halt, prune, setup, diagnose and plugins run outside any git repository, and resolve no directory" {
   local cmd
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  for cmd in ls halt prune setup diagnose; do
+  for cmd in ls halt prune setup diagnose plugins; do
     run bash -c 'cd -- "$1" && bash "$2" "$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$cmd"
     case "$cmd" in
-    ls | halt | prune) assert_success ;;
+    ls | halt | prune | plugins) assert_success ;;
     esac
     refute_output --partial 'not a git repository'
   done
+  # plugins runs outside a repository, failing or not.
+  run bash -c 'cd -- "$1" && bash "$2" plugins disable opencode' _ "$BATS_TEST_TMPDIR" "$OSHBX"
+  assert_success
+  refute_output --partial 'not a git repository'
+  run bash -c 'cd -- "$1" && bash "$2" plugins enable nothere' _ "$BATS_TEST_TMPDIR" "$OSHBX"
+  assert_failure
+  refute_output --partial 'not a git repository'
   run bash -c 'cd -- "$1" && bash "$2" setup' _ "$BATS_TEST_TMPDIR" "$OSHBX"
   assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles"
 }

@@ -83,7 +83,7 @@ podman_failing() {
   export MOCK_GATEWAY_DRIVER=podman
   run oshbx "$d" diagnose
   assert_equal 1 "$status"
-  assert_line 'FAIL  compute driver of the gateway: the gateway runs podman, and plugins/docker is for docker: set compute_driver = "docker" in gateway.toml, or turn on the plugin for podman'
+  assert_line "FAIL  compute driver of the gateway: the gateway runs podman, and plugins/docker is for docker: set compute_driver = \"docker\" in gateway.toml, or switch plugins (run 'oshbx plugins disable docker', then 'oshbx plugins enable <plugin>')"
   assert_line 'a link failed: fix it, then run oshbx diagnose again'
 }
 
@@ -147,13 +147,13 @@ podman_failing() {
   refute_output --partial 'a link failed'
 }
 
-@test "diagnose: No agent on (None on): it reports the failure, names the agents folder, and the exit status is 1" {
+@test "diagnose: No agent on (None on): it reports the failure, says to run oshbx plugins enable, and the exit status is 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -rf -- "$OSHBX_CFG/agents"
   run oshbx "$d" diagnose
   assert_equal 1 "$status"
-  assert_line "FAIL  agent: none is on; put one into $OSHBX_CFG/agents (the agents/ of the oshbx repository has the bundled ones)"
+  assert_line "FAIL  agent: none is on; run 'oshbx plugins enable <agent>'"
   refute_output --partial 'ok    agents'
 }
 

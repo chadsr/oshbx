@@ -19,7 +19,7 @@ _oshbx_dirs() {
 _oshbx() {
   local dir="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/agents"
   local cur="${COMP_WORDS[COMP_CWORD]}" first w i
-  local cmds="push pull stop rebuild discard prune setup ls halt diagnose completion"
+  local cmds="push pull stop rebuild discard prune setup ls halt diagnose completion plugins"
   local -a words=() before=()
   COMPREPLY=()
   compopt -o filenames
@@ -59,6 +59,7 @@ _oshbx() {
       ;;
     stop | rebuild | discard) _oshbx_dirs "$cur" ;;
     setup | ls | halt | diagnose) ;;
+    plugins) words=(enable disable) ;;
     *) _oshbx_is_agent "$first" "$dir" && _oshbx_dirs "$cur" ;;
     esac
   elif ((${#before[@]} == 2)) && [[ "$first" == pull && "${before[1]}" == --force ]]; then

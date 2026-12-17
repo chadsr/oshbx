@@ -5,6 +5,9 @@ source "$ROOT/completions/oshbx.bash"
 setup() { common_setup; }
 
 commands() { sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX"; }
+# The word and its help text a line, as the script of zsh or of fish names them.
+zsh_texts() { sed -n "s/^    '\([a-z-]*\):\(.*\)'$/\1\t\2/p" "$ROOT/completions/_oshbx"; }
+fish_texts() { sed -n "/^function __fish_oshbx_[a-z]*\$/,/^end/{s/^    \([a-z-]*\) '\([^']*\)'.*/\1\t\2/p;}" "$ROOT/completions/oshbx.fish"; }
 
 # What completes the last word of oshbx $1, sorted.
 completed() {
@@ -19,11 +22,51 @@ completed() {
   printf '%s\n' "${COMPREPLY[@]}" | LC_ALL=C sort
 }
 
-# The last word of oshbx $1 offers $2 and nothing else.
-assert_offers() {
-  run completed "$1"
+# The last word of oshbx $2 offers the words from $3 on, as function $1 finds them.
+assert_offers_by() {
+  run "$1" "$2"
   assert_success
-  assert_output "$(printf '%s\n' "${@:2}" | LC_ALL=C sort)"
+  assert_output "$(printf '%s\n' "${@:3}" | LC_ALL=C sort)"
+}
+
+assert_offers() { assert_offers_by completed "$@"; }
+
+# What zsh offers the last word of oshbx $1, sorted. Needs zsh.
+zsh_completed() {
+  local -a words
+  read -r -a words <<<"$1"
+  [[ -n "$1" && "$1" != *" " ]] || words+=("")
+  zsh -f -s "$ROOT/completions/_oshbx" "${words[@]}" 2>/dev/null <<'ZSH' | LC_ALL=C sort
+    compdef() { :; }
+    compadd() {
+      local -a a
+      [[ $1 == -- ]] && shift
+      if [[ $1 == -a ]]; then a=("${(@P)2}"); else a=("$@"); fi
+      ((${#a})) && print -l -- $a
+    }
+    _describe() { local -a d; d=("${(@P)2}"); print -l -- ${d%%:*}; }
+    _directories() { print -r -- directories; }
+    _files() { print -r -- files; }
+    source "$1" >/dev/null
+    shift
+    words=(oshbx "$@")
+    CURRENT=${#words}
+    _oshbx
+ZSH
+}
+
+# What fish offers the last word of oshbx $1, sorted. Needs fish.
+fish_completed() {
+  fish -c "source '$ROOT/completions/oshbx.fish'; complete -C 'oshbx $1'" </dev/null 2>/dev/null | cut -f1 | LC_ALL=C sort
+}
+
+# The same without the options, which depend on the version of fish.
+fish_words() { fish_completed "$1" | grep -v -- '^-' || true; }
+
+# The word and its help text a line, as fish shows them for oshbx $1. Needs fish.
+fish_shows_texts() {
+  fish -c "source '$ROOT/completions/oshbx.fish'; complete -C 'oshbx $1'" </dev/null 2>/dev/null |
+    awk -F '\t' 'NF == 2 && $2 != "Directory"' | LC_ALL=C sort
 }
 
 workdir() {
@@ -84,7 +127,7 @@ assert_directories() {
   assert_success
   assert_line -n 0 '-o filenames'
   assert_line -n 1 '-o default'
-  # The checks don't run zsh or fish: look for the lines by which each offers the files for the value.
+  # The same as text, where zsh or fish is missing.
   run grep -F -c '{ _files; return }' "$ROOT/completions/_oshbx"
   assert_success
   assert_output 1
@@ -128,6 +171,7 @@ assert_directories() {
   stub_agent claude
   local line
   for line in 'setup ' 'ls ' 'halt ' 'diagnose ' '-v ' '--version ' 'prune --volumes ' \
+    'plugins enable docker ' 'plugins disable docker ' \
     'push three ' 'pull --force three ' 'claude three ' 'three '; do
     assert_offers "$line"
   done
@@ -144,17 +188,62 @@ assert_directories() {
   done
 }
 
+@test "shell-completion: The words offered (The word after plugins): enable and disable, and nothing else" {
+  assert_offers "plugins " disable enable
+  assert_offers "plugins e" enable
+  assert_offers "plugins enable "
+  assert_offers "plugins disable "
+  # The same as text, where zsh or fish is missing.
+  run grep -c -F "plugins) _describe 'command' subcmds" "$ROOT/completions/_oshbx"
+  assert_success
+  assert_output 1
+  run grep -c -F -- "-n '__fish_oshbx_before plugins' -a '(__fish_oshbx_plugins)'" "$ROOT/completions/oshbx.fish"
+  assert_success
+  assert_output 1
+}
+
+@test "shell-completion: The help text of the commands (The same texts): each word has the same text in the script of zsh and in that of fish, and the script of bash holds none" {
+  local word text
+  assert_equal "$(zsh_texts)" "$(fish_texts)"
+  while IFS=$'\t' read -r word text; do
+    run grep -cF -- "$text" "$ROOT/completions/oshbx.bash"
+    assert_failure
+  done < <(zsh_texts)
+}
+
+@test "shell-completion: The help text of the commands (The first word in zsh and fish): every command has its help text, and the one of plugins says what it does" {
+  local -a cmds
+  read -r -a cmds <<<"$(commands)"
+  assert_equal '' "$(zsh_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
+  assert_equal '' "$(fish_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
+  run zsh_texts
+  assert_line $'plugins\tlist, enable or disable the bundled agents and plugins'
+  run fish_texts
+  assert_line $'plugins\tlist, enable or disable the bundled agents and plugins'
+}
+
+@test "shell-completion: The help text of the commands (The word after plugins in zsh and fish): enable says it turns agents or plugins on, and disable off" {
+  run zsh_texts
+  assert_line $'enable\tturn agents or plugins on'
+  assert_line $'disable\tturn agents or plugins off'
+  run fish_texts
+  assert_line $'enable\tturn agents or plugins on'
+  assert_line $'disable\tturn agents or plugins off'
+}
+
 @test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --volumes, --with, -w, -v and --version" {
-  local file word i
+  local file word got
   local -a cmds opts
   read -r -a cmds <<<"$(commands)"
   ((${#cmds[@]} > 1)) || fail "COMMANDS was not read from the entry point"
   for file in oshbx.bash _oshbx oshbx.fish; do
-    # Commands in the order of the entry point, because a missing pair exposes a dropped one.
-    for ((i = 0; i < ${#cmds[@]} - 1; i++)); do
-      run grep -cE "(^|[^a-z-])${cmds[i]} ${cmds[i + 1]}([^a-z-]|$)" "$ROOT/completions/$file"
-      assert_success
-    done
+    # A dropped command shows when the order is that of the entry point.
+    case $file in
+    oshbx.bash) got="$(sed -n 's/^  local cmds="\(.*\)"$/\1/p' "$ROOT/completions/$file")" ;;
+    _oshbx) got="$(zsh_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
+    oshbx.fish) got="$(fish_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
+    esac
+    assert_equal "${cmds[*]}" "$got"
     # How each script offers --force, --volumes, -v and --version.
     case $file in
     oshbx.bash) opts=('--force)' '--volumes)' '-v --version' '--with -w') ;;
@@ -178,4 +267,108 @@ assert_directories() {
   ln -s "$BATS_TEST_TMPDIR/codex" "$OSHBX_CFG/agents/codex"
   assert_offers "" "${cmds[@]}" claude codex -v --version -w --with three
   assert_directories codex
+}
+
+@test "shell-completion: The words offered (The first word), in zsh: every command, the agents, the options and the directories" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  local -a cmds
+  stub_agent claude
+  read -r -a cmds <<<"$(commands)"
+  assert_offers_by zsh_completed "" "${cmds[@]}" claude -v --version --with -w directories
+}
+
+@test "shell-completion: The words offered (The word after each command), in zsh: the words of bash, and nothing after a name" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  local line
+  stub_agent claude
+  assert_offers_by zsh_completed "plugins " disable enable
+  assert_offers_by zsh_completed "plugins enable "
+  assert_offers_by zsh_completed "plugins enable docker "
+  assert_offers_by zsh_completed "completion " bash fish zsh
+  assert_offers_by zsh_completed "pull " --force directories
+  assert_offers_by zsh_completed "pull --force " directories
+  assert_offers_by zsh_completed "prune " --volumes
+  assert_offers_by zsh_completed "push " --with -w directories
+  assert_offers_by zsh_completed "stop " directories
+  assert_offers_by zsh_completed "claude " directories
+  for line in 'prune --volumes ' setup ls halt diagnose --version; do assert_offers_by zsh_completed "$line "; done
+}
+
+@test "shell-completion: The words offered (The value of with), in zsh: the shell completes the value" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  assert_offers_by zsh_completed "--with " files
+  assert_offers_by zsh_completed "-w e" files
+}
+
+@test "shell-completion: The words offered (After a value of with), in zsh: the pairs go, and the agents and the options come back" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  stub_agent claude
+  assert_offers_by zsh_completed "--with .env " claude --with -w directories
+  assert_offers_by zsh_completed "-w a --with b " claude --with -w directories
+  assert_offers_by zsh_completed "push --with .env " --with -w directories
+  assert_offers_by zsh_completed "push -w a -w b " --with -w directories
+  assert_offers_by zsh_completed "--with .env claude " directories
+}
+
+@test "shell-completion: The words offered (The first word), in fish: every command and the agents, and the commands that match a prefix" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  local -a cmds
+  workdir
+  stub_agent claude
+  stub_agent opencode
+  read -r -a cmds <<<"$(commands)"
+  assert_offers_by fish_words "" "${cmds[@]}" claude opencode three/
+  assert_offers_by fish_words p plugins prune pull push
+}
+
+@test "shell-completion: The words offered (The word after each command), in fish: the words of bash, and nothing after a name" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  local line
+  workdir
+  stub_agent claude
+  assert_offers_by fish_words "plugins " disable enable
+  assert_offers_by fish_words "plugins e" enable
+  assert_offers_by fish_words "plugins enable "
+  assert_offers_by fish_words "plugins enable docker "
+  assert_offers_by fish_words "completion " bash fish zsh
+  assert_offers_by fish_words "pull " three/
+  assert_offers_by fish_words "pull --force " three/
+  assert_offers_by fish_words "push " three/
+  assert_offers_by fish_words "stop " three/
+  assert_offers_by fish_words "claude " three/
+  for line in 'prune ' setup ls halt diagnose --version; do assert_offers_by fish_words "$line "; done
+}
+
+@test "shell-completion: The words offered (The options), in fish: a dash brings the options of the place" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  workdir
+  assert_offers_by fish_completed "-" -v --version --with -w
+  assert_offers_by fish_completed "pull -" --force
+  assert_offers_by fish_completed "prune -" --volumes
+  assert_offers_by fish_completed "push -" --with -w
+}
+
+@test "shell-completion: The words offered (The value of with), in fish: the shell completes the value" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  workdir
+  assert_offers_by fish_completed "--with " plain three/
+}
+
+@test "shell-completion: The words offered (After a value of with), in fish: the pairs go, and the agents and the directories come back" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  workdir
+  stub_agent claude
+  assert_offers_by fish_words "--with .env " claude three/
+  assert_offers_by fish_words "-w a --with b " claude three/
+  assert_offers_by fish_words "push --with .env " three/
+  assert_offers_by fish_words "push -w a -w b " three/
+  assert_offers_by fish_words "--with .env claude " three/
+}
+
+@test "shell-completion: The help text of the commands (The same texts), in fish: fish shows beside each word the text of the script of zsh" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  local -a cmds
+  read -r -a cmds <<<"$(commands)"
+  assert_equal "$(zsh_texts | head -n "${#cmds[@]}" | LC_ALL=C sort)" "$(fish_shows_texts "")"
+  assert_equal "$(zsh_texts | tail -n 2 | LC_ALL=C sort)" "$(fish_shows_texts "plugins ")"
 }

@@ -89,12 +89,12 @@ since the next session builds it.
 
 ### Requirement: No agent on
 
-With no agent on, `oshbx diagnose` SHALL report a failure and give the agents folder.
+With no agent on, `oshbx diagnose` SHALL report a failure and say to run `oshbx plugins enable <agent>`.
 
 #### Scenario: None on
 
 - **WHEN** `oshbx diagnose` runs and no agent is on
-- **THEN** it reports the failure, names the agents folder, and the exit status is 1
+- **THEN** its output has the failure and the command `oshbx plugins enable <agent>`, and its exit status is 1
 
 ### Requirement: No credential in the output
 

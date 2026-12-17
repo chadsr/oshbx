@@ -1,23 +1,43 @@
 #compdef oshbx
 
 _oshbx() {
-  local -a cmds agents before
+  local -a cmds agents before subcmds
   local i first
-  cmds=(push pull stop rebuild discard prune setup ls halt diagnose completion)
+  # Each command with its help text, in the order of the entry point.
+  cmds=(
+    'push:push the working tree into the sandbox'
+    'pull:merge sandbox changes back into the working tree'
+    'stop:pull, then stop the sandbox'
+    'rebuild:rebuild the image and recreate the sandbox'
+    'discard:remove the sandbox, keeping unpulled changes under a git ref'
+    'prune:delete stopped sandboxes without unsynced work'
+    'setup:configure OpenShell profiles and providers'
+    'ls:list oshbx sandboxes'
+    'halt:stop all idle sandboxes'
+    'diagnose:check host, gateway, profile, and config prerequisites'
+    'completion:print the completion script of bash, zsh or fish'
+    'plugins:list, enable or disable the bundled agents and plugins'
+  )
+  subcmds=(
+    'enable:turn agents or plugins on'
+    'disable:turn agents or plugins off'
+  )
   agents=("${XDG_CONFIG_HOME:-$HOME/.config}"/oshbx/agents/[^.]*(N-/:t))
 
   # The value of --with or -w is a path. Return, or a value that matches no file goes on to the agents.
   [[ ${words[CURRENT - 1]} == (--with|-w) ]] && { _files; return }
   # The words before the current one, without the pairs --with PATH and -w PATH.
   for ((i = 2; i < CURRENT; i++)); do
-    if [[ ${before[-1]} == (--with|-w) ]]; then unset 'before[-1]'; else before+=("$words[i]"); fi
+    # unset leaves an empty word.
+    if [[ ${before[-1]} == (--with|-w) ]]; then shift -p before; else before+=("$words[i]"); fi
   done
   first="${before[1]:-}"
 
   case ${#before} in
   0)
     if ((CURRENT == 2)); then
-      compadd -a cmds agents
+      _describe 'command' cmds
+      compadd -a agents
       compadd -- -v --version
     else
       # After the pairs, a session starts with another pair or an agent: a command word there is the usage.
@@ -34,6 +54,7 @@ _oshbx() {
     push) compadd -- --with -w; _directories ;;
     stop | rebuild | discard) _directories ;;
     setup | ls | halt | diagnose) ;;
+    plugins) _describe 'command' subcmds ;;
     *) (( ${agents[(Ie)$first]} )) && _directories ;; # an agent
     esac
     ;;

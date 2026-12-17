@@ -19,7 +19,9 @@ function __fish_oshbx_words
       set -e before[1]
     end
   end
-  printf '%s\n' $rest
+  # An empty line would count as a word.
+  set -q rest[1]; and printf '%s\n' $rest
+  return 0
 end
 
 # True when the words before the cursor are $argv.
@@ -47,9 +49,32 @@ function __fish_oshbx_takes_dir
   return 1
 end
 
+# The commands with their help texts, in the order of the entry point.
+function __fish_oshbx_commands
+  printf '%s\t%s\n' \
+    push 'push the working tree into the sandbox' \
+    pull 'merge sandbox changes back into the working tree' \
+    stop 'pull, then stop the sandbox' \
+    rebuild 'rebuild the image and recreate the sandbox' \
+    discard 'remove the sandbox, keeping unpulled changes under a git ref' \
+    prune 'delete stopped sandboxes without unsynced work' \
+    setup 'configure OpenShell profiles and providers' \
+    ls 'list oshbx sandboxes' \
+    halt 'stop all idle sandboxes' \
+    diagnose 'check host, gateway, profile, and config prerequisites' \
+    completion 'print the completion script of bash, zsh or fish' \
+    plugins 'list, enable or disable the bundled agents and plugins'
+end
+
+function __fish_oshbx_plugins
+  printf '%s\t%s\n' \
+    enable 'turn agents or plugins on' \
+    disable 'turn agents or plugins off'
+end
+
 complete -c oshbx -f
 
-complete -c oshbx -n '__fish_oshbx_first' -a 'push pull stop rebuild discard prune setup ls halt diagnose completion'
+complete -c oshbx -n '__fish_oshbx_first' -a '(__fish_oshbx_commands)'
 complete -c oshbx -n '__fish_oshbx_first' -s v -l version
 complete -c oshbx -n '__fish_oshbx_before' -a '(__fish_oshbx_agents)'
 complete -c oshbx -n '__fish_oshbx_before' -a '(__fish_complete_directories)'
@@ -65,4 +90,5 @@ complete -c oshbx -n '__fish_oshbx_before pull; or __fish_oshbx_before pull --fo
 complete -c oshbx -n '__fish_oshbx_takes_dir' -a '(__fish_complete_directories)'
 
 complete -c oshbx -n '__fish_oshbx_before prune' -l volumes
+complete -c oshbx -n '__fish_oshbx_before plugins' -a '(__fish_oshbx_plugins)'
 complete -c oshbx -n '__fish_oshbx_before completion' -a 'bash zsh fish'

@@ -28,10 +28,14 @@ This page gives the detail.
 | `plugins/<name>/` | A plugin                                   |
 | `bases/<name>/`   | A base image, with the policy of a sandbox |
 
-Every directory of `agents/` and `plugins/` is on.
-The name of a directory is the word that chooses it:
-`oshbx <agent>`. oshbx writes nothing in this folder and manages no links.
-To turn a bundled agent or plugin on, copy its directory there or link it.
+Each entry of `agents/` and `plugins/` is on, a directory or a link to one.
+The name of a directory is the word that chooses it: `oshbx <agent>`.
+The bundled agents and plugins are off until `oshbx plugins enable NAME...` links one there.
+`oshbx plugins disable NAME...` removes that link alone.
+A directory of the user's stays.
+`oshbx plugins` prints a line for each with its kind, `on` or `off`, its name and `bundled` or the path of the entry.
+
+oshbx writes nothing else in the folder.
 
 `config` contains one setting a line, and `#` starts a comment; blanks and a comment may follow a value:
 
@@ -76,8 +80,10 @@ A push whose own step fails, as an upload, ends with the status of that step,
 after what the `openshell` command printed.
 `oshbx push` needs the sandbox that a session or a rebuild made.
 Without one it says to run `oshbx <dir>`, which makes it.
-`oshbx setup`, `oshbx ls`, `oshbx prune [--volumes]`, `oshbx halt`, `oshbx diagnose`,
-`oshbx completion bash|zsh|fish` and `oshbx --version` (`-v`) take no directory: a word after them prints the usage.
+`oshbx setup`, `oshbx ls`, `oshbx prune [--volumes]`, `oshbx halt`, `oshbx diagnose`, `oshbx completion bash|zsh|fish`,
+`oshbx plugins` and `oshbx --version` (`-v`) take no directory: a word after them prints the usage.
+`oshbx plugins enable NAME...` and `oshbx plugins disable NAME...` take names and no directory,
+and any other word after `oshbx plugins` prints the usage.
 
 In order, a session:
 
@@ -471,7 +477,8 @@ and one that is no longer synced leaves the sandbox as it's.
 
 ## Writing a plugin
 
-An agent or a plugin is a directory in `agents/` or `plugins/` of the configuration folder.
+An agent or a plugin is a directory in `agents/` or `plugins/` of the configuration folder, or a link to one.
+`oshbx plugins enable` makes the link for a bundled one.
 The smallest are `plugins/skills` and `plugins/pass`, in the repository of oshbx.
 
 | File               | What it's                                                                                 |
@@ -489,7 +496,7 @@ The rules:
   No agent has the name of a command, nor the name `sync`: the lock of a session of it would be the lock of every sync.
 - Functions and globals start with that name, with `-` as `_`, as `skills_push_clean`.
 - Hooks are functions named `<name>_<hook>`.
-- Each command but `oshbx ls` and `oshbx halt` sources `plugin.sh`.
+- Each command but `oshbx ls`, `oshbx halt` and `oshbx plugins` sources `plugin.sh`.
   It's fast, and it's safe to source.
 - A hook that fails ends the command, as a failed command would.
   What must not stop a session warns, and returns 0.

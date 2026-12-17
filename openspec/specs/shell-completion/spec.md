@@ -75,7 +75,7 @@ An agent SHALL be a directory of the agents folder.
 #### Scenario: A word that takes none
 
 - **WHEN** the user completes the word after `setup`, `ls`, `halt`, `diagnose`, `-v`, `--version` or `prune --volumes`,
-  or after a command has its directory
+  after a name of `plugins enable` or `plugins disable`, or after a command has its directory
 - **THEN** the script doesn't offer a word
 
 #### Scenario: The word after completion
@@ -83,3 +83,32 @@ An agent SHALL be a directory of the agents folder.
 - **WHEN** the user completes the word after `completion`
 - **THEN** the script offers `bash`, `zsh` and `fish`.
   It SHALL NOT offer anything else
+
+#### Scenario: The word after plugins
+
+- **WHEN** the user completes the word after `plugins`
+- **THEN** the script offers `enable` and `disable`.
+  It SHALL NOT offer anything else
+
+### Requirement: The help text of the commands
+
+The scripts of zsh and of fish SHALL show a short help text beside each command of the first word,
+and beside `enable` and `disable`.
+A word SHALL have the same text in the two scripts.
+The script of bash SHALL offer the same words without a text, which its shell can't show.
+
+#### Scenario: The first word in zsh and fish
+
+- **WHEN** the user lists the completions of the first word in zsh or in fish
+- **THEN** every command has its help text, and the one of `plugins` says that it lists,
+  enables and disables the bundled agents and plugins
+
+#### Scenario: The word after plugins in zsh and fish
+
+- **WHEN** the user lists the completions of the word after `plugins` in zsh or in fish
+- **THEN** `enable` has a text that says it turns agents or plugins on, and `disable` one that says it turns them off
+
+#### Scenario: The same texts
+
+- **WHEN** the help texts of the script of zsh and of the script of fish are read next to each other
+- **THEN** each word has the same text in both

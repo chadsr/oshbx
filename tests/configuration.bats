@@ -111,6 +111,221 @@ PLUGIN
   assert_failure
   assert_output --partial "plugins/mise is a link whose target is gone"
   assert_output --partial "$OSHBX_CFG/plugins/mise -> $BATS_TEST_TMPDIR/gone"
+  assert_output --partial "run 'oshbx plugins disable mise'"
+}
+
+@test "configuration: The enable command (Several names): three names are on afterwards, each as a link to the bundled one" {
+  local link
+  assert_not_exists "$OSHBX_CFG"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable opencode docker pass
+  assert_success
+  assert_output $'==> enabled opencode\n==> enabled docker\n==> enabled pass'
+  for link in agents/opencode plugins/docker plugins/pass; do
+    assert_equal 'symbolic link' "$(file_kind "$OSHBX_CFG/$link")"
+    assert_equal "$(real_path "$ROOT/$link")" "$(readlink -- "$OSHBX_CFG/$link")"
+  done
+}
+
+@test "configuration: The enable command (A name that is not allowed): oshbx exits with status 1 and states the rule of a name" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable My_Tool
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'not a name for an agent or a plugin: My_Tool (a lowercase letter, then lowercase letters, digits and -)'
+  assert_not_exists "$OSHBX_CFG"
+}
+
+@test "configuration: The names enable refuses (On already): a name that is on is reported and left as it is, with status 0" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  assert_output '==> docker is on already'
+  assert_equal "$(real_path "$ROOT/plugins/docker")" "$(readlink -- "$OSHBX_CFG/plugins/docker")"
+  # A directory of the user's is on too.
+  write_plugin mine <<'PLUGIN'
+PLUGIN
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable mine
+  assert_success
+  assert_output '==> mine is on already'
+  assert_equal directory "$(file_kind "$OSHBX_CFG/plugins/mine")"
+}
+
+@test "configuration: The names enable refuses (No such name): oshbx exits with status 1, names the name, points to oshbx plugins, and links nothing" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker nothere
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output "ERROR: no bundled agent or plugin is called nothere (oshbx plugins lists them)"
+  assert_not_exists "$OSHBX_CFG/plugins"
+}
+
+@test "configuration: The names enable refuses (A link whose target is gone): oshbx exits with status 1 and says to disable the link first" {
+  mkdir -p -- "$OSHBX_CFG/plugins"
+  ln -s "$BATS_TEST_TMPDIR/gone" "$OSHBX_CFG/plugins/mise"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable mise
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output "ERROR: plugins/mise is a link whose target is gone: run 'oshbx plugins disable mise' first"
+  assert_equal 'symbolic link' "$(file_kind "$OSHBX_CFG/plugins/mise")"
+}
+
+@test "configuration: The names enable refuses (A file in the way): oshbx exits with status 1, names the file and leaves it, and the overview says off" {
+  mkdir -p -- "$OSHBX_CFG/plugins"
+  : >"$OSHBX_CFG/plugins/docker"
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  assert_line --regexp '^plugin +off +docker +bundled$'
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output "ERROR: plugins/docker is not a directory: oshbx leaves it (remove it with: rm -- $OSHBX_CFG/plugins/docker)"
+  assert_file_exists "$OSHBX_CFG/plugins/docker"
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable docker
+  assert_success
+  assert_output '==> docker is off already'
+  assert_file_exists "$OSHBX_CFG/plugins/docker"
+}
+
+@test "configuration: The disable command (A link): the link is gone, and the plugin is off at the next run" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable docker
+  assert_success
+  assert_output '==> disabled docker'
+  assert_not_exists "$OSHBX_CFG/plugins/docker"
+  run oshbx "$d" diagnose
+  assert_output --partial 'FAIL  driver: no compute driver plugin is on'
+}
+
+@test "configuration: The disable command (A link whose target is gone): the link is gone" {
+  mkdir -p -- "$OSHBX_CFG/plugins"
+  ln -s "$BATS_TEST_TMPDIR/gone" "$OSHBX_CFG/plugins/mise"
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable mise
+  assert_success
+  assert_output '==> disabled mise'
+  assert_not_exists "$OSHBX_CFG/plugins/mise"
+}
+
+@test "configuration: The names disable refuses (Off already): oshbx says so and exits with status 0" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable podman
+  assert_success
+  assert_output '==> podman is off already'
+  assert_not_exists "$OSHBX_CFG"
+}
+
+@test "configuration: The names disable refuses (A directory of the user's): oshbx exits with status 1, names the directory, says how to remove it, and removes nothing" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  write_plugin mine <<'PLUGIN'
+PLUGIN
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable docker mine
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output "ERROR: plugins/mine is a directory, not a link: oshbx leaves it (remove it with: rm -r -- $OSHBX_CFG/plugins/mine)"
+  assert_equal 'symbolic link' "$(file_kind "$OSHBX_CFG/plugins/docker")"
+  assert_file_exists "$OSHBX_CFG/plugins/mine/plugin.sh"
+}
+
+@test "configuration: Bundled agents and plugins are off until enabled (Nothing in the folder): the overview says off for every bundled one, and on for none" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  assert_line --index 0 'TYPE    ON    NAME                     FROM'
+  assert_output --partial 'agent   off   claude                   bundled'
+  run grep ' on ' <<<"$output"
+  assert_failure
+}
+
+@test "configuration: Bundled agents and plugins are off until enabled (Enabled): plugins/docker is a link to the bundled one, and the next run loads the plugin" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  assert_equal "$(real_path "$ROOT/plugins/docker")" "$(readlink -- "$OSHBX_CFG/plugins/docker")"
+  run oshbx "$d" diagnose
+  assert_success
+  assert_output --partial 'ok    docker'
+}
+
+@test "configuration: The overview (On and off): an enabled one and a directory of the user's say on, and the others off and bundled" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  write_plugin mine <<'PLUGIN'
+PLUGIN
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  assert_line --regexp '^plugin +on +docker +bundled$'
+  assert_line --regexp "^plugin +on +mine +$OSHBX_CFG/plugins/mine\$"
+  assert_line --regexp '^plugin +off +podman +bundled$'
+  assert_equal 2 "$(grep -c ' on ' <<<"$output")"
+}
+
+@test "configuration: The overview (The order): the agents come first, each kind is in name order, and a name has one line" {
+  local kind names list
+  # docker is then in both folders.
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  list="$output"
+  run awk '$1 == "plugin" { seen = 1 } $1 == "agent" && seen { exit 1 }' <<<"$list"
+  assert_success
+  for kind in agent plugin; do
+    names="$(awk -v k="$kind" '$1 == k { print $3 }' <<<"$list")"
+    assert_equal "$(sort <<<"$names")" "$names"
+  done
+  names="$(awk 'NR > 1 { print $3 }' <<<"$list")"
+  assert_equal "$(sort -u <<<"$names")" "$(sort <<<"$names")"
+}
+
+@test "configuration: oshbx never writes there (Enable and disable): the configuration folder is as it was, apart from the folder of the link" {
+  local before after
+  before="$(snapshot "$XDG_CONFIG_HOME" 2>/dev/null)"
+  assert_equal '' "$before"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
+  assert_success
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable docker
+  assert_success
+  # Only the two folders are there, both empty.
+  after="$(snapshot "$XDG_CONFIG_HOME")"
+  assert_equal '' "$(grep -v -E '^directory [0-7]+ oshbx(/plugins)? $' <<<"$after")"
+  assert_equal 2 "$(grep -c . <<<"$after")"
+  assert_equal '' "$(ls -A -- "$OSHBX_CFG/plugins")"
+}
+
+@test "configuration: plugins runs before the plugins load (A plugin that fails to load): disable removes a plugin whose plugin.sh fails to load" {
+  mkdir -p -- "$BATS_TEST_TMPDIR/broken" "$OSHBX_CFG/plugins"
+  printf 'if then\n' >"$BATS_TEST_TMPDIR/broken/plugin.sh"
+  ln -s "$BATS_TEST_TMPDIR/broken" "$OSHBX_CFG/plugins/broken"
+  run oshbx "$BATS_TEST_TMPDIR" pull
+  assert_failure
+  assert_output --partial 'syntax error'
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable broken
+  assert_success
+  assert_output '==> disabled broken'
+  assert_not_exists "$OSHBX_CFG/plugins/broken"
+}
+
+@test "configuration: plugins runs before the plugins load (A setting that stops oshbx): a config with an unknown setting doesn't stop the overview" {
+  mkdir -p -- "$OSHBX_CFG"
+  printf 'aget=claude\n' >"$OSHBX_CFG/config"
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  assert_line --index 0 'TYPE    ON    NAME                     FROM'
+}
+
+@test "configuration: plugins runs before the plugins load (A tree without the bundled folders): the overview is the header alone, and enable refuses a name" {
+  local src="$BATS_TEST_TMPDIR/src"
+  mkdir -p -- "$src/lib"
+  cp -- "$ROOT/oshbx" "$src/"
+  cp -R -- "$ROOT/lib/oshbx" "$src/lib/"
+  run bash -c 'cd -- "$1" && bash "$2" plugins' _ "$BATS_TEST_TMPDIR" "$src/oshbx"
+  assert_success
+  assert_output 'TYPE    ON    NAME                     FROM'
+  run bash -c 'cd -- "$1" && bash "$2" plugins enable docker' _ "$BATS_TEST_TMPDIR" "$src/oshbx"
+  assert_failure
+  assert_output "ERROR: no bundled agent or plugin is called docker (oshbx plugins lists them)"
 }
 
 @test "configuration: The config file (A default agent is set): a session without an agent word runs the agent config names" {
@@ -149,6 +364,7 @@ PLUGIN
   run oshbx "$d"
   assert_failure
   assert_output --partial 'the claude agent that config names is not on'
+  assert_output --partial "run 'oshbx plugins enable claude'"
 }
 
 @test "configuration: The only agent (One agent on): oshbx runs the only agent that is on" {
@@ -175,17 +391,17 @@ PLUGIN
   assert_not_called '^docker build'
 }
 
-@test "configuration: No agent can be chosen (None on): oshbx stops and names the agents folder" {
+@test "configuration: No agent can be chosen (None on): oshbx stops and says to run oshbx plugins enable" {
   local d="$BATS_TEST_TMPDIR/proj"
   configured proj
   git -C "$d" commit -q --allow-empty -m init
   use_bundled base alpine
   run oshbx "$d"
   assert_failure
-  assert_output --partial "no agent is on: put one into $OSHBX_CFG/agents"
+  assert_line "ERROR: no agent is on: run 'oshbx plugins enable <agent>'"
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial "no agent is on: put one into $OSHBX_CFG/agents"
+  assert_line "ERROR: no agent is on: run 'oshbx plugins enable <agent>'"
   assert_not_called '^docker build'
 }
 
@@ -307,17 +523,17 @@ PLUGIN
   # Without a driver plugin and without from=/template=, rebuild and diagnose fail with a clear message.
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'no compute driver plugin is on and config sets neither from= nor template='
+  assert_line "ERROR: no compute driver plugin is on and config sets neither from= nor template=; run 'oshbx plugins enable <plugin>', or set from= or template= in $OSHBX_CFG/config"
   run oshbx "$d" diagnose
   assert_failure
-  assert_output --partial 'FAIL  driver:'
+  assert_line "FAIL  driver: no compute driver plugin is on and config sets neither from= nor template=; run 'oshbx plugins enable <plugin>', or set from= or template= in $OSHBX_CFG/config"
 
   # With image layers and no builder driver, rebuild names image layers.
   mkdir -p -- "$OSHBX_CFG/plugins/layered/image"
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/layered/image/Dockerfile"
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'image layers require a driver plugin that builds images'
+  assert_line "ERROR: image layers require a driver plugin that builds images: run 'oshbx plugins enable <plugin>', or set from= or template= in $OSHBX_CFG/config"
   rm -rf -- "$OSHBX_CFG/plugins/layered"
 
   # Setting both from= and template= fails at config read time.
@@ -333,7 +549,7 @@ oshbx_mount shared-vol /mnt/shared ro
 PLUGIN
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'external volume mounts (oshbx_mount) require a driver plugin that supports volumes'
+  assert_line "ERROR: external volume mounts (oshbx_mount) require a driver plugin that supports volumes: run 'oshbx plugins enable <plugin>'"
   rm -rf -- "$OSHBX_CFG/plugins/mnt"
 
   # With from= set (and oshbx_persist present), diagnose and session succeed without a docker call and without --driver-config-json.
@@ -362,10 +578,10 @@ PLUGIN
   printf 'template=my-tmpl\n' >"$OSHBX_CFG/config"
   run oshbx "$d" diagnose
   assert_failure
-  assert_output --partial 'FAIL  template: template= cannot be used with plugins/docker'
+  assert_line "FAIL  template: template= cannot be used with plugins/docker (run 'oshbx plugins disable docker' to use a template)"
   run oshbx "$d" rebuild
   assert_failure
-  assert_output --partial 'template= cannot be used with plugins/docker'
+  assert_line "ERROR: template= cannot be used with plugins/docker (run 'oshbx plugins disable docker' to use an OpenShell template)"
   assert_not_called 'openshell sandbox delete'
 }
 

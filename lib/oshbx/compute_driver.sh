@@ -1,6 +1,5 @@
 # shellcheck shell=bash
-# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command that a call runs.
-# COMPUTE_DRIVER. A test fails when a core file mentions a tool by name.
+# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command a call runs.
 
 # The hooks a plugin with a compute driver gets from this file, when it does not define them itself.
 # shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
@@ -18,7 +17,8 @@ compute_driver_preflight() {
   local dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
   command -v "$COMPUTE_DRIVER" >/dev/null || die "${COMPUTE_DRIVER} not found"
   [[ -z "$CFG_TEMPLATE" ]] ||
-    die "template= cannot be used with ${dir} (remove ${dir} to use an OpenShell template)"
+    die "template= cannot be used with ${dir}" \
+      "(run 'oshbx plugins disable ${OSHBX_PLUGIN}' to use an OpenShell template)"
   [[ -z "$CFG_FROM" ]] || compute_driver_image_user "$CFG_FROM"
 }
 
@@ -260,7 +260,8 @@ compute_driver_diagnose() {
   # shellcheck disable=SC2034  # read by diagnose()
   link "$COMPUTE_DRIVER" "$1" "${@:2}" || DIAG_FAILED=1
   if [[ -n "$CFG_TEMPLATE" ]]; then
-    echo "FAIL  template: template= cannot be used with ${dir} (remove ${dir} to use a template)"
+    echo "FAIL  template: template= cannot be used with ${dir}" \
+      "(run 'oshbx plugins disable ${OSHBX_PLUGIN}' to use a template)"
     # shellcheck disable=SC2034  # read by diagnose()
     DIAG_FAILED=1
     return 0
