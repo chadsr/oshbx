@@ -62,9 +62,9 @@ so the test of the entry point goes into `tests/command-interface.bats`.
 ## 4. CI
 
 - [ ] 4.1 Add a job `test-macos` to `.github/workflows/ci.yml`, after `test-busybox`.
-      It runs on `macos-latest`, with `brew install bash flock mise` and a checkout without stored credentials,
+      It runs on `macos-latest`, with `brew install bash flock parallel mise` and a checkout without stored credentials,
       then `mise install --locked bats jq http:bats-support http:bats-assert http:bats-file`
-      and `mise exec bats jq -- bats --print-output-on-failure tests`.
+      and `mise exec bats jq -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests`.
       Fix what the job finds in the host side and in the tests.
       Verify that the job passes on a pull request and that `hk check --all` passes.
 - [ ] 4.2 In `tests/image.sh`, before the builds, fail on an image pinned by digest that has no `linux/arm64`:

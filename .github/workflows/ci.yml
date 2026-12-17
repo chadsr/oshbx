@@ -87,13 +87,13 @@ jobs:
       # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
       - run: |
           echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
-          apk add --no-cache gcompat libstdc++ bash git mise
+          apk add --no-cache gcompat libstdc++ bash git mise parallel
           adduser -D runner
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: chown -R runner "$GITHUB_WORKSPACE"
-      - run: su runner -c 'mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --print-output-on-failure tests'
+      - run: su runner -c "mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --jobs $(nproc) --print-output-on-failure tests"
         env:
           OSHBX_TEST_BUSYBOX: 1
   test-macos:
@@ -107,9 +107,4 @@ jobs:
         with:
           persist-credentials: false
       - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
-      # Largest file first, as test-unit does. BSD stat: %z size, %N name.
-      - run: |
-          set -o pipefail
-          find tests -name '*.bats' -exec stat -f '%z %N' {} + | sort -rn | cut -d' ' -f2- |
-            mise exec -- parallel --will-cite --tagstring '{/.}' -j "$(sysctl -n hw.ncpu)" \
-              bats --print-output-on-failure {}
+      - run: mise exec -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests
