@@ -46,7 +46,7 @@ two_agents() {
   assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish | oshbx plugins [enable|disable NAME...]'
 }
 
-# oshbx $1 prints the usage, on standard error alone, and exits with status 1.
+# oshbx $1 prints the usage on standard error.
 usage_on_stderr() {
   local -a words
   read -r -a words <<<"$1"
@@ -105,7 +105,7 @@ usage_on_stderr() {
     esac
     refute_output --partial 'not a git repository'
   done
-  # enable and disable act on names, a failing one too.
+  # plugins runs outside a repository, failing or not.
   run bash -c 'cd -- "$1" && bash "$2" plugins disable opencode' _ "$BATS_TEST_TMPDIR" "$OSHBX"
   assert_success
   refute_output --partial 'not a git repository'

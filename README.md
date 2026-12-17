@@ -1,17 +1,17 @@
-# Oshbx
+# oshbx
 
 [![CI](https://github.com/chadsr/oshbx/actions/workflows/ci.yml/badge.svg)](https://github.com/chadsr/oshbx/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**A CLI wrapper for OpenShell with plugin support and isolated agent sandboxes.**
+**A CLI wrapper for OpenShell with plugin support and isolated agent workspaces.**
 
 [Installation](#installation) · [Usage](#usage) · [Writing a plugin](#writing-a-plugin) ·
 [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) · [Development](#development) ·
 [Reference](docs/reference.md)
 
 oshbx wraps the `openshell` command.
-It pushes your git working tree into a sandbox and starts a coding agent there.
+It pushes your git working tree into a sandbox and starts one or more agents there.
 When the session ends, it merges the agent's changes back into your working tree.
 
 - **One sandbox per repository**, shared by the agents you enable.

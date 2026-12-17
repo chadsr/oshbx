@@ -396,8 +396,7 @@ plugins)
   ;;
 esac
 
-# Run before load_plugins and read_config. ls and halt need no config,
-# and plugins turns off a plugin whose plugin.sh fails to load.
+# plugins must run before load_plugins to turn off a plugin that fails to load.
 if [[ "$CMD" == ls ]]; then
   list_sandboxes
   exit 0

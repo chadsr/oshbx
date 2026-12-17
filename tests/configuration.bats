@@ -263,7 +263,7 @@ PLUGIN
 
 @test "configuration: The overview (The order): the agents come first, each kind is in name order, and a name has one line" {
   local kind names list
-  # docker is on, so its name is in both folders that the overview reads.
+  # docker is then in both folders.
   run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
   assert_success
   run oshbx "$BATS_TEST_TMPDIR" plugins
@@ -287,7 +287,7 @@ PLUGIN
   assert_success
   run oshbx "$BATS_TEST_TMPDIR" plugins disable docker
   assert_success
-  # The configuration folder and the folder of the link are the only things there, and they're empty.
+  # Only the two folders are there, both empty.
   after="$(snapshot "$XDG_CONFIG_HOME")"
   assert_equal '' "$(grep -v -E '^directory [0-7]+ oshbx(/plugins)? $' <<<"$after")"
   assert_equal 2 "$(grep -c . <<<"$after")"

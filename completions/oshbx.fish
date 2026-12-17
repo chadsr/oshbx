@@ -19,7 +19,9 @@ function __fish_oshbx_words
       set -e before[1]
     end
   end
-  printf '%s\n' $rest
+  # An empty line would count as a word.
+  set -q rest[1]; and printf '%s\n' $rest
+  return 0
 end
 
 # True when the words before the cursor are $argv.

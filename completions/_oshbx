@@ -28,7 +28,8 @@ _oshbx() {
   [[ ${words[CURRENT - 1]} == (--with|-w) ]] && { _files; return }
   # The words before the current one, without the pairs --with PATH and -w PATH.
   for ((i = 2; i < CURRENT; i++)); do
-    if [[ ${before[-1]} == (--with|-w) ]]; then unset 'before[-1]'; else before+=("$words[i]"); fi
+    # unset leaves an empty word.
+    if [[ ${before[-1]} == (--with|-w) ]]; then shift -p before; else before+=("$words[i]"); fi
   done
   first="${before[1]:-}"
 

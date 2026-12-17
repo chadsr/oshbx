@@ -1,6 +1,5 @@
 # shellcheck shell=bash
-# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command that a call runs.
-# COMPUTE_DRIVER. A test fails when a core file mentions a tool by name.
+# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command a call runs.
 
 # The hooks a plugin with a compute driver gets from this file, when it does not define them itself.
 # shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
