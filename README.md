@@ -26,20 +26,10 @@ When the session ends, it merges the agent's changes back into your working tree
 - **Bash 4.4+**, `flock`, `jq`, and git 2.38+.
   On macOS, install `bash`, `flock`, and `jq` with `brew install bash flock jq`.
   Homebrew's bash must come first on `PATH`, since oshbx runs the first `bash` it finds.
+- **OpenShell**, for the `openshell` command and its gateway.
+  To install both, see the official [installation guides](https://docs.nvidia.com/openshell/latest/about/installation).
 - **Docker or Podman**, to use the `docker` or `podman` plugin.
   The gateway must use it as its `compute_driver`, with `allow_driver_config = true` in `gateway.toml`.
-
-OpenShell provides the `openshell` command and its gateway.
-Install both with the script below.
-For other methods, see the [OpenShell documentation](https://docs.nvidia.com/openshell/latest/about/installation).
-
-```sh
-url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh
-curl -LsSf "$url" | sh
-```
-
-On macOS, the installer runs the gateway as a Homebrew service.
-Check it with `brew services list`.
 
 ## Installation
 

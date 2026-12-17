@@ -434,10 +434,20 @@ cd -- "$TOP"
 
 case "$CMD" in
 push | pull | rebuild | discard)
+  if [[ "$CMD" == pull ]]; then
+    rc=0
+    # Work dir first: a subshell that made its own would leave it behind.
+    work_dir
+    mapfile -t holders < <(checkout_holders "$TOP")
+    for st in "${holders[@]}"; do pull_holder "$st" "$TOP" || rc=1; done
+    # Without a state file of its own there is no sandbox to pull from.
+    if ((${#holders[@]})) && [[ ! -f "$STATE" ]]; then exit "$rc"; fi
+  fi
   sync_lock || die "another oshbx command has held this repository's sync lock for a minute: try again when it is done"
   if [[ "$CMD" == pull ]]; then
     trap 'session_runs || stop_sandbox; cleanup' EXIT
-    pull_all
+    pull_all || rc=1
+    ((rc == 0)) || exit 1
   else
     session_runs && refuse_under_session "${CMD}ing"
     trap 'stop_sandbox; cleanup' EXIT

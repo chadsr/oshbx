@@ -10,22 +10,24 @@ bundled_agents() {
   for a; do use_bundled agent "$a"; done
 }
 through_replacement() {
-  local d="$BATS_TEST_TMPDIR/proj" name
+  local d="$BATS_TEST_TMPDIR/proj" name v
   bundled_agents "$1"
   agent_binary "$1" 'true'
   name="$(sb_name "$d")"
   run oshbx "$d" "$1"
   assert_success
   assert_equal "$mounts_wanted" "$(mounts)"
-  printf 'a session\n' >"$OSHBX_TEST_SBOX/volumes/$2"
+  for v in "${@:2}"; do printf 'a session\n' >"$OSHBX_TEST_SBOX/volumes/$v"; done
   rm -- "$OSHBX_TEST_ROOT/.oshbx-layout"
   forget_calls
   run oshbx "$d" "$1"
   assert_success
   assert_output --partial "replacing $name"
   assert_equal "$mounts_wanted" "$(mounts)"
-  assert_not_called "docker volume create.* $2\$"
-  assert_file_contains "$OSHBX_TEST_SBOX/volumes/$2" 'a session'
+  for v in "${@:2}"; do
+    assert_not_called "docker volume create.* $v\$"
+    assert_file_contains "$OSHBX_TEST_SBOX/volumes/$v" 'a session'
+  done
 }
 
 @test "bundled-agents: The shape of a bundled agent (Both on): oshbx opencode starts a session of OpenCode and oshbx claude one of Claude Code" {
@@ -94,13 +96,14 @@ through_replacement() {
   assert_equal "$(printf 'models.opencode.ai\nregistry.npmjs.org\ngithub.com')" "$(grep -E '^[[:space:]]+- host: ' "$net" | sed -E 's/^ *- host: //')"
 }
 
-@test "bundled-agents: OpenCode persists its sessions (A replacement sandbox): the sessions and the history of OpenCode are still there" {
+@test "bundled-agents: OpenCode persists its sessions (A replacement sandbox): the sessions, the history, and the plans of OpenCode are still there" {
   local name
   name="$(sb_name "$BATS_TEST_TMPDIR/proj")"
   mounts_wanted="$(mount_entry "$name-data" /sandbox/.local/share/opencode)
 $(mount_entry "$name-state" /sandbox/.local/state/opencode)
+$(mount_entry "$name-plan" /sandbox/.opencode/plan)
 $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
-  through_replacement opencode "$name-data"
+  through_replacement opencode "$name-data" "$name-state" "$name-plan"
 }
 
 @test "bundled-agents: What OpenCode removes (Planted before the push): a configuration file in its HOME and one under .config are gone when the agent starts" {
@@ -112,12 +115,27 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   assert_file_contains "$home/opencode.jsonc" planted
   assert_file_contains "$home/.config/opencode/plugin.json" planted
   assert_file_contains "$home/.opencode/plugin.json" planted
-  agent_binary opencode '[[ ! -e "$OSHBX_TEST_ROOT/opencode.jsonc" && ! -e "$OSHBX_TEST_ROOT/.config/opencode" && ! -e "$OSHBX_TEST_ROOT/.opencode" ]]'
+  agent_binary opencode '[[ ! -e "$OSHBX_TEST_ROOT/opencode.jsonc" && ! -e "$OSHBX_TEST_ROOT/.config/opencode" && ! -e "$OSHBX_TEST_ROOT/.opencode/plugin.json" ]]'
   run oshbx "$d" opencode
   assert_success
   assert_not_exists "$home/opencode.jsonc"
   assert_not_exists "$home/.config/opencode"
-  assert_not_exists "$home/.opencode"
+  assert_not_exists "$home/.opencode/plugin.json"
+}
+
+@test "bundled-agents: What OpenCode removes (The plans stay): a plan under .opencode/plan is still there when the agent starts" {
+  local d="$BATS_TEST_TMPDIR/proj" home="$OSHBX_TEST_ROOT"
+  bundled_agents opencode
+  agent_binary opencode 'true'
+  run oshbx "$d" opencode
+  assert_success
+  mkdir -p -- "$home/.opencode/plan"
+  printf 'a plan\n' >"$home/.opencode/plan/a plan.md"
+  printf 'planted\n' >"$home/.opencode/plugin.json"
+  run oshbx "$d" opencode
+  assert_success
+  assert_file_contains "$home/.opencode/plan/a plan.md" 'a plan'
+  assert_not_exists "$home/.opencode/plugin.json"
 }
 
 @test "bundled-agents: What OpenCode removes (Read-only .opencode): a non-writable .opencode directory is skipped" {
