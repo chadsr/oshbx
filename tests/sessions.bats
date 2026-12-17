@@ -291,6 +291,28 @@ PLUGIN
   refute_output --partial 'ERROR'
 }
 
+@test "sessions: Joining a running sandbox (With --with): oshbx pulls, starts the claude agent in the same sandbox without sending the path, and says so first" {
+  local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log"
+  two_agents
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
+  agent_binary claude '[[ ! -e .env ]] && touch "$OSHBX_TEST_ROOT/claude-without-env"'
+  start_session "$d" opencode "$log"
+  wait_for "$OSHBX_TEST_ROOT/opencode-up"
+  forget_calls
+  run oshbx "$d" --with .env claude
+  assert_success
+  assert_output --partial "joining the session of opencode on $(sb_name "$d")"
+  assert_output --partial "WARNING: not sent, since this session joins a running sandbox and doesn't upload: $d/.env"
+  assert_file_exists "$OSHBX_TEST_ROOT/claude-without-env"
+  assert_not_exists "$(sb "$d")/.env"
+  assert_not_called 'openshell sandbox upload'
+  touch "$OSHBX_TEST_ROOT/opencode-go"
+  wait_session "$SESSION_PID"
+  assert_equal 0 "$SESSION_STATUS"
+}
+
 @test "sessions: A joining session never rebuilds or replaces (The image changed): oshbx stops, and the message names the session that runs" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log" layer
   two_agents

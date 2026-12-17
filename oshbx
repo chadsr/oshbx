@@ -24,7 +24,8 @@ OSHBX_ROOT="$(dirname "$(readlink -f "$0")")"
 LIB="$OSHBX_ROOT/lib/oshbx"
 
 usage() {
-  echo "usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir]" \
+  echo "usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir]" \
+    "| oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir]" \
     "| oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose" \
     "| oshbx completion bash|zsh|fish" >&2
   exit 1
@@ -79,6 +80,8 @@ CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=()
 PROFILE_ID=""
 # Extra checkouts as tab-separated "plugin\tid\thost\tsandbox" entries.
 CHECKOUTS=()
+# The ignored paths that --with names, as absolute paths; for the project alone.
+WITH=()
 GONE=""
 # Non-empty once the sandbox is known to exist so EXIT only stops existing ones.
 SANDBOX_UP=""
@@ -97,6 +100,8 @@ die() {
 # Strip control characters, C1 included, regardless of locale.
 clean() { LC_ALL=C sed -e $'s/\t/ /g' -e 's/[[:cntrl:]]/?/g' -e $'s/\302[\200-\237]/?/g'; }
 is_id() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
+# A value of --with or oshbx.with with a wildcard is a pattern, which names no path of its own.
+is_pattern() { [[ "$1" == *'*'* || "$1" == *'?'* || "$1" == *"["* ]]; }
 version() {
   # Rewritten by git archive (.gitattributes); checkouts keep the placeholder.
   local v='$Format:%(describe)$' root="$OSHBX_ROOT"
@@ -360,8 +365,20 @@ push | pull | stop | rebuild | discard | prune | setup | ls | halt | diagnose)
   echo "oshbx $(version)"
   exit 0
   ;;
+--with | -w) ;;
 -*) usage ;;
 esac
+# Read before any plugin loads, as every option is. The command word comes first or not at all.
+while [[ ("$CMD" == session || "$CMD" == push) && ("${1:-}" == --with || "${1:-}" == -w) ]]; do
+  ((${#} >= 2)) || usage
+  [[ "$2" == /* ]] || set -- "$1" "$PWD/$2" "${@:3}"
+  WITH+=("$2")
+  shift 2
+done
+[[ "$CMD" != session || -z "${1:-}" || " ${COMMANDS} " != *" ${1} "* ]] || usage
+for p in "${WITH[@]}"; do
+  is_pattern "${p#"$PWD"/}" || [[ -e "$p" || -L "$p" ]] || die "no path to send with --with: ${p} (in ${PWD})"
+done
 if [[ "$CMD" == pull && "${1:-}" == --force ]]; then
   FORCE=1
   shift
@@ -491,6 +508,10 @@ session)
   if others_run; then
     # Pull existing agents' work before joining without overwriting it with a push.
     log "joining the session of $(running_agents "$SESSION_LOCK" | paste -sd' ' -) on ${SANDBOX_NAME}"
+    # A session that joins doesn't upload, so it can't send the paths of --with.
+    if ((${#WITH[@]})); then
+      echo "WARNING: not sent, since this session joins a running sandbox and doesn't upload: ${WITH[*]}" >&2
+    fi
     pull_all || die "not joining: the pull failed. Run 'oshbx pull ${TOP}' and try again"
     join_check
   else

@@ -51,6 +51,7 @@ Other places:
 | What a push recorded, conflicts, locks           | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/`              |
 | The profiles of OpenShell, which setup reads | `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`         |
 | Scratch, removed when the command ends      | `${TMPDIR:-/tmp}/oshbx/`                                         |
+| The paths that every push of a repository sends, as `oshbx.with` | The local git configuration of the repository, `.git/config` |
 
 The image is the Docker tag `oshbx-sandbox`: one for the machine.
 
@@ -131,7 +132,7 @@ A session pushes before the agent starts.
 1. Makes the checkout in the sandbox a copy of the branch, in the object format of the repository,
    and deletes there the files deleted here.
 1. Uploads the working tree as it's, uncommitted edits included, from a copy it makes first.
-   Gitignored files aren't sent and an empty checkout isn't sent.
+   Gitignored files aren't sent, except as described after this list, and an empty checkout isn't sent.
    A submodule, and a repository cloned inside the checkout, arrive as a plain directory without its `.git`:
    read as a git of their own reads them.
 1. Runs `push_clean` of every agent and plugin, then every `push_post`: what they add goes in through them.
@@ -145,6 +146,27 @@ The file that passes through a clean filter here
 (git-lfs, git-crypt) goes in as it's on disk, since the sandbox has no filter, and isn't named.
 The git identity of the repository (`user.name` and `user.email`) goes along. oshbx stops the sandbox
 when the command ends.
+
+A gitignored path goes in when the command lists it with `--with PATH` or `-w PATH`: `oshbx --with .env claude`,
+or `oshbx push --with .env`.
+The option is repeatable, its path is relative to where oshbx runs, and it sends the path on that command alone.
+The pairs go right after `push` and before the words of a session: `oshbx --with .env push` prints the usage.
+`git config --local --add oshbx.with .env` sends a path on every push of that repository.
+Each path of `oshbx.with` is relative to the top level of the repository.
+`git config --local --unset oshbx.with PATH` takes one path out of the key,
+and `git config --local --unset-all oshbx.with` takes them all out.
+Each path lies inside the repository, and oshbx refuses `.`: it would send every ignored path.
+A pattern in quotes goes in as a shell reads it.
+That is why it goes in quotes: `oshbx push --with 'secrets/*.pem'` sends the `.pem` files of `secrets`,
+since `*` stays in its directory, and `**/` reaches the directories below, as in `oshbx push --with 'secrets/**/*.pem'`.
+A directory goes in by its name alone: a pattern that matches a directory and nothing below it stops the push.
+The checkout in the sandbox ignores a path that went in this way and that git ignores on the host,
+so `git status` there doesn't list it.
+A path that git doesn't ignore goes in as any push sends it, and an edit the agent makes to it comes back with a pull.
+A path that isn't on the host, one that lies outside the repository,
+or a pattern without a match among the ignored paths, stops the push before anything is uploaded.
+A path that went in this way remains in the sandbox until oshbx replaces the sandbox:
+a later push that doesn't send it leaves it as it's.
 
 ## Pulls
 
@@ -249,6 +271,8 @@ Each pull leaves versions of the tree in the repository on the host, so that you
 ### The limits of the pull
 
 - Gitignored paths are neither sent nor brought back.
+  A path that went in with `--with` or `oshbx.with` isn't brought back either:
+  what the agent edits of it remains in the sandbox.
 - With `core.autocrlf` on, oshbx refuses to run: it couldn't tell an edit from a conversion of line endings.
 - A clean filter (git-lfs, git-crypt) runs on the host alone.
   An edit that the sandbox makes to a file behind one comes back as a conflict that keeps yours.
@@ -561,5 +585,5 @@ The helpers:
 - A submodule arrives in the sandbox as a plain directory, without its `.git`.
   An agent can't commit inside it there: edits below it come back uncommitted.
 - The agent can delete the files of a synced directory, though it can't move the directory.
-- Gitignored paths aren't synced.
+- Gitignored paths aren't synced, apart from those that a push sends with `--with` or `oshbx.with`.
 - oshbx stops the sandbox when the last command or session ends.

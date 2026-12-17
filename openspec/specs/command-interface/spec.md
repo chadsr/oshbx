@@ -31,9 +31,9 @@ oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <agent> [di
 ### Requirement: Usage
 
 An option SHALL print the usage to stderr and exit with status 1.
-The options oshbx accepts are `--force`, after `pull` alone, `--volumes`, after `prune` alone, and `-v` or `--version`,
-alone.
-The usage SHALL name every command, with `pull --force` and `prune --volumes` apart.
+The options oshbx accepts are `--force`, after `pull` alone, `--volumes`, after `prune` alone, `-v` or `--version`,
+alone, and `--with PATH` or `-w PATH`, repeatable, after `push` alone and before the words of a session.
+The usage SHALL name every command, with `pull --force`, `prune --volumes` and `--with PATH` apart.
 `ls`, `halt`, `prune`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
 
 #### Scenario: The option of prune
@@ -43,7 +43,8 @@ The usage SHALL name every command, with `pull --force` and `prune --volumes` ap
 
 #### Scenario: An option elsewhere
 
-- **WHEN** `oshbx --force`, `oshbx push --force`, `oshbx --volumes` or `oshbx push --volumes` runs
+- **WHEN** `oshbx --force`, `oshbx push --force`, `oshbx --volumes`, `oshbx push --volumes`, `oshbx pull --with .env`,
+  `oshbx claude --with .env`, `oshbx --with .env push` or `oshbx --with` runs
 - **THEN** oshbx prints the usage to stderr and exits with status 1
 
 #### Scenario: oshbx through a link
@@ -168,3 +169,30 @@ another word or a second word SHALL print the usage to stderr and exit with stat
 
 - **WHEN** `oshbx completion`, `oshbx completion sh` or `oshbx completion bash extra` runs
 - **THEN** oshbx prints the usage to stderr and exits with status 1
+
+### Requirement: The with option
+
+`--with PATH`, or `-w PATH`, SHALL name a path of the project that the push sends although git ignores it,
+or a pattern in quotes for such paths.
+It SHALL be repeatable, and each PATH SHALL be relative to the directory oshbx runs in.
+
+#### Scenario: Repeatable
+
+- **WHEN** `oshbx push --with .env --with secrets` runs
+- **THEN** the push sends both paths
+
+#### Scenario: A pattern
+
+- **WHEN** `oshbx --with 'secrets/*.pem' claude` runs in a repository that ignores `secrets/`
+- **THEN** the push before the agent sends the files of `secrets` that end in `.pem`,
+  and the `claude` agent runs for that repository
+
+#### Scenario: Before the words of a session
+
+- **WHEN** `oshbx --with .env claude` runs in a repository
+- **THEN** the push before the agent sends `.env`, and the `claude` agent runs for that repository
+
+#### Scenario: Relative to where oshbx runs
+
+- **WHEN** `oshbx push --with local.env` runs in `pkg` of a repository, which ignores `pkg/local.env`
+- **THEN** the push sends `pkg/local.env`, at that path in the sandbox's checkout

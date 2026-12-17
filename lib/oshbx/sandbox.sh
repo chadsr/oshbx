@@ -82,7 +82,8 @@ worktree_tree() {
 }
 
 case "$cmd" in
-# Args $1 workdir, $2 branch (HEAD for detached), $3 commit or FETCH_HEAD, $4 object format.
+# Args: workdir, branch, commit or FETCH_HEAD, object format, then the ignored paths the push sends.
+# The checkout ignores those paths. `reset` and `clean` keep them.
 prepare)
   t=$1
   if [ "$3" = FETCH_HEAD ]; then
@@ -96,6 +97,10 @@ prepare)
   fi
   if [ "$2" = HEAD ]; then git -C "$t" checkout -q -f --detach "$3"; else git -C "$t" checkout -q -f -B "$2" "$3"; fi
   grep -qxF /.oshbx-sync-out/ "$t/.git/info/exclude" 2>/dev/null || echo /.oshbx-sync-out/ >>"$t/.git/info/exclude"
+  shift 4
+  for p in "$@"; do
+    grep -qxF "/$p" "$t/.git/info/exclude" 2>/dev/null || echo "/$p" >>"$t/.git/info/exclude"
+  done
   rm -rf "$t/.oshbx-sync-out"
   # Remove old submodule directories before plain-file upload replaces them.
   gitlinks "$t" >"$t/.git/oshbx-submodules"

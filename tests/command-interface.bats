@@ -16,7 +16,7 @@ two_agents() {
   printf '%s\n' "$d"
 }
 
-@test "command-interface: Usage (An option elsewhere): with no configuration at all, the usage names every command" {
+@test "command-interface: Usage (An option elsewhere): with no configuration at all, the usage names every command, with --with apart" {
   local err="$BATS_TEST_TMPDIR/err"
   run bash -c 'cd -- "$1" && bash "$2" --force 2>"$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$err"
   assert_failure
@@ -26,8 +26,9 @@ two_agents() {
   assert_success
   assert_output 1
   local c
-  for c in 'oshbx \[dir\]' 'oshbx <agent> \[dir\]' 'push|pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' \
-    'oshbx setup' 'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish'; do
+  for c in 'oshbx \[--with PATH\]\.\.\. \[dir\]' '\[--with PATH\]\.\.\. <agent> \[dir\]' \
+    'oshbx push \[--with PATH\]\.\.\. \[dir\]' 'pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' 'oshbx setup' \
+    'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish'; do
     run grep -q -- "$c" "$err"
     assert_success
   done
@@ -41,7 +42,7 @@ two_agents() {
   run "$bin/oshbx" --force
   assert_failure
   assert_equal 1 "$status"
-  assert_output 'usage: oshbx [dir] | oshbx <agent> [dir] | oshbx push|pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish'
+  assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish'
 }
 
 @test "command-interface: Command set (A repository command without a directory): oshbx push acts on the repository of the current directory" {
@@ -82,6 +83,7 @@ two_agents() {
 @test "command-interface: Usage (An option elsewhere): oshbx --force and oshbx push --force are the usage, to stderr, with status 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
+  printf 'x\n' >"$d/.env"
   run oshbx "$d" push --force
   assert_failure
   assert_equal 1 "$status"
@@ -93,6 +95,79 @@ two_agents() {
   run oshbx "$d" pull "$d" "$d"
   assert_failure
   assert_output --partial 'usage: oshbx'
+  forget_calls
+  local c
+  local -a words=()
+  # --with comes before the words of a session or after push, and never without a path.
+  # The words are checked before the paths: --with nothere push is the usage.
+  for c in 'pull --with .env' 'claude --with .env' '--with .env push' '--with nothere push' '--with'; do
+    read -r -a words <<<"$c"
+    run oshbx "$d" "${words[@]}"
+    assert_failure
+    assert_equal 1 "$status"
+    assert_output --partial 'usage: oshbx'
+  done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: The with option (Repeatable): oshbx push --with .env --with secrets sends both paths" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\nsecrets/\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  mkdir -p -- "$d/secrets"
+  printf 'x\n' >"$d/secrets/x"
+  run oshbx "$d" push --with .env --with secrets
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" KEY=1
+  assert_file_exists "$(sb "$d")/secrets/x"
+}
+
+@test "command-interface: The with option (Before the words of a session): oshbx --with .env claude pushes .env, then the claude agent runs for that repository" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  agent_binary claude '[[ -f .env ]] && touch "$OSHBX_TEST_ROOT/saw-env"' \
+    'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  run oshbx "$d" --with .env claude
+  assert_success
+  assert_equal "claude $OSHBX_TEST_ROOT/proj" "$(cat "$OSHBX_TEST_ROOT/ran")"
+  assert_file_exists "$OSHBX_TEST_ROOT/saw-env"
+  # Only a command word after a pair is the usage: an agent whose name is part of one still runs.
+  stub_agent set set
+  agent_binary set 'true'
+  run oshbx "$d" --with .env set
+  assert_success
+  run grep -c " --workdir /sandbox/proj -- set$" "$MOCK_LOG"
+  assert_success
+  assert_output 1
+}
+
+@test "command-interface: The with option (A pattern): oshbx --with 'secrets/*.pem' claude pushes the .pem files of secrets, then the claude agent runs" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj
+  printf 'secrets/\n' >"$d/.gitignore"
+  mkdir -p -- "$d/secrets/old"
+  printf 'one\n' >"$d/secrets/one.pem"
+  printf 'two\n' >"$d/secrets/old/two.pem"
+  agent_binary claude '[[ -f secrets/one.pem && ! -e secrets/old ]] && touch "$OSHBX_TEST_ROOT/saw-pem"' \
+    'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  run oshbx "$d" --with 'secrets/*.pem' claude
+  assert_success
+  assert_equal "claude $OSHBX_TEST_ROOT/proj" "$(cat "$OSHBX_TEST_ROOT/ran")"
+  assert_file_exists "$OSHBX_TEST_ROOT/saw-pem"
+}
+
+@test "command-interface: The with option (Relative to where oshbx runs): oshbx push --with local.env, run in pkg, sends pkg/local.env at that path" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'local.env\n' >"$d/.gitignore"
+  mkdir -p -- "$d/pkg"
+  printf 'KEY=1\n' >"$d/pkg/local.env"
+  run oshbx "$d/pkg" push --with local.env
+  assert_success
+  assert_file_contains "$(sb "$d")/pkg/local.env" KEY=1
 }
 
 @test "command-interface: The agent word (An agent is named): oshbx claude starts a session of the claude agent for the current directory" {

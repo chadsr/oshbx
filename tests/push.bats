@@ -345,6 +345,314 @@ setup() { common_setup; }
   assert_not_exists "$(sb "$d")/ignored"
 }
 
+@test "push: The ignored paths a push sends (A file): --with .env sends the file, with the content it has on the host" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  run oshbx "$d" push --with .env
+  assert_success
+  assert_file_exists "$(sb "$d")/.gitignore"
+  assert_file_contains "$(sb "$d")/.env" KEY=1
+}
+
+@test "push: The ignored paths a push sends (A directory): --with secrets sends every file below it, each at its path" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'secrets/\n' >"$d/.gitignore"
+  mkdir -p -- "$d/secrets/certs"
+  printf 'KEY=1\n' >"$d/secrets/key"
+  printf 'CERT\n' >"$d/secrets/certs/ca.pem"
+  run oshbx "$d" push --with secrets
+  assert_success
+  assert_file_contains "$(sb "$d")/secrets/key" KEY=1
+  assert_file_contains "$(sb "$d")/secrets/certs/ca.pem" CERT
+  # A directory spelled with a trailing dot goes in too, whatever basename answers for it.
+  basename_drops_trailing_dot
+  rm -rf -- "$(sb "$d")/secrets"
+  run oshbx "$d" push --with secrets/.
+  assert_success
+  assert_file_contains "$(sb "$d")/secrets/certs/ca.pem" CERT
+}
+
+@test "push: The ignored paths a push sends (Both sources): --with .env and an oshbx.with of secrets send both" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\nsecrets/\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  mkdir -p -- "$d/secrets"
+  printf 'x\n' >"$d/secrets/x"
+  git -C "$d" config --local --add oshbx.with secrets
+  run oshbx "$d" push --with .env
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" KEY=1
+  assert_file_exists "$(sb "$d")/secrets/x"
+}
+
+@test "push: The ignored paths a push sends (A path that isn't ignored): --with README.md sends it as any push does, and oshbx says nothing of it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a README.md
+  run oshbx "$d" push --with README.md
+  assert_success
+  assert_file_exists "$(sb "$d")/README.md"
+  refute_output --partial 'README.md'
+}
+
+@test "push: The ignored paths a push sends (A link): a link that --with names goes in as a link, and nothing of the file it points to" {
+  local d="$BATS_TEST_TMPDIR/proj" s outside="$BATS_TEST_TMPDIR/outside"
+  project proj a
+  s="$(sb "$d")"
+  mkdir -p -- "$outside"
+  printf 'secret\n' >"$outside/keep"
+  ln -s "$outside/keep" "$d/key"
+  printf 'key\n' >"$d/.gitignore"
+  run oshbx "$d" push --with key
+  assert_success
+  [[ -L "$s/key" ]]
+  assert_equal "$outside/keep" "$(readlink -- "$s/key")"
+}
+
+@test "push: The ignored paths a push sends (A repository below an ignored directory): its files go in as plain files, and no .git is below that directory" {
+  local d="$BATS_TEST_TMPDIR/proj" s
+  project proj a
+  s="$(sb "$d")"
+  printf 'secrets/\n' >"$d/.gitignore"
+  git init -q -b main "$d/secrets/tool"
+  printf 'f\n' >"$d/secrets/tool/f"
+  git -C "$d/secrets/tool" add f
+  git -C "$d/secrets/tool" commit -qm init
+  run oshbx "$d" push --with secrets
+  assert_success
+  assert_file_exists "$s/secrets/tool/f"
+  assert_not_exists "$s/secrets/tool/.git"
+}
+
+@test "push: How git reads a name and a pattern (A name read as written): --with :notes sends a file of that name" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf ':notes\n' >"$d/.gitignore"
+  printf 'secret\n' >"$d/:notes"
+  run oshbx "$d" push --with :notes
+  assert_success
+  assert_file_contains "$(sb "$d")/:notes" secret
+}
+
+@test "push: How git reads a name and a pattern (A pattern): --with 'secrets/*.pem' sends the .pem files of that directory alone" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'secrets/\n' >"$d/.gitignore"
+  mkdir -p -- "$d/secrets/old"
+  printf 'one\n' >"$d/secrets/one.pem"
+  printf 'two\n' >"$d/secrets/old/two.pem"
+  run oshbx "$d" push --with 'secrets/*.pem'
+  assert_success
+  assert_file_contains "$(sb "$d")/secrets/one.pem" one
+  assert_not_exists "$(sb "$d")/secrets/old"
+}
+
+@test "push: How git reads a name and a pattern (A pattern with **/): --with 'secrets/**/*.pem' sends the .pem files of the directories below too" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'secrets/\n' >"$d/.gitignore"
+  mkdir -p -- "$d/secrets/old"
+  printf 'one\n' >"$d/secrets/one.pem"
+  printf 'two\n' >"$d/secrets/old/two.pem"
+  run oshbx "$d" push --with 'secrets/**/*.pem'
+  assert_success
+  assert_file_contains "$(sb "$d")/secrets/one.pem" one
+  assert_file_contains "$(sb "$d")/secrets/old/two.pem" two
+}
+
+@test "push: The sandbox's checkout ignores a sent path (Ignored by a rule the sandbox lacks): git status in the sandbox's checkout names nothing of the path" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$d" config core.excludesFile "$BATS_TEST_TMPDIR/ignores"
+  printf 'ignored\n' >"$BATS_TEST_TMPDIR/ignores"
+  printf 'secret\n' >"$d/ignored"
+  run oshbx "$d" push --with ignored
+  assert_success
+  assert_file_exists "$(sb "$d")/ignored"
+  run git -C "$(sb "$d")" status --porcelain
+  assert_success
+  assert_output ''
+  run grep -c '^/ignored$' "$(sb "$d")/.git/info/exclude"
+  assert_success
+  assert_output 1
+}
+
+@test "push: The sandbox's checkout ignores a sent path (A path that isn't ignored): git status in the sandbox lists notes.txt, and an edit of the agent comes back with a pull" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'host\n' >"$d/notes.txt"
+  run oshbx "$d" push --with notes.txt
+  assert_success
+  assert_file_contains "$(sb "$d")/notes.txt" host
+  run git -C "$(sb "$d")" status --porcelain
+  assert_output '?? notes.txt'
+  echo agent >>"$(sb "$d")/notes.txt"
+  git -C "$(sb "$d")" add notes.txt
+  git -C "$(sb "$d")" commit -qm "agent: notes.txt"
+  run oshbx "$d" pull
+  assert_success
+  assert_file_contains "$d/notes.txt" agent
+}
+
+@test "push: The sandbox's checkout ignores a sent path (A directory ignored in part): the ignored files alone get a line, and git status in the sandbox lists the other" {
+  local d="$BATS_TEST_TMPDIR/proj" s
+  project proj a
+  mkdir -p -- "$d/notes"
+  printf 'notes/*.log\n' >"$d/.gitignore"
+  printf 'log\n' >"$d/notes/app.log"
+  printf 'keep\n' >"$d/notes/keep.txt"
+  s="$(sb "$d")"
+  run oshbx "$d" push --with notes
+  assert_success
+  assert_file_contains "$s/notes/keep.txt" keep
+  run grep -F -x '/notes/app.log' "$s/.git/info/exclude"
+  assert_success
+  # The directory has no line of its own: it would hide keep.txt as well.
+  run grep -F -x '/notes/' "$s/.git/info/exclude"
+  assert_failure
+  run git -C "$s" status --porcelain -uall
+  assert_output --partial '?? notes/keep.txt'
+  refute_output --partial 'app.log'
+}
+
+@test "push: A push stops on a path it can't send (A path that isn't there): the push stops before an upload, with the path in its message" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  forget_calls
+  run oshbx "$d" push --with .env
+  assert_failure
+  assert_output --partial '.env'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "push: A push stops on a path it can't send (A path outside the repository): the push stops before an upload, and names the path as outside the repository" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'KEY=1\n' >"$BATS_TEST_TMPDIR/.env"
+  forget_calls
+  run oshbx "$d" push --with ../.env
+  assert_failure
+  assert_output --partial "$d/../.env"
+  assert_output --partial 'outside the repository'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "push: A push stops on a path it can't send (A path that a key names): the push stops before an upload, and gives the command that takes the path out" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$d/secrets"
+  printf 'x\n' >"$d/secrets/x"
+  # secrets is on the host and .env isn't: the message gives the command for .env alone.
+  git -C "$d" config --local --add oshbx.with secrets
+  git -C "$d" config --local --add oshbx.with .env
+  forget_calls
+  run oshbx "$d" push
+  assert_failure
+  assert_output --partial '.env'
+  assert_output --partial 'git config --local --unset oshbx.with .env'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "push: A push stops on a path it can't send (A directory above the repository): --with .. stops the push as outside the repository" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  forget_calls
+  run oshbx "$d" push --with ..
+  assert_failure
+  assert_output --partial "$d/.."
+  assert_output --partial 'outside the repository'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "push: A push stops on a path it can't send (The repository itself): --with . and --with ./ stop the push, since every ignored path would go in" {
+  local d="$BATS_TEST_TMPDIR/proj" v
+  basename_drops_trailing_dot
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  for v in . ./; do
+    forget_calls
+    run oshbx "$d" push --with "$v"
+    assert_failure
+    assert_output --partial "$v:"
+    assert_output --partial 'every ignored path would go in'
+    assert_not_called 'openshell sandbox upload'
+  done
+}
+
+@test "push: A push stops on a pattern that can't go in (A pattern that is wildcards alone): --with '*' and --with './*' stop the push, with the pattern in the message" {
+  local d="$BATS_TEST_TMPDIR/proj" v
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  for v in '*' './*'; do
+    forget_calls
+    run oshbx "$d" push --with "$v"
+    assert_failure
+    assert_output --partial "pattern '*':"
+    assert_not_called 'openshell sandbox upload'
+  done
+}
+
+@test "push: A push stops on a pattern that can't go in (A pattern without a match): --with 'keys/*.pem' stops the push where git ignores no path under keys" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$d/keys"
+  printf 'KEY=1\n' >"$d/keys/k.pem"
+  forget_calls
+  run oshbx "$d" push --with 'keys/*.pem'
+  assert_failure
+  assert_output --partial 'keys/*.pem'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "push: A push stops on a pattern that can't go in (A pattern that matches a directory and nothing below it): the message says to name the directory" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'doc.md\ndocs/\n' >"$d/.gitignore"
+  printf 'doc\n' >"$d/doc.md"
+  mkdir -p -- "$d/docs"
+  printf 'x\n' >"$d/docs/x"
+  forget_calls
+  run oshbx "$d" push --with 'doc*'
+  assert_failure
+  assert_output --partial "'doc*'"
+  assert_output --partial '--with docs'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "push: A sent path stays in the sandbox (A later push without it): the checkout still holds the file, as the earlier push sent it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  oshbx "$d" push --with .env
+  printf 'KEY=2\n' >"$d/.env"
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" KEY=1
+}
+
+@test "push: A sent path stays in the sandbox (A later push that names it): once the file changed on the host, the push sends it as it is then" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  oshbx "$d" push --with .env
+  printf 'KEY=2\n' >"$d/.env"
+  run oshbx "$d" push --with .env
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" KEY=2
+  # One line, although two pushes sent the path.
+  run grep -c '^/\.env$' "$(sb "$d")/.git/info/exclude"
+  assert_success
+  assert_output 1
+}
+
 @test "push: What goes in (A file behind a filter): the push does not count it as left out, and warns of nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a

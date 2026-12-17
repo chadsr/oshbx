@@ -42,15 +42,15 @@ assert_directories() {
   assert_offers "$1 ~/" '~/one' '~/two'
 }
 
-@test "shell-completion: The words offered (The first word): every command, the agents, -v, --version and the directories, and nothing else" {
+@test "shell-completion: The words offered (The first word): every command, the agents, -v, --version, --with, -w and the directories, and nothing else" {
   local -a cmds
   workdir
   stub_agent claude
   stub_agent opencode
   read -r -a cmds <<<"$(commands)"
-  assert_offers "" "${cmds[@]}" claude opencode -v --version three
+  assert_offers "" "${cmds[@]}" claude opencode -v --version -w --with three
   assert_offers o opencode
-  assert_offers - -v --version
+  assert_offers - -v --version -w --with
 }
 
 @test "shell-completion: The words offered (The word after pull): --force and the directories, and nothing else" {
@@ -60,13 +60,61 @@ assert_directories() {
   assert_offers "pull t" three
 }
 
-@test "shell-completion: The words offered (A directory word): after push, stop, rebuild, discard, an agent or pull --force, the directories alone" {
+@test "shell-completion: The words offered (The word after push): --with, -w and the directories, and nothing else" {
+  workdir
+  assert_offers "push " --with -w three
+  assert_offers "push --" --with
+  assert_offers "push --w" --with
+  assert_offers "push -w" -w
+  assert_offers "push -" --with -w
+  assert_offers "push t" three
+  # shellcheck disable=SC2088  # literal: what the script must offer
+  assert_offers "push ~/." '~/.' '~/..' '~/.config' '~/.local'
+}
+
+@test "shell-completion: The words offered (The value of with): the script offers no word and leaves the files to the shell" {
+  workdir
+  # In place of readline, this keeps what the script asks of the shell.
+  compopt() { printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/compopt"; }
+  assert_offers "push --with "
+  assert_offers "push -w e"
+  assert_offers "--with "
+  assert_offers "--with .env --with "
+  run cat "$BATS_TEST_TMPDIR/compopt"
+  assert_success
+  assert_line -n 0 '-o filenames'
+  assert_line -n 1 '-o default'
+  # The checks don't run zsh or fish: look for the lines by which each offers the files for the value.
+  run grep -F -c '{ _files; return }' "$ROOT/completions/_oshbx"
+  assert_success
+  assert_output 1
+  run grep -F -c -- "-n '__fish_oshbx_with_value' -a '(__fish_complete_path (commandline -ct))'" \
+    "$ROOT/completions/oshbx.fish"
+  assert_success
+  assert_output 1
+  run grep -F -c 'function __fish_oshbx_with_value' "$ROOT/completions/oshbx.fish"
+  assert_success
+  assert_output 1
+}
+
+@test "shell-completion: The words offered (After a value of with): --with, -w and the directories again, and, at the start of a session, the agents" {
+  workdir
+  stub_agent claude
+  assert_offers "--with .env " --with -w claude three
+  assert_offers "-w a --with b " --with -w claude three
+  assert_offers "push --with .env " --with -w three
+  assert_offers "push -w a -w b " --with -w three
+  # A pair changes nothing about the position: the word after it is completed as if the pair wasn't typed.
+  assert_offers "--with .env claude " three
+  assert_offers "push --with .env three "
+  assert_offers "push --with .env ../" ../in ../one ../two
+}
+
+@test "shell-completion: The words offered (A directory word): after stop, rebuild, discard, an agent or pull --force, the directories alone" {
   workdir
   stub_agent claude
   local cmd
-  for cmd in push stop rebuild discard claude 'pull --force'; do assert_directories "$cmd"; done
-  # shellcheck disable=SC2088  # literal: what the script must offer
-  assert_offers "push ~/." '~/.' '~/..' '~/.config' '~/.local'
+  for cmd in stop rebuild discard claude 'pull --force'; do assert_directories "$cmd"; done
 }
 
 @test "shell-completion: The words offered (The word after prune): --volumes alone" {
@@ -80,7 +128,7 @@ assert_directories() {
   stub_agent claude
   local line
   for line in 'setup ' 'ls ' 'halt ' 'diagnose ' '-v ' '--version ' 'prune --volumes ' \
-    'push three ' 'pull --force three ' 'claude three ' 'three ' 'push -'; do
+    'push three ' 'pull --force three ' 'claude three ' 'three '; do
     assert_offers "$line"
   done
 }
@@ -96,7 +144,7 @@ assert_directories() {
   done
 }
 
-@test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --volumes, -v and --version" {
+@test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --volumes, --with, -w, -v and --version" {
   local file word i
   local -a cmds opts
   read -r -a cmds <<<"$(commands)"
@@ -109,9 +157,9 @@ assert_directories() {
     done
     # How each script offers --force, --volumes, -v and --version.
     case $file in
-    oshbx.bash) opts=('--force)' '--volumes)' '-v --version') ;;
-    _oshbx) opts=('-- --force' '-- --volumes' '-v --version') ;;
-    oshbx.fish) opts=('-l force' '-l volumes' '-s v -l version') ;;
+    oshbx.bash) opts=('--force)' '--volumes)' '-v --version' '--with -w') ;;
+    _oshbx) opts=('-- --force' '-- --volumes' '-v --version' '-- --with') ;;
+    oshbx.fish) opts=('-l force' '-l volumes' '-s v -l version' '-s w -l with') ;;
     esac
     for word in "${opts[@]}"; do
       run grep -cF -- "$word" "$ROOT/completions/$file"
@@ -125,9 +173,9 @@ assert_directories() {
   workdir
   stub_agent claude
   read -r -a cmds <<<"$(commands)"
-  assert_offers "" "${cmds[@]}" claude -v --version three
+  assert_offers "" "${cmds[@]}" claude -v --version -w --with three
   mkdir -p -- "$BATS_TEST_TMPDIR/codex"
   ln -s "$BATS_TEST_TMPDIR/codex" "$OSHBX_CFG/agents/codex"
-  assert_offers "" "${cmds[@]}" claude codex -v --version three
+  assert_offers "" "${cmds[@]}" claude codex -v --version -w --with three
   assert_directories codex
 }

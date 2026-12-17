@@ -368,3 +368,91 @@ PLUGIN
   assert_output --partial 'template= cannot be used with plugins/docker'
   assert_not_called 'openshell sandbox delete'
 }
+
+@test "configuration: The paths a repository's pushes send (Several paths): oshbx.with held twice sends both paths on every push" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\nsecrets/\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  mkdir -p -- "$d/secrets"
+  printf 'x\n' >"$d/secrets/x"
+  git -C "$d" config --local --add oshbx.with .env
+  git -C "$d" config --local --add oshbx.with secrets
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" KEY=1
+  assert_file_exists "$(sb "$d")/secrets/x"
+}
+
+@test "configuration: The paths a repository's pushes send (Local alone): an oshbx.with of the global git configuration alone sends nothing" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig"
+  printf '[oshbx]\n\twith = .env\n' >"$GIT_CONFIG_GLOBAL"
+  run oshbx "$d" push
+  assert_success
+  assert_not_exists "$(sb "$d")/.env"
+  # The setting is on, as far as git is concerned: oshbx alone reads the local configuration.
+  run git -C "$d" config --get-all oshbx.with
+  assert_output .env
+}
+
+@test "configuration: The paths a repository's pushes send (Relative to the top level): a push that runs from pkg sends .env of the top level, and not the one next to it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$d/pkg"
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=top\n' >"$d/.env"
+  printf 'KEY=pkg\n' >"$d/pkg/.env"
+  git -C "$d" config --local --add oshbx.with .env
+  run oshbx "$d/pkg" push
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" 'KEY=top'
+  assert_not_exists "$(sb "$d")/pkg/.env"
+}
+
+@test "configuration: The paths a repository's pushes send (The repository itself): an oshbx.with of . stops the push and gives the command that takes it out" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$d" config --local --add oshbx.with .
+  forget_calls
+  run oshbx "$d" push
+  assert_failure
+  assert_output --partial 'every ignored path would go in'
+  assert_output --partial 'git config --local --unset oshbx.with .'
+  assert_not_called 'openshell sandbox upload'
+}
+
+@test "configuration: The paths a repository's pushes send (A pattern): a file that git ignores and that appears under the pattern later goes in with the next push" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'secrets/\n' >"$d/.gitignore"
+  git -C "$d" config --local --add oshbx.with 'secrets/*.pem'
+  mkdir -p -- "$d/secrets"
+  printf 'one\n' >"$d/secrets/one.pem"
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$(sb "$d")/secrets/one.pem" one
+  printf 'two\n' >"$d/secrets/two.pem"
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$(sb "$d")/secrets/two.pem" two
+}
+
+@test "configuration: The paths a repository's pushes send (oshbx leaves the configuration alone): a session that reads oshbx.with leaves .git/config as it was" {
+  local d="$BATS_TEST_TMPDIR/proj" before="$BATS_TEST_TMPDIR/config.before"
+  ready proj a
+  stub_agent a a
+  agent_binary a 'true'
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  git -C "$d" config --local --add oshbx.with .env
+  cp -- "$d/.git/config" "$before"
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$(sb "$d")/.env" KEY=1
+  run cmp "$before" "$d/.git/config"
+  assert_success
+}

@@ -170,6 +170,36 @@ PLUGIN
     "$(sed -n 's/^host_head=//p' "$OSHBX_STATE_DIR/$(sb_name "$d").mine-one.env")"
 }
 
+@test "extra-checkouts: The ignored paths a push sends (The project alone): --with .env reaches the project's checkout, and the extra checkout gets nothing for it" {
+  local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store"
+  ready proj a
+  declared_store
+  # The store ignores a file of that name too, so there is something that must not go in.
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=project\n' >"$d/.env"
+  printf '.env\n' >"$store/.gitignore"
+  printf 'KEY=store\n' >"$store/.env"
+  run oshbx "$d" push --with .env
+  assert_success
+  assert_file_contains "$OSHBX_TEST_ROOT/proj/.env" 'KEY=project'
+  assert_not_exists "$OSHBX_TEST_ROOT/mine-one/.env"
+}
+
+@test "extra-checkouts: The ignored paths a push sends (An extra checkout with paths of its own): the oshbx.with of the store sends its path there, and nowhere else" {
+  local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store"
+  ready proj a
+  declared_store
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=project\n' >"$d/.env"
+  printf '.env\n' >"$store/.gitignore"
+  printf 'KEY=store\n' >"$store/.env"
+  git -C "$store" config --local --add oshbx.with .env
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$OSHBX_TEST_ROOT/mine-one/.env" 'KEY=store'
+  assert_not_exists "$OSHBX_TEST_ROOT/proj/.env"
+}
+
 @test "extra-checkouts: Only a push, a rebuild and a session read what the hooks find (Pull, stop and discard): no checkouts hook runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
