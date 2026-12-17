@@ -275,6 +275,7 @@ A path that doesn't SHALL stop the pull: the state doesn't change and the next p
 A pull SHALL NOT write a path the host ignores, and oshbx SHALL list it as `not pulled (ignored here)`.
 The rules of a submodule, or of a repository of its own, apply to a path under it.
 A path the sandbox committed arrives, tracked, ignored on the host, or not.
+A path a push sent is ignored in the sandbox too, so a pull SHALL bring nothing of it back and SHALL NOT list it.
 
 #### Scenario: Added and ignored
 
@@ -296,6 +297,11 @@ A path the sandbox committed arrives, tracked, ignored on the host, or not.
 
 - **WHEN** the host has an ignored file and the sandbox added a file of that name
 - **THEN** the file of the host stays as it's
+
+#### Scenario: A path a push sent
+
+- **WHEN** a push sent an ignored path and the agent edited it in the sandbox
+- **THEN** the pull brings nothing of the edit back, lists nothing of the path, and the file of the host stays as it's
 
 ### Requirement: oshbx refuses a rename onto an ignored name
 

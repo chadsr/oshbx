@@ -4,7 +4,7 @@
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**Run an AI coding agent in an OpenShell sandbox, then merge its work back.**
+**A CLI wrapper for OpenShell with plugin support and isolated agent sandboxes.**
 
 [Installation](#installation) · [Usage](#usage) · [Writing a plugin](#writing-a-plugin) ·
 [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) · [Development](#development) ·
@@ -148,12 +148,17 @@ These commands act on the repository that holds `dir`:
 | --- | --- |
 | `oshbx [dir]` | Start a session with the default agent |
 | `oshbx <agent> [dir]` | Start a session with `<agent>` |
+| `oshbx --with PATH [agent] [dir]` | Start a session and send the gitignored `PATH` |
 | `oshbx push [dir]` | Push the working tree into the sandbox |
+| `oshbx push --with PATH [dir]` | Push the working tree and the gitignored `PATH` |
 | `oshbx pull [dir]` | Merge sandbox changes back into the working tree |
 | `oshbx pull --force [dir]` | Pull even if the sandbox diverged from the pushed commit |
 | `oshbx stop [dir]` | Pull, then stop the sandbox |
 | `oshbx rebuild [dir]` | Rebuild the image and recreate the sandbox |
 | `oshbx discard [dir]` | Remove the sandbox, keeping unpulled changes under a git ref |
+
+`git config --local --add oshbx.with .env` sends a path on every push of that repository.
+See [Pushes](docs/reference.md#pushes) in the reference.
 
 These commands take no directory:
 

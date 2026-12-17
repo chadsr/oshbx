@@ -50,6 +50,21 @@ common_setup() {
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test
 }
 
+# Put a basename first on PATH that answers the directory for dir/., as some coreutils do.
+basename_drops_trailing_dot() {
+  local real
+  real="$(command -v basename)"
+  mkdir -p -- "$BATS_TEST_TMPDIR/bin"
+  {
+    echo '#!/usr/bin/env bash'
+    echo 'p="${*: -1}"'
+    echo 'while [[ "$p" == */ ]]; do p="${p%/}"; done'
+    echo 'if [[ "$p" == */. ]]; then p="${p%/.}"; echo "${p##*/}"; else exec "'"$real"'" "$@"; fi'
+  } >"$BATS_TEST_TMPDIR/bin/basename"
+  chmod +x "$BATS_TEST_TMPDIR/bin/basename"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
 sb() { echo "$OSHBX_TEST_ROOT/$(basename -- "$1")"; }
 # BSD readlink -f needs the last component to exist, so only the parent goes through it.

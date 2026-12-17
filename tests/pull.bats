@@ -380,6 +380,21 @@ mid_git() {
   assert_file_contains "$d/build.log" mine
 }
 
+@test "pull: Ignored paths are not pulled (A path a push sent): the edit of the sandbox is neither applied nor listed, and the file of the host is as it was" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf '.env\n' >"$d/.gitignore"
+  printf 'KEY=1\n' >"$d/.env"
+  oshbx "$d" push --with .env
+  echo agent >>"$(sb "$d")/.env"
+  run oshbx "$d" pull
+  assert_success
+  assert_output --partial 'nothing to pull'
+  refute_output --partial '.env'
+  assert_file_contains "$d/.env" KEY=1
+  assert_file_not_contains "$d/.env" agent
+}
+
 @test "pull: A rename onto an ignored name is refused (Refused): nothing is applied, the old file keeps the work of the host, and the two ways out are named" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a

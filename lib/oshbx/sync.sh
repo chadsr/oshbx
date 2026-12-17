@@ -1,5 +1,9 @@
 # shellcheck shell=bash
 
+# What a push sends although git ignores it, from the top level, as with_paths lists it. WITH_SENT gets the files,
+# which stage_dir copies. WITH_HIDDEN gets the same as a listing with --directory, for the checkout in the sandbox.
+WITH_SENT=() WITH_HIDDEN=()
+
 gone() {
   GONE=$1
   echo "ERROR: ${SANDBOX_NAME}:${TARGET} is gone: its unsynced changes are lost" >&2
@@ -52,8 +56,12 @@ copy_run() {
 stage_dir() {
   local dir=$1 rel=$2 f p d=""
   local -a listed=() repos=() batch=()
-  mapfile -d '' -t listed < <(git -C "$dir" ls-files -z --cached --others --exclude-standard)
-  mapfile -d '' -t repos < <(git -C "$dir" ls-files -z --cached --others --exclude-standard | own_repos "$dir")
+  # The paths from --with go in from the top level alone (WITH_SENT, filled in by with_paths).
+  mapfile -d '' -t listed < <(
+    git -C "$dir" ls-files -z --cached --others --exclude-standard
+    printf '%s\0' "${WITH_SENT[@]}"
+  )
+  mapfile -d '' -t repos < <(printf '%s\0' "${listed[@]}" | own_repos "$dir")
   mkdir -p -- "$STAGE/$rel"
   # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays. Keep symlinks.
   # One cp per directory. GNU tools alone have tar --null and cp --parents, which did this in one go.
@@ -84,9 +92,149 @@ stage_dir() {
   done < <(printf '%s\0' "${repos[@]}")
 }
 
+# Read a NUL-separated git listing into the array $1. Through a file: a failed git must stop the push.
+git_read() {
+  git "${@:2}" >"$WORK/with" || die "cannot list the paths that --with or oshbx.with name"
+  mapfile -d '' -t "$1" <"$WORK/with"
+}
+
+# Read into $1 what ls-files lists in the scratch index under the pathspec $2.
+index_lists() {
+  GIT_INDEX_FILE="$WORK/with.index" git ls-files -z -- "$2" >"$WORK/with" || die "cannot read the pattern ${2}"
+  mapfile -d '' -t "$1" <"$WORK/with"
+}
+
+# Add to WITH_HIDDEN (the sandbox's ignore file) what git ignores under the pathspecs ${@}. A directory counts
+# only where git ignores all of it. --directory fails under a nested repository: the plain listing serves then.
+hidden_under() {
+  local s
+  local -a ign=()
+  if ! git ls-files -z --others --ignored --exclude-standard --directory -- "$@" >"$WORK/with" 2>/dev/null; then
+    git ls-files -z --others --ignored --exclude-standard -- "$@" >"$WORK/with" ||
+      die "cannot list the paths that --with or oshbx.with name"
+  fi
+  mapfile -d '' -t ign <"$WORK/with"
+  for s in "${ign[@]}"; do
+    [[ "$s" != */ ]] || git check-ignore --no-index -q -- "${s%/}" 2>/dev/null || continue
+    WITH_HIDDEN+=("$s")
+  done
+}
+
+# Add what the pattern $1 (a shell glob, below the top level $2) matches to WITH_SENT and WITH_HIDDEN.
+# $3 ends the message of a refusal.
+with_pattern() {
+  local p r s m has
+  local -a sent=() below=() dirs=() repos=() inner=() hit=() files=() keep=()
+  local -A seen=() unsent=()
+  if [[ "$1" =~ ^[*/.?]+$ ]]; then
+    die "not sending the pattern '${1}': it is wildcards alone, and every ignored path would go in." \
+      "Name the files or the directory to send${3:+. $3}"
+  fi
+  git_read sent ls-files -z --others --ignored --exclude-standard -- ":(glob)$1"
+  git_read below ls-files -z --others --ignored --exclude-standard -- ":(glob)$1/**"
+  # Every directory above a path below a match is one the pattern can match.
+  for p in "${below[@]}"; do
+    if [[ "$p" == */ ]]; then p="${p%/}"; else p="${p%/*}"; fi
+    while :; do
+      [[ -z "${seen[$p]+x}" ]] || break
+      seen[$p]=1
+      dirs+=("$p")
+      [[ "$p" == */* ]] || break
+      p="${p%/*}"
+    done
+  done
+  # ls-files lists a nested repository by its directory alone. To ask which directories the pattern matches,
+  # put each candidate directory (as a file inside it) and each file of those repositories in a scratch index.
+  for s in "${sent[@]}"; do [[ "$s" != */ ]] || repos+=("${s%/}"); done
+  for r in "${repos[@]}"; do
+    git_read files -C "$2/$r" ls-files -z --cached --others --exclude-standard
+    for s in "${files[@]}"; do inner+=("$r/${s%/}"); done
+  done
+  [[ -n "${EMPTY_TREE:-}" ]] || EMPTY_TREE="$(git hash-object -t tree --stdin </dev/null)"
+  rm -f -- "$WORK/with.index"
+  {
+    for p in "${dirs[@]}"; do printf '100644 %s\t%s/.oshbx-with\n' "$EMPTY_TREE" "$p"; done
+    for p in "${inner[@]}"; do printf '100644 %s\t%s\n' "$EMPTY_TREE" "$p"; done
+  } | GIT_INDEX_FILE="$WORK/with.index" git update-index --index-info || die "cannot read the pattern '${1}'"
+  index_lists hit ":(glob)${1%/}/.oshbx-with"
+  hit=("${hit[@]%/.oshbx-with}")
+  index_lists files ":(glob)$1"
+  # ls-files lists nested repositories too loosely. Drop each one the pattern matches neither by name nor by a file.
+  for r in "${repos[@]}"; do
+    has=0
+    for m in "${hit[@]}" "${files[@]}"; do [[ "$m" != "$r" && "$m" != "$r/"* ]] || has=1; done
+    ((has)) || unsent[$r]=1
+  done
+  for s in "${sent[@]}"; do [[ -n "${unsent[${s%/}]+x}" ]] || keep+=("$s"); done
+  for m in "${hit[@]}"; do
+    [[ ! -e "$2/$m/.git" ]] || continue
+    has=0
+    for s in "${keep[@]}"; do [[ "$s" != "$m/"* ]] || has=1; done
+    ((has)) ||
+      die "not sending the pattern '${1}': it matches the directory ${m} and nothing below it, and a directory" \
+        "goes in by its name. Name it, as --with ${m}${3:+. $3}"
+  done
+  ((${#keep[@]})) || die "no path that git ignores matches the pattern '${1}'${3:+. $3}"
+  WITH_SENT+=("${keep[@]}")
+  hidden_under ":(glob)$1"
+}
+
+# Sort the path $1 (below the top level $2) into what a push sends: names together, each pattern on its own.
+# $3 ends the message of a refusal.
+with_path() {
+  local dir rel
+  if is_pattern "$1"; then
+    # The text before the first wildcard is a directory that must be there. It may be the top level itself.
+    [[ "$1" =~ ^([^*?]*) ]]
+    rel="${BASH_REMATCH[1]}"
+    [[ "$rel" != / ]] || die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
+    dir="${rel%/*}"
+    [[ -d "$dir" ]] || die "not sending the pattern '${1}': ${dir} isn't on the host${3:+. $3}"
+    [[ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" == "$2" ]] ||
+      die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
+    rel="$(git -C "$dir" rev-parse --show-prefix)${1#"$dir"/}"
+    [[ "/$rel/" != *"/../"* ]] || die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
+    with_pattern "$rel" "$2" "$3"
+    return
+  fi
+  dir="$(dirname -- "$1")"
+  [[ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" == "$2" ]] ||
+    die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
+  # bash takes the last word itself, as basename implementations disagree on dir/.
+  [[ "$1" =~ ([^/]+)/*$ ]]
+  rel="$(git -C "$dir" rev-parse --show-prefix)${BASH_REMATCH[1]}"
+  [[ "$rel" != ".." ]] || die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
+  if [[ "$rel" == "." || "$rel" == */.. ]]; then
+    die "not sending ${1}: it is the repository itself, and every ignored path would go in." \
+      "Name the paths one by one${3:+. $3}"
+  fi
+  names+=(":(literal)$rel")
+}
+
+# Collect what oshbx.with and then --with name, as paths from the top level. A path that can't go in stops oshbx
+# before the sandbox is touched.
+with_paths() {
+  local p top
+  local -a names=() sent=()
+  WITH_SENT=() WITH_HIDDEN=()
+  top="$(git rev-parse --show-toplevel)"
+  while IFS= read -r p; do
+    is_pattern "$p" || [[ -e "$p" || -L "$p" ]] ||
+      die "no path ${p} to send: oshbx.with names it. Take the path out with" \
+        "'git config --local --unset oshbx.with ${p}'"
+    with_path "$PWD/$p" "$top" "Take the path out with 'git config --local --unset oshbx.with ${p}'"
+  done < <(git config --local --get-all oshbx.with || true)
+  for p in "${WITH[@]}"; do with_path "$p" "$top" ""; done
+  ((${#names[@]})) || return 0
+  git_read sent ls-files -z --others --ignored --exclude-standard -- "${names[@]}"
+  WITH_SENT+=("${sent[@]}")
+  hidden_under "${names[@]}"
+}
+
 push() {
   local old head branch base commit range=() deleted=() rc=0 k v STAGE=""
   work_dir
+  with_paths
   start_sandbox || rc=$?
   if ((rc == 2)); then
     gone sandbox
@@ -118,7 +266,7 @@ push() {
     up "$WORK/repo.bundle" /sandbox/.oshbx-sync --no-git-ignore
     commit=FETCH_HEAD
   fi
-  rsh prepare "$TARGET" "$branch" "$commit" "$(git rev-parse --show-object-format)"
+  rsh prepare "$TARGET" "$branch" "$commit" "$(git rev-parse --show-object-format)" "${WITH_HIDDEN[@]}"
   ((${#deleted[@]})) && sx --workdir "$TARGET" -- rm -rf -- "${deleted[@]}"
   stage_upload
   # OpenShell refuses uploading an empty directory.
@@ -217,7 +365,7 @@ in_checkout() (
   }
   [[ -e "$1/.git" ]] || exit 2
   cd -- "$1" || exit 2
-  local STATE="$2" CONFLICTS="${2%.env}.conflicts" SKIP_PUSH_HOOKS=1
+  local STATE="$2" CONFLICTS="${2%.env}.conflicts" SKIP_PUSH_HOOKS=1 WITH=()
   local TARGET="$3"
   shift 3
   "$@"

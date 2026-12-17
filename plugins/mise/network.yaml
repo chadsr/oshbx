@@ -99,8 +99,13 @@
     binaries:
       - path: /usr/bin/cargo
   mise_vale:
-    name: The style packages vale downloads
+    name: The packages and grammars vale downloads
     endpoints:
+      - host: github.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
       - host: '*.githubusercontent.com'
         port: 443
         protocol: rest

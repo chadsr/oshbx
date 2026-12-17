@@ -5,22 +5,59 @@ function __fish_oshbx_agents
   path filter -d -- $XDG_CONFIG_HOME/oshbx/agents/* | path basename
 end
 
-function __fish_oshbx_before
+# The words before the cursor, without the pairs --with PATH and -w PATH.
+function __fish_oshbx_words
   set -l before (commandline -pxc)[2..]
-  test (count $before) = (count $argv); and test "$before" = "$argv"
+  set -l rest
+  while set -q before[1]
+    if contains -- $before[1] --with -w
+      # A flag whose value is the word being completed: that word is no word of oshbx.
+      set -q before[2]; or return 1
+      set -e before[1 2]
+    else
+      set -a rest $before[1]
+      set -e before[1]
+    end
+  end
+  printf '%s\n' $rest
+end
+
+# True when the words before the cursor are $argv.
+function __fish_oshbx_before
+  set -l rest (__fish_oshbx_words); or return 1
+  test (count $rest) = (count $argv); and test "$rest" = "$argv"
+end
+
+# True right after --with or -w, where the word being completed is the value of the flag.
+function __fish_oshbx_with_value
+  set -l before (commandline -pxc)
+  test "$before[-1]" = --with; or test "$before[-1]" = -w
+end
+
+# True at the first word, before any pair --with PATH or -w PATH as well.
+function __fish_oshbx_first
+  __fish_oshbx_before; and test (count (commandline -pxc)[2..]) = 0
 end
 
 function __fish_oshbx_takes_dir
-  set -l before (commandline -pxc)[2..]
-  test (count $before) = 1; and contains -- $before[1] push stop rebuild discard (__fish_oshbx_agents)
+  set -l cmd
+  for cmd in push stop rebuild discard (__fish_oshbx_agents)
+    __fish_oshbx_before $cmd; and return 0
+  end
+  return 1
 end
 
 complete -c oshbx -f
 
-complete -c oshbx -n '__fish_oshbx_before' -a 'push pull stop rebuild discard prune setup ls halt diagnose completion'
+complete -c oshbx -n '__fish_oshbx_first' -a 'push pull stop rebuild discard prune setup ls halt diagnose completion'
+complete -c oshbx -n '__fish_oshbx_first' -s v -l version
 complete -c oshbx -n '__fish_oshbx_before' -a '(__fish_oshbx_agents)'
-complete -c oshbx -n '__fish_oshbx_before' -s v -l version
 complete -c oshbx -n '__fish_oshbx_before' -a '(__fish_complete_directories)'
+# After the pairs, a session starts with another pair or an agent: a command word there is the usage.
+# -r: the value of the flag comes next, and is no word of oshbx.
+complete -c oshbx -n '__fish_oshbx_before; or __fish_oshbx_before push' -s w -l with -r
+# The value of --with is a path. -f above keeps the shell from offering files, so they are offered for that word.
+complete -c oshbx -n '__fish_oshbx_with_value' -a '(__fish_complete_path (commandline -ct))'
 
 complete -c oshbx -n '__fish_oshbx_before pull' -l force
 complete -c oshbx -n '__fish_oshbx_before pull; or __fish_oshbx_before pull --force' -a '(__fish_complete_directories)'
