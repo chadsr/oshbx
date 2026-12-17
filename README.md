@@ -93,12 +93,14 @@ Bundled agents and plugins:
 | Plugin | [mise](plugins/mise/README.md) | The tools of a repository, installed by mise |
 | Plugin | [openspec](plugins/openspec/README.md) | The OpenSpec store a repository declares |
 | Plugin | [pass](plugins/pass/README.md) | Provider credentials from `pass` |
+| Plugin | [keychain-macos](plugins/keychain-macos/README.md) | Provider credentials from the keychain of macOS |
+| Plugin | [secret-service-linux](plugins/secret-service-linux/README.md) | Provider credentials from the Secret Service of Linux |
 | Plugin | [skills](plugins/skills/README.md) | The skills of `~/.agents/skills` |
 
 Turn the agents and plugins on with `oshbx plugins enable`, which links a bundled one into the configuration folder.
 `oshbx plugins` lists each bundled one and each one of the folder with `on` or `off`,
 and `oshbx plugins disable NAME` turns one off.
-Add a provider profile, then run `oshbx setup`:
+Add a provider profile, link one of the three plugins that give the credentials, and run `oshbx setup`:
 
 ```sh
 src=/usr/share/oshbx # a tarball or a checkout: ~/.local/share/oshbx
@@ -109,6 +111,7 @@ oshbx plugins enable opencode docker pass
 
 cp "$src/examples/profiles/<provider>.yaml" "$cfg/openshell/profiles/"
 pass insert openshell/PROVIDER_API_KEY # plugins/pass reads the key from pass
+# instead of pass: plugins/keychain-macos on macOS, or plugins/secret-service-linux on Linux
 
 oshbx setup && oshbx diagnose
 ```
@@ -263,6 +266,7 @@ These items stay in place:
 - OpenShell profiles and providers.
   Remove them with `openshell profile delete <id>` and `openshell provider delete <id>`.
 - The keys in `pass`.
+- The entries of `openshell` in the keychain and in the Secret Service.
 - `allow_driver_config = true` in `gateway.toml`.
 - Any boot hook that runs `oshbx halt`.
 

@@ -16,7 +16,7 @@ command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
 # The mode, the inode and the kind of a file: the stat of BSD answers -f where that of GNU answers -c.
 file_mode() { stat -c %a -- "$@" 2>/dev/null || stat -f %Lp -- "$@"; }
 file_inode() { stat -c %i -- "$@" 2>/dev/null || stat -f %i -- "$@"; }
-file_kind() { stat -c %F -- "$@" 2>/dev/null || stat -f %HT -- "$@"; }
+file_kind() { { stat -c %F -- "$@" 2>/dev/null || stat -f %HT -- "$@"; } | tr '[:upper:]' '[:lower:]'; }
 # Edit a file in place: the sed of BSD takes -i only with an extension, which leaves a backup to remove.
 sed_i() {
   local file="${*: -1}"

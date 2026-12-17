@@ -8,7 +8,7 @@ bundled_plugins() {
   local p
   for p; do use_bundled plugin "$p"; done
 }
-pass_profile() {
+credential_profile() {
   configured proj
   cat >"$XDG_CONFIG_HOME/openshell/profiles/two.yaml" <<'YAML'
 id: two
@@ -17,12 +17,34 @@ credentials:
     env_vars: [ZAI_CODING_PLAN_API_KEY]
     required: true
 YAML
-  use_bundled plugin pass
+  local p
+  for p; do use_bundled plugin "$p"; done
   export MOCK_PROFILES=import
 }
+pass_profile() { credential_profile pass; }
 pass_entry() {
   mkdir -p -- "$1/openshell"
   : >"$1/openshell/ZAI_CODING_PLAN_API_KEY.gpg"
+}
+# Gives oshbx a PATH without the tool: a directory that has it stands in through links to its other entries.
+without_tool() {
+  local tool=$1 dir f view
+  local -a dirs=() path=()
+  IFS=: read -r -a dirs <<<"$PATH"
+  for dir in "${dirs[@]}"; do
+    [[ -n "$dir" ]] || continue
+    if [[ -e "$dir/$tool" ]]; then
+      view="$BATS_TEST_TMPDIR/without-$tool/${#path[@]}"
+      mkdir -p -- "$view"
+      for f in "$dir"/*; do
+        [[ "${f##*/}" == "$tool" ]] || ln -s -- "$f" "$view"
+      done
+      dir="$view"
+    fi
+    path+=("$dir")
+  done
+  local IFS=:
+  export PATH="${path[*]}"
 }
 
 @test "bundled-plugins: The mise layer (The check): mise --version ran in the final image, with no network" {
@@ -199,6 +221,84 @@ pass_entry() {
   assert_output --partial 'ERROR: pass cannot show openshell/ZAI_CODING_PLAN_API_KEY'
   assert_not_called 'provider create --name two'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "bundled-plugins: The credentials in the keychain (An entry for the keychain-macos plugin): its value comes from security find-generic-password" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile keychain-macos
+  export MOCK_SECURITY_TOKEN=t0k3n
+  run oshbx "$d" setup
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^security find-generic-password -s openshell -a ZAI_CODING_PLAN_API_KEY -w$'
+  awk '/^openshell provider (create|update)/{p = 1} p && /^  ZAI_CODING_PLAN_API_KEY=t0k3n$/{ok = 1} END{exit !ok}' "$MOCK_LOG"
+  run grep t0k3n "$MOCK_LOG"
+  assert_output '  ZAI_CODING_PLAN_API_KEY=t0k3n'
+}
+
+@test "bundled-plugins: The credentials in the keychain (The tool is missing): the plugin returns 1, and pass gives the credential" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile keychain-macos pass
+  pass_entry "$HOME/.password-store"
+  export MOCK_PASS_TOKEN=t0k3n
+  without_tool security
+  run oshbx "$d" setup
+  assert_success
+  run grep t0k3n "$MOCK_LOG"
+  assert_output '  ZAI_CODING_PLAN_API_KEY=t0k3n'
+  assert_not_called '^security '
+}
+
+@test "bundled-plugins: The credentials in the keychain (A missing entry): the setup stops and names security add-generic-password" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile keychain-macos
+  export MOCK_SECURITY_RC=44
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial 'ERROR: missing keychain entry openshell/ZAI_CODING_PLAN_API_KEY (profile two); add it with: security add-generic-password -U -s openshell -a ZAI_CODING_PLAN_API_KEY -w'
+  assert_not_called 'provider create --name two'
+  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "bundled-plugins: The credentials in the keychain (The keychain can't show it): the setup stops and says that the keychain can't show the entry" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile keychain-macos
+  export MOCK_SECURITY_RC=1
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial "ERROR: the keychain can't show openshell/ZAI_CODING_PLAN_API_KEY"
+  assert_not_called 'provider create --name two'
+  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "bundled-plugins: The credentials in the Secret Service (An entry for the secret-service-linux plugin): its value comes from secret-tool lookup" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile secret-service-linux
+  export MOCK_SECRET_TOOL_TOKEN=t0k3n
+  run oshbx "$d" setup
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^secret-tool lookup service openshell username ZAI_CODING_PLAN_API_KEY$'
+  run grep t0k3n "$MOCK_LOG"
+  assert_output '  ZAI_CODING_PLAN_API_KEY=t0k3n'
+}
+
+@test "bundled-plugins: The credentials in the Secret Service (The tool is missing): the setup stops and names the package that has secret-tool" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile secret-service-linux
+  without_tool secret-tool
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial 'ERROR: secret-tool is not on PATH; install it: the package libsecret-tools on Debian and Ubuntu'
+  assert_not_called 'provider create --name two'
+}
+
+@test "bundled-plugins: The credentials in the Secret Service (No entry, or no Secret Service): the setup stops and names secret-tool store" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credential_profile secret-service-linux
+  export MOCK_SECRET_TOOL_RC=1
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial 'add it with: secret-tool store --label="openshell ZAI_CODING_PLAN_API_KEY" service openshell username ZAI_CODING_PLAN_API_KEY'
+  assert_not_called 'provider create --name two'
 }
 
 @test "bundled-plugins: The skills of the host (Skills go in): a copy of the host's skills is at /sandbox/.agents/skills, a skill the agent planted there before is gone, and a link lands under its own name" {

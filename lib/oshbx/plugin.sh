@@ -50,7 +50,7 @@ load_plugin() {
   fi
 }
 
-# One line a bundled agent or plugin, and one line an entry of the configuration folder, a name once.
+# A line for each name of both folders, a name once.
 plugin_list() {
   local kind name entry on from
   printf '%-7s %-5s %-24s %s\n' TYPE ON NAME FROM
@@ -60,7 +60,7 @@ plugin_list() {
       if [[ -d "$entry" || -L "$entry" ]]; then
         on=on
         from="$entry"
-        # The readlink -f of BSD needs its target to exist. A link whose target is gone keeps its path.
+        # The readlink -f of BSD needs a target that exists.
         [[ -e "$entry" && "$(readlink -f -- "$entry")" == "$(readlink -f -- "$OSHBX_ROOT/$kind/$name")" ]] &&
           from=bundled
       else
@@ -76,7 +76,7 @@ plugin_list() {
   done
 }
 
-# A name lies in agents when it's bundled there or is an entry of that folder, and in plugins otherwise.
+# An agent when bundled there or in that folder, else a plugin.
 plugin_kind() {
   local name=$1
   if [[ -d "$OSHBX_ROOT/agents/$name" || -d "$OSHBX_CFG/agents/$name" || -L "$OSHBX_CFG/agents/$name" ]]; then
@@ -93,7 +93,7 @@ plugin_name_ok() {
 
 enable_plugins() {
   local name kind entry
-  # The names are checked before the first link is made. A bad one stops the command.
+  # The names are checked before the first link.
   for name in "$@"; do
     plugin_name_ok "$name"
     kind="$(plugin_kind "$name")"
@@ -120,7 +120,7 @@ enable_plugins() {
 
 disable_plugins() {
   local name kind entry
-  # The names are checked before the first link goes. A directory of the user's stops the command.
+  # The names are checked before the first link goes.
   for name in "$@"; do
     plugin_name_ok "$name"
     kind="$(plugin_kind "$name")"

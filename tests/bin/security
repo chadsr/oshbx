@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf 'security %s\n' "$*" >>"$MOCK_LOG"
+case "$1" in
+find-generic-password)
+  printf '%s\n' "${MOCK_SECURITY_TOKEN-}"
+  exit "${MOCK_SECURITY_RC:-0}"
+  ;;
+*)
+  echo "mock security: unsupported: $*" >&2
+  exit 2
+  ;;
+esac
