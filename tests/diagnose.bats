@@ -115,7 +115,7 @@ podman_failing() {
   run oshbx "$d" diagnose
   assert_equal 1 "$status"
   assert_line 'FAIL  openshell CLI: install the OpenShell CLI (the README of oshbx names what it needs on the host)'
-  assert_line 'FAIL  the OpenShell gateway: is the gateway running? systemctl --user status openshell-gateway'
+  assert_line 'FAIL  the OpenShell gateway: is the gateway running? systemctl --user status openshell-gateway, or brew services list on macOS'
   assert_line 'ok    docker'
   assert_line 'ok    profiles, as last set up'
   assert_line "FAIL  provider one: run 'oshbx setup'"

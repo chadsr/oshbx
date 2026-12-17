@@ -61,7 +61,7 @@ PLUGIN
   assert_output --partial 'checkout again of plugin mine is not synced: /sandbox/mine-ok is the sandbox directory'
   assert_file_contains "$OSHBX_STATE_DIR/$(sb_name "$d").mine-ok.env" '^target=/sandbox/mine-ok$'
   assert_file_exists "$OSHBX_TEST_ROOT/mine-ok/s.md"
-  run bash -c 'find "$1" -name "$2" | wc -l' _ "$OSHBX_STATE_DIR" "$(sb_name "$d").mine-*.env"
+  run bash -c 'find "$1" -name "$2" | wc -l | tr -d " "' _ "$OSHBX_STATE_DIR" "$(sb_name "$d").mine-*.env"
   assert_output 1
 }
 

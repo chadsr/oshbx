@@ -32,8 +32,8 @@ diagnose() {
   mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
   link "openshell CLI" "install the OpenShell CLI (the README of oshbx names what it needs on the host)" \
     command -v openshell || DIAG_FAILED=1
-  link "the OpenShell gateway" "is the gateway running? systemctl --user status openshell-gateway" \
-    osx sandbox list -o json || DIAG_FAILED=1
+  local gateway="is the gateway running? systemctl --user status openshell-gateway, or brew services list on macOS"
+  link "the OpenShell gateway" "$gateway" osx sandbox list -o json || DIAG_FAILED=1
   if ((${#PROFILE_FILES[@]} == 0)); then
     echo "FAIL  profiles: none in ${PROFILES_DIR}; copy a provider profile there and run 'oshbx setup'"
     DIAG_FAILED=1

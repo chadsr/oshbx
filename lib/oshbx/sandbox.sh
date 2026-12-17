@@ -126,8 +126,7 @@ snap)
   cd "$1"
   if [ "$5" != "" ] && [ "$(git rev-parse --show-object-format)" != "$5" ]; then
     echo "ERROR: the checkout in the sandbox is in the $(git rev-parse --show-object-format) object format and the" \
-      "repository on the host in the $5 form, so its work cannot be pulled: the repository was made anew in another" \
-      "form. Its work stays in the sandbox" >&2
+      "repository on the host in the $5 form, so its work cannot be pulled and stays in the sandbox" >&2
     exit 1
   fi
   grep -qxF /.oshbx-sync-out/ .git/info/exclude 2>/dev/null || echo /.oshbx-sync-out/ >>.git/info/exclude

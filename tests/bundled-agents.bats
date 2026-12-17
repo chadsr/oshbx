@@ -91,7 +91,7 @@ through_replacement() {
   assert_success
   run grep -o -E '^  opencode_[a-z_]+:' "$(assembled_policy)"
   assert_output "$(printf '  opencode_models:\n  opencode_installs:')"
-  assert_equal "$(printf 'models.opencode.ai\nregistry.npmjs.org\ngithub.com')" "$(grep -E '^\s+- host: ' "$net" | sed -E 's/^ *- host: //')"
+  assert_equal "$(printf 'models.opencode.ai\nregistry.npmjs.org\ngithub.com')" "$(grep -E '^[[:space:]]+- host: ' "$net" | sed -E 's/^ *- host: //')"
 }
 
 @test "bundled-agents: OpenCode persists its sessions (A replacement sandbox): the sessions and the history of OpenCode are still there" {
@@ -127,9 +127,9 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   run oshbx "$d" opencode
   assert_success
   mkdir -p -- "$home/.opencode/plan"
-  chmod 555 -- "$home/.opencode"
+  chmod 555 "$home/.opencode"
   run oshbx "$d" opencode
-  chmod 755 -- "$home/.opencode"
+  chmod 755 "$home/.opencode"
   assert_success
   assert_dir_exists "$home/.opencode/plan"
 }

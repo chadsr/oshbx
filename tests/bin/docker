@@ -26,7 +26,9 @@ case "$1 ${2:-}" in
       ;;
     esac
   done
-  find "$ctx" -mindepth 1 -maxdepth 1 | sed 's|.*/|'"${0##*/}"' build context: |' >>"$MOCK_LOG"
+  find "$ctx" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
+    echo "${0##*/} build context: ${f##*/}"
+  done >>"$MOCK_LOG"
   if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" && -e "$ctx/$MOCK_DOCKER_BUILD_FAIL" ]]; then
     echo "mock docker: the build of ${tag} fails" >&2
     exit 1

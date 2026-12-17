@@ -4,42 +4,52 @@
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**A helper for the OpenShell command line, with full isolation, and plugin support.**
+**Run an AI coding agent in an OpenShell sandbox, then merge its work back.**
 
-[Install](#installation) · [Usage](#usage) · [Plugins](#writing-a-plugin) · [Troubleshooting](#troubleshooting) ·
-[Uninstall](#uninstall) · [Development](#development) · [Reference](docs/reference.md)
+[Installation](#installation) · [Usage](#usage) · [Writing a plugin](#writing-a-plugin) ·
+[Troubleshooting](#troubleshooting) · [Uninstall](#uninstall) · [Development](#development) ·
+[Reference](docs/reference.md)
 
-oshbx wraps the `openshell` command to build a sandbox image and network policy,
-push your git working tree into a per-repository sandbox, launch a coding agent, and pull its changes back.
+oshbx wraps the `openshell` command.
+It pushes your git working tree into a sandbox and starts a coding agent there.
+When the session ends, it merges the agent's changes back into your working tree.
 
-- **One sandbox per repository**, shared across enabled agents, with a checkout mounted where pulls read it.
-- **Plugin directories** define agents
-  (OpenCode, Claude Code) and plugins through hooks, optional image layers, and network rules.
-- **Uncommitted three-way merges** bring sandbox edits back for review without touching your local uncommitted changes.
+- **One sandbox per repository**, shared by the agents you enable.
+- **Agents and plugins are directories** that bring their own hooks, image layer, and network rules.
+- **Changes come back as a three-way merge**, uncommitted, on top of your own uncommitted work.
 
 ## Requirements
 
-- Linux with coreutils and findutils, GNU or busybox (Alpine)
-- bash 4.4+, `flock` (util-linux or busybox)
-- git 2.38+, `jq`
-- The `openshell` command and gateway
-  ([other install methods](https://docs.nvidia.com/openshell/latest/about/installation))
-- Docker or Podman as the `compute_driver` of the gateway, and `allow_driver_config = true`,
-  both in the configuration of the gateway (`gateway.toml`), when using `plugins/docker` or `plugins/podman`
+- **Linux** on x86_64 or aarch64, with coreutils and findutils from GNU or busybox, as on Alpine.
+  **macOS** on Apple Silicon with Docker Desktop also works.
+  Intel Macs aren't supported.
+- **Bash 4.4+**, `flock`, `jq`, and git 2.38+.
+  On macOS, install `bash`, `flock`, and `jq` with `brew install bash flock jq`.
+  Homebrew's bash must come first on `PATH`, since oshbx runs the first `bash` it finds.
+- **Docker or Podman**, to use the `docker` or `podman` plugin.
+  The gateway must use it as its `compute_driver`, with `allow_driver_config = true` in `gateway.toml`.
+
+OpenShell provides the `openshell` command and its gateway.
+Install both with the script below.
+For other methods, see the [OpenShell documentation](https://docs.nvidia.com/openshell/latest/about/installation).
 
 ```sh
 url=https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh
 curl -LsSf "$url" | sh
 ```
 
+On macOS, the installer runs the gateway as a Homebrew service.
+Check it with `brew services list`.
+
 ## Installation
 
-The steps run in order, in one shell:
-the first sets `ver` to the version on the page of the
-[latest release](https://github.com/chadsr/oshbx/releases/latest).
-The checks need `gh` and [`cosign`](https://github.com/sigstore/cosign).
-`sha256sum -c` matches the files to the checksums, `cosign verify-blob` shows the release workflow signed the checksums,
-and `gh attestation verify` finds the provenance of a file at GitHub.
+The steps need `gh` and [cosign](https://github.com/sigstore/cosign).
+Run them in order, in one shell.
+
+### Download and verify
+
+Set `ver` to the version of the [latest release](https://github.com/chadsr/oshbx/releases/latest).
+Then download the release and check that the files match `SHA256SUMS` and that the release workflow signed it:
 
 ```sh
 ver=X.Y.Z
@@ -50,47 +60,60 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json SHA256SUMS \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-### Debian and Ubuntu
+> [!NOTE]
+> As an optional check, `gh attestation verify` confirms that the release workflow built a release file.
+> Run it on the file you install:
+>
+> ```sh
+> gh attestation verify <file> --repo chadsr/oshbx \
+>   --signer-workflow chadsr/oshbx/.github/workflows/release.yml
+> ```
+
+### Debian package
+
+For Debian and Ubuntu:
 
 ```sh
-gh attestation verify "oshbx_$ver-1_all.deb" --repo chadsr/oshbx \
-  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
-sudo apt install "./oshbx_$ver-1_all.deb" # to remove it: sudo apt remove oshbx
+sudo apt install "./oshbx_$ver-1_all.deb"
 ```
 
-### Fedora
+### Fedora package
 
 ```sh
-gh attestation verify "oshbx-$ver-1.noarch.rpm" --repo chadsr/oshbx \
-  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
-sudo dnf install "./oshbx-$ver-1.noarch.rpm" # to remove it: sudo dnf remove oshbx
+sudo dnf install "./oshbx-$ver-1.noarch.rpm"
 ```
 
 ### Other systems
 
-For Alpine, macOS and any other Linux, the tarball has the same files as a package:
+On Alpine, macOS, and any other Linux, install the tarball.
+It has the same files as the packages.
 
 ```sh
-gh attestation verify "oshbx_$ver.tar.gz" --repo chadsr/oshbx \
-  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
 mkdir -p ~/.local/share/oshbx
 tar -xzf "oshbx_$ver.tar.gz" -C ~/.local/share/oshbx --strip-components=1
 mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
-# to remove it: rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx ~/.config/fish/completions/oshbx.fish
 ```
 
 ### Set up
 
-| Type    | Bundled                                                                                                                                                                     |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agents  | [opencode](agents/opencode/README.md), [claude](agents/claude/README.md)                                                                                                    |
-| Plugins | [docker](plugins/docker/README.md), [podman](plugins/podman/README.md), [mise](plugins/mise/README.md), [openspec](plugins/openspec/README.md), [pass](plugins/pass/README.md), [skills](plugins/skills/README.md) |
-| Base    | `alpine`                                                                                                                                                                    |
+A package installs the tree under `/usr/share/oshbx` and enables completion in bash, zsh, and fish.
 
-Link the agents and plugins you want on.
-A package puts the tree under `/usr/share/oshbx`,
-with `/usr/bin/oshbx` a link into it. oshbx uses the bundled `bases/alpine`
-unless `~/.config/oshbx/bases/` overrides it.
+oshbx builds the sandbox image from the bundled `alpine` base, unless `~/.config/oshbx/bases/` overrides it.
+
+Bundled agents and plugins:
+
+| Type | Name | Description |
+| --- | --- | --- |
+| Agent | [opencode](agents/opencode/README.md) | The OpenCode agent |
+| Agent | [claude](agents/claude/README.md) | The Claude Code agent |
+| Plugin | [docker](plugins/docker/README.md) | Builds the sandbox image and manages volumes with Docker |
+| Plugin | [podman](plugins/podman/README.md) | Builds the sandbox image and manages volumes with Podman |
+| Plugin | [mise](plugins/mise/README.md) | The tools of a repository, installed by mise |
+| Plugin | [openspec](plugins/openspec/README.md) | The OpenSpec store a repository declares |
+| Plugin | [pass](plugins/pass/README.md) | Provider credentials from `pass` |
+| Plugin | [skills](plugins/skills/README.md) | The skills of `~/.agents/skills` |
+
+Link the agents and plugins you want, add a provider profile, then run `oshbx setup`:
 
 ```sh
 src=/usr/share/oshbx # a tarball or a checkout: ~/.local/share/oshbx
@@ -107,7 +130,6 @@ pass insert openshell/PROVIDER_API_KEY # plugins/pass reads the key from pass
 oshbx setup && oshbx diagnose
 ```
 
-bash, zsh and fish complete `oshbx` from a package on their own.
 For a tarball or a checkout, load the completions:
 
 ```sh
@@ -120,32 +142,39 @@ mkdir -p "$cfg/fish/completions" && oshbx completion fish > "$cfg/fish/completio
 
 ```sh
 cd my-project
-oshbx          # start a session with the default agent (first run builds the image)
+oshbx          # start a session with the default agent (the first run builds the image)
 oshbx claude   # start a session with a specific agent
 ```
 
+A session pushes the working tree into the sandbox and runs the agent there.
+When the agent exits, oshbx pulls the changes back.
 `dir` defaults to the current directory.
-The default agent comes from `agent=` in `config`.
-If the config enables one agent and no other, that one is the default.
+The default agent comes from `agent=` in `~/.config/oshbx/config`.
+With one agent enabled, that one is the default.
 
-| Command                    | Action                                                      |
-| -------------------------- | ----------------------------------------------------------- |
-| `oshbx [dir]`              | Start a session with the default agent                      |
-| `oshbx <agent> [dir]`      | Start a session with `<agent>`                              |
-| `oshbx push [dir]`         | Push the working tree into the sandbox                      |
-| `oshbx pull [dir]`         | Merge sandbox changes back into the working tree            |
-| `oshbx pull --force [dir]` | Pull even if the sandbox diverged from the pushed commit    |
-| `oshbx stop [dir]`         | Pull, then stop the sandbox                                 |
-| `oshbx rebuild [dir]`      | Rebuild the image and recreate the sandbox                  |
-| `oshbx discard [dir]`      | Remove the sandbox, saving unpulled changes under a git ref |
-| `oshbx prune [--volumes]`  | Delete stopped sandboxes without unsynced work                  |
-| `oshbx setup`              | Configure OpenShell profiles and providers                  |
-| `oshbx ls`                 | List oshbx sandboxes                                        |
-| `oshbx halt`               | Stop all idle sandboxes                                     |
-| `oshbx diagnose`           | Check host, gateway, profile, and config prerequisites      |
-| `oshbx --version` (`-v`)   | Print the oshbx version                                     |
+These commands act on the repository that holds `dir`:
 
-The last six commands don't take a directory.
+| Command | Action |
+| --- | --- |
+| `oshbx [dir]` | Start a session with the default agent |
+| `oshbx <agent> [dir]` | Start a session with `<agent>` |
+| `oshbx push [dir]` | Push the working tree into the sandbox |
+| `oshbx pull [dir]` | Merge sandbox changes back into the working tree |
+| `oshbx pull --force [dir]` | Pull even if the sandbox diverged from the pushed commit |
+| `oshbx stop [dir]` | Pull, then stop the sandbox |
+| `oshbx rebuild [dir]` | Rebuild the image and recreate the sandbox |
+| `oshbx discard [dir]` | Remove the sandbox, keeping unpulled changes under a git ref |
+
+These commands take no directory:
+
+| Command | Action |
+| --- | --- |
+| `oshbx setup` | Configure OpenShell profiles and providers |
+| `oshbx ls` | List oshbx sandboxes |
+| `oshbx prune [--volumes]` | Delete stopped sandboxes without unsynced work |
+| `oshbx halt` | Stop all idle sandboxes |
+| `oshbx diagnose` | Check host, gateway, profile, and config prerequisites |
+| `oshbx --version` | Print the oshbx version |
 
 ## Sessions
 
@@ -153,56 +182,60 @@ The last six commands don't take a directory.
 > Agents on the same repository share one sandbox, image, network policy, and `HOME`.
 > They're **not isolated** from each other.
 > One agent can influence another through shared files such as `AGENTS.md`.
-> Do not enable two or more agents on a repository unless you trust them together.
+> Don't enable two or more agents on a repository unless you trust them together.
 
 ## Writing a plugin
 
-Agents and plugins live in `agents/` and `plugins/` under `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/`.
-Agents require `plugin.sh`; plugins need at least one of `plugin.sh`, `image/`, `network.yaml`, or `sandbox.sh`.
-See `plugins/skills`, `plugins/pass`, and `plugins/docker`.
+An agent or a plugin is a directory under `~/.config/oshbx/agents/`
+or `~/.config/oshbx/plugins/`. oshbx enables every directory it finds there.
 
-Hooks run in order, with agents first, and then plugins.
+- An agent requires `plugin.sh`.
+- A plugin needs `plugin.sh`, `image/`, `network.yaml`, or `sandbox.sh`.
 
-- `setup_pre` runs in `oshbx setup` before profiles
-- `setup_post` runs in `oshbx setup` after profiles
-- `secret` provides a profile credential (first hook to return one wins)
-- `diagnose` runs in `oshbx diagnose`
-- `session_pre` runs on session start before building
-- `push_clean` runs after uploading the working tree
-- `push_post` runs after all `push_clean` hooks
-- `push_all_post` runs after oshbx pushes the repo and all extra checkouts
-- `checkouts` declares extra checkouts to sync
-- `image_built` runs once per build on the final image
+For examples, see `plugins/skills`, `plugins/pass`, and `plugins/docker`.
 
-Plugins share one shell with the core and each other (no isolation), so prefix all functions and globals with `<name>_`.
-A failing hook aborts the command.
-See [the reference](docs/reference.md#writing-a-plugin) for declarations, variables, and helpers.
+Hooks are functions named `<name>_<hook>`. oshbx calls the hooks of every agent and plugin in name order, agents first.
+
+| Hook | When it runs |
+| --- | --- |
+| `setup_pre` | In `oshbx setup`, before the profiles |
+| `setup_post` | In `oshbx setup`, after the profiles |
+| `secret` | Returns a credential for a profile. oshbx stops at the first hook that returns one. |
+| `diagnose` | In `oshbx diagnose` |
+| `session_pre` | At the start of a session, before the build |
+| `push_clean` | After oshbx uploads the working tree |
+| `push_post` | After all `push_clean` hooks |
+| `push_all_post` | After oshbx pushes the project and every extra checkout |
+| `checkouts` | Declares extra checkouts to sync |
+| `image_built` | Once per build, on the final image |
+
+- Plugins share one shell with the core and with each other, with no isolation.
+  Prefix every function and global with `<name>_`.
+- A failing hook aborts the command.
+
+See the [reference](docs/reference.md#writing-a-plugin) for declarations, variables, and helpers.
 
 ## Troubleshooting
 
 Error messages print their own recovery step.
-The table below lists common issues.
-See [the reference](docs/reference.md#pulls) for pull edge cases.
+For pull edge cases, see the [reference](docs/reference.md#pulls).
 
-| Problem                                        | Fix                                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Unresolved pull conflicts                      | Resolve them ([conflict guide](docs/reference.md#conflicts)), then `oshbx pull <dir>` |
-| Sandbox diverged from the pushed commit        | Run `oshbx pull --force <dir>` to merge anyway, or `oshbx discard <dir>` to drop it  |
-| End-of-session pull failed                     | Changes stay in the sandbox. Run `oshbx pull <dir>` to retry                         |
-| Command refused while another session is open  | Wait for the session to exit, or run `oshbx pull <dir>` alongside it                 |
-| A provider profile changed                     | Run `oshbx setup`                                                                    |
-| Stopped sandboxes pile up                      | Run `oshbx prune --volumes`; oshbx keeps and names any that holds unsynced work |
+| Problem | Fix |
+| --- | --- |
+| Unresolved pull conflicts | Resolve them with the [conflict guide](docs/reference.md#conflicts), then run `oshbx pull <dir>` |
+| Sandbox diverged from the pushed commit | Run `oshbx pull --force <dir>` to merge anyway, or `oshbx discard <dir>` to drop it |
+| End-of-session pull failed | The changes stay in the sandbox. Run `oshbx pull <dir>` to retry. |
+| Command refused while another session is open | Wait for the session to exit, or run `oshbx pull <dir>` alongside it |
+| A provider profile changed | Run `oshbx setup` |
+| Stopped sandboxes accumulate | Run `oshbx prune --volumes`. It keeps any sandbox with unsynced work, and names it. |
 
 ## Uninstall
 
 > [!CAUTION]
-> Deleting a sandbox discards unpulled changes.
-> Run `oshbx pull <dir>` first for any repository with unsynced work.
+> Deleting a sandbox discards its unpulled changes.
+> Run `oshbx pull <dir>` first on every repository with unsynced work.
 
-1. Remove sandboxes and their Docker volumes.
-   `oshbx prune --volumes` keeps a sandbox that holds unsynced work.
-   The first line deletes those too.
-   Re-run the last line if a volume is still releasing.
+1. Delete the sandboxes and their volumes:
 
    ```sh
    for name in $(oshbx ls | cut -f1); do openshell sandbox delete "$name"; done
@@ -210,36 +243,50 @@ See [the reference](docs/reference.md#pulls) for pull edge cases.
    docker volume ls -q | grep '^osb-' | xargs -r docker volume rm
    ```
 
-1. Remove the files as [the subheading of your install](#installation) says, then the images, config, state,
-   and temp files.
+   The first line also deletes a sandbox that holds unsynced work.
+   Re-run the last line if a volume is still in use.
+
+1. Remove the package or the tarball:
+
+   - Debian: `sudo apt remove oshbx`
+   - Fedora: `sudo dnf remove oshbx`
+   - Tarball: `rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx ~/.config/fish/completions/oshbx.fish`
+
+1. Remove the images, configuration, state, and temporary files:
 
    ```sh
    docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^oshbx-' | xargs -r docker image rm
    rm -rf ~/.config/oshbx ~/.local/state/oshbx-sync /tmp/oshbx
    ```
 
-1. Delete sync refs in each repository where you used oshbx.
+1. Delete the sync refs in each repository where you used oshbx:
 
    ```sh
    git for-each-ref --format='%(refname)' refs/oshbx-sync |
      xargs -r -n1 git update-ref -d
    ```
 
-OpenShell profiles and providers (`openshell profile delete <id>`, `openshell provider delete <id>`), keys in `pass`,
-`allow_driver_config = true`, and any boot hook running `oshbx halt` stay in place.
+These items stay in place:
+
+- OpenShell profiles and providers.
+  Remove them with `openshell profile delete <id>` and `openshell provider delete <id>`.
+- The keys in `pass`.
+- `allow_driver_config = true` in `gateway.toml`.
+- Any boot hook that runs `oshbx halt`.
 
 ## Development
 
-To run oshbx from a checkout, clone it where a tarball goes and link the script onto your `PATH`.
-Then [Set up](#set-up) applies with `src=~/.local/share/oshbx`.
+To run oshbx from a checkout, clone the repository and link the script onto your `PATH`:
 
 ```sh
 git clone https://github.com/chadsr/oshbx.git ~/.local/share/oshbx
 mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
 ```
 
-A checkout works as a dotfiles git submodule too.
+Then follow [Set up](#set-up) with `src=~/.local/share/oshbx`.
+
+A checkout also works as a dotfiles submodule.
 Update it with `git pull`.
 
-See [the reference](docs/reference.md) for push/pull mechanics, config layout, extra checkouts, images, policies,
+The [reference](docs/reference.md) covers push and pull mechanics, configuration, extra checkouts, images, policies,
 volumes, and limits.

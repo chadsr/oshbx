@@ -3,6 +3,20 @@
 
 set -euo pipefail
 
+# The oldest bash and git the host side runs on.
+BASH_MIN=4.4
+GIT_MIN=2.38
+IFS=. read -r MIN_MAJOR MIN_MINOR <<<"$BASH_MIN"
+# First, so an older bash stops here and not on an error of its own.
+if ((BASH_VERSINFO[0] < MIN_MAJOR || (BASH_VERSINFO[0] == MIN_MAJOR && BASH_VERSINFO[1] < MIN_MINOR))); then
+  echo "ERROR: oshbx needs bash ${BASH_MIN} or newer, and this is bash ${BASH_VERSION}" >&2
+  exit 1
+fi
+# Where sha256sum and sha1sum are missing, shasum prints the same lines and takes -c.
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
+# shellcheck disable=SC2120  # oshbx calls it on standard input alone
+command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
+
 OPENSHELL_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/openshell"
 PROFILES_DIR="$OPENSHELL_CFG/profiles"
 OSHBX_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
@@ -118,7 +132,10 @@ work_dir() {
     # shellcheck disable=SC2174  # the mode applies to the leaf only
     mkdir -p -m 700 -- "${TMPDIR}/oshbx"
     # mktemp protects the leaf only, so the parent must be owned by us and not writable by others.
-    [[ -O "${TMPDIR}/oshbx" && "$(stat -c %a -- "${TMPDIR}/oshbx")" =~ ^[0-7][0145][0145]$ ]] ||
+    # The stat of BSD answers -f %Lp where that of GNU and busybox answers -c %a.
+    [[ -O "${TMPDIR}/oshbx" && "$(
+      stat -c %a -- "${TMPDIR}/oshbx" 2>/dev/null || stat -f %Lp -- "${TMPDIR}/oshbx"
+    )" =~ ^[0-7][0145][0145]$ ]] ||
       die "${TMPDIR}/oshbx belongs to another user or is writable by others"
     WORK="$(mktemp -d "${TMPDIR}/oshbx/work.XXXXXX")"
   fi

@@ -3,6 +3,7 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
 name: CI
 permissions:
   contents: read
@@ -68,7 +69,7 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   test-image:
-    name: Test (image)
+    name: Test (sandbox images)
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -87,12 +88,25 @@ jobs:
       # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
       - run: |
           echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
-          apk add --no-cache gcompat libstdc++ bash git mise
+          apk add --no-cache gcompat libstdc++ bash git mise parallel
           adduser -D runner
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: chown -R runner "$GITHUB_WORKSPACE"
-      - run: su runner -c 'mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --print-output-on-failure tests'
+      - run: su runner -c "mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --jobs $(nproc) --print-output-on-failure tests"
         env:
           OSHBX_TEST_BUSYBOX: 1
+  test-macos:
+    name: Test (macOS)
+    needs: lint
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - run: brew install bash flock parallel mise
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
+      - run: mise exec -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests

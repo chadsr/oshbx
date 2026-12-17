@@ -312,7 +312,7 @@ the top level of its checkout and the agents with a session on it.
 When the gateway doesn't answer, it stops with an error.
 `oshbx halt` stops every sandbox of oshbx that no session uses.
 OpenShell starts again every sandbox that ran when its gateway stopped,
-so `oshbx halt` belongs in a script that runs at boot.
+so `oshbx halt` belongs in a script that runs at boot: a unit of systemd on Linux, a LaunchAgent on macOS.
 
 `oshbx prune` deletes every sandbox of oshbx that has stopped, that no session or command uses,
 and whose checkouts are as the last push or pull left them. oshbx keeps and prints the sandbox that holds unsynced work,
@@ -551,7 +551,8 @@ The helpers:
 
 ## Limits
 
-- Linux, with the tools of GNU or of busybox: oshbx isn't tested elsewhere.
+- Linux on x86_64 or aarch64, with the tools of GNU or of busybox, and macOS on Apple Silicon:
+  oshbx isn't tested on other hosts.
 - One image for the machine.
   Turning an agent or a plugin with a layer on or off builds the image again, for every repository.
 - A session that joins doesn't push: what changed on the host comes to the sandbox when a session starts that pushes.
@@ -562,4 +563,3 @@ The helpers:
 - The agent can delete the files of a synced directory, though it can't move the directory.
 - Gitignored paths aren't synced.
 - oshbx stops the sandbox when the last command or session ends.
-- The `claude` agent and the `mise` plugin bring binaries for x86_64 alone.

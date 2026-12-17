@@ -26,7 +26,7 @@ four_stages() {
   printf 'agent=claude\n' >"$OSHBX_CFG/config"
 }
 builds() { grep -E '^docker build -' "$MOCK_LOG"; }
-tag_of() { sed -E 's/.* -t (\S+) \S+$/\1/' <<<"$1"; }
+tag_of() { sed -E 's/.* -t ([^[:space:]]+) [^[:space:]]+$/\1/' <<<"$1"; }
 built_once() {
   ready proj a
   with_layer agent a
@@ -58,10 +58,10 @@ built_once() {
   base="$(tag_of "${lines[0]}")"
   t1="$(tag_of "${lines[1]}")"
   t2="$(tag_of "${lines[2]}")"
-  assert_matches "${lines[0]}" "^docker build --no-cache -t $base \\S+$"
-  assert_matches "${lines[1]}" "^docker build --no-cache --build-arg BASE=$base --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-1 \\S+$"
-  assert_matches "${lines[2]}" "^docker build --no-cache --build-arg BASE=$t1 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-2 \\S+$"
-  assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox \\S+$"
+  assert_matches "${lines[0]}" "^docker build --no-cache -t $base [^[:space:]]+$"
+  assert_matches "${lines[1]}" "^docker build --no-cache --build-arg BASE=$base --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-1 [^[:space:]]+$"
+  assert_matches "${lines[2]}" "^docker build --no-cache --build-arg BASE=$t1 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-2 [^[:space:]]+$"
+  assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$"
 }
 
 @test "sandbox-image: What a base holds (A new sandbox): the base alone gives bash, git, HOME=/sandbox and DO_NOT_TRACK=1, and git runs in it with no network" {
@@ -82,7 +82,7 @@ built_once() {
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox git --version$'
   run builds
   assert_equal 1 "${#lines[@]}"
-  assert_matches "${lines[0]}" '^docker build --no-cache --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox \S+$'
+  assert_matches "${lines[0]}" '^docker build --no-cache --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$'
 }
 
 @test "sandbox-image: The XDG variables stay unset in a sandbox (A tool looks for its state): no base sets an XDG variable, and each makes the folders a tool falls back to" {
@@ -102,9 +102,9 @@ built_once() {
   for dockerfile in "$ROOT"/bases/*/Dockerfile "$ROOT"/agents/*/image/Dockerfile "$ROOT"/plugins/*/image/Dockerfile; do
     dir="$(dirname "$dockerfile")"
     while IFS= read -r env; do
-      assert_regex "$env" '^ENV \S+$'
-      run sed -nE 's/^COPY (\S+) \/etc\/profile\.d\/\S+\.sh$/\1/p' "$dockerfile"
-      assert_output --regexp '^\S+$'
+      assert_regex "$env" '^ENV [^[:space:]]+$'
+      run sed -nE 's/^COPY ([^[:space:]]+) \/etc\/profile\.d\/[^[:space:]]+\.sh$/\1/p' "$dockerfile"
+      assert_output --regexp '^[^[:space:]]+$'
       run grep -Fqx "readonly ${env#ENV }" "$dir/$output"
       assert_success
     done < <(grep -E '^ENV ' "$dockerfile")
@@ -541,8 +541,8 @@ PLUGIN
   assert_output --partial 'mock docker: the build of oshbx-check:'
   refute_output --partial 'has no linux/arm64'
   assert_file_matches "$MOCK_LOG" '^docker buildx imagetools inspect --raw docker/dockerfile:1@sha256:[0-9a-f]{64}$'
-  ref="$(sed -nE 's/^COPY --from=(\S+) .*/\1/p' "$ROOT/agents/opencode/image/Dockerfile")"
-  assert_matches "$ref" '^ghcr\.io/\S+@sha256:[0-9a-f]{64}$'
+  ref="$(sed -nE 's/^COPY --from=([^[:space:]]+) .*/\1/p' "$ROOT/agents/opencode/image/Dockerfile")"
+  assert_matches "$ref" '^ghcr\.io/[^[:space:]]+@sha256:[0-9a-f]{64}$'
   export MOCK_DOCKER_NO_ARM64="${ref##*@}"
   forget_calls
   run bash "$TESTS_DIR/image.sh"

@@ -24,14 +24,16 @@ The version is in `image/package.json`.
 ### The binary, on each base
 
 Claude Code does not publish an image.
-For Linux it publishes a binary per platform,
-among them one for glibc (`linux-x64`) and one for musl (`linux-x64-musl`).
-The layer installs both from npm, the packages `@anthropic-ai/claude-code-linux-x64`
-and `@anthropic-ai/claude-code-linux-x64-musl`, and keeps the binary that runs on the base.
-Alpine keeps the musl one, with the `libstdc++` and `libgcc` it needs.
-A base of your own built on glibc keeps the other.
-When neither runs, the build stops and names the base.
-Both binaries are for x86_64.
+For Linux it publishes a binary per architecture and libc, among them `linux-x64` and `linux-x64-musl` for x86_64,
+and `linux-arm64` and `linux-arm64-musl` for aarch64.
+The layer installs the four from npm, the packages `@anthropic-ai/claude-code-linux-x64`,
+`@anthropic-ai/claude-code-linux-x64-musl`,
+`@anthropic-ai/claude-code-linux-arm64` and `@anthropic-ai/claude-code-linux-arm64-musl`,
+and keeps the binary that runs on the base.
+It tries the one for the architecture of the build first, with glibc before musl, then the other architecture.
+Alpine, built on musl, gets a musl one, with the `libstdc++` and `libgcc` it needs.
+A base of your own built on glibc gets a glibc one.
+When none runs, the build stops and names the base.
 
 The documentation also gives package repositories, apt and apk, for `claude-code`.
 They install one version for the base and don't update on their own.
