@@ -53,7 +53,7 @@ Other places:
 | What                                        | Where                                                            |
 | ------------------------------------------- | ---------------------------------------------------------------- |
 | What a push recorded, conflicts, locks           | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/`              |
-| The profiles of OpenShell, which setup reads | `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`         |
+| The profiles of OpenShell that setup reads, with the `profile.yaml` of each plugin that's on | `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`         |
 | Scratch, removed when the command ends      | `${TMPDIR:-/tmp}/oshbx/`                                         |
 | The paths that every push of a repository sends, as `oshbx.with` | The local git configuration of the repository, `.git/config` |
 
@@ -319,14 +319,17 @@ after its pull: oshbx fixes the volumes of a sandbox when it creates it.
 ## `oshbx setup` and `oshbx diagnose`
 
 `oshbx setup` gives the sandboxes their credentials.
-It reads each profile in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`, and imports it into OpenShell,
-or updates it when it's there already.
+A profile is a `*.yaml` in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`,
+or the `profile.yaml` of a plugin that's on.
+`oshbx setup` reads each one, and imports it into OpenShell, or updates it when it's there already.
 For each credential that a profile names, it asks every agent and plugin for the value, through the `secret` hooks,
 then creates the provider of the profile with them, or updates it.
 A value never stands on a command line.
 Sandboxes that run apply the update.
 The credentials of a profile are those its `env_vars` names, inline or as a block list,
 as `openshell profile export` writes them.
+When two profiles have one `id`, the setup stops before it asks OpenShell for anything. oshbx prints the `id`
+and both files, and says how to keep one.
 
 oshbx keeps a stamp of the profiles as they were at setup.
 A profile added or changed since stops the next session with `run 'oshbx setup'`, before oshbx touches the sandbox.
@@ -336,6 +339,7 @@ The change takes effect when oshbx replaces the sandbox.
 the active driver or sandbox source (`from=`/`template=`),
 and that the gateway runs the compute driver the plugin that is on names, then runs `diagnose` hooks
 (`plugins/docker` checks Docker and `oshbx-sandbox`).
+The profiles are the files of that folder and the `profile.yaml` of each plugin that's on.
 
 `oshbx ls` prints one line per sandbox of oshbx with its name,
 the top level of its checkout and the agents with a session on it.
@@ -481,19 +485,22 @@ An agent or a plugin is a directory in `agents/` or `plugins/` of the configurat
 `oshbx plugins enable` makes the link for a bundled one.
 The smallest are `plugins/skills` and `plugins/pass`, in the repository of oshbx.
 
-| File               | What it's                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------ |
-| `plugin.sh`        | Required for agents; optional for plugins that have `image/`, `network.yaml`, or `sandbox.sh` |
-| `sandbox.sh`       | Functions that run in the sandbox, in POSIX sh                                             |
-| `image/Dockerfile` | A layer on the base image                                                                  |
-| `network.yaml`     | The network rules the tool needs                                                           |
-| `README.md`        | What the agent or the plugin adds                                                          |
+| File               | What it's                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `plugin.sh`        | Required for agents; optional for plugins that have `image/`, `network.yaml`, `sandbox.sh` or `profile.yaml` |
+| `sandbox.sh`       | Functions that run in the sandbox, in POSIX sh                                                    |
+| `image/Dockerfile` | A layer on the base image                                                                          |
+| `network.yaml`     | The network rules the tool needs                                                                   |
+| `profile.yaml`     | A provider profile of OpenShell, which `oshbx setup` reads with the profiles of the folder. It makes a plugin alone |
+| `README.md`        | What the agent or the plugin adds                                                                  |
 
 The rules:
 
 - The name of the directory is the name of the agent or plugin: a lowercase letter, then lowercase letters,
   digits and `-`.
   No agent has the name of a command, nor the name `sync`: the lock of a session of it would be the lock of every sync.
+  A plugin doesn't take the name of an agent that's on: oshbx finds the directory and the hooks of each by name.
+  It stops and prints both directories.
 - Functions and globals start with that name, with `-` as `_`, as `skills_push_clean`.
 - Hooks are functions named `<name>_<hook>`.
 - Each command but `oshbx ls`, `oshbx halt` and `oshbx plugins` sources `plugin.sh`.

@@ -45,5 +45,6 @@ secret-tool lookup service openshell username ANTHROPIC_API_KEY
 `secret-tool store` reads the password from the terminal, once.
 Run the command that adds an entry again to replace the key.
 `secret-tool clear service openshell username NAME` removes the entry.
+The README of each provider plugin gives its variable.
 
 Link one plugin that gives credentials, since `pass` stops the setup on a credential it lacks.

@@ -28,8 +28,12 @@ load_plugin() {
       "(the lock of a session of it would be the lock of every sync)"
   if [[ "$kind" == agents ]]; then
     [[ -f "$dir/plugin.sh" ]] || die "the agent ${name} has no plugin.sh in ${dir}"
-  elif [[ ! -f "$dir/plugin.sh" && ! -d "$dir/image" && ! -f "$dir/network.yaml" && ! -f "$dir/sandbox.sh" ]]; then
-    die "the plugin ${name} in ${dir} has no plugin.sh, image/, network.yaml or sandbox.sh"
+  elif [[ -n "${OSHBX_DIR[$name]+x}" ]]; then
+    # Agents load first: a directory here is the one of an agent, which this plugin would replace.
+    die "the plugin ${name} in ${dir} has the name of an agent that is on: ${OSHBX_DIR[$name]}"
+  elif [[ ! -f "$dir/plugin.sh" && ! -d "$dir/image" && ! -f "$dir/network.yaml" &&
+    ! -f "$dir/sandbox.sh" && ! -f "$dir/profile.yaml" ]]; then
+    die "the plugin ${name} in ${dir} has no plugin.sh, image/, network.yaml, sandbox.sh or profile.yaml"
   fi
   OSHBX_KIND="${kind%s}"
   OSHBX_PLUGIN=$name

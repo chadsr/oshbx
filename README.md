@@ -96,27 +96,25 @@ Bundled agents and plugins:
 | Plugin | [keychain-macos](plugins/keychain-macos/README.md) | Provider credentials from the keychain of macOS |
 | Plugin | [secret-service-linux](plugins/secret-service-linux/README.md) | Provider credentials from the Secret Service of Linux |
 | Plugin | [skills](plugins/skills/README.md) | The skills of `~/.agents/skills` |
+| Plugin | [anthropic](plugins/anthropic/README.md) | The profile of the Anthropic API |
+| Plugin | [zai-coding-plan](plugins/zai-coding-plan/README.md) | The profile of the Z.ai coding plan |
+| Plugin | [openai](plugins/openai/README.md) | The profile of the OpenAI API |
+| Plugin | [opencode-console](plugins/opencode-console/README.md) | The profile of the OpenCode Console |
+| Plugin | [ollama-cloud](plugins/ollama-cloud/README.md) | The profile of Ollama Cloud |
+| Plugin | [zai](plugins/zai/README.md) | The profile of the Z.ai API outside the coding plan |
 
-Turn the agents and plugins on with `oshbx plugins enable`, which links a bundled one into the configuration folder.
-`oshbx plugins` lists each bundled one and each one of the folder with `on` or `off`,
-and `oshbx plugins disable NAME` turns one off.
-Add a provider profile, link one of the three plugins that give the credentials, and run `oshbx setup`:
+Manage plugins with `oshbx plugins <enable/disable>`, which links a bundled one into the configuration folder.
 
 ```sh
 src=/usr/share/oshbx # a tarball or a checkout: ~/.local/share/oshbx
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
-mkdir -p "$cfg/openshell/profiles"
 
-oshbx plugins enable opencode docker pass
-
-cp "$src/examples/profiles/<provider>.yaml" "$cfg/openshell/profiles/"
-pass insert openshell/PROVIDER_API_KEY # plugins/pass reads the key from pass
+oshbx plugins enable claude docker pass anthropic
+pass insert openshell/ANTHROPIC_API_KEY # plugins/pass reads the key from pass
 # instead of pass: plugins/keychain-macos on macOS, or plugins/secret-service-linux on Linux
 
 oshbx setup && oshbx diagnose
 ```
-
-[`examples/profiles/`](examples/profiles/) holds a profile for each bundled agent.
 
 For a tarball or a checkout, load the completions:
 
@@ -130,17 +128,9 @@ mkdir -p "$cfg/fish/completions" && oshbx completion fish > "$cfg/fish/completio
 
 ```sh
 cd my-project
-oshbx          # start a session with the default agent (the first run builds the image)
+oshbx          # start a session with the default agent
 oshbx claude   # start a session with a specific agent
 ```
-
-A session pushes the working tree into the sandbox and runs the agent there.
-When the agent exits, oshbx pulls the changes back.
-`dir` defaults to the current directory.
-The default agent comes from `agent=` in `~/.config/oshbx/config`.
-With one agent enabled, that one is the default.
-
-These commands act on the repository that holds `dir`:
 
 | Command | Action |
 | --- | --- |
@@ -185,7 +175,7 @@ or a link to one. oshbx enables every directory it finds there.
 `oshbx plugins enable` makes the link for a bundled one.
 
 - An agent requires `plugin.sh`.
-- A plugin needs `plugin.sh`, `image/`, `network.yaml`, or `sandbox.sh`.
+- A plugin needs `plugin.sh`, `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml`.
 
 For examples, see `plugins/skills`, `plugins/pass`, and `plugins/docker`.
 

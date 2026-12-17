@@ -47,6 +47,52 @@ without_tool() {
   export PATH="${path[*]}"
 }
 
+@test "bundled-plugins: The profile of a provider plugin (The profile matches the binary): each plugin holds a profile.yaml for its binary, with its variable, its placement, its host and its path" {
+  local row name var style header host path binary f
+  for row in "${PROVIDER_PLUGINS[@]}"; do
+    IFS='|' read -r name var style header host path binary <<<"$row"
+    f="$ROOT/plugins/$name/profile.yaml"
+    echo "plugin: $name"
+    assert_file_exists "$f"
+    assert_equal "$name" "$(sed -n 's/^id://p' "$f" | tr -d ' ')"
+    assert_file_matches "$f" "^    env_vars: \\[$var\\]\$"
+    assert_file_matches "$f" "^    auth_style: $style\$"
+    assert_file_matches "$f" "^    header_name: $header\$"
+    assert_equal "$host" "$(grep -E '^[[:space:]]+- host: ' "$f" | sed -E 's/^ *- host: //')"
+    assert_equal "$path" "$(sed -n -E 's/^ *path: //p' "$f")"
+    assert_file_matches "$f" "^binaries: \\[$binary\\]\$"
+    assert_equal 1 "$(grep -v '^#' "$f" | grep -c "$var")"
+    assert_file_matches "$ROOT/plugins/$name/README.md" "$var"
+  done
+}
+
+@test "bundled-plugins: The profile of a provider plugin (Nothing else): each plugin holds profile.yaml and README.md alone" {
+  local row name
+  for row in "${PROVIDER_PLUGINS[@]}"; do
+    name="${row%%|*}"
+    echo "plugin: $name"
+    assert_equal $'README.md\nprofile.yaml' \
+      "$(find "$ROOT/plugins/$name" -mindepth 1 -maxdepth 1 | sed 's|.*/||' | LC_ALL=C sort)"
+  done
+}
+
+@test "bundled-plugins: One variable a profile (Any two on together): no credential variable is in two of the profiles" {
+  local row name vars=()
+  for row in "${PROVIDER_PLUGINS[@]}"; do
+    name="${row%%|*}"
+    vars+=("$(sed -n -E 's/^ *env_vars: \[(.*)\]$/\1/p' "$ROOT/plugins/$name/profile.yaml")")
+  done
+  assert_equal "" "$(printf '%s\n' "${vars[@]}" | LC_ALL=C sort | uniq -d)"
+}
+
+@test "bundled-plugins: A plugin and an agent don't share a name (No bundled plugin is named as a bundled agent): no name is in agents/ and in plugins/" {
+  local plugin shared=""
+  for plugin in "$ROOT"/plugins/*; do
+    [[ ! -e "$ROOT/agents/${plugin##*/}" ]] || shared+="${plugin##*/} "
+  done
+  assert_equal "" "$shared"
+}
+
 @test "bundled-plugins: The mise layer (The check): mise --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins mise

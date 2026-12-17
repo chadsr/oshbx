@@ -1,4 +1,3 @@
-# Copy to ~/.config/openshell/profiles/, customize id/host/env_vars, and run `oshbx setup`.
 # Claude Code sends ANTHROPIC_API_KEY as x-api-key, not as a Bearer token.
 id: anthropic
 display_name: Anthropic

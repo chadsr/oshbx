@@ -30,13 +30,14 @@ diagnose() {
   local profile id got
   DIAG_FAILED=0
   # Bypass profiles() so diagnose keeps reporting all failures.
-  mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
+  profile_files
   link "openshell CLI" "install the OpenShell CLI (the README of oshbx names what it needs on the host)" \
     command -v openshell || DIAG_FAILED=1
   local gateway="is the gateway running? systemctl --user status openshell-gateway, or brew services list on macOS"
   link "the OpenShell gateway" "$gateway" osx sandbox list -o json || DIAG_FAILED=1
   if ((${#PROFILE_FILES[@]} == 0)); then
-    echo "FAIL  profiles: none in ${PROFILES_DIR}; copy a provider profile there and run 'oshbx setup'"
+    echo "FAIL  profiles: none in ${PROFILES_DIR}; turn on a plugin that brings one with" \
+      "'oshbx plugins enable <provider>' or copy a profile there, and run 'oshbx setup'"
     DIAG_FAILED=1
   elif profiles_current; then
     echo "ok    profiles, as last set up"

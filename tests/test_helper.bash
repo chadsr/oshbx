@@ -123,6 +123,17 @@ use_bundled() {
   mkdir -p -- "$OSHBX_CFG/${kind}s"
   cp -R -- "$ROOT/${kind}s/$name" "$OSHBX_CFG/${kind}s/$name"
 }
+# The bundled provider plugins, by name and not by a glob: another plugin may hold a profile.yaml next to a layer.
+# Each row: name|variable|auth_style|header|host|path|binary, with an empty path where the host serves that API alone.
+# shellcheck disable=SC2034
+PROVIDER_PLUGINS=(
+  'anthropic|ANTHROPIC_API_KEY|header|x-api-key|api.anthropic.com||/usr/local/bin/claude'
+  'zai-coding-plan|ZAI_CODING_PLAN_API_KEY|bearer|authorization|api.z.ai||/usr/local/bin/opencode'
+  'openai|OPENAI_API_KEY|bearer|authorization|api.openai.com||/usr/local/bin/opencode'
+  'opencode-console|OPENCODE_API_KEY|bearer|authorization|opencode.ai|/inference/**|/usr/local/bin/opencode'
+  'ollama-cloud|OLLAMA_API_KEY|bearer|authorization|ollama.com|/v1/**|/usr/local/bin/opencode'
+  'zai|ZAI_API_KEY|bearer|authorization|api.z.ai|/api/paas/v4/**|/usr/local/bin/opencode'
+)
 stub_agent() {
   local name="$1"
   shift

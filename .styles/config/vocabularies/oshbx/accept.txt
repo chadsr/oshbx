@@ -2,6 +2,7 @@ actionlint
 agent_binary
 alpine
 ansi
+anthropic
 apk
 args
 argv
@@ -57,6 +58,7 @@ musl
 nameref
 network_middlewares
 opencode
+openai
 openshell
 openspec
 oshbx
@@ -114,6 +116,7 @@ workdir
 writability
 yaml
 yamlfmt
+zai
 zizmor
 Claude
 Opencode
