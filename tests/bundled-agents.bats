@@ -213,6 +213,23 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   through_replacement claude "$name-claude"
 }
 
+@test "bundled-agents: The example profile of the Claude Code agent (The example matches the binary): the example declares ANTHROPIC_API_KEY as auth_style: header for the x-api-key header, for api.anthropic.com and /usr/local/bin/claude" {
+  local f="$ROOT/examples/profiles/anthropic.yaml"
+  assert_file_exists "$f"
+  assert_file_matches "$f" '^    env_vars: \[ANTHROPIC_API_KEY\]$'
+  assert_file_matches "$f" '^    auth_style: header$'
+  assert_file_matches "$f" '^    header_name: x-api-key$'
+  assert_equal 'api.anthropic.com' "$(grep -E '^[[:space:]]+- host: ' "$f" | sed -E 's/^ *- host: //')"
+  assert_file_matches "$f" '^binaries: \[/usr/local/bin/claude\]$'
+}
+
+@test "bundled-agents: The README of the Claude Code agent (The names are there): the README names the example, the entry of pass and the header" {
+  local f="$ROOT/agents/claude/README.md"
+  assert_file_contains "$f" 'examples/profiles/anthropic.yaml'
+  assert_file_contains "$f" 'openshell/ANTHROPIC_API_KEY'
+  assert_file_contains "$f" 'x-api-key'
+}
+
 @test "bundled-agents: Both agents run on the base (Alpine): the chain is built on alpine with both agents on, and both checks run on the result" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_agents opencode claude

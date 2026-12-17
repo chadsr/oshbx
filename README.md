@@ -113,6 +113,8 @@ pass insert openshell/PROVIDER_API_KEY # plugins/pass reads the key from pass
 oshbx setup && oshbx diagnose
 ```
 
+[`examples/profiles/`](examples/profiles/) holds a profile for each bundled agent.
+
 For a tarball or a checkout, load the completions:
 
 ```sh

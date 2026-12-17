@@ -30,27 +30,23 @@ bring a layer of your own with the glibc build of the release instead.
 
 ## The configuration of the sandbox
 
-`/etc/opencode/opencode.jsonc` is a source of every run of OpenCode in the image,
-read before the configuration of the user (`opencode debug config` lists the sources).
+`/etc/opencode/opencode.jsonc` is read by every run of OpenCode in the image before the configuration of the user
+(`opencode debug config` lists the sources).
 It points at the instructions file.
 It lets the agent read outside the checkout
-(where the plugins mount what they bring), and it denies the agent every MCP server.
+(where the plugins mount what they bring) and denies the agent every MCP server.
 It has no provider and no MCP server: both are comments in it, for a layer to copy into `/etc/opencode/opencode.json`.
-The layer also appends the server's `mcp.use` allow to the `policies` of this file,
-because OpenCode ignores it anywhere else.
+The layer also appends the server's `mcp.use` allow to the `policies` of this file, the only place OpenCode reads it.
 
-It turns off the self-updater of OpenCode: the binary isn't updated from inside the sandbox,
-and an update belongs in a new layer.
+It also turns off the self-updater of OpenCode.
+An update belongs in a new layer.
 
-The copy that goes in is the file of the host as it's.
+The copy goes in as it is on the host.
 Keep keys out of it and declare a variable instead, as the examples do.
 
-`/etc/opencode/sandbox.AGENTS.md` tells the agent what it works in.
-Work returns through a git merge: commit on the branch it started from, or leave the edits uncommitted.
-The checkout is a snapshot.
-The file also says what the agent can't do.
-The file under `image/` is a link to `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent.
-The build follows links.
+`/etc/opencode/sandbox.AGENTS.md` holds `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent:
+the file under `image/` links to it, and the build follows links.
+They tell the agent what it works in (a snapshot, whose work returns through a git merge) and what it can't do.
 
 ## The network
 

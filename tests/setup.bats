@@ -35,20 +35,17 @@ sandboxes() {
   assert_not_called 'openshell profile'
 }
 
-@test "setup: The profiles (An example to copy): the example is a profile oshbx setup imports once a user copied it" {
-  local example cfg="$XDG_CONFIG_HOME/openshell/profiles" id var
-  example="$(find "$ROOT/examples/profiles" -maxdepth 1 -name '*.yaml' | LC_ALL=C sort | head -n 1)"
-  [[ -n "$example" ]]
+# `run` disables -e. With it back on, a failed check stops with the example and the output in the message.
+imports_example() {
+  set -e
+  local example="$1" id var
+  echo "example: $example"
   run grep -E '^id: [a-z0-9-]+$' "$example"
   assert_success
   id="$(sed -n 's/^id://p' "$example" | tr -d ' ')"
-  mkdir -p -- "$cfg"
-  cp -- "$example" "$cfg/"
-  write_plugin pass <<'PLUGIN'
-pass_secret() { echo from-pass; }
-PLUGIN
-  export MOCK_PROFILES=import
+  cp -- "$example" "$XDG_CONFIG_HOME/openshell/profiles/"
   run oshbx "$BATS_TEST_TMPDIR" setup
+  echo "$output"
   assert_success
   assert_output --partial "==> profile import: ${id}"
   assert_output --partial "==> provider create: ${id}"
@@ -56,6 +53,22 @@ PLUGIN
   [[ -n "$var" ]]
   assert_file_contains "$MOCK_LOG" "^  ${var}=from-pass$"
   assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "setup: The profiles (An example to copy): every example is a profile oshbx setup imports once a user copied it" {
+  local example cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  write_plugin pass <<'PLUGIN'
+pass_secret() { echo from-pass; }
+PLUGIN
+  export MOCK_PROFILES=import
+  for example in "$ROOT"/examples/profiles/*.yaml; do
+    rm -rf -- "$cfg"
+    mkdir -p -- "$cfg"
+    rm -f -- "$OSHBX_STATE_DIR/profiles.sha256"
+    forget_calls
+    run imports_example "$example"
+    assert_success
+  done
 }
 
 @test "setup: The profiles (A quoted id): a profile with a quoted id and quoted credentials is imported as if they were not" {

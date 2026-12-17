@@ -13,7 +13,7 @@ Claude Code, as an agent of oshbx: `oshbx claude`.
 - **Removes:** what the agent may have planted in their place, before that and at every push:
   those entries and `plugins` in that directory, plus in HOME `.claude`, `.claude.json` and `CLAUDE.md`.
 
-The copy that goes in is the configuration of the host as it's, and `settings.json` can hold keys in its `env` block.
+The copy goes in as it is on the host, and `settings.json` can hold keys in its `env` block.
 Keep keys out of it.
 
 ## From the documentation of the agent
@@ -24,19 +24,14 @@ The version is in `image/package.json`.
 ### The binary, on each base
 
 Claude Code does not publish an image.
-For Linux it publishes a binary per architecture and libc, among them `linux-x64` and `linux-x64-musl` for x86_64,
-and `linux-arm64` and `linux-arm64-musl` for aarch64.
-The layer installs the four from npm, the packages `@anthropic-ai/claude-code-linux-x64`,
-`@anthropic-ai/claude-code-linux-x64-musl`,
-`@anthropic-ai/claude-code-linux-arm64` and `@anthropic-ai/claude-code-linux-arm64-musl`,
-and keeps the binary that runs on the base.
-It tries the one for the architecture of the build first, with glibc before musl, then the other architecture.
-Alpine, built on musl, gets a musl one, with the `libstdc++` and `libgcc` it needs.
-A base of your own built on glibc gets a glibc one.
+For Linux it publishes a binary per architecture and libc.
+The layer installs the four it needs from npm, `@anthropic-ai/claude-code-` with `linux-x64`, `linux-x64-musl`,
+`linux-arm64` and `linux-arm64-musl`, and keeps the one that runs on the base: the architecture of the build first,
+glibc before musl.
+Alpine gets a musl one, with the `libstdc++` and `libgcc` it needs.
 When none runs, the build stops and names the base.
 
-The documentation also gives package repositories, apt and apk, for `claude-code`.
-They install one version for the base and don't update on their own.
+The documentation also gives apt and apk repositories for `claude-code`.
 The layer uses npm instead, which gives one way for every base,
 with each package pinned by the integrity in `image/package-lock.json`.
 
@@ -52,7 +47,7 @@ Source: the [setup page](https://code.claude.com/docs/en/setup).
 - `/etc/claude-code/managed-settings.json` holds the managed settings, which no user can override.
   `/etc/claude-code/CLAUDE.md` holds the managed instructions, which every session on the machine reads.
 
-The volume is at `CLAUDE_CONFIG_DIR` because the sessions of the sandbox last longer than the sandbox,
+The volume is at `CLAUDE_CONFIG_DIR`: the sessions last longer than the sandbox,
 and none of them goes into the checkout.
 
 Sources: the pages on [the .claude directory](https://code.claude.com/docs/en/claude-directory),
@@ -62,17 +57,19 @@ and [memory](https://code.claude.com/docs/en/memory).
 
 ### The endpoints it needs
 
-The documentation names four: `api.anthropic.com`, `claude.ai`, `platform.claude.com` and `downloads.claude.ai`.
-A run with an API key can do without `claude.ai` and `platform.claude.com`.
+The documentation names four hosts: `api.anthropic.com`, `claude.ai`, `platform.claude.com` and `downloads.claude.ai`.
+`network.yaml` names `api.anthropic.com` alone: the sessions run with a key, and the auto-updater is off.
+Checked on 2.1.340: with the three other hosts unreachable, a session against a stand-in for the API made one request.
 
-`network.yaml` names `api.anthropic.com` alone.
-The auto-updater is off, so `downloads.claude.ai` isn't reached, and the sessions of the sandbox run with a key.
-Checked on 2.1.340: with the three other hosts unreachable, a session against a stand-in for the API made one request,
-to the host of `ANTHROPIC_BASE_URL`.
 A profile that sets `ANTHROPIC_BASE_URL` changes the host for the binaries that may connect to it:
 add `/usr/local/bin/claude` to the `binaries` of your profile.
 
 Source: the page on [network configuration](https://code.claude.com/docs/en/network-config#network-access-requirements).
+
+Copy `examples/profiles/anthropic.yaml` into `~/.config/openshell/profiles/`,
+add `openshell/ANTHROPIC_API_KEY` to `pass`, and run `oshbx setup`.
+Claude Code sends `ANTHROPIC_API_KEY` in the `x-api-key` header, not as a Bearer token like the example of Z.ai.
+Source: the page on [environment variables](https://code.claude.com/docs/en/env-vars).
 
 ## The configuration of the sandbox
 
@@ -80,15 +77,12 @@ Both files under `/etc/claude-code` belong to root.
 The agent can write anywhere in its HOME, so none of the files of the sandbox belong there.
 
 - `managed-settings.json` turns off the auto-updater, the telemetry, and the error reporting.
-  The agent can't update what it can't write, and an update belongs in a new layer.
+  An update belongs in a new layer.
 - `CLAUDE.md` is the managed instructions.
-  It tells the agent what it works in.
-  Work returns through a git merge: commit on the branch it started from, or leave the edits uncommitted.
-  The checkout is a snapshot.
-  It also says what the agent can't do.
-  It's a link, like the `sandbox.AGENTS.md` of the opencode agent, to the instructions of oshbx for every agent:
-  `lib/oshbx/sandbox.AGENTS.md`.
-  The build follows links.
+  It holds `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent,
+  as the `sandbox.AGENTS.md` of the opencode agent does: the file under `image/` links to it,
+  and the build follows links.
+  They tell the agent what it works in (a snapshot, whose work returns through a git merge) and what it can't do.
 
 Sources: the pages on [environment variables](https://code.claude.com/docs/en/env-vars),
 [Memory](https://code.claude.com/docs/en/memory).
