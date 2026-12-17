@@ -32,7 +32,8 @@ which `openshell profile export` writes.
 #### Scenario: An example to copy
 
 - **WHEN** someone reads the `examples/profiles` directory of the repository
-- **THEN** it holds a provider profile a user can copy into the profiles directory
+- **THEN** it holds a provider profile for each bundled agent
+- **AND** each one is a profile `oshbx setup` imports once a user copied it
 
 ### Requirement: Import or update
 

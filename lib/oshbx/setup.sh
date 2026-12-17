@@ -30,7 +30,7 @@ profiles() {
   command -v openshell >/dev/null || die "openshell CLI not found (the README of oshbx names what it needs on the host)"
   mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
   ((${#PROFILE_FILES[@]} > 0)) || die "no profiles found in ${PROFILES_DIR}: copy a provider profile there" \
-    "(examples/profiles of the oshbx repository has one to start from)"
+    "(examples/profiles of the oshbx repository has examples to start from)"
 }
 
 # Verify both checksums and file count to catch newly added profiles.
