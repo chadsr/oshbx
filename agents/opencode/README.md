@@ -3,16 +3,17 @@
 OpenCode, as an agent of oshbx: `oshbx opencode`.
 
 - **Registers:** the command `opencode`, which a session runs in the sandbox.
-- **Persists:** `<sandbox>-data` at `/sandbox/.local/share/opencode`
-  and `<sandbox>-state` at `/sandbox/.local/state/opencode`.
-  They hold its sessions and its prompt history, which a replacement sandbox keeps.
+- **Persists:** `<sandbox>-data` at `/sandbox/.local/share/opencode`,
+  `<sandbox>-state` at `/sandbox/.local/state/opencode` and `<sandbox>-plan` at `/sandbox/.opencode/plan`.
+  They hold the sessions and the prompt history of OpenCode, along with its plans.
+  A replacement sandbox mounts the three volumes again.
 - **Copies in:** at every push, into `/sandbox/.config/opencode`,
   each of these entries of the host's `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` that exists: `AGENTS.md`, `agents`,
   `cli.json`, `commands`, `dcp.jsonc` and `opencode.jsonc`.
   The layer follows links.
 - **Removes:** what the agent may have planted in their place, before that and at every push:
-  `/sandbox/.config/opencode`, `/sandbox/.opencode`, `/sandbox/opencode.json`, `/sandbox/opencode.jsonc`,
-  `/sandbox/AGENTS.md`, `/sandbox/CLAUDE.md` and `/sandbox/.claude`.
+  `/sandbox/.config/opencode`, every entry of `/sandbox/.opencode` but `plan`, `/sandbox/opencode.json`,
+  `/sandbox/opencode.jsonc`, `/sandbox/AGENTS.md`, `/sandbox/CLAUDE.md` and `/sandbox/.claude`.
 
 ## The layer
 
