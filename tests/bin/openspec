@@ -2,9 +2,10 @@
 set -euo pipefail
 
 printf 'openspec %s\n' "$*" >>"$MOCK_LOG"
-[[ "$*" == 'context --json' || "$*" == 'store register '* ]] || {
-  echo "mock openspec: unsupported: $*" >&2
-  exit 2
-}
+[[ "$*" == 'context --json' ||
+  ("$*" == 'store register '* && " $* " == *' --yes '* && " $* " == *' --id '*) ]] || {
+    echo "mock openspec: unsupported: $*" >&2
+    exit 2
+  }
 [[ "$*" != 'context --json' ]] || printf '%s' "${MOCK_OPENSPEC_OUT:-}"
 exit "${MOCK_OPENSPEC_RC:-0}"

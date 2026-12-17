@@ -15,6 +15,8 @@ holds `store: ID` gets the checkout of that store on the host, at the path the h
 In the sandbox it's `/sandbox/openspec-store-ID`, directly below `/sandbox/`: there it's the mount point of a volume,
 which the agent can neither move nor remove.
 It's pushed and pulled like the project, with its own state file, `<sandbox>.openspec-<id>.env`.
+When several repositories declare one store,
+`oshbx pull` run in the directory of that store on the host brings the edits of all the sandboxes that sync it back.
 
 A repository with specs of its own does not declare a store, and without a store there is no extra checkout.
 
@@ -33,7 +35,8 @@ Nothing of what the agent planted there before remains.
 A failure is a warning.
 
 When oshbx has pushed every checkout, `push_all_post` registers each store that the sandbox contains:
-`openspec store register`.
+`openspec store register` with the id the repository declares (`--id`) and with confirmation (`--yes`),
+because the sandbox has no terminal to answer.
 
 ## The layer
 
