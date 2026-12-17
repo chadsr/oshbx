@@ -19,7 +19,7 @@ the distance is a bash to refuse, two hash commands, one `stat`, one remedy and 
   the one for the architecture of the build first.
   The other layers already bring aarch64 binaries,
   and `tests/image.sh` fails on an image pinned by digest that has no aarch64.
-- **CI runs the test suite on macOS**, as it runs it on busybox.
+- **CI runs the test suite on macOS**, as it runs it on busybox, on `main` and by `workflow_dispatch` alone.
 - **The README** says what a Mac needs, and that Linux means x86_64 or aarch64.
   Intel Macs stay out: oshbx runs only where OpenShell does.
 
