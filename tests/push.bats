@@ -269,6 +269,38 @@ setup() { common_setup; }
   assert_equal 'some@one.example' "$(git -C "$(sb "$d")" config user.email)"
 }
 
+@test "push: The origin goes along (The host has an origin): the checkout in the sandbox has the origin of the host, over what the agent made of it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$d" remote add origin https://github.com/one/two.git
+  git -C "$(sb "$d")" remote add origin https://example.org/agent/two.git
+  git -C "$(sb "$d")" config remote.origin.pushurl https://example.org/agent/push.git
+  run oshbx "$d" push
+  assert_success
+  assert_equal 'https://github.com/one/two.git' "$(git -C "$(sb "$d")" remote get-url origin)"
+  assert_equal 'https://github.com/one/two.git' "$(git -C "$(sb "$d")" remote get-url --push origin)"
+}
+
+@test "push: The origin goes along (The host has none): the checkout in the sandbox doesn't have one after a push" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$(sb "$d")" remote add origin https://example.org/agent/two.git
+  run oshbx "$d" push
+  assert_success
+  assert_equal '' "$(git -C "$(sb "$d")" remote)"
+}
+
+@test "push: The origin goes along (A password in the URL): the checkout in the sandbox gets the URL without the user and the password" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$d" remote add origin https://one:t0k3n@github.com/one/two.git
+  run oshbx "$d" push
+  assert_success
+  assert_equal 'https://github.com/one/two.git' "$(git -C "$(sb "$d")" remote get-url origin)"
+  run grep -r t0k3n "$(sb "$d")/.git"
+  assert_equal 1 "$status"
+}
+
 @test "push: The state after a push (After the upload): the state file names the branch, the commit and the tree that went in" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a

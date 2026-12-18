@@ -5,7 +5,8 @@
 The plugins bundled with oshbx each handle one tool.
 Docker and Podman get a compute driver plugin.
 The other plugins bring the tools of a repository through mise, the OpenSpec store a repository declares,
-the skills of the host, and the credentials in pass, in the keychain of macOS and in the Secret Service of Linux.
+the skills of the host, the credentials in pass, in the keychain of macOS and in the Secret Service of Linux,
+and the access to GitHub.
 `anthropic`, `zai-coding-plan`, `openai`, `opencode-console`,
 `ollama-cloud` and `zai` bring a provider profile of OpenShell, one API each.
 

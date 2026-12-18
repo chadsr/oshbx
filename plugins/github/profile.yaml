@@ -1,0 +1,25 @@
+id: github
+display_name: GitHub
+description: GitHub API and git transport over HTTPS
+category: source_control
+credentials:
+  - name: token
+    description: GitHub token
+    env_vars: [GH_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+    stable_placeholder: true
+endpoints:
+  - host: api.github.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+    allow_encoded_slash: true
+  - host: github.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/usr/bin/gh, /usr/bin/git]
