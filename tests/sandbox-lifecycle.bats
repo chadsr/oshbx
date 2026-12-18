@@ -66,7 +66,9 @@ PLUGIN
   b="$OSHBX_CFG/agents/b/image"
   mkdir -p -- "$a" "$b" "$OSHBX_CFG"
   printf 'agent=a\n' >"$OSHBX_CFG/config"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$a/Dockerfile"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$b/Dockerfile"
   : >"$a/a-marker"
   : >"$b/b-marker"

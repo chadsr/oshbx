@@ -26,7 +26,7 @@ profile_vars() {
   ' "$1"
 }
 
-# The *.yaml of the folder, sorted, then the profile.yaml of each plugin that is on.
+# The *.yaml of the folder, sorted, then the profile.yaml of each enabled plugin.
 profile_files() {
   local name
   PROFILE_FILES=()
@@ -37,7 +37,7 @@ profile_files() {
   done
 }
 
-# The plugin whose profile.yaml is FILE, if any.
+# The plugin whose profile.yaml matches FILE, if any.
 profile_plugin() {
   local name
   for name in "${OSHBX_PLUGINS[@]}"; do
@@ -70,20 +70,28 @@ profiles() {
 }
 
 # Verify both checksums and file count to catch newly added profiles.
-# -c with the output dropped: --status is GNU's and -s is busybox's.
+# -c with the output dropped: GNU's status flag and busybox's -s differ.
 profiles_current() {
   [[ -s "$STATE_DIR/profiles.sha256" ]] && sha256sum -c "$STATE_DIR/profiles.sha256" >/dev/null 2>&1 &&
     (($(wc -l <"$STATE_DIR/profiles.sha256") == ${#PROFILE_FILES[@]}))
 }
 
-# Return codes 0 found, 1 unhandled by any hook, 2 hook printed its error, 3 unexpected hook failure.
+# Return codes 0 found, 1 unhandled by any hook, 2 a hook printed an error, 3 unexpected hook failure.
 secret() {
-  local name v rc=0
+  local name v rc=0 given=""
   for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
     [[ "$(type -t "${name//-/_}_secret")" == function ]] || continue
     v="$(capture_hook "$name" secret "$1")" || rc=$?
     case $rc in
     0)
+      # pass show prints the notes of an entry too, and OpenShell would store them as the key.
+      [[ -n "$v" ]] || given="an empty value"
+      [[ "$v" != *$'\n'* ]] || given="more than one line"
+      [[ -z "$given" ]] || {
+        echo "ERROR: the secret hook of plugin ${name} gave ${given} for $1: a credential is one line" \
+          "that isn't empty" >&2
+        return 2
+      }
       printf '%s\n' "$v"
       return 0
       ;;
@@ -134,7 +142,7 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
       create_env+=("$var=${val}")
       create_args+=(--credential "$var")
     done
-    # --credential reads from the environment so secret values never appear in argv.
+    # The credential flag reads from the environment so secret values never appear in argv.
     if osx provider get "$id" >/dev/null 2>&1; then
       log "provider update: ${id}"
       (
@@ -155,7 +163,8 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
       log "provider create: ${id}"
       (
         if ((${#create_env[@]})); then export "${create_env[@]}"; fi
-        cd / && exec openshell provider create --name "$id" --type "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&-
+        cd / && exec openshell provider create --name "$id" --type "$id" "${create_args[@]}" \
+          </dev/null 7>&- 8>&- 9>&- >/dev/null
       )
     fi
   done

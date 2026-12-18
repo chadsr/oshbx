@@ -61,8 +61,8 @@ The tests with the mock go next to those of the setup and of `pass`, and the gat
       (design 9): `anthropic` now, and a row for each of the others as it is added.
       The loop reads `plugins/NAME/profile.yaml`, whose `id` is the name of the plugin, and the row gives the variable,
       the placement, the host, the path and the binary.
-      It takes the names from the table and not from a glob:
-      a plugin may hold a `profile.yaml` next to a layer and a hook, as `oshbx-github-plugin` plans for `github`.
+      It takes the names from the table, since a glob would also find a `profile.yaml` next to a layer and a hook,
+      as `oshbx-github-plugin` plans for `github`.
       Move the test of the profile of Anthropic into it.
       In `tests/bundled-agents.bats`, drop “The example matches the binary”,
       and make “The names are there” look for the `anthropic` plugin, `openshell/ANTHROPIC_API_KEY` and `x-api-key`.
@@ -123,8 +123,8 @@ The tests with the mock go next to those of the setup and of `pass`, and the gat
       In `plugins/keychain-macos/README.md` and `plugins/secret-service-linux/README.md`,
       say that the README of each provider plugin gives its variable (design 8).
       In `openspec/specs/bundled-plugins/spec.md`,
-      extend the Purpose by hand to say that six plugins bring a provider profile:
-      a delta ignores the Purpose of a capability that exists.
+      extend the Purpose by hand to say that six plugins bring a provider profile,
+      because a delta ignores the Purpose of a capability that exists.
       Verify that `bats --print-output-on-failure tests/bundled-plugins.bats` passes,
       and that `hk check plugins/keychain-macos/README.md plugins/secret-service-linux/README.md`
       and `hk check openspec/specs/bundled-plugins/spec.md` pass.

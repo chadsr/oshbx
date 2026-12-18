@@ -188,7 +188,7 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" "^docker volume create --label openshell.ai/sandbox-attachable=true --label openshell.ai/sandbox-attachable-workspace=default $n-checkout$"
 }
 
-@test "sandbox-volumes: The volumes oshbx prune removes (Without --volumes): the volumes of its checkouts are removed after the delete, and those of its agents stay and are named" {
+@test "sandbox-volumes: The volumes oshbx prune removes (Without the volumes flag): the volumes of its checkouts are removed after the delete, and those of its agents stay and are named" {
   local d="$BATS_TEST_TMPDIR/proj" name vols="$OSHBX_TEST_SBOX/volumes"
   project proj a
   use_bundled plugin docker
@@ -221,7 +221,7 @@ PLUGIN
   assert_output 2
 }
 
-@test "sandbox-volumes: The volumes oshbx prune removes (With --volumes): the volumes of deleted and of gone sandboxes are removed; those of the sandboxes that stay, and mounted ones, are kept" {
+@test "sandbox-volumes: The volumes oshbx prune removes (With the volumes flag): the volumes of deleted and of gone sandboxes are removed; those of the sandboxes that stay, and mounted ones, are kept" {
   local d="$BATS_TEST_TMPDIR/proj" live="$BATS_TEST_TMPDIR/live" p l g n m list vols="$OSHBX_TEST_SBOX/volumes" v
   project proj a
   use_bundled plugin docker
@@ -251,7 +251,7 @@ PLUGIN
   for v in "$l-data" "$n-data" "$m-checkout" shared-tools; do assert_file_exists "$vols/$v"; done
 }
 
-@test "sandbox-volumes: The volumes oshbx prune removes (With --volumes): with nothing to prune, every volume stays" {
+@test "sandbox-volumes: The volumes oshbx prune removes (With the volumes flag): with nothing to prune, every volume stays" {
   local live="$BATS_TEST_TMPDIR/live" l vols="$OSHBX_TEST_SBOX/volumes"
   project proj a
   use_bundled plugin docker

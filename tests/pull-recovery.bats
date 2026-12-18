@@ -62,6 +62,7 @@ interrupted_pull() {
   echo agent >>"$(sb "$d")/b"
   mkdir -p -- "$bin"
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n"%s" "$@" || exit\n[[ "${3:-} ${4:-}" == "apply --whitespace=nowarn" ]] && printf "tampered\\n" >"%s/b"\nexit 0\n' \
     "$real" "$d" >"$bin/git"
   chmod +x "$bin/git"
@@ -214,7 +215,7 @@ interrupted_pull() {
   echo agent >>"$(sb "$d")/sub/c"
   rm "$(sb "$d")/out/z"
   state="$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
-  # git apply --check passes, then apply fails on sub/c after deleting out/z.
+  # The check flag of git apply passes, then apply fails on sub/c after deleting out/z.
   chmod a-w "$d/sub"
   run oshbx "$d" pull
   chmod u+w "$d/sub"
@@ -277,6 +278,7 @@ interrupted_pull() {
   echo agent >>"$sbx/a"
   echo agent >>"$sbx/z"
   bin="$(git_apply_stops z)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$3" != */before/z ]] || exit 1\nexec "%s" "$@"\n' "$(command -v cp)" \
     >"$bin/cp"
   chmod +x "$bin/cp"
@@ -372,6 +374,7 @@ interrupted_pull() {
   {
     echo "trap 'echo caught' INT"
     cat -- "$OSHBX"
+    # shellcheck disable=SC2016  # the stub runs this
     echo 'trap -p INT TERM HUP >"$probe"'
   } >"$tree/oshbx"
   ln -s "${OSHBX%/*}/lib/oshbx" "$tree/lib/oshbx"
@@ -399,6 +402,7 @@ interrupted_pull() {
   run oshbx "$d"
   assert_success
   rm "$(sb "$d")/x"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'echo agent >>"$PWD/a"' 'echo agent >"$PWD/x"' 'echo agent >>"$PWD/z/y"' \
     "chmod a-w '$d/z'" 'exit 7'
   run oshbx "$d"
@@ -602,6 +606,7 @@ interrupted_pull() {
   echo agent >>"$sbx/$na"
   bin="$BATS_TEST_TMPDIR/bin"
   mkdir -p -- "$bin"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$3" != a?x ]] || exit 1\nexec "%s" "$@"\n' "$(command -v cp)" >"$bin/cp"
   chmod +x "$bin/cp"
   PATH="$bin:$PATH" run oshbx "$d" pull

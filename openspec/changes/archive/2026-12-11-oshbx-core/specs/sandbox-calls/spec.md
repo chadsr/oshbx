@@ -7,7 +7,7 @@ so what it prints and what it names is never trusted.
 
 ## ADDED Requirements
 
-### Requirement: Calls to the `openshell` command
+### Requirement: Calls to the `OpenShell` command
 
 Every call oshbx makes to the `openshell` command SHALL close standard input and oshbx's lock descriptors,
 so that each lock ends with the command that took it.

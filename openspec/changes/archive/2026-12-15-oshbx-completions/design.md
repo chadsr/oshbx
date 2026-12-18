@@ -9,20 +9,20 @@ The approach depends on these facts:
   `COMMANDS` in the entry point has the ten commands, and the dispatch accepts `--force` after `pull` alone,
   `--volumes` after `prune` alone, `-v` or `--version` alone, one directory where `[dir]` goes and no word elsewhere.
   `tests/command-interface.bats` asserts the usage line word for word.
-- An agent is a directory, or a link to one, directly under the agents folder.
+- An agent takes the form of a directory, or a link to one, directly under the agents folder.
   `load_plugins` in `lib/oshbx/plugin.sh` lists that folder one level deep and validates each entry
-  before the agent is on.
-  The README links the bundled agents there, so a link to a directory is the common case.
-- oshbx loads its libraries before it reads its arguments,
+  before the agent counts as enabled.
+  The README links the bundled agents there, so a link to a directory makes the common case.
+- The entry point loads its libraries before it reads its arguments,
   so a script that oshbx printed would load them each time a shell starts.
 - What bash offers for it.
   `compgen -d` gives the directories and the links to directories that start with a word.
   It gives hidden ones too.
   A folder that doesn't exist has no word in the output.
-  `compgen -W` performs the expansions in the list it's given.
+  `compgen -W` performs the expansions in the list it gets.
   `compopt` fails outside a completion and does nothing else.
 - The mise configuration, CI and the machine of this change have no zsh and no fish.
-- shellcheck, shfmt and shellharden read the `.bash` and `.sh` files,
+- The lint tools shellcheck, shfmt and shellharden read the `.bash` and `.sh` files,
   and `portability` asks a shebang of every executable file.
 
 The requirements live in `specs/`, which this document doesn't restate.
@@ -32,7 +32,7 @@ The requirements live in `specs/`, which this document doesn't restate.
 **Goals:**
 
 - One short script per shell, loaded by one line of the README.
-- The scripts offer the same words in all three shells, which are the words that `command-interface` accepts.
+- The scripts offer the same words in all three shells, the words that `command-interface` accepts.
 - A command added to oshbx can't leave the scripts behind unnoticed.
 
 **Non-Goals:**
@@ -75,7 +75,7 @@ Those command lists cost effort once, in decision 5.
 Each script finds the first word after `oshbx` and counts what follows.
 *Alternative: directories when the word starts with `.` or `/`, and at no other time.*
 `oshbx myproject` names a directory as much as `./myproject` does.
-*Alternative: an option wherever it's typed.* oshbx refuses `oshbx push --force`.
+*Alternative: an option wherever the user types it.* oshbx refuses `oshbx push --force`.
 A completion that offers it types a line that can't run.
 
 ### 3. Offer of a word that starts with the typed word
@@ -87,13 +87,13 @@ and fish add words without expanding them.
 
 ### 4. Directories come from the shell
 
-- bash: `compgen -d` on the word, with a leading `~` expanded for the lookup and put back,
+- In bash, `compgen -d` on the word, with a leading `~` expanded for the lookup and put back,
   and a hidden directory offered when the word starts with a dot and at no other time.
   `compopt -o filenames` has readline add the slash of a directory and quote a name with spaces.
-- zsh: `_directories`.
-- fish: `__fish_complete_directories`.
+- In zsh, `_directories`.
+- In fish, `__fish_complete_directories`.
 
-Each gives directories alone, by the path that the user types, so `../ot` completes to `../other`,
+Each gives directories alone, by the path that the user types, so `../oth` completes to `../other`,
 and each leaves hidden directories out until the word starts with a dot.
 
 ### 5. The tests run bash and read zsh and fish
@@ -105,23 +105,23 @@ For the other two shells, the case of “The commands
 and the options in the completion” reads `COMMANDS` from the entry point and asserts
 that each script contains every command and every option.
 *Alternative: adding zsh and fish to the mise configuration, for `zsh -n` and `fish -n`.*
-Two more pinned tools and a lock file to refresh, for a syntax check that says nothing about what's offered.
+Two more pinned tools and a lock file to refresh, for a syntax check that says nothing about the words offered.
 Task 3.2 loads the two scripts in their shells by hand instead.
 
-### 6. The scripts aren't executable, and the bash one says it's bash
+### 6. The scripts have no executable bit, and the bash one declares its shell
 
 Each script has mode 644.
 A shell sources it or loads it automatically and never runs it,
 and `portability` asks a shebang of every executable file.
-`oshbx.bash` starts with `# shellcheck shell=bash`, as the libraries do.
-Its suffix tells shfmt the same.
+`oshbx.bash` starts with `# shellcheck shell=bash`, as the libraries do. shfmt reads the same from its suffix.
 The lint steps read `_oshbx` and `oshbx.fish` as text and not as shell code.
 
-### 7. Loading is three lines in the README
+### 7. Loading takes three lines in the README
 
-Under the steps of Installation, which define `$src` and `$cfg`: `source "$src/completions/oshbx.bash"` for bash,
-in `~/.bashrc`; `fpath=("$src/completions" $fpath)` for zsh, in `~/.zshrc` and before `compinit`;
-and a link to `oshbx.fish` in `$cfg/fish/completions/` for fish, which loads that folder by itself.
+Under the steps of Installation, which define `$src`
+and `$cfg`. bash gets `source "$src/completions/oshbx.bash"` in `~/.bashrc`. zsh gets
+`fpath=("$src/completions" $fpath)` in `~/.zshrc` and before `compinit`. fish gets a link to `oshbx.fish` in
+`$cfg/fish/completions/`, which loads that folder by itself.
 *Alternative: an installation step that makes the link or adds the line.*
 Each shell reads its completion from a different place,
 and a dotfiles repository loads them where it keeps its shell configuration.
@@ -133,10 +133,11 @@ and a dotfiles repository loads them where it keeps its shell configuration.
 - [zsh and fish run on no machine of CI] → The tests check their scripts as text,
   task 3.2 loads them in the real shells before the archiving of the change,
   and a mistake found after that has a fix in a short file.
-- [The completion offers an entry of the agents folder that is not a working agent] → oshbx refuses it as it does today.
+- [The completion offers an entry of the agents folder that doesn't work as an agent] → oshbx refuses it
+  as it does today.
   To know better, the completion would load the plugins on each key press.
-- [The completion offers a directory named like a command as both] → The spelling is the same,
-  and oshbx resolves it as `command-interface` says: as the command, or as the directory when it's written as a path.
+- [The completion offers a directory named like a command as both] → The spelling matches,
+  and oshbx resolves it as `command-interface` says: as the command, or as the directory when written as a path.
 
 ## Migration plan
 
@@ -148,4 +149,4 @@ A script does nothing until the user loads it, and the change leaves everything 
 - Whether a package links the scripts where the shells read them.
   That belongs to `oshbx-packaging-linux`.
   This change puts `completions/` in the tree for it.
-- Whether zsh and fish join the mise configuration later, for syntax checks (decision 5).
+- Whether zsh and fish join the mise configuration later for syntax checks, which decision 5 covers.

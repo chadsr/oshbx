@@ -29,7 +29,7 @@ load_plugin() {
   if [[ "$kind" == agents ]]; then
     [[ -f "$dir/plugin.sh" ]] || die "the agent ${name} has no plugin.sh in ${dir}"
   elif [[ -n "${OSHBX_DIR[$name]+x}" ]]; then
-    # Agents load first: a directory here is the one of an agent, which this plugin would replace.
+    # Agents load first. A directory here belongs to an agent, which this plugin would replace.
     die "the plugin ${name} in ${dir} has the name of an agent that is on: ${OSHBX_DIR[$name]}"
   elif [[ ! -f "$dir/plugin.sh" && ! -d "$dir/image" && ! -f "$dir/network.yaml" &&
     ! -f "$dir/sandbox.sh" && ! -f "$dir/profile.yaml" ]]; then
@@ -40,6 +40,7 @@ load_plugin() {
   OSHBX_PLUGIN_DIR=$dir
   OSHBX_DIR["$name"]=$dir
   if [[ -f "$dir/plugin.sh" ]]; then
+    # Run time picks the plugin. Without a directive, shellcheck reads this file as its own source and loops.
     # shellcheck source=/dev/null
     source "$dir/plugin.sh"
   fi
@@ -97,7 +98,7 @@ plugin_name_ok() {
 
 enable_plugins() {
   local name kind entry
-  # The names are checked before the first link.
+  # Check the names before the first link.
   for name in "$@"; do
     plugin_name_ok "$name"
     kind="$(plugin_kind "$name")"
@@ -124,7 +125,7 @@ enable_plugins() {
 
 disable_plugins() {
   local name kind entry
-  # The names are checked before the first link goes.
+  # Check the names before the first link goes.
   for name in "$@"; do
     plugin_name_ok "$name"
     kind="$(plugin_kind "$name")"
@@ -181,7 +182,6 @@ driver_call() {
   local fn="${OSHBX_DRIVER//-/_}_$1"
   shift
   OSHBX_PLUGIN="$OSHBX_DRIVER"
-  # shellcheck disable=SC2034
   OSHBX_PLUGIN_DIR="${OSHBX_DIR[$OSHBX_DRIVER]}"
   "$fn" "$@"
 }
@@ -244,7 +244,7 @@ oshbx_runs() {
   OSHBX_PLUGIN="$prev_plugin"
   OSHBX_PLUGIN_DIR="$prev_dir"
 }
-# Copy host dir $1 (or named entries ${@:4}) into sandbox $3/$2, following symlinks.
+# Copy host dir $1, or named entries ${@:4}, into sandbox $3/$2, following symlinks.
 oshbx_copy_in() {
   local src=$1 name=$2 dest=$3 entry
   [[ -d "$src" ]] || return 0
@@ -274,17 +274,15 @@ run_hook() {
     fn="${name//-/_}_$hook"
     [[ "$(type -t "$fn")" == function ]] || continue
     OSHBX_PLUGIN=$name
-    # shellcheck disable=SC2034
     OSHBX_PLUGIN_DIR="${OSHBX_DIR[$name]}"
     "$fn"
   done
 }
 
-# Runs in a subshell (set -e off when captured) so hooks return status instead of calling die.
+# Runs in a subshell, with set -e off when captured, so hooks return status instead of calling die.
 capture_hook() (
   local name=$1
   OSHBX_PLUGIN=$name
-  # shellcheck disable=SC2034
   OSHBX_PLUGIN_DIR="${OSHBX_DIR[$name]}"
   "${name//-/_}_$2" "${@:3}"
 )

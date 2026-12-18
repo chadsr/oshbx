@@ -3,11 +3,12 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# Put a podman on PATH that fails when its first word is $1, and answers like the mock otherwise.
+# Put a podman on PATH that fails when its first word matches $1, and answers like the mock otherwise.
 podman_failing() {
   mkdir -p -- "$BATS_TEST_TMPDIR/bin"
   {
     echo '#!/usr/bin/env bash'
+    # shellcheck disable=SC2016  # the stub runs this
     echo '[[ "${1:-}" != "'"$1"'" ]] || { echo "Cannot connect to Podman" >&2; exit 1; }'
     printf 'exec "%s" "$@"\n' "$TESTS_DIR/bin/podman"
   } >"$BATS_TEST_TMPDIR/bin/podman"
@@ -42,6 +43,7 @@ podman_failing() {
   mkdir -p -- "$BATS_TEST_TMPDIR/bin"
   {
     echo '#!/usr/bin/env bash'
+    # shellcheck disable=SC2016  # the stub runs this
     echo '[[ "${1:-}" != info ]] || { echo "Cannot connect to the Docker daemon" >&2; exit 1; }'
     printf 'exec "%s" "$@"\n' "$TESTS_DIR/bin/docker"
   } >"$BATS_TEST_TMPDIR/bin/docker"
@@ -95,7 +97,7 @@ podman_failing() {
   assert_success
   assert_line 'ok    compute driver of the gateway: not checked, the gateway does not say which one it runs'
   refute_output --partial 'FAIL'
-  # Names alone are no answer either.
+  # Names alone answer nothing either.
   unset MOCK_GATEWAY_INFO_FAIL
   export MOCK_GATEWAY_DRIVER='docker podman'
   run oshbx "$d" diagnose

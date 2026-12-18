@@ -19,5 +19,5 @@ max_line_length = off
 max_line_length = off
 
 # Digests, URLs, and spec-derived test names cannot be wrapped.
-[{**/Dockerfile,**/*.bats,*.bats}]
+[{Dockerfile,*.bats}]
 max_line_length = off

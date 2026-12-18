@@ -7,12 +7,12 @@ set -euo pipefail
 BASH_MIN=4.4
 GIT_MIN=2.38
 IFS=. read -r MIN_MAJOR MIN_MINOR <<<"$BASH_MIN"
-# First, so an older bash stops here and not on an error of its own.
+# Comes first. An older bash stops here instead of on an error of its own.
 if ((BASH_VERSINFO[0] < MIN_MAJOR || (BASH_VERSINFO[0] == MIN_MAJOR && BASH_VERSINFO[1] < MIN_MINOR))); then
   echo "ERROR: oshbx needs bash ${BASH_MIN} or newer, and this is bash ${BASH_VERSION}" >&2
   exit 1
 fi
-# Where sha256sum and sha1sum are missing, shasum prints the same lines and takes -c.
+# Without sha256sum and sha1sum, shasum prints the same lines and takes -c.
 command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 # shellcheck disable=SC2120  # oshbx calls it on standard input alone
 command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
@@ -31,7 +31,7 @@ usage() {
   exit 1
 }
 
-# Before the libraries: a shell rc runs this at each start.
+# A shell rc runs this at each start, before the libraries.
 if [[ "${1:-}" == completion ]]; then
   ((${#} == 2)) || usage
   case "$2" in
@@ -59,10 +59,10 @@ source "$LIB/compute_driver.sh"
 source "$LIB/diagnose.sh"
 # POSIX sh library sent as text on every sandbox call.
 SANDBOX_LIB="$LIB/sandbox.sh"
-# Changing this forces existing sandboxes to be replaced on next start.
+# Changing this makes oshbx replace existing sandboxes at the next start.
 LAYOUT="layers-1"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync"
-# Built-in commands; agents cannot share these names.
+# Built-in commands. Agents can't share these names.
 COMMANDS="push pull stop rebuild discard prune setup ls halt diagnose completion plugins"
 # Final tag shared by all sandboxes on this machine.
 IMAGE="oshbx-sandbox"
@@ -73,17 +73,16 @@ CFG_AGENT="" CFG_BASE="" CFG_FROM="" CFG_TEMPLATE=""
 AGENT=""
 SANDBOX_NAME="" STATE="" CONFLICTS="" SESSION_LOCK=""
 BASE="" BASE_DIR="" POLICY=""
-# shellcheck disable=SC2034  # read by driver plugins and image_built hooks
 INPUTS="" MARKER=""
 CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=()
 # Exposed to secret hooks during oshbx setup.
 PROFILE_ID=""
 # Extra checkouts as tab-separated "plugin\tid\thost\tsandbox" entries.
 CHECKOUTS=()
-# The ignored paths that --with names, as absolute paths; for the project alone.
+# The paths that the with option lists as ignored, as absolute paths, for the project alone.
 WITH=()
 GONE=""
-# Non-empty once the sandbox is known to exist so EXIT only stops existing ones.
+# Non-empty once oshbx knows the sandbox exists. EXIT then stops existing sandboxes alone.
 SANDBOX_UP=""
 STEP_PID=""
 declare -A OSHBX_AGENT_CMD=() OSHBX_DIR=() OSHBX_MOUNT_BY=() OSHBX_PERSIST_BY=() OSHBX_SUFFIX_BY=()
@@ -100,10 +99,11 @@ die() {
 # Strip control characters, C1 included, regardless of locale.
 clean() { LC_ALL=C sed -e $'s/\t/ /g' -e 's/[[:cntrl:]]/?/g' -e $'s/\302[\200-\237]/?/g'; }
 is_id() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
-# A value of --with or oshbx.with with a wildcard is a pattern, which names no path of its own.
+# A wildcard in a value of the with option or of oshbx.with makes it a pattern that matches more than one path.
 is_pattern() { [[ "$1" == *'*'* || "$1" == *'?'* || "$1" == *"["* ]]; }
 version() {
-  # Rewritten by git archive (.gitattributes); checkouts keep the placeholder.
+  # Rewritten by git archive through .gitattributes. Checkouts keep the placeholder.
+  # shellcheck disable=SC2016  # git expands the placeholder itself
   local v='$Format:%(describe)$' root="$OSHBX_ROOT"
   if [[ "$v" == '$'Format:* ]]; then
     [[ -e "$root/.git" ]] || {
@@ -134,9 +134,9 @@ work_dir() {
     # Resolve TMPDIR to an absolute path so relative values never land inside the repo.
     local t="${TMPDIR:-/tmp}"
     TMPDIR="$(cd -- "$t" 2>/dev/null && pwd)" || die "TMPDIR names no directory: ${t}"
-    # shellcheck disable=SC2174  # the mode applies to the leaf only
+    # shellcheck disable=SC2174  # the mode applies to the leaf alone
     mkdir -p -m 700 -- "${TMPDIR}/oshbx"
-    # mktemp protects the leaf only, so the parent must be owned by us and not writable by others.
+    # mktemp protects the leaf alone. The parent must belong to the host user and give others no write access.
     # The stat of BSD answers -f %Lp where that of GNU and busybox answers -c %a.
     [[ -O "${TMPDIR}/oshbx" && "$(
       stat -c %a -- "${TMPDIR}/oshbx" 2>/dev/null || stat -f %Lp -- "${TMPDIR}/oshbx"
@@ -192,11 +192,11 @@ default_agent() {
   fi
 }
 
-# Held during sync operations; sessions release fd 7 while the agent runs.
+# Held during sync operations. Sessions release fd 7 while the agent runs.
 sync_lock() {
   local i
   mkdir -p -- "$STATE_DIR"
-  # Braces scope 2>/dev/null to the open; redirecting exec directly would silence the shell.
+  # Braces scope 2>/dev/null to the open. Redirecting exec directly would hide every later error of the shell.
   { exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"; } 2>/dev/null ||
     die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
   for ((i = 0; i < 60; i++)); do
@@ -205,7 +205,7 @@ sync_lock() {
   done
   return 1
 }
-# Held for the entire session (fd 9); acquired under the sync lock.
+# Held on fd 9 for the entire session and acquired under the sync lock.
 session_lock() {
   local lock
   mkdir -p -- "$STATE_DIR"
@@ -222,7 +222,7 @@ session_lock() {
   flock -n 9 || die "cannot lock ${SESSION_LOCK}"
 }
 
-# Close stdin and lock fds; run from / so repo tool configs do not affect host shims.
+# Close stdin and lock fds. Run from / so repo tool configs don't affect host shims.
 osx() { (cd / && openshell "$@" </dev/null 7>&- 8>&- 9>&-); }
 sx() { osx sandbox exec --no-login-shell "$SANDBOX_NAME" "$@"; }
 # Cap sandbox stderr at 2 MiB and sanitize both streams against untrusted output.
@@ -248,12 +248,12 @@ down() {
   [[ "$dst" == /* ]] || dst="$PWD/$dst"
   osx sandbox download "$SANDBOX_NAME" "$src" "$dst" "$@"
 }
-# shortcut: assumes stdin-only jq calls; relative file args would fail from /.
+# shortcut: assumes jq reads stdin alone. Relative file args would fail from /.
 jq() { (cd / && command jq "$@"); }
 
 finish() {
   local status=$?
-  # Ignore signals so the exit pull cannot be cut short.
+  # Ignore signals so nothing cuts the exit pull short.
   trap : INT TERM HUP
   # Release the session lock first so a new session queues on sync_lock until pull completes.
   if [[ -n "$SESSION_LOCK" ]]; then
@@ -261,7 +261,7 @@ finish() {
     SESSION_LOCK=""
     exec 9>&-
   fi
-  # Wait for any concurrent oshbx pull; leave the sandbox running if that pull still holds the lock.
+  # Wait for any concurrent oshbx pull. Leave the sandbox running if that pull still holds the lock.
   if sync_lock; then
     pull_all || echo "ERROR: the work is still in sandbox ${SANDBOX_NAME}: retry with 'oshbx pull ${TOP}'" >&2
     session_runs || stop_sandbox
@@ -274,7 +274,7 @@ finish() {
   exit "$status"
 }
 
-# Run an external command in the background so signals kill it and invoke cleanup callback $1.
+# Run an external command in the background so signals stop it and invoke cleanup callback $1.
 step() {
   local after=$1 rc=0
   shift
@@ -322,11 +322,11 @@ list_sandboxes() {
   done < <(jq -r "$filter" <<<"$list")
 }
 
-# OpenShell restarts previously running sandboxes at boot; stop any without active sessions.
+# OpenShell restarts the sandboxes that ran before at boot. Stop any without active sessions.
 halt() {
   local list name i
   mkdir -p -- "$STATE_DIR"
-  # At boot the gateway may still be starting.
+  # At boot the gateway might not have finished starting.
   for ((i = 0; ; i++)); do
     list="$(sandbox_list 2>/dev/null)" && break
     ((i < 30)) || die "the OpenShell gateway does not answer"
@@ -335,7 +335,7 @@ halt() {
   while read -r name; do
     SANDBOX_NAME="$name"
     SANDBOX_UP=1
-    # Skip sandboxes currently held by another sync command.
+    # Skip sandboxes that another sync command holds.
     exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"
     flock -n 7 || {
       exec 7>&-
@@ -367,7 +367,7 @@ push | pull | stop | rebuild | discard | prune | setup | ls | halt | diagnose | 
 --with | -w) ;;
 -*) usage ;;
 esac
-# Read before any plugin loads, as every option is. The command word comes first or not at all.
+# Read before any plugin loads, like every option. The command word comes first or not at all.
 while [[ ("$CMD" == session || "$CMD" == push) && ("${1:-}" == --with || "${1:-}" == -w) ]]; do
   ((${#} >= 2)) || usage
   [[ "$2" == /* ]] || set -- "$1" "$PWD/$2" "${@:3}"
@@ -456,7 +456,8 @@ REPO_BASE="$(basename -- "$TOP")"
 REPO_BASE="$(printf '%s' "$REPO_BASE" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9-' '-' | sed -E 's/^-+//; s/-+$//')"
 [[ -n "$REPO_BASE" ]] || REPO_BASE="repo"
 TARGET="/sandbox/${REPO_BASE}"
-# Stay under the gateway's 19-char limit (osb- + 5 chars + - + 8-char hash = 18); prefix is stable for volumes.
+# Stay under the 19-char limit of the gateway. osb- + 5 chars + - + 8-char hash = 18.
+# The prefix doesn't change between volumes.
 REPO_BASE="$(printf '%s' "${REPO_BASE:0:5}" | sed -E 's/-+$//')"
 SANDBOX_NAME="osb-${REPO_BASE}-$(printf '%s' "$TOP" | sha1sum | cut -c1-8)"
 STATE="$STATE_DIR/$SANDBOX_NAME.env"
@@ -468,11 +469,11 @@ case "$CMD" in
 push | pull | rebuild | discard)
   if [[ "$CMD" == pull ]]; then
     rc=0
-    # Work dir first: a subshell that made its own would leave it behind.
+    # Work dir first. A subshell that made its own would leave it behind.
     work_dir
     mapfile -t holders < <(checkout_holders "$TOP")
     for st in "${holders[@]}"; do pull_holder "$st" "$TOP" || rc=1; done
-    # Without a state file of its own there is no sandbox to pull from.
+    # A path without a state file of its own has no sandbox to pull from.
     if ((${#holders[@]})) && [[ ! -f "$STATE" ]]; then exit "$rc"; fi
   fi
   sync_lock || die "another oshbx command has held this repository's sync lock for a minute: try again when it is done"
@@ -484,10 +485,9 @@ push | pull | rebuild | discard)
     session_runs && refuse_under_session "${CMD}ing"
     trap 'stop_sandbox; cleanup' EXIT
     if [[ "$CMD" == rebuild ]]; then
-      # Validate that a default agent is selectable even though rebuild runs no agent.
+      # Check that oshbx can select a default agent even though rebuild doesn't run an agent.
       default_agent
       AGENT=""
-      # shellcheck disable=SC2034  # read by driver_image_build
       REBUILD=1
       # Populate OSHBX_SYNCED so the rebuilt sandbox mounts all synced directories.
       checkouts_find
@@ -523,7 +523,7 @@ session)
   if others_run; then
     # Pull existing agents' work before joining without overwriting it with a push.
     log "joining the session of $(running_agents "$SESSION_LOCK" | paste -sd' ' -) on ${SANDBOX_NAME}"
-    # A session that joins doesn't upload, so it can't send the paths of --with.
+    # A session that joins doesn't upload, so it can't send the paths of the with option.
     if ((${#WITH[@]})); then
       echo "WARNING: not sent, since this session joins a running sandbox and doesn't upload: ${WITH[*]}" >&2
     fi
@@ -533,11 +533,11 @@ session)
     reconcile
     push_all
   fi
-  # Release sync_lock so oshbx pull works during the session; keep fd 9 out of the child.
+  # Release sync_lock so oshbx pull works during the session. Keep fd 9 out of the child.
   exec 7>&-
   mapfile -t agent_cmd <<<"${OSHBX_AGENT_CMD[$AGENT]}"
   workdir="$TARGET/$PREFIX"
-  # Ensure workdir exists in the sandbox in case it was empty or gitignored.
+  # Ensure the sandbox has the workdir, in case it came out empty or gitignored.
   sx -- mkdir -p "$workdir"
   trap finish EXIT
   (cd / && exec openshell sandbox exec "$SANDBOX_NAME" --workdir "${workdir%/}" -- "${agent_cmd[@]}" 9>&-)

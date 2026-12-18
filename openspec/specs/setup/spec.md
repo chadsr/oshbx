@@ -72,6 +72,7 @@ For each credential a profile's `env_vars` names, oshbx SHALL ask the `secret` h
 Exit 0 prints the value, 1 means “not this plugin,” 2 means “this plugin” after the hook printed the remedy.
 Any other status stops the setup.
 The first plugin that gives the credential provides the value.
+The value is one line that isn't empty.
 
 #### Scenario: A plugin gives the credential
 
@@ -86,6 +87,11 @@ The first plugin that gives the credential provides the value.
 #### Scenario: A hook stops on it
 
 - **WHEN** the `secret` hook of a plugin exits with 3
+- **THEN** the setup stops and names the plugin and the credential
+
+#### Scenario: A hook gives an empty value or more than one line
+
+- **WHEN** the `secret` hook of a plugin exits with 0 and gives an empty value, or one with more than one line
 - **THEN** the setup stops and names the plugin and the credential
 
 ### Requirement: A plugin that declares a credential comes first

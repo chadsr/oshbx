@@ -1,10 +1,6 @@
 # shellcheck shell=bash
 # The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command a call runs.
 
-# The hooks a plugin with a compute driver gets from this file, when it does not define them itself.
-# shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
-COMPUTE_DRIVER_HOOKS=(preflight image_cleanup image_prune image_stale image_id image_run image_build
-  volumes_prepare volumes_rm_synced volumes_rm_orphans volumes_leftover marker_fragment create_args)
 # Build arguments the driver plugin adds to the build of a layer.
 DRIVER_BUILD_ARGS=()
 DRIVER_STAGE_N=0
@@ -12,6 +8,10 @@ DRIVER_IMAGE_UNCHECKED=""
 DRIVER_IMAGE_USER=""
 DRIVER_TMP_TAGS=()
 DRIVER_BUILD_CACHE=()
+# The hooks a plugin with a compute driver gets from this file, when it doesn't define them itself.
+# shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
+COMPUTE_DRIVER_HOOKS=(preflight image_cleanup image_prune image_stale image_id image_run image_build
+  volumes_prepare volumes_rm_synced volumes_rm_orphans volumes_leftover marker_fragment create_args)
 
 compute_driver_preflight() {
   local dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
@@ -121,7 +121,7 @@ compute_driver_image_build() {
     log "image build: ${IMAGE} (inputs ${INPUTS})"
     base_tag="oshbx-base:${CHAIN_HASHES[0]}"
     prev="$base_tag"
-    # Rebuild the base when its hash changed, on a --no-cache rebuild, or when the base is the one stage.
+    # Rebuild the base when its hash changed, on a no-cache rebuild, or when the base makes the whole chain.
     if ((REBUILD)) || ((${#CHAIN[@]} == 1)) || ! "$COMPUTE_DRIVER" image inspect "$base_tag" >/dev/null 2>&1; then
       ((${#CHAIN[@]} != 1)) || prev="$IMAGE"
       compute_driver_stage_build "$prev" "$BASE_DIR" "" ||
@@ -159,7 +159,7 @@ compute_driver_volumes_prepare() {
     compute_driver_image_user "$img"
   fi
   owner="$DRIVER_IMAGE_USER"
-  # USER without a gid reuses the uid as the gid (a shortcut). Set USER uid:gid in bases that need another group.
+  # USER without a gid reuses the uid as the gid, a shortcut. Set USER uid:gid in bases that need another group.
   [[ "$owner" == *:* ]] || owner="$owner:$owner"
   for m in "${OSHBX_MOUNTS[@]}"; do
     read -r v rest <<<"$m"
@@ -190,7 +190,7 @@ compute_driver_volumes_rm_synced() {
   ((${#v[@]} == 0)) || compute_driver_volumes_rm "${v[@]}"
 }
 
-# Remove every volume oshbx made whose sandbox is not named on stdin.
+# Remove every volume oshbx made unless stdin names its sandbox.
 compute_driver_volumes_rm_orphans() {
   local -a keep=() v=()
   local name
@@ -226,7 +226,7 @@ compute_driver_volumes_leftover() {
     echo "WARNING: volumes kept: ${left} (remove with '$COMPUTE_DRIVER volume rm')" >&2
 }
 
-# Pass $1 to omit synced checkouts when hashing the layout marker, since removed checkouts do not force replacement.
+# Pass $1 to omit synced checkouts when hashing the layout marker, since removed checkouts don't force replacement.
 compute_driver_mounts_json() {
   local m rest p ro sep=""
   printf '{"%s":{"mounts":[' "$COMPUTE_DRIVER"
@@ -254,7 +254,7 @@ compute_driver_create_args() {
   printf '%s\0' --driver-config-json "$(compute_driver_mounts_json)"
 }
 
-# The diagnose of the plugin's compute driver: $1 is the question of its link, the rest of $@ its check.
+# The diagnose of the plugin's compute driver: $1 carries the question of its link, the rest of $@ its check.
 compute_driver_diagnose() {
   local dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
   # shellcheck disable=SC2034  # read by diagnose()

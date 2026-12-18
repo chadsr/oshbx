@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # shellcheck shell=bats
-# Bats isolates each @test in a subshell, so SC2030/SC2031 export warnings are false positives.
-# shellcheck disable=SC2030,SC2031
 load 'test_helper'
 setup() { common_setup; }
 
@@ -9,7 +7,9 @@ two_agents() {
   ready proj
   stub_agent claude claude
   stub_agent opencode opencode
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'echo claude >"$OSHBX_TEST_ROOT/ran"'
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'echo opencode >"$OSHBX_TEST_ROOT/ran"'
 }
 snapshot() {
@@ -141,7 +141,7 @@ PLUGIN
   assert_success
   assert_output '==> docker is on already'
   assert_equal "$(real_path "$ROOT/plugins/docker")" "$(readlink -- "$OSHBX_CFG/plugins/docker")"
-  # A directory of the user's is on too.
+  # A directory of the user's turns on too.
   write_plugin mine <<'PLUGIN'
 PLUGIN
   run oshbx "$BATS_TEST_TMPDIR" plugins enable mine
@@ -263,7 +263,7 @@ PLUGIN
 
 @test "configuration: The overview (The order): the agents come first, each kind is in name order, and a name has one line" {
   local kind names list
-  # docker is then in both folders.
+  # docker then sits in both folders.
   run oshbx "$BATS_TEST_TMPDIR" plugins enable docker
   assert_success
   run oshbx "$BATS_TEST_TMPDIR" plugins
@@ -287,7 +287,7 @@ PLUGIN
   assert_success
   run oshbx "$BATS_TEST_TMPDIR" plugins disable docker
   assert_success
-  # Only the two folders are there, both empty.
+  # Nothing but the two folders remains, both empty.
   after="$(snapshot "$XDG_CONFIG_HOME")"
   assert_equal '' "$(grep -v -E '^directory [0-7]+ oshbx(/plugins)? $' <<<"$after")"
   assert_equal 2 "$(grep -c . <<<"$after")"
@@ -422,6 +422,7 @@ PLUGIN
 @test "configuration: Locations resolve through the XDG variables (Variables set away from the defaults): oshbx reads its configuration and writes its state only there" {
   local d="$BATS_TEST_TMPDIR/proj" cfg="$BATS_TEST_TMPDIR/elsewhere/config" st="$BATS_TEST_TMPDIR/elsewhere/state"
   rm -rf -- "$HOME/.config" "$HOME/.local"
+  # shellcheck disable=SC2030  # a later test reads the variable as setup() sets it
   export XDG_CONFIG_HOME="$cfg" XDG_STATE_HOME="$st"
   OSHBX_STATE_DIR="$st/oshbx-sync"
   project proj a
@@ -437,7 +438,6 @@ PLUGIN
 @test "configuration: Locations resolve through the XDG variables (Variables unset): oshbx uses \$HOME/.config and \$HOME/.local/state" {
   local d="$BATS_TEST_TMPDIR/proj"
   unset XDG_CONFIG_HOME XDG_STATE_HOME
-  OSHBX_CFG="$HOME/.config/oshbx"
   project proj a
   assert_file_exists "$HOME/.local/state/oshbx-sync/$(sb_name "$d").env"
   mkdir -p -- "$HOME/.config/oshbx/plugins/mine"
@@ -473,7 +473,9 @@ mine_push_post() { log "state is $STATE_DIR; config is $OSHBX_CFG; openshell is 
 PLUGIN
   run oshbx "$d" push
   assert_success
+  # shellcheck disable=SC2031  # setup() sets it for this test, not the earlier test that overrides it
   assert_output --partial "==> state is $st/oshbx-sync; config is $XDG_CONFIG_HOME/oshbx;"
+  # shellcheck disable=SC2031  # setup() sets it for this test, not the earlier test that overrides it
   assert_output --partial "openshell is $XDG_CONFIG_HOME/openshell"
 }
 
@@ -530,6 +532,7 @@ PLUGIN
 
   # With image layers and no builder driver, rebuild names image layers.
   mkdir -p -- "$OSHBX_CFG/plugins/layered/image"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/layered/image/Dockerfile"
   run oshbx "$d" rebuild
   assert_failure
@@ -552,7 +555,7 @@ PLUGIN
   assert_line "ERROR: external volume mounts (oshbx_mount) require a driver plugin that supports volumes: run 'oshbx plugins enable <plugin>'"
   rm -rf -- "$OSHBX_CFG/plugins/mnt"
 
-  # With from= set (and oshbx_persist present), diagnose and session succeed without a docker call and without --driver-config-json.
+  # With from= set and oshbx_persist present, diagnose and session succeed without a docker call and without a driver-config flag.
   forget_calls
   run oshbx "$d" diagnose
   assert_success
@@ -610,7 +613,7 @@ PLUGIN
   run oshbx "$d" push
   assert_success
   assert_not_exists "$(sb "$d")/.env"
-  # The setting is on, as far as git is concerned: oshbx alone reads the local configuration.
+  # git treats the setting as on. oshbx alone reads the local configuration.
   run git -C "$d" config --get-all oshbx.with
   assert_output .env
 }

@@ -109,12 +109,14 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
 @test "bundled-agents: What OpenCode removes (Planted before the push): a configuration file in its HOME and one under .config are gone when the agent starts" {
   local d="$BATS_TEST_TMPDIR/proj" home="$OSHBX_TEST_ROOT"
   bundled_agents opencode
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'echo planted >"$OSHBX_TEST_ROOT/opencode.jsonc"; mkdir -p "$OSHBX_TEST_ROOT/.config/opencode" "$OSHBX_TEST_ROOT/.opencode"; echo planted >"$OSHBX_TEST_ROOT/.config/opencode/plugin.json"; echo planted >"$OSHBX_TEST_ROOT/.opencode/plugin.json"'
   run oshbx "$d" opencode
   assert_success
   assert_file_contains "$home/opencode.jsonc" planted
   assert_file_contains "$home/.config/opencode/plugin.json" planted
   assert_file_contains "$home/.opencode/plugin.json" planted
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode '[[ ! -e "$OSHBX_TEST_ROOT/opencode.jsonc" && ! -e "$OSHBX_TEST_ROOT/.config/opencode" && ! -e "$OSHBX_TEST_ROOT/.opencode/plugin.json" ]]'
   run oshbx "$d" opencode
   assert_success
@@ -183,7 +185,9 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
 }
 
 @test "bundled-agents: The Claude Code agent (The binary runs): the layer checks claude --version as it builds" {
+  # shellcheck disable=SC2016  # the stub runs this
   assert_file_matches "$ROOT/agents/claude/image/Dockerfile" 'if "\$bin" --version'
+  # shellcheck disable=SC2016  # the stub runs this
   assert_file_matches "$ROOT/agents/claude/image/Dockerfile" 'exec install -m 755 "\$bin" /usr/local/bin/claude'
 }
 

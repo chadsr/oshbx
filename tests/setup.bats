@@ -269,6 +269,28 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
+@test "setup: The credential protocol (A hook gives an empty value or more than one line): the setup stops and names the plugin and the credential" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed
+  export MOCK_PROFILES=known
+  write_plugin mine <<'PLUGIN'
+mine_secret() { printf 'l1\nl2\n'; }
+PLUGIN
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial "ERROR: the secret hook of plugin mine gave more than one line for A_KEY: a credential is one line that isn't empty"
+  assert_not_called 'openshell provider'
+  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+  write_plugin mine <<'PLUGIN'
+mine_secret() { :; }
+PLUGIN
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial "ERROR: the secret hook of plugin mine gave an empty value for A_KEY: a credential is one line that isn't empty"
+  assert_not_called 'openshell provider'
+  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
 @test "setup: A plugin that names a credential is asked first (The order): aaa is asked before zzz, and its answer wins" {
   local d="$BATS_TEST_TMPDIR/proj" asked="$BATS_TEST_TMPDIR/asked"
   credentialed A_KEY B_KEY

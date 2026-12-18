@@ -57,10 +57,12 @@ jobs:
       - run: |
           set -o pipefail
           mkdir -p coverage
+          # Passing lines are dropped; a skipped test stays visible through its `# skip`.
           find tests -name '*.bats' -printf '%s\t%p\n' | sort -rn | cut -f2- |
             parallel --will-cite --tagstring '{/.}' -j "$(nproc)" \
               /home/linuxbrew/.linuxbrew/bin/kcov --include-path=oshbx,lib/oshbx \
-              "$PWD/coverage/{#}" bats --print-output-on-failure {}
+              "$PWD/coverage/{#}" bats --print-output-on-failure {} |
+            grep -vE '^[^[:space:]]+[[:space:]]ok [0-9]+ [^#]*( in [0-9]+ms)?$'
         env:
           BATS_LIB_PATH: ${{ steps.bats.outputs.lib-path }}
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -95,7 +97,7 @@ jobs:
         with:
           persist-credentials: false
       - run: chown -R runner "$GITHUB_WORKSPACE"
-      - run: su runner -c "mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --jobs $(nproc) --print-output-on-failure tests"
+      - run: su runner -c "set -o pipefail; mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --jobs $(nproc) --print-output-on-failure tests | grep -vE '^ok [0-9]+ [^#]*( in [0-9]+ms)?$'"
         env:
           OSHBX_TEST_BUSYBOX: 1
   test-macos:
@@ -110,4 +112,7 @@ jobs:
         with:
           persist-credentials: false
       - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
-      - run: mise exec -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests
+      - shell: bash
+        run: |
+          mise exec -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests |
+            grep -vE '^ok [0-9]+ [^#]*( in [0-9]+ms)?$'

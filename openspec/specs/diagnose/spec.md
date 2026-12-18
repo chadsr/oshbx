@@ -61,7 +61,7 @@ The remedy of the gateway SHALL name how to ask for its service on Linux and on 
 A failed link SHALL NOT stop the checks.
 Each link that fails SHALL appear in the output.
 
-#### Scenario: The `openshell` command is missing
+#### Scenario: The `OpenShell` command is missing
 
 - **WHEN** the `openshell` command isn't found
 - **THEN** the other links are still checked and reported

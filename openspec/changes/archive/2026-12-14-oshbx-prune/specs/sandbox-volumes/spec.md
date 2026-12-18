@@ -40,12 +40,12 @@ The other volumes it made SHALL stay, and oshbx SHALL name them.
 whose sandbox is no longer listed.
 The volumes of the sandboxes that stay, and the volumes a plugin mounts, SHALL stay.
 
-#### Scenario: Without `--volumes`
+#### Scenario: Without the volumes flag
 
 - **WHEN** `oshbx prune` deletes a sandbox
 - **THEN** oshbx removes the volumes of its checkouts, and the volumes of its agents stay, and oshbx names them
 
-#### Scenario: With `--volumes`
+#### Scenario: With the volumes flag
 
 - **WHEN** `oshbx prune --volumes` runs
 - **THEN** oshbx removes the volumes of the deleted sandboxes and of those that no longer exist,

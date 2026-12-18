@@ -48,7 +48,8 @@
     // The syntax directive tracks major 1 by design; the next major is a migration.
     {
       "enabled": false,
-      "matchDepNames": ["docker/dockerfile"]
+      "matchDepNames": ["docker/dockerfile"],
+      "matchUpdateTypes": ["major"]
     },
     // Image references in the Dockerfiles; what npm installs moves on its own.
     {

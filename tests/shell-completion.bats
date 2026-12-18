@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # shellcheck shell=bats
 load 'test_helper'
+# shellcheck source=../completions/oshbx.bash
 source "$ROOT/completions/oshbx.bash"
 setup() { common_setup; }
 
 commands() { sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX"; }
-# The word and its help text a line, as the script of zsh or of fish names them.
+# The word and its help text go on a line each under the names that the script of zsh or of fish uses.
 zsh_texts() { sed -n "s/^    '\([a-z-]*\):\(.*\)'$/\1\t\2/p" "$ROOT/completions/_oshbx"; }
 fish_texts() { sed -n "/^function __fish_oshbx_[a-z]*\$/,/^end/{s/^    \([a-z-]*\) '\([^']*\)'.*/\1\t\2/p;}" "$ROOT/completions/oshbx.fish"; }
 
@@ -127,7 +128,7 @@ assert_directories() {
   assert_success
   assert_line -n 0 '-o filenames'
   assert_line -n 1 '-o default'
-  # The same as text, where zsh or fish is missing.
+  # The same as text with no zsh or fish on the host.
   run grep -F -c '{ _files; return }' "$ROOT/completions/_oshbx"
   assert_success
   assert_output 1
@@ -147,7 +148,7 @@ assert_directories() {
   assert_offers "-w a --with b " --with -w claude three
   assert_offers "push --with .env " --with -w three
   assert_offers "push -w a -w b " --with -w three
-  # A pair changes nothing about the position: the word after it is completed as if the pair wasn't typed.
+  # A pair changes nothing about the position. The word after it completes as if nobody had typed the pair.
   assert_offers "--with .env claude " three
   assert_offers "push --with .env three "
   assert_offers "push --with .env ../" ../in ../one ../two
@@ -193,7 +194,7 @@ assert_directories() {
   assert_offers "plugins e" enable
   assert_offers "plugins enable "
   assert_offers "plugins disable "
-  # The same as text, where zsh or fish is missing.
+  # The same as text with no zsh or fish on the host.
   run grep -c -F "plugins) _describe 'command' subcmds" "$ROOT/completions/_oshbx"
   assert_success
   assert_output 1
@@ -237,14 +238,14 @@ assert_directories() {
   read -r -a cmds <<<"$(commands)"
   ((${#cmds[@]} > 1)) || fail "COMMANDS was not read from the entry point"
   for file in oshbx.bash _oshbx oshbx.fish; do
-    # A dropped command shows when the order is that of the entry point.
+    # A dropped command shows when the order matches the entry point.
     case $file in
     oshbx.bash) got="$(sed -n 's/^  local cmds="\(.*\)"$/\1/p' "$ROOT/completions/$file")" ;;
     _oshbx) got="$(zsh_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
     oshbx.fish) got="$(fish_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
     esac
     assert_equal "${cmds[*]}" "$got"
-    # How each script offers --force, --volumes, -v and --version.
+    # How each script offers its force, volumes, with and version flags, and -v.
     case $file in
     oshbx.bash) opts=('--force)' '--volumes)' '-v --version' '--with -w') ;;
     _oshbx) opts=('-- --force' '-- --volumes' '-v --version' '-- --with') ;;

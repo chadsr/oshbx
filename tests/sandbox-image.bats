@@ -5,6 +5,7 @@ setup() { common_setup; }
 
 with_layer() {
   mkdir -p -- "$OSHBX_CFG/$1s/$2/image"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/$1s/$2/image/Dockerfile"
   : >"$OSHBX_CFG/$1s/$2/image/$2-marker"
 }
