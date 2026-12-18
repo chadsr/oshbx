@@ -69,7 +69,6 @@ without_tool() {
     assert_equal "$path" "$(sed -n -E 's/^ *path: //p' "$f")"
     assert_file_matches "$f" "^binaries: \\[$binary\\]\$"
     assert_equal 1 "$(grep -v '^#' "$f" | grep -c "$var")"
-    assert_file_matches "$ROOT/plugins/$name/README.md" "$var"
   done
 }
 

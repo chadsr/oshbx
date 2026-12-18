@@ -1,0 +1,16 @@
+[book]
+title = "oshbx"
+src = "src"
+
+[build]
+# A sidebar page with no file is an error, not an empty page.
+create-missing = false
+
+[output.html]
+site-url = "https://chadsr.github.io/oshbx/"
+git-repository-url = "https://github.com/chadsr/oshbx"
+
+# The pages of the plugins are many, so the sidebar folds them.
+[output.html.fold]
+enable = true
+level = 1
