@@ -43,5 +43,6 @@ security find-generic-password -s openshell -a ANTHROPIC_API_KEY -w
 `-w` comes last, which makes `security` ask for the password twice.
 Run the command that adds an entry again to replace the key.
 `security delete-generic-password -s openshell -a NAME` removes the entry.
+The README of each provider plugin gives its variable.
 
 Link one plugin that gives credentials, since `pass` stops the setup on a credential it lacks.

@@ -1,0 +1,22 @@
+id: opencode-console
+display_name: OpenCode Console
+description: Inference API of the OpenCode Console, with every plan of OpenCode Go
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    description: OpenCode Console API key
+    env_vars: [OPENCODE_API_KEY]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+    stable_placeholder: true
+endpoints:
+  # The host serves more than this API, so the key resolves under /inference/ alone.
+  - host: opencode.ai
+    port: 443
+    path: /inference/**
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/usr/local/bin/opencode]

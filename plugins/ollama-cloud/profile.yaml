@@ -1,0 +1,22 @@
+id: ollama-cloud
+display_name: Ollama Cloud
+description: Ollama Cloud inference API
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    description: Ollama Cloud API key
+    env_vars: [OLLAMA_API_KEY]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+    stable_placeholder: true
+endpoints:
+  # The host serves more than this API, so the key resolves under /v1/ alone.
+  - host: ollama.com
+    port: 443
+    path: /v1/**
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/usr/local/bin/opencode]

@@ -26,11 +26,47 @@ profile_vars() {
   ' "$1"
 }
 
-profiles() {
-  command -v openshell >/dev/null || die "openshell CLI not found (the README of oshbx names what it needs on the host)"
+# The *.yaml of the folder, sorted, then the profile.yaml of each plugin that is on.
+profile_files() {
+  local name
+  PROFILE_FILES=()
   mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
-  ((${#PROFILE_FILES[@]} > 0)) || die "no profiles found in ${PROFILES_DIR}: copy a provider profile there" \
-    "(examples/profiles of the oshbx repository has examples to start from)"
+  for name in "${OSHBX_PLUGINS[@]}"; do
+    [[ -f "${OSHBX_DIR[$name]}/profile.yaml" ]] || continue
+    PROFILE_FILES+=("${OSHBX_DIR[$name]}/profile.yaml")
+  done
+}
+
+# The plugin whose profile.yaml is FILE, if any.
+profile_plugin() {
+  local name
+  for name in "${OSHBX_PLUGINS[@]}"; do
+    [[ "${OSHBX_DIR[$name]}/profile.yaml" != "$1" ]] || {
+      echo "$name"; return
+    }
+  done
+}
+
+profiles() {
+  local profile id plugin remedy
+  command -v openshell >/dev/null || die "openshell CLI not found (the README of oshbx names what it needs on the host)"
+  profile_files
+  ((${#PROFILE_FILES[@]} > 0)) || die "no profiles found in ${PROFILES_DIR}: turn on a plugin that brings one" \
+    "with 'oshbx plugins enable <provider>', or copy a profile there"
+  local -A first=()
+  for profile in "${PROFILE_FILES[@]}"; do
+    id="$(profile_id "$profile")"
+    [[ -n "$id" ]] || continue
+    if [[ -z "${first[$id]+x}" ]]; then
+      first[$id]="$profile"
+      continue
+    fi
+    plugin="$(profile_plugin "$profile")"
+    [[ -n "$plugin" ]] || plugin="$(profile_plugin "${first[$id]}")"
+    remedy="delete a file of the folder"
+    [[ -z "$plugin" ]] || remedy+=", or run 'oshbx plugins disable ${plugin}' for the one of a plugin"
+    die "two profiles have the id ${id}: ${first[$id]} and ${profile}; ${remedy}"
+  done
 }
 
 # Verify both checksums and file count to catch newly added profiles.

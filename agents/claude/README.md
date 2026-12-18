@@ -66,12 +66,13 @@ add `/usr/local/bin/claude` to the `binaries` of your profile.
 
 Source: the page on [network configuration](https://code.claude.com/docs/en/network-config#network-access-requirements).
 
-Copy `examples/profiles/anthropic.yaml` into `~/.config/openshell/profiles/` and run `oshbx setup`.
+Run `oshbx plugins enable anthropic` and `oshbx setup`.
+The [anthropic](../../plugins/anthropic/README.md) plugin brings the profile.
 The key is `openshell/ANTHROPIC_API_KEY` in `pass`,
 or an entry of account `ANTHROPIC_API_KEY` in the keychain or in the Secret Service.
 The READMEs of [keychain-macos](../../plugins/keychain-macos/README.md)
 and [secret-service-linux](../../plugins/secret-service-linux/README.md) give the command that adds it.
-Claude Code sends `ANTHROPIC_API_KEY` in the `x-api-key` header, not as a Bearer token like the example of Z.ai.
+Claude Code sends `ANTHROPIC_API_KEY` in the `x-api-key` header, not as a Bearer token.
 Source: the page on [environment variables](https://code.claude.com/docs/en/env-vars).
 
 ## The configuration of the sandbox

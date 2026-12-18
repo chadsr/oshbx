@@ -42,7 +42,7 @@ It also turns off the self-updater of OpenCode.
 An update belongs in a new layer.
 
 The copy goes in as it is on the host.
-Keep keys out of it and declare a variable instead, as the examples do.
+Keep keys out of it and declare a variable instead, as the provider plugins do.
 
 `/etc/opencode/sandbox.AGENTS.md` holds `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent:
 the file under `image/` links to it, and the build follows links.
@@ -55,7 +55,8 @@ and the registries it installs the packages of its MCP servers and plugins from.
 
 The host of the models isn't here.
 A provider profile of OpenShell names it, for the binaries that may connect to it:
-add `/usr/local/bin/opencode` to the `binaries` of your profile, as `examples/profiles/<provider>.yaml` shows.
+add `/usr/local/bin/opencode` to the `binaries` of your profile,
+as the `profile.yaml` of a bundled provider plugin shows.
 
 ## Customizing
 

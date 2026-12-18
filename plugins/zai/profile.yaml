@@ -1,20 +1,21 @@
-# Copy to ~/.config/openshell/profiles/, customize id/host/env_vars, and run `oshbx setup`.
-id: zai-coding-plan
-display_name: Z.ai Coding Plan
-description: Z.ai GLM coding plan inference API
+id: zai
+display_name: Z.ai
+description: Z.ai API outside the coding plan
 category: inference
 inference_capable: true
 credentials:
   - name: api_key
     description: Z.ai API key
-    env_vars: [ZAI_CODING_PLAN_API_KEY]
+    env_vars: [ZAI_API_KEY]
     required: true
     auth_style: bearer
     header_name: authorization
     stable_placeholder: true
 endpoints:
+  # The host serves the coding plan too, so the key resolves under /api/paas/v4/ alone.
   - host: api.z.ai
     port: 443
+    path: /api/paas/v4/**
     protocol: rest
     access: read-write
     enforcement: enforce

@@ -131,10 +131,32 @@ podman_failing() {
   run oshbx "$d" diagnose
   assert_equal 1 "$status"
   assert_line "FAIL  profiles: run 'oshbx setup'"
+}
+
+@test "diagnose: The profiles (No profile): oshbx diagnose fails on the profiles, gives the directory and says to turn on a plugin" {
+  local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  ready proj
   rm -- "$cfg/one.yaml" "$cfg/two.yaml"
   run oshbx "$d" diagnose
   assert_equal 1 "$status"
-  assert_line "FAIL  profiles: none in ${cfg}; copy a provider profile there and run 'oshbx setup'"
+  assert_line "FAIL  profiles: none in ${cfg}; turn on a plugin that brings one with 'oshbx plugins enable <provider>' or copy a profile there, and run 'oshbx setup'"
+}
+
+@test "diagnose: The profiles (A profile of a plugin): the provider of the plugin is checked, and no profile is missing" {
+  local d="$BATS_TEST_TMPDIR/proj" cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  ready proj
+  rm -- "$cfg/one.yaml" "$cfg/two.yaml"
+  use_bundled plugin anthropic
+  write_plugin pass <<'PLUGIN'
+pass_secret() { echo from-pass; }
+PLUGIN
+  MOCK_PROFILES=import oshbx "$d" setup
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    profiles, as last set up'
+  assert_line 'ok    provider anthropic'
+  refute_output --partial 'provider one'
+  refute_output --partial 'provider two'
 }
 
 @test "diagnose: A missing image is pending (No image yet): the image line says it is pending, and that line is no failure" {

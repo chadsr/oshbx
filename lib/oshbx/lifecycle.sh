@@ -412,7 +412,8 @@ preflight() {
   fi
   profiles
   profiles_current ||
-    die "run 'oshbx setup': a profile in ${PROFILES_DIR} changed or was added since the last setup, or there was none"
+    die "run 'oshbx setup': a profile in ${PROFILES_DIR} or of a plugin changed or was added since the last setup," \
+      "or there was none"
   if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
     got="$(gateway_driver)"
     [[ -z "$got" || "$got" == "$COMPUTE_DRIVER" ]] || die "$(gateway_driver_mismatch "$got")"

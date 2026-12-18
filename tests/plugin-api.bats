@@ -22,16 +22,20 @@ oshbx_driver podman
 PLUGIN
 }
 
-@test "plugin-api: Anatomy of an agent or plugin (The minimum): a directory with only plugin.sh loads, and no layer is built for it" {
+@test "plugin-api: Anatomy of an agent or plugin (The minimum): a directory with only plugin.sh or only profile.yaml loads, and no layer is built for it" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin bare </dev/null
+  mkdir -p -- "$OSHBX_CFG/plugins/prov"
+  printf 'id: prov\n' >"$OSHBX_CFG/plugins/prov/profile.yaml"
+  # A plugin that brings a profile, turned on after the setup: oshbx setup reads it before the rebuild.
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
   run oshbx "$d" rebuild
   assert_success
   run grep -c '^docker build --' "$MOCK_LOG"
   assert_success
   assert_output 1
-  run grep -c 'docker build context: bare' "$MOCK_LOG"
+  run grep -c 'docker build context: \(bare\|prov\)' "$MOCK_LOG"
   assert_failure
 }
 
@@ -650,7 +654,26 @@ PLUGIN
   mkdir -p -- "$OSHBX_CFG/plugins/empty"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "the plugin empty in $OSHBX_CFG/plugins/empty has no plugin.sh, image/, network.yaml or sandbox.sh"
+  assert_output --partial "the plugin empty in $OSHBX_CFG/plugins/empty has no plugin.sh, image/, network.yaml, sandbox.sh or profile.yaml"
+}
+
+@test "plugin-api: Anatomy of an agent or plugin (A plugin that a profile alone doesn't make): a directory with a file that is none of the five stops oshbx" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  mkdir -p -- "$OSHBX_CFG/plugins/notes"
+  printf '# notes\n' >"$OSHBX_CFG/plugins/notes/README.md"
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the plugin notes in $OSHBX_CFG/plugins/notes has no plugin.sh, image/, network.yaml, sandbox.sh or profile.yaml"
+}
+
+@test "plugin-api: A plugin and an agent don't share a name (A plugin named as an agent): oshbx stops and names the agent and both directories" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  write_plugin a </dev/null
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the plugin a in $OSHBX_CFG/plugins/a has the name of an agent that is on: $OSHBX_CFG/agents/a"
 }
 
 @test "plugin-api: Compute driver: an agent cannot declare a driver, and two driver plugins fail naming both" {

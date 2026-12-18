@@ -28,47 +28,139 @@ sandboxes() {
   {"name":"theirs","annotations":{},"phase":"Ready"}]}'
 }
 
-@test "setup: The profiles (No profile): oshbx setup stops and names the directory" {
+@test "setup: The profiles (No profile): oshbx setup stops, names the directory and says to turn on a plugin that brings one" {
   run oshbx "$BATS_TEST_TMPDIR" setup
   assert_failure
-  assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles: copy a provider profile there"
+  assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles: turn on a plugin that brings one with 'oshbx plugins enable <provider>', or copy a profile there"
   assert_not_called 'openshell profile'
 }
 
-# `run` disables -e. With it back on, a failed check stops with the example and the output in the message.
-imports_example() {
-  set -e
-  local example="$1" id var
-  echo "example: $example"
-  run grep -E '^id: [a-z0-9-]+$' "$example"
+# A plugin anthropic with its profile, and a copy of the profile in the folder.
+anthropic_twice() {
+  local cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  mkdir -p -- "$OSHBX_CFG/plugins/anthropic" "$cfg"
+  printf 'id: anthropic\nenv_vars: [ANTHROPIC_API_KEY]\n' >"$OSHBX_CFG/plugins/anthropic/profile.yaml"
+  cp -- "$OSHBX_CFG/plugins/anthropic/profile.yaml" "$cfg/anthropic.yaml"
+}
+
+@test "setup: One profile an id (A copy and the plugin): oshbx setup stops before it asks OpenShell anything, and names the id, both files and the way out" {
+  local cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  anthropic_twice
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_equal 1 "$status"
+  assert_output --partial "two profiles have the id anthropic: $cfg/anthropic.yaml and $OSHBX_CFG/plugins/anthropic/profile.yaml;"
+  assert_output --partial "delete a file of the folder, or run 'oshbx plugins disable anthropic' for the one of a plugin"
+  assert_not_called 'openshell'
+}
+
+@test "setup: One profile an id (Two files of the folder): with no plugin behind either file, the way out is to delete a file alone" {
+  local cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  mkdir -p -- "$cfg"
+  printf 'id: anthropic\n' >"$cfg/anthropic.yaml"
+  cp -- "$cfg/anthropic.yaml" "$cfg/anthropic-copy.yaml"
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_equal 1 "$status"
+  assert_line "ERROR: two profiles have the id anthropic: $cfg/anthropic-copy.yaml and $cfg/anthropic.yaml; delete a file of the folder"
+  assert_not_called 'openshell'
+}
+
+@test "setup: One profile an id (One left): with the copy gone and the plugin on, oshbx setup imports the profile of the plugin" {
+  local cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  anthropic_twice
+  rm -- "$cfg/anthropic.yaml"
+  write_plugin pass <<'PLUGIN'
+pass_secret() { echo from-pass; }
+PLUGIN
+  export MOCK_PROFILES=import
+  run oshbx "$BATS_TEST_TMPDIR" setup
   assert_success
-  id="$(sed -n 's/^id://p' "$example" | tr -d ' ')"
-  cp -- "$example" "$XDG_CONFIG_HOME/openshell/profiles/"
+  assert_output --partial '==> profile import: anthropic'
+  assert_output --partial '==> provider create: anthropic'
+  assert_file_contains "$MOCK_LOG" '^  ANTHROPIC_API_KEY=from-pass$'
+}
+
+# `run` disables -e. With it back on, a failed check stops with the plugin and the output in the message.
+imports_profile() {
+  set -e
+  local name="$1" var
+  echo "plugin: $name"
+  use_bundled plugin "$name"
   run oshbx "$BATS_TEST_TMPDIR" setup
   echo "$output"
   assert_success
-  assert_output --partial "==> profile import: ${id}"
-  assert_output --partial "==> provider create: ${id}"
-  var="$(sed -n 's/.*env_vars: *\[\(.*\)\].*/\1/p' "$example" | tr -d ' ')"
+  assert_output --partial "==> profile import: ${name}"
+  assert_output --partial "==> provider create: ${name}"
+  var="$(sed -n 's/.*env_vars: *\[\(.*\)\].*/\1/p' "$OSHBX_CFG/plugins/$name/profile.yaml" | tr -d ' ')"
   [[ -n "$var" ]]
   assert_file_contains "$MOCK_LOG" "^  ${var}=from-pass$"
   assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: The profiles (An example to copy): every example is a profile oshbx setup imports once a user copied it" {
-  local example cfg="$XDG_CONFIG_HOME/openshell/profiles"
+@test "setup: The profiles (An example to copy): each bundled provider plugin brings a profile that oshbx setup imports once its plugin is on, with nothing in the folder" {
+  local row name cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  export MOCK_PROFILES=import
+  for row in "${PROVIDER_PLUGINS[@]}"; do
+    name="${row%%|*}"
+    rm -rf -- "$OSHBX_CFG/plugins" "$cfg"
+    mkdir -p -- "$cfg"
+    rm -f -- "$OSHBX_STATE_DIR/profiles.sha256"
+    forget_calls
+    write_plugin pass <<'PLUGIN'
+pass_secret() { echo from-pass; }
+PLUGIN
+    run imports_profile "$name"
+    assert_success
+  done
+}
+
+@test "setup: The profiles (A profile of a plugin): oshbx setup treats the profile of a plugin as a file of the folder" {
+  local name=anthropic as_file cfg="$XDG_CONFIG_HOME/openshell/profiles"
   write_plugin pass <<'PLUGIN'
 pass_secret() { echo from-pass; }
 PLUGIN
   export MOCK_PROFILES=import
-  for example in "$ROOT"/examples/profiles/*.yaml; do
-    rm -rf -- "$cfg"
-    mkdir -p -- "$cfg"
-    rm -f -- "$OSHBX_STATE_DIR/profiles.sha256"
-    forget_calls
-    run imports_example "$example"
-    assert_success
-  done
+  mkdir -p -- "$cfg"
+  cp -- "$ROOT/plugins/$name/profile.yaml" "$cfg/$name.yaml"
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_success
+  as_file="$output"
+  rm -f -- "$cfg/$name.yaml"
+  rm -rf -- "$OSHBX_STATE_DIR" "$OSHBX_TEST_SBOX"
+  mkdir -p -- "$OSHBX_STATE_DIR" "$OSHBX_TEST_SBOX"
+  use_bundled plugin "$name"
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_success
+  assert_equal "$as_file" "$output"
+}
+
+@test "setup: The profiles (The plugin is off): oshbx setup asks OpenShell nothing about the profile of a plugin that is off" {
+  local name=anthropic cfg="$XDG_CONFIG_HOME/openshell/profiles"
+  oshbx "$BATS_TEST_TMPDIR" plugins enable "$name"
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable "$name"
+  assert_success
+  mkdir -p -- "$cfg"
+  printf 'id: one\ncredentials:\n  - name: api_key\n    env_vars: [A_KEY]\n    required: true\n' >"$cfg/one.yaml"
+  write_plugin pass <<'PLUGIN'
+pass_secret() { echo from-pass; }
+PLUGIN
+  export MOCK_PROFILES=import
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_success
+  assert_line '==> profile import: one'
+  refute_output --partial "$name"
+  run grep -c "$name" "$MOCK_LOG"
+  assert_failure
+}
+
+@test "setup: The profiles (A plugin turned on after a setup): the session stops before oshbx replaces the sandbox and says to run 'oshbx setup'" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  use_bundled plugin anthropic
+  run oshbx "$d"
+  assert_equal 1 "$status"
+  assert_output --partial "run 'oshbx setup': a profile in $XDG_CONFIG_HOME/openshell/profiles or of a plugin changed or was added since the last setup, or there was none"
+  assert_not_called 'openshell sandbox delete'
+  assert_not_called 'openshell sandbox create'
 }
 
 @test "setup: The profiles (A quoted id): a profile with a quoted id and quoted credentials is imported as if they were not" {
