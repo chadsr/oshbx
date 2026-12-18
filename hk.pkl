@@ -16,6 +16,14 @@ steps = new Mapping {
   ["check-symlinks"] = Builtins.check_symlinks
   ["destroyed-symlinks"] = Builtins.destroyed_symlinks
   ["detect-private-key"] = Builtins.detect_private_key
+  // Builds the site, so a sidebar page with no file fails the check.
+  ["docs"] = new Step {
+    glob = List("docs/**")
+    check = new CommandSpec {
+      command = "mdbook build docs"
+      effect = "write"
+    }
+  }
   ["editorconfig-checker"] = Builtins.editorconfig_checker
   ["end-of-file-fixer"] = Builtins.newlines
   ["hadolint"] = Builtins.hadolint

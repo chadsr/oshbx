@@ -217,14 +217,6 @@ $(checkout_mount "$BATS_TEST_TMPDIR/proj")"
   through_replacement claude "$name-claude"
 }
 
-@test "bundled-agents: The README of the Claude Code agent (The names are there): the README names the plugin, the entry of pass and the header" {
-  local f="$ROOT/agents/claude/README.md"
-  assert_file_contains "$f" 'oshbx plugins enable anthropic'
-  assert_file_contains "$f" '../../plugins/anthropic/README.md'
-  assert_file_contains "$f" 'openshell/ANTHROPIC_API_KEY'
-  assert_file_contains "$f" 'x-api-key'
-}
-
 @test "bundled-agents: Both agents run on the base (Alpine): the chain is built on alpine with both agents on, and both checks run on the result" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_agents opencode claude

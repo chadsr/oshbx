@@ -1,31 +1,13 @@
 # mise
 
-The tools of a repository, installed by mise in the sandbox after each push.
+mise installs the tools of a repository in the sandbox after each push.
 
-- **Needs on the host:** nothing.
-- **Needs in the sandbox:** its layer.
+- **Needs on the host** nothing.
+- **Needs in the sandbox** its layer.
   The layer brings `mise` at `/usr/local/bin/mise` and `/etc/profile.d/mise.sh`
   and puts the shims first on the PATH of a login shell.
-- **Declares:** a network fragment, `network.yaml`, with the hosts mise downloads tools from, and `oshbx_mise`,
+- **Declares** a network fragment, `network.yaml`, with the hosts mise downloads tools from, and `oshbx_mise`,
   the sandbox command that installs the tools.
 
-## The tools of a repository
-
-When the checkout has a mise config (`mise.toml`, `.mise.toml`, `.mise/config.toml` or `.config/mise.toml`),
-each push runs `mise trust && mise install` in the sandbox.
-A failure is a warning, and the session starts without the tools: run `mise install` inside the sandbox to see why.
-
-The tools go under `/sandbox/.local/share/mise`, which isn't persisted:
-a replacement sandbox installs them again at its first push.
-
-## The hosts
-
-A sandbox can talk to the hosts that its policy names, and to no others.
-`network.yaml` names the ones mise downloads from: its registry, GitHub releases, PyPI, nodejs.org and the rest.
-A tool that downloads from elsewhere needs that host in a `network.yaml` of your own.
-
-## The layer
-
-The binary comes from `ghcr.io/jdx/mise`, pinned by digest.
-It's built for musl and statically linked, so it runs on the alpine base and on a base of your own.
-After the build of the image, `mise --version` runs in it without a network.
+Turn it on with `oshbx plugins enable mise`.
+The [mise](https://chadsr.github.io/oshbx/plugins/mise.html) page of the docs has more.

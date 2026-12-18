@@ -6,3 +6,7 @@ editorconfig = true
 [MD013]
 reflow = true
 reflow-mode = "semantic-line-breaks"
+
+# The collapsed blocks of the docs are HTML.
+[MD033]
+allowed-elements = ["details", "summary"]

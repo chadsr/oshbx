@@ -6,3 +6,4 @@
 /.styles/config/vocabularies/*
 !/.styles/config/vocabularies/oshbx/
 /coverage
+/docs/book
