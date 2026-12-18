@@ -82,26 +82,27 @@ A package installs the tree under `/usr/share/oshbx` and enables completion in b
 
 oshbx builds the sandbox image from the bundled `alpine` base, unless `~/.config/oshbx/bases/` overrides it.
 
-Bundled agents and plugins:
+Bundled agent harnesses and plugins:
 
-| Type | Name | Description |
-| --- | --- | --- |
-| Agent | [opencode](agents/opencode/README.md) | The OpenCode agent |
-| Agent | [claude](agents/claude/README.md) | The Claude Code agent |
-| Plugin | [docker](plugins/docker/README.md) | Builds the sandbox image and manages volumes with Docker |
-| Plugin | [podman](plugins/podman/README.md) | Builds the sandbox image and manages volumes with Podman |
-| Plugin | [mise](plugins/mise/README.md) | The tools of a repository, installed by mise |
-| Plugin | [openspec](plugins/openspec/README.md) | The OpenSpec store a repository declares |
-| Plugin | [pass](plugins/pass/README.md) | Provider credentials from `pass` |
-| Plugin | [keychain-macos](plugins/keychain-macos/README.md) | Provider credentials from the keychain of macOS |
-| Plugin | [secret-service-linux](plugins/secret-service-linux/README.md) | Provider credentials from the Secret Service of Linux |
-| Plugin | [skills](plugins/skills/README.md) | The skills of `~/.agents/skills` |
-| Plugin | [anthropic](plugins/anthropic/README.md) | The profile of the Anthropic API |
-| Plugin | [zai-coding-plan](plugins/zai-coding-plan/README.md) | The profile of the Z.ai coding plan |
-| Plugin | [openai](plugins/openai/README.md) | The profile of the OpenAI API |
-| Plugin | [opencode-console](plugins/opencode-console/README.md) | The profile of the OpenCode Console |
-| Plugin | [ollama-cloud](plugins/ollama-cloud/README.md) | The profile of Ollama Cloud |
-| Plugin | [zai](plugins/zai/README.md) | The profile of the Z.ai API outside the coding plan |
+| Type | Name | Description | Secret |
+| --- | --- | --- | --- |
+| Agent harness | [opencode](agents/opencode/README.md) | The OpenCode harness | one of the provider keys below |
+| Agent harness | [claude](agents/claude/README.md) | The Claude Code harness | `ANTHROPIC_API_KEY` |
+| Plugin | [docker](plugins/docker/README.md) | Builds the sandbox image and manages volumes with Docker | |
+| Plugin | [podman](plugins/podman/README.md) | Builds the sandbox image and manages volumes with Podman | |
+| Plugin | [mise](plugins/mise/README.md) | The tools of a repository, installed by mise | |
+| Plugin | [openspec](plugins/openspec/README.md) | The OpenSpec store a repository declares | |
+| Plugin | [pass](plugins/pass/README.md) | Provider credentials from `pass` | |
+| Plugin | [keychain-macos](plugins/keychain-macos/README.md) | Provider credentials from the keychain of macOS | |
+| Plugin | [secret-service-linux](plugins/secret-service-linux/README.md) | Provider credentials from the Secret Service of Linux | |
+| Plugin | [github](plugins/github/README.md) | `gh` and `git` on GitHub as the user, with the token kept by OpenShell | `GH_TOKEN` |
+| Plugin | [skills](plugins/skills/README.md) | The skills of `~/.agents/skills` | |
+| Plugin | [anthropic](plugins/anthropic/README.md) | The profile of the Anthropic API | `ANTHROPIC_API_KEY` |
+| Plugin | [zai-coding-plan](plugins/zai-coding-plan/README.md) | The profile of the Z.ai coding plan | `ZAI_CODING_PLAN_API_KEY` |
+| Plugin | [openai](plugins/openai/README.md) | The profile of the OpenAI API | `OPENAI_API_KEY` |
+| Plugin | [opencode-console](plugins/opencode-console/README.md) | The profile of the OpenCode Console | `OPENCODE_API_KEY` |
+| Plugin | [ollama-cloud](plugins/ollama-cloud/README.md) | The profile of Ollama Cloud | `OLLAMA_API_KEY` |
+| Plugin | [zai](plugins/zai/README.md) | The profile of the Z.ai API outside the coding plan | `ZAI_API_KEY` |
 
 Manage plugins with `oshbx plugins <enable/disable>`, which links a bundled one into the configuration folder.
 
@@ -110,8 +111,7 @@ src=/usr/share/oshbx # a tarball or a checkout: ~/.local/share/oshbx
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 oshbx plugins enable claude docker pass anthropic
-pass insert openshell/ANTHROPIC_API_KEY # plugins/pass reads the key from pass
-# instead of pass: plugins/keychain-macos on macOS, or plugins/secret-service-linux on Linux
+pass insert openshell/ANTHROPIC_API_KEY
 
 oshbx setup && oshbx diagnose
 ```

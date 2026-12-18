@@ -23,8 +23,15 @@ YAML
 }
 pass_profile() { credential_profile pass; }
 pass_entry() {
+  local name=${2:-ZAI_CODING_PLAN_API_KEY}
   mkdir -p -- "$1/openshell"
-  : >"$1/openshell/ZAI_CODING_PLAN_API_KEY.gpg"
+  : >"$1/openshell/$name.gpg"
+}
+# The github plugin on, with the last setup and its provider in place.
+github_on() {
+  use_bundled plugin github
+  sha256sum "$OSHBX_CFG/plugins/github/profile.yaml" >>"$OSHBX_STATE_DIR/profiles.sha256"
+  touch "$OSHBX_TEST_SBOX/provider-github"
 }
 # Gives oshbx a PATH without the tool: a directory that has it stands in through links to its other entries.
 without_tool() {
@@ -415,4 +422,143 @@ PLUGIN
   run oshbx "$d" pull
   assert_failure
   assert_output --partial 'two driver plugins are on: docker and podman both call oshbx_driver'
+}
+
+@test "bundled-plugins: The GitHub layer (The check): gh --version ran in the final image, with no network, and the update notifier is off" {
+  local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/github/image"
+  ready proj
+  github_on
+  agent_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox gh --version$'
+  awk '/^docker build .* -t oshbx-sandbox /{b = 1} /^docker run --rm --network none oshbx-sandbox gh --version$/{ok = b}
+      END{exit !ok}' "$MOCK_LOG"
+  assert_file_matches "$layer/Dockerfile" '^ENV GH_NO_UPDATE_NOTIFIER=1$'
+  assert_file_matches "$layer/Dockerfile" '^COPY profile.sh /etc/profile.d/github.sh$'
+  assert_file_contains "$layer/profile.sh" '^readonly GH_NO_UPDATE_NOTIFIER=1$'
+}
+
+@test "bundled-plugins: Git takes its token from gh (A push): gh auth setup-git ran in the sandbox, and git there reads the SSH spellings of GitHub as HTTPS" {
+  local d="$BATS_TEST_TMPDIR/proj" exec='^openshell sandbox exec --no-login-shell \S+ -- '
+  ready proj a
+  github_on
+  agent_binary gh true
+  export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig"
+  run oshbx "$d" push
+  assert_success
+  refute_output --partial WARNING
+  assert_file_matches "$MOCK_LOG" "${exec}gh auth setup-git\$"
+  assert_file_matches "$MOCK_LOG" "${exec}git config --global --replace-all url\\.https://github\\.com/\\.insteadOf git@github\\.com:\$"
+  assert_file_matches "$MOCK_LOG" "${exec}git config --global --add url\\.https://github\\.com/\\.insteadOf ssh://git@github\\.com/\$"
+  assert_equal $'git@github.com:\nssh://git@github.com/' "$(git config --global --get-all url.https://github.com/.insteadOf)"
+}
+
+@test "bundled-plugins: Git takes its token from gh (The plugin is off): gh didn't run in the sandbox" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  agent_binary gh true
+  run oshbx "$d" push
+  assert_success
+  run grep -e 'gh auth' -e 'git config --global' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "bundled-plugins: Git takes its token from gh (It fails): oshbx warns, says to run gh auth setup-git inside the sandbox, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  github_on
+  export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig"
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial "WARNING: could not set git up for GitHub; run 'gh auth setup-git' in the sandbox"
+  assert_output --partial 'pushed: main at '
+  run grep 'git config --global' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of GitHub comes with the plugin (The plugin is on): oshbx setup imports the profile, asks pass for GH_TOKEN and creates the provider" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  pass_profile
+  use_bundled plugin github
+  pass_entry "$HOME/.password-store"
+  pass_entry "$HOME/.password-store" GH_TOKEN
+  export MOCK_PASS_TOKEN=t0k3n
+  run oshbx "$d" setup
+  assert_success
+  assert_output --partial '==> profile import: github'
+  assert_output --partial '==> provider create: github'
+  assert_file_contains "$MOCK_LOG" '^pass show openshell/GH_TOKEN$'
+  assert_file_contains "$MOCK_LOG" '^  GH_TOKEN=t0k3n$'
+  run grep t0k3n <<<"$output"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of GitHub comes with the plugin (The plugin is off): oshbx setup asks OpenShell nothing about github, and a sandbox gets no provider of GitHub" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  pass_profile
+  pass_entry "$HOME/.password-store"
+  export MOCK_PASS_TOKEN=t0k3n
+  run oshbx "$d" setup
+  assert_success
+  refute_output --partial github
+  run grep github "$MOCK_LOG"
+  assert_failure
+  git -C "$d" commit -q --allow-empty -m init
+  stub_agent a
+  use_bundled base alpine
+  use_bundled plugin docker
+  agent_binary a 'true'
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create '
+  run grep -- '--provider github' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of GitHub comes with the plugin (The plugin turned off after a setup): the session says to run oshbx setup, and the sandbox made after that gets no provider of GitHub" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  github_on
+  agent_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create .*--provider github'
+  rm -r -- "$OSHBX_CFG/plugins/github"
+  forget_calls
+  run oshbx "$d"
+  assert_equal 1 "$status"
+  assert_output --partial "run 'oshbx setup'"
+  assert_not_called 'openshell sandbox delete'
+  assert_not_called 'openshell sandbox create'
+  export MOCK_PROFILES=import
+  forget_calls
+  run oshbx "$d" setup
+  assert_success
+  refute_output --partial github
+  run grep github "$MOCK_LOG"
+  assert_failure
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create '
+  run grep -- '--provider github' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of GitHub comes with the plugin (The profile matches the binaries): the profile gives GH_TOKEN as bearer for authorization, at two hosts, to gh and git, and names no value" {
+  local f="$ROOT/plugins/github/profile.yaml"
+  assert_equal github "$(sed -n 's/^id://p' "$f" | tr -d ' ')"
+  assert_file_matches "$f" '^    env_vars: \[GH_TOKEN\]$'
+  assert_file_matches "$f" '^    auth_style: bearer$'
+  assert_file_matches "$f" '^    header_name: authorization$'
+  assert_equal $'api.github.com\ngithub.com' "$(grep -E '^[[:space:]]+- host: ' "$f" | sed -E 's/^ *- host: //')"
+  assert_file_matches "$f" '^binaries: \[/usr/bin/gh, /usr/bin/git\]$'
+  assert_equal 1 "$(grep -v '^#' "$f" | grep -c GH_TOKEN)"
+}
+
+@test "bundled-plugins: The profile of GitHub comes with the plugin (Nothing else): the plugin has its layer, profile.yaml, plugin.sh and README.md alone" {
+  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/profile.sh\nplugin.sh\nprofile.yaml' \
+    "$(find "$ROOT/plugins/github" -mindepth 1 | sed 's|.*/github/||' | LC_ALL=C sort)"
 }

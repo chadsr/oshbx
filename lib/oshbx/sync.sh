@@ -284,6 +284,10 @@ push() {
   for k in user.name user.email; do
     if v="$(git config "$k")" && [[ -n "$v" ]]; then sx -- git -C "$TARGET" config "$k" "$v"; fi
   done
+  # Reset origin to the host's URL, without its user and password.
+  v="$(git remote get-url origin 2>/dev/null)" || v=""
+  sx -- git -C "$TARGET" remote remove origin >/dev/null 2>&1 || true
+  [[ -z "$v" ]] || sx -- git -C "$TARGET" remote add origin "$(sed -E 's#^(https?://)[^/]*@#\1#' <<<"$v")"
   save_state "$branch" "$head" "$base"
   log "pushed: $branch at $head"
 }

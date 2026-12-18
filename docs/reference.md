@@ -150,8 +150,9 @@ when the upload left some out or changed some.
 A link arrives as a link, without its target.
 The file that passes through a clean filter here
 (git-lfs, git-crypt) goes in as it's on disk, since the sandbox has no filter, and isn't named.
-The git identity of the repository (`user.name` and `user.email`) goes along. oshbx stops the sandbox
-when the command ends.
+The git identity of the repository (`user.name` and `user.email`) goes along.
+The checkout in the sandbox gets the `origin` of the repository on the host too,
+without the user and the password of its URL. oshbx stops the sandbox when the command ends.
 
 A gitignored path goes in when the command lists it with `--with PATH` or `-w PATH`: `oshbx --with .env claude`,
 or `oshbx push --with .env`.
