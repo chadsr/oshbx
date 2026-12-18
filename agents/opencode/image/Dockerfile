@@ -5,7 +5,7 @@ USER root
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
 # Upstream image ships a musl binary (alpine base only).
-COPY --from=ghcr.io/anomalyco/opencode:2.5.1@sha256:74533198ef795e10c1c9ba5379cf3df6c4ca7368574560c5cddfb0d926803f7e /usr/local/bin/opencode /usr/local/bin/opencode
+COPY --from=ghcr.io/anomalyco/opencode:2.6.4@sha256:a7cd119cf3188e9ef6644515f45feed443798af5eca1e2b6c5f78c07147f6779 /usr/local/bin/opencode /usr/local/bin/opencode
 # Root-owned under /etc so the sandbox user cannot modify it.
 COPY opencode.jsonc sandbox.AGENTS.md /etc/opencode/
 ENV OPENCODE_DISABLE_AUTOUPDATE=1
