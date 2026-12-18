@@ -35,7 +35,8 @@ wait_session() {
   SESSION_STATUS=0
   wait "$1" || SESSION_STATUS=$?
 }
-# Emit a bounded wait snippet (10 seconds) for agent_binary so that failed tests never orphan background sessions.
+# Emit a bounded wait snippet of 10 seconds for agent_binary so that failed tests never orphan background sessions.
+# shellcheck disable=SC2016  # the stub runs this
 await_go() { printf 'for i in $(seq 200); do [[ -e "%s" ]] && break; sleep 0.05; done\n' "$1"; }
 
 @test "sessions: The sequence of a session (In that order): the hooks run before anything is built, the push ends before the agent starts, and the pull runs after the agent ends" {
@@ -45,6 +46,7 @@ await_go() { printf 'for i in $(seq 200); do [[ -e "%s" ]] && break; sleep 0.05;
 mine_session_pre() { log "session_pre ran"; }
 mine_push_post() { log "push_post ran"; }
 PLUGIN
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'echo "the agent ran"; echo agent >>"$PWD/a"'
   run oshbx "$d"
   assert_success
@@ -174,6 +176,7 @@ PLUGIN
   touch "$OSHBX_STATE_DIR/$name.claude.999999.lock"
   PROBE_PREFIX="$OSHBX_STATE_DIR/$name.claude."
   export PROBE_PREFIX PROBE_OUT="$lock"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude '
     shopt -s nullglob
     locks=("${PROBE_PREFIX}"*.lock)
@@ -191,6 +194,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log" name
   two_agents
   name="$(sb_name "$d")"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude '
     if [[ ! -e "$OSHBX_TEST_ROOT/first-up" ]]; then
       echo first >>"$PWD/a"
@@ -234,6 +238,7 @@ PLUGIN
 @test "sessions: oshbx pull runs alongside a session (Work comes back meanwhile): the work of the agent comes back, the sandbox stays up, and the pull at exit brings the rest" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'echo agent >>"$PWD/a"' '(cd -- "$HOST_DIR" && bash "$HOST_OSHBX" pull)' 'echo more >>"$PWD/a"' \
     'exit 7'
   export HOST_DIR="$d" HOST_OSHBX="$OSHBX"
@@ -248,6 +253,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" cmd out
   local -A ing=([push]=pushing [stop]=stopping [rebuild]=rebuilding [discard]=discarding)
   ready proj a
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'for cmd in push stop rebuild discard; do (cd -- "$HOST_DIR" && bash "$HOST_OSHBX" "$cmd") >"$OSHBX_TEST_ROOT/refused-$cmd" 2>&1; echo "$cmd: $?"; done'
   export HOST_DIR="$d" HOST_OSHBX="$OSHBX"
   forget_calls
@@ -270,8 +276,10 @@ PLUGIN
 @test "sessions: Joining a running sandbox (Side by side): oshbx pulls, makes no upload, and starts the claude agent in the same sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log"
   two_agents
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'echo agent >>"$PWD/a"' 'touch "$OSHBX_TEST_ROOT/opencode-up"' \
     "$(await_go "$OSHBX_TEST_ROOT/opencode-go")" '[[ -e from-claude ]] && touch "$OSHBX_TEST_ROOT/saw-claude"'
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'touch from-claude "$OSHBX_TEST_ROOT/claude-up"'
   start_session "$d" opencode "$log"
   wait_for "$OSHBX_TEST_ROOT/opencode-up"
@@ -291,12 +299,14 @@ PLUGIN
   refute_output --partial 'ERROR'
 }
 
-@test "sessions: Joining a running sandbox (With --with): oshbx pulls, starts the claude agent in the same sandbox without sending the path, and says so first" {
+@test "sessions: Joining a running sandbox (With the with flag): oshbx pulls, starts the claude agent in the same sandbox without sending the path, and says so first" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log"
   two_agents
   printf '.env\n' >"$d/.gitignore"
   printf 'KEY=1\n' >"$d/.env"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude '[[ ! -e .env ]] && touch "$OSHBX_TEST_ROOT/claude-without-env"'
   start_session "$d" opencode "$log"
   wait_for "$OSHBX_TEST_ROOT/opencode-up"
@@ -316,12 +326,15 @@ PLUGIN
 @test "sessions: A joining session never rebuilds or replaces (The image changed): oshbx stops, and the message names the session that runs" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/first.log" layer
   two_agents
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'touch "$OSHBX_TEST_ROOT/claude-up"'
   start_session "$d" opencode "$log"
   wait_for "$OSHBX_TEST_ROOT/opencode-up"
   layer="$OSHBX_CFG/agents/claude/image"
   mkdir -p -- "$layer"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$layer/Dockerfile"
   forget_calls
   run oshbx "$d" claude
@@ -348,7 +361,9 @@ PLUGIN
 @test "sessions: Joining a running sandbox (A pull that fails): oshbx stops, and the sandbox is not stopped under the session that runs" {
   local d="$BATS_TEST_TMPDIR/proj" name
   two_agents
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'touch "$OSHBX_TEST_ROOT/claude-up"'
   start_session "$d" opencode "$BATS_TEST_TMPDIR/first.log"
   wait_for "$OSHBX_TEST_ROOT/opencode-up"
@@ -370,8 +385,10 @@ PLUGIN
 @test "sessions: Leaving (The first to quit): it pulls, and the sandbox stays up" {
   local d="$BATS_TEST_TMPDIR/proj" first second
   two_agents
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' 'echo one >>"$PWD/a"' \
     "$(await_go "$OSHBX_TEST_ROOT/opencode-go")"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'touch "$OSHBX_TEST_ROOT/claude-up"' "$(await_go "$OSHBX_TEST_ROOT/claude-go")"
   start_session "$d" opencode "$BATS_TEST_TMPDIR/first.log"
   first="$SESSION_PID"
@@ -392,8 +409,10 @@ PLUGIN
 @test "sessions: Leaving (The last to quit): it pulls and stops the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" first second
   two_agents
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'touch "$OSHBX_TEST_ROOT/opencode-up"' "$(await_go "$OSHBX_TEST_ROOT/opencode-go")" \
     'echo one >>"$PWD/a"'
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'touch "$OSHBX_TEST_ROOT/claude-up"' "$(await_go "$OSHBX_TEST_ROOT/claude-go")"
   start_session "$d" opencode "$BATS_TEST_TMPDIR/first.log"
   first="$SESSION_PID"
@@ -417,10 +436,12 @@ PLUGIN
 @test "sessions: Switching agents (The other agent): a session that starts once the other ended sees every edit that agent made" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'echo opencode >>"$PWD/a"'
   run oshbx "$d" opencode
   assert_success
   assert_file_contains "$d/a" opencode
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'grep -q opencode "$PWD/a" && touch "$OSHBX_TEST_ROOT/claude-saw-it"'
   run oshbx "$d" claude
   assert_success
@@ -477,6 +498,7 @@ PLUGIN
 @test "sessions: Nothing syncs on its own (An edit on the host during a session): the agent does not see it until a session starts that pushes" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log"
   ready proj b
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'r() { grep -q host-edit "$PWD/b" && echo seen || echo "not seen"; }' 'r; touch "$OSHBX_TEST_ROOT/started"' \
     "$(await_go "$OSHBX_TEST_ROOT/go")" 'r'
   start_session "$d" a "$log"
@@ -486,6 +508,7 @@ PLUGIN
   wait_session "$SESSION_PID"
   assert_equal 0 "$SESSION_STATUS"
   assert_equal "$(printf 'not seen\nnot seen')" "$(grep -E '^(not )?seen$' "$log")"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'grep -q host-edit "$PWD/b" && touch "$OSHBX_TEST_ROOT/saw-edit"'
   run oshbx "$d"
   assert_success

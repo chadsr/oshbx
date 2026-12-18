@@ -3,7 +3,7 @@ amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
 
 fail_fast = false
-exclude = List(".styles", ".bats")
+exclude = List(".styles")
 
 steps = new Mapping {
   ["biome"] = (Builtins.biome) {
@@ -20,6 +20,29 @@ steps = new Mapping {
   ["end-of-file-fixer"] = Builtins.newlines
   ["hadolint"] = Builtins.hadolint
   ["jactionlint"] = Builtins.jactionlint
+  // jactionlint reads workflows alone: each file of the host side becomes the run: script of a job on macOS.
+  // shortcut: a finding's line counts the six wrapper lines; drop the offset when jactionlint reads a script.
+  ["macos-gnu-flags"] = new Step {
+    glob =
+      List(
+        "oshbx",
+        "lib/oshbx/*.sh",
+        "agents/*/plugin.sh",
+        "plugins/*/plugin.sh",
+        "completions/*.bash",
+        "packaging/*.sh",
+      )
+    check =
+      #"""
+      for f in {{files}}; do
+        {
+          printf 'on: push\njobs:\n  x:\n    runs-on: macos-latest\n    steps:\n      - run: |\n'
+          sed 's/^/          /' "$f"
+        } | jactionlint --select macos-gnu-flags --strict-exit --shellcheck= --no-online \
+            --stdin-filename "$f" - || exit 1
+      done
+      """#
+  }
   ["mise"] = Builtins.mise
   ["mixed-line-ending"] = Builtins.mixed_line_ending
   // Wrap network.yaml fragments under version/network_policies before passing to openshell policy lint.
@@ -51,8 +74,20 @@ steps = new Mapping {
     glob = List("lib/oshbx/sandbox.sh", "agents/*/sandbox.sh", "plugins/*/sandbox.sh")
     check = "shellcheck --shell=busybox {{files}}"
   }
+  // Parses with the sh of the machine, which is dash on the runner of CI, as the spec asks.
+  ["sh-parse"] = new Step {
+    glob =
+      List(
+        "lib/oshbx/sandbox.sh",
+        "agents/*/sandbox.sh",
+        "plugins/*/sandbox.sh",
+        "bases/*/profile.sh",
+        "agents/*/image/*.sh",
+        "plugins/*/image/*.sh",
+      )
+    check = "for f in {{files}}; do sh -n \"$f\" || exit 1; done"
+  }
   ["shfmt"] = Builtins.shfmt
-  // shellharden misparses quoted heredocs inside bats files.
   ["shellharden"] = (Builtins.shellharden) {
     apply_check_diff = false
     exclude = List("**/*.bats")

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Compute driver plugin for Podman: what is Podman's alone. The rest comes from lib/oshbx/compute_driver.sh.
+# Podman as the compute driver, covering Podman's part alone. The rest comes from lib/oshbx/compute_driver.sh.
 
 oshbx_driver podman
 

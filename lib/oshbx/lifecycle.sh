@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
 # Copy $2 from $1 into $3, following symlinks. Skip dangling links, because cp -rL aborts on them.
-# One cp per directory. GNU cp alone has --parents, which does it in one go.
+# One cp per directory. GNU cp alone has a parents flag, which does it in one go.
 cp_follow() {
   local d
   local -a files=()
@@ -62,7 +62,7 @@ bases_there() {
 stage_hash() {
   {
     printf '%s\n' "$2"
-    # sha256sum can be a function of the entry point, which find -exec can't run.
+    # sha256sum can come as a function of the entry point, which find -exec can't run.
     (cd -- "$1" && find -L . -type f -print0 | while IFS= read -r -d '' f; do sha256sum "$f" || exit; done) |
       LC_ALL=C sort | sha256sum
   } |
@@ -122,7 +122,7 @@ create_sandbox() {
     IFS=,
     printf '%s' "${OSHBX_SYNCED[*]}"
   )"
-  # Run it via step so that signals trigger create_cut, since the gateway keeps creating after an interrupted --detach.
+  # Run it via step so that signals trigger create_cut, since the gateway keeps creating after an interrupted detach.
   step create_cut openshell sandbox create --detach "${source_args[@]}" "${providers[@]}" --policy "$POLICY" \
     "${driver_args[@]}" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
     --annotation "oshbx-sync=$synced" || {
@@ -153,7 +153,7 @@ unsynced() {
   [[ "$have" != "$(state base_tree)"$'\n'"$(state host_head)" ]]
 }
 
-# True when the project checkout or an extra checkout holds unsynced work or is unreadable.
+# True when the project checkout or an extra checkout holds unsynced work or fails to read.
 holds_work() {
   local st dir sdir rc
   unsynced && return 0
@@ -161,7 +161,7 @@ holds_work() {
     [[ -f "$st" ]] || continue
     rc=0
     sdir="$(checkout_target "$st")" || rc=$?
-    # An empty state file says the checkout has not received a push yet.
+    # An empty state file says the checkout hasn't received a push yet.
     ((rc != 2)) || continue
     ((rc == 0)) || return 0
     rc=0
@@ -200,13 +200,13 @@ recreate_sandbox() {
   done
   log "$1: replacing ${SANDBOX_NAME}"
   osx sandbox delete "$SANDBOX_NAME" >/dev/null || return 1
-  # Clear SANDBOX_UP so that EXIT does not try to stop the deleted sandbox if create_sandbox fails.
+  # Clear SANDBOX_UP so that EXIT doesn't try to stop the deleted sandbox if create_sandbox fails.
   SANDBOX_UP=""
   rm -f -- "$STATE_DIR/$SANDBOX_NAME."*.env
   create_sandbox
 }
 
-# Print sandbox info; returns 2 if not found, 1 if unreadable.
+# Print sandbox info. Returns 2 if not found and 1 if unreadable.
 sandbox_info() {
   local info
   if ! info="$(osx sandbox get "$SANDBOX_NAME" 2>"$WORK/stderr")"; then
@@ -221,7 +221,7 @@ sandbox_info() {
 stop_sandbox() {
   local rc=0
   [[ "$GONE" != sandbox ]] || return 0
-  # Skip stopping if the sandbox does not exist yet or was already deleted.
+  # Skip stopping if the sandbox doesn't exist yet or if something deleted it already.
   if [[ -z "$SANDBOX_UP" ]]; then
     work_dir
     sandbox_info >/dev/null 2>&1 || rc=$?
@@ -267,7 +267,7 @@ agent_runs() {
 session_runs() { [[ -n "$(running_agents)" ]]; }
 others_run() { [[ -n "$(running_agents "$SESSION_LOCK")" ]]; }
 
-# Start a sandbox that is not Ready yet. Returns 2 when the sandbox is missing.
+# Start a sandbox before it turns Ready. Returns 2 for a missing sandbox.
 start_sandbox() {
   local info out phase
   info="$(sandbox_info)" || return $?
@@ -458,7 +458,8 @@ replacement_reason() {
   ((rc != 0)) || echo "no mount for ${missing}, a directory oshbx syncs"
 }
 
-# Print the first synced dir missing from the sandbox's oshbx-sync annotation (1 all present, 2 unreadable).
+# Print the first synced dir missing from the sandbox's oshbx-sync annotation.
+# Returns 1 with every dir present and 2 with the annotation unreadable.
 unmounted_synced() {
   local d noted
   driver_has driver_volumes_prepare || return 1

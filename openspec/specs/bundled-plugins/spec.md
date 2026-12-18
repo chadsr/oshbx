@@ -256,17 +256,17 @@ and check Podman and the sandbox image in `oshbx diagnose`.
 
 ### Requirement: The profile of the Anthropic API
 
-The `anthropic` plugin SHALL hold a `profile.yaml`
-that gives the `claude` binary the key of the Anthropic API the way Claude Code sends one:
+The `anthropic` plugin SHALL hold a `profile.yaml` that gives the `claude`
+and `opencode` binaries the key of the Anthropic API the way Claude Code sends one:
 the variable `ANTHROPIC_API_KEY` as `auth_style: header` for the `x-api-key` header, for `api.anthropic.com` alone.
 The profile SHALL name that variable and SHALL NOT contain a value of it.
 The plugin SHALL hold `README.md` and nothing else.
 
-#### Scenario: The profile matches the binary
+#### Scenario: The profile matches the binaries
 
 - **WHEN** someone reads `plugins/anthropic/profile.yaml`
 - **THEN** it declares `ANTHROPIC_API_KEY` as `auth_style: header` for the `x-api-key` header,
-  and `api.anthropic.com` for `/usr/local/bin/claude`
+  and `api.anthropic.com` for `/usr/local/bin/claude` and `/usr/local/bin/opencode`
 
 #### Scenario: Nothing else
 

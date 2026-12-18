@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
 # What a push sends although git ignores it, from the top level, as with_paths lists it. WITH_SENT gets the files,
-# which stage_dir copies. WITH_HIDDEN gets the same as a listing with --directory, for the checkout in the sandbox.
+# which stage_dir copies. WITH_HIDDEN gets the same as a listing with the directory flag, for the sandbox checkout.
 WITH_SENT=() WITH_HIDDEN=()
 
 gone() {
@@ -37,7 +37,7 @@ stage_upload() {
   stage_dir "$PWD" ""
 }
 
-# Filter NUL-separated paths from stdin to real subdirectories under $1 (git lists nested repos by dir alone).
+# Filter NUL-separated paths from stdin to real subdirectories under $1, as git lists nested repos by dir alone.
 own_repos() {
   local f
   while IFS= read -r -d '' f; do
@@ -56,7 +56,7 @@ copy_run() {
 stage_dir() {
   local dir=$1 rel=$2 f p d=""
   local -a listed=() repos=() batch=()
-  # The paths from --with go in from the top level alone (WITH_SENT, filled in by with_paths).
+  # The paths from the with option go in from the top level alone, in WITH_SENT, which with_paths fills in.
   mapfile -d '' -t listed < <(
     git -C "$dir" ls-files -z --cached --others --exclude-standard
     printf '%s\0' "${WITH_SENT[@]}"
@@ -64,7 +64,7 @@ stage_dir() {
   mapfile -d '' -t repos < <(printf '%s\0' "${listed[@]}" | own_repos "$dir")
   mkdir -p -- "$STAGE/$rel"
   # Skip nested dirs, deleted-on-disk index entries, and empty elements from empty arrays. Keep symlinks.
-  # One cp per directory. GNU tools alone have tar --null and cp --parents, which did this in one go.
+  # One cp per directory. GNU tar alone takes a null flag and GNU cp a parents flag, which did this in one go.
   (
     cd -- "$dir" && for f in "${listed[@]}"; do
       [[ -z "$f" || (-d "$f" && ! -L "$f") || (! -e "$f" && ! -L "$f") ]] && continue
@@ -104,8 +104,8 @@ index_lists() {
   mapfile -d '' -t "$1" <"$WORK/with"
 }
 
-# Add to WITH_HIDDEN (the sandbox's ignore file) what git ignores under the pathspecs ${@}. A directory counts
-# only where git ignores all of it. --directory fails under a nested repository: the plain listing serves then.
+# Add what git ignores under the pathspecs ${@} to WITH_HIDDEN, the sandbox's ignore file. A directory counts
+# where git ignores it in full. The directory flag fails under a nested repository: the plain listing serves then.
 hidden_under() {
   local s
   local -a ign=()
@@ -120,7 +120,7 @@ hidden_under() {
   done
 }
 
-# Add what the pattern $1 (a shell glob, below the top level $2) matches to WITH_SENT and WITH_HIDDEN.
+# Add what the shell glob $1 matches below the top level $2 to WITH_SENT and WITH_HIDDEN.
 # $3 ends the message of a refusal.
 with_pattern() {
   local p r s m has
@@ -132,7 +132,7 @@ with_pattern() {
   fi
   git_read sent ls-files -z --others --ignored --exclude-standard -- ":(glob)$1"
   git_read below ls-files -z --others --ignored --exclude-standard -- ":(glob)$1/**"
-  # Every directory above a path below a match is one the pattern can match.
+  # A directory above a matched path matches the pattern too.
   for p in "${below[@]}"; do
     if [[ "$p" == */ ]]; then p="${p%/}"; else p="${p%/*}"; fi
     while :; do
@@ -144,7 +144,7 @@ with_pattern() {
     done
   done
   # ls-files lists a nested repository by its directory alone. To ask which directories the pattern matches,
-  # put each candidate directory (as a file inside it) and each file of those repositories in a scratch index.
+  # put each candidate directory, as a file inside it, and each file of those repositories in a scratch index.
   for s in "${sent[@]}"; do [[ "$s" != */ ]] || repos+=("${s%/}"); done
   for r in "${repos[@]}"; do
     git_read files -C "$2/$r" ls-files -z --cached --others --exclude-standard
@@ -159,7 +159,7 @@ with_pattern() {
   index_lists hit ":(glob)${1%/}/.oshbx-with"
   hit=("${hit[@]%/.oshbx-with}")
   index_lists files ":(glob)$1"
-  # ls-files lists nested repositories too loosely. Drop each one the pattern matches neither by name nor by a file.
+  # ls-files over-lists nested repositories. Drop each one the pattern matches neither by name nor by a file.
   for r in "${repos[@]}"; do
     has=0
     for m in "${hit[@]}" "${files[@]}"; do [[ "$m" != "$r" && "$m" != "$r/"* ]] || has=1; done
@@ -179,12 +179,12 @@ with_pattern() {
   hidden_under ":(glob)$1"
 }
 
-# Sort the path $1 (below the top level $2) into what a push sends: names together, each pattern on its own.
+# Sort the path $1, below the top level $2, into what a push sends: names together, each pattern on its own.
 # $3 ends the message of a refusal.
 with_path() {
   local dir rel
   if is_pattern "$1"; then
-    # The text before the first wildcard is a directory that must be there. It may be the top level itself.
+    # The text before the first wildcard includes a directory that must exist. It may mean the top level itself.
     [[ "$1" =~ ^([^*?]*) ]]
     rel="${BASH_REMATCH[1]}"
     [[ "$rel" != / ]] || die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
@@ -211,8 +211,8 @@ with_path() {
   names+=(":(literal)$rel")
 }
 
-# Collect what oshbx.with and then --with name, as paths from the top level. A path that can't go in stops oshbx
-# before the sandbox is touched.
+# Collect the paths from the top level that oshbx.with and then the with option name. One that can't go in stops oshbx
+# before anything touches the sandbox.
 with_paths() {
   local p top
   local -a names=() sent=()
@@ -246,14 +246,14 @@ push() {
     pull || die "not pushing: the pull failed"
     conflicts_pending && die "not pushing: resolve the conflicts of the pull first"
     old="$(state host_head)"
-    # Clear state before overwriting the sandbox so a failed push is never used as a pull base.
+    # Clear state before overwriting the sandbox so oshbx never builds a pull on a failed push.
     save_state "" "" ""
   else
     old=""
   fi
   branch="$(git rev-parse --abbrev-ref HEAD)"
   head="$(git rev-parse HEAD)"
-  # Disable rename detection so staged renames delete the old path before uploading the new one.
+  # Turn off rename detection so staged renames delete the old path before uploading the new one.
   mapfile -d '' -t deleted < <(git diff --name-only -z --no-renames --diff-filter=D HEAD)
   log "push $PWD -> $SANDBOX_NAME:$TARGET ($branch at $head)"
   if sx -- git -C "$TARGET" cat-file -e "${head}^{commit}" 2>/dev/null; then
@@ -271,7 +271,7 @@ push() {
   stage_upload
   # OpenShell refuses uploading an empty directory.
   if [[ -n "$(ls -A "$STAGE")" ]]; then up "$STAGE" "${TARGET%/*}" --no-git-ignore; fi
-  # Run all push_clean hooks before any push_post so plugins cannot delete each other's installs.
+  # Run all push_clean hooks before any push_post so plugins can't delete each other's installs.
   if [[ -z "${SKIP_PUSH_HOOKS:-}" ]]; then
     run_hook push_clean
     run_hook push_post
@@ -284,7 +284,7 @@ push() {
   for k in user.name user.email; do
     if v="$(git config "$k")" && [[ -n "$v" ]]; then sx -- git -C "$TARGET" config "$k" "$v"; fi
   done
-  # Reset origin to the host's URL, without its user and password.
+  # Reset origin to the host's URL without its user or password.
   v="$(git remote get-url origin 2>/dev/null)" || v=""
   sx -- git -C "$TARGET" remote remove origin >/dev/null 2>&1 || true
   [[ -z "$v" ]] || sx -- git -C "$TARGET" remote add origin "$(sed -E 's#^(https?://)[^/]*@#\1#' <<<"$v")"
@@ -299,7 +299,7 @@ push_check() {
   local -A there=() filters=()
   host="$(snap_tree)" || return 0
   [[ "$host" != "$1" ]] || return 0
-  # Query ls-tree in the sandbox because the host does not hold the sandbox's tree object.
+  # Query ls-tree in the sandbox because the host doesn't hold the sandbox's tree object.
   sx -- git -C "$TARGET" ls-tree -r -z "$1" >"$WORK/there" 2>/dev/null || return 0
   while IFS= read -r -d '' rec; do there["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done <"$WORK/there"
   while IFS= read -r -d '' rec; do
@@ -357,7 +357,8 @@ discard() {
   log "discarded: the next oshbx starts ${SANDBOX_NAME} from your working tree"
 }
 
-# Run a command for an extra checkout ($1 host, $2 state, $3 target); returns 2 missing, 3 locked, 4 sandbox gone.
+# Run a command for an extra checkout: $1 host, $2 state, $3 target.
+# Returns 2 when missing, 3 when locked and 4 when the sandbox no longer exists.
 in_checkout() (
   local id="${2#"$STATE_DIR/$SANDBOX_NAME."}" rc
   # Lock per plugin and id, because sandboxes can share one extra checkout.
@@ -378,7 +379,7 @@ in_checkout() (
   exit "$rc"
 )
 
-# Delete the sandbox $SANDBOX_NAME ($1 its repository on the host, $2 its phase)
+# Delete the sandbox $SANDBOX_NAME, given $1 its repository on the host and $2 its phase.
 # unless someone uses it or it holds work.
 prune_one() (
   local top=$1 phase=${2:-Unknown} st rc=0 pushed=""
@@ -403,7 +404,7 @@ prune_one() (
       "'oshbx discard ${top}' to keep its work, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
     exit 0
   fi
-  # Without a push into it, the sandbox cannot hold work that is not on the host.
+  # Without a push into it, the sandbox can't hold work the host doesn't have.
   for st in "$STATE" "$STATE_DIR/$SANDBOX_NAME".*.env; do
     [[ -f "$st" ]] && pushed+="$(state base_tree "$st")"
   done
@@ -443,13 +444,13 @@ forget_state() {
   fi
 }
 
-# Forget a sandbox that is no longer listed, since an unreadable sandbox has nothing left to give up.
+# Forget a sandbox no longer listed, since an unreadable sandbox has nothing left to give up.
 forget_gone() (
   local rc=0
   { exec 7>"$STATE_DIR/$SANDBOX_NAME.sync.lock"; } 2>/dev/null ||
     die "cannot write in ${STATE_DIR} (another user owns it, or there is no space left)"
   flock -n 7 || exit 0
-  # The code read the list before the loop, so a sandbox made since is still there.
+  # The code read the list before the loop, so it still holds a sandbox made since.
   # Forget the sandboxes that OpenShell lacks.
   sandbox_info >/dev/null || rc=$?
   ((rc == 2)) || exit "$rc"
@@ -528,7 +529,7 @@ checkouts_find() {
   synced_mounts
 }
 
-# Mount every synced directory on its own volume so the sandbox user cannot rename or remove it.
+# Mount every synced directory on its own volume so the sandbox user can't rename or remove it.
 synced_mounts() {
   local c name id host target
   OSHBX_SYNCED=("$TARGET")
@@ -547,7 +548,8 @@ checkout_ok() {
       "only letters, digits and - after that" >&2
     return 1
   fi
-  # Must sit directly under /sandbox/ (unmovable mount point) without commas (used in oshbx-sync annotation).
+  # Must sit directly under /sandbox/, an unmovable mount point, and without commas:
+  # the oshbx-sync annotation uses the name.
   if [[ ! "$4" =~ ^/sandbox/[^/,]+$ || "$4" == */. || "$4" == */.. ]]; then
     echo "WARNING: checkout $2 of plugin $1 is not synced: $4 is not a directory directly below /sandbox/" >&2
     return 1
@@ -564,7 +566,7 @@ checkout_ok() {
   done
 }
 
-# Print target dir from state file $1; returns 2 for an empty state file, 1 if target= is missing.
+# Print target dir from state file $1. Returns 2 for an empty state file and 1 for a missing target=.
 checkout_target() {
   local t
   [[ -s "$1" ]] || return 2
@@ -598,7 +600,7 @@ push_all() {
 
 pull_all() {
   local st dir target rc status=0
-  # Create WORK in the parent so extra-checkout subshells do not leak their own scratch dirs.
+  # Create WORK in the parent so extra-checkout subshells don't leak their own scratch dirs.
   work_dir
   pull || status=1
   for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
@@ -634,17 +636,17 @@ checkout_holders() {
   done
 }
 
-# The phase of the sandbox, empty when it can't be read.
+# The phase of the sandbox, empty when reading it fails.
 sandbox_phase() { sandbox_info 2>/dev/null | awk '/Phase:/{print $NF; exit}'; }
 
-# Pull the checkout in $2 from the sandbox of state file $1 and leave that sandbox as it was. Runs in a subshell.
+# Pull the checkout in $2 from the sandbox of state file $1 and leave that sandbox unchanged. Runs in a subshell.
 pull_holder() (
   local st=$1 dir=$2 rc=0 phase=""
-  # Without a push into it, the sandbox cannot hold work that is not on the host.
+  # Without a push into it, the sandbox can't hold work the host doesn't have.
   [[ -n "$(state base_tree "$st")" ]] || exit 0
   SANDBOX_NAME="${st##*/}"
   SANDBOX_NAME="${SANDBOX_NAME%%.*}"
-  # pull gives TOP in its messages, so TOP is the project of the sandbox.
+  # pull gives TOP in its messages, so TOP names the project of the sandbox.
   TOP="$(state dir "$STATE_DIR/$SANDBOX_NAME.env" 2>/dev/null)"
   [[ -n "$TOP" ]] || TOP="$dir"
   TARGET="$(checkout_target "$st")" || holder_fail

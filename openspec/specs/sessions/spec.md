@@ -155,7 +155,7 @@ When it stops before its agent runs, the session that runs SHALL keep the sandbo
 - **WHEN** `oshbx claude` runs while a session of the `opencode` agent is up
 - **THEN** oshbx pulls without an upload and starts the `claude` agent in the same sandbox
 
-#### Scenario: With `--with`
+#### Scenario: With the with flag
 
 - **WHEN** `oshbx --with .env claude` runs while a session of the `opencode` agent is up
 - **THEN** oshbx pulls and starts `claude` in the same sandbox without sending `.env`,

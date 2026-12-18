@@ -6,10 +6,9 @@ bats_load_library bats-file
 
 TESTS_DIR="$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)"
 ROOT="${TESTS_DIR%/*}"
-# shellcheck disable=SC2034
 OSHBX="$ROOT/oshbx"
 
-# The same fallbacks as the entry point, so the suite runs wherever oshbx does.
+# The same fallbacks as the entry point, for a suite that runs wherever oshbx does.
 command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 # shellcheck disable=SC2120  # the helper calls it on standard input alone
 command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
@@ -17,7 +16,7 @@ command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
 file_mode() { stat -c %a -- "$@" 2>/dev/null || stat -f %Lp -- "$@"; }
 file_inode() { stat -c %i -- "$@" 2>/dev/null || stat -f %i -- "$@"; }
 file_kind() { { stat -c %F -- "$@" 2>/dev/null || stat -f %HT -- "$@"; } | tr '[:upper:]' '[:lower:]'; }
-# Edit a file in place: the sed of BSD takes -i only with an extension, which leaves a backup to remove.
+# Edit a file in place. The sed of BSD requires an extension after -i, which leaves a backup to remove.
 sed_i() {
   local file="${*: -1}"
   sed -i.bak "$@" && rm -f -- "${file}.bak"
@@ -29,9 +28,7 @@ common_setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p -- "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$TMPDIR"
-  # shellcheck disable=SC2034
   OSHBX_CFG="$XDG_CONFIG_HOME/oshbx"
-  # shellcheck disable=SC2034
   OSHBX_STATE_DIR="$XDG_STATE_HOME/oshbx-sync"
   export OSHBX_TEST_ROOT="$BATS_TEST_TMPDIR/sandbox" OSHBX_TEST_SBOX="$BATS_TEST_TMPDIR/sandboxes"
   mkdir -p -- "$OSHBX_TEST_ROOT" "$OSHBX_TEST_SBOX"
@@ -39,7 +36,7 @@ common_setup() {
   : >"$MOCK_LOG"
   export PATH="$TESTS_DIR/bin:$PATH"
   local mock
-  # podman is the docker mock linked under that name: it logs the name it is called by.
+  # podman stands for the docker mock linked under that name. It logs the name of each call.
   for mock in openshell docker podman pass openspec mise; do
     [[ "$(command -v "$mock")" == "$TESTS_DIR/bin/$mock" ]] || fail "mock $mock is not first in PATH"
   done
@@ -57,8 +54,11 @@ basename_drops_trailing_dot() {
   mkdir -p -- "$BATS_TEST_TMPDIR/bin"
   {
     echo '#!/usr/bin/env bash'
+    # shellcheck disable=SC2016  # the stub runs this
     echo 'p="${*: -1}"'
+    # shellcheck disable=SC2016  # the stub runs this
     echo 'while [[ "$p" == */ ]]; do p="${p%/}"; done'
+    # shellcheck disable=SC2016  # the stub runs this
     echo 'if [[ "$p" == */. ]]; then p="${p%/.}"; echo "${p##*/}"; else exec "'"$real"'" "$@"; fi'
   } >"$BATS_TEST_TMPDIR/bin/basename"
   chmod +x "$BATS_TEST_TMPDIR/bin/basename"
@@ -67,7 +67,7 @@ basename_drops_trailing_dot() {
 
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
 sb() { echo "$OSHBX_TEST_ROOT/$(basename -- "$1")"; }
-# BSD readlink -f needs the last component to exist, so only the parent goes through it.
+# BSD readlink -f needs the last component to exist. The parent alone goes through it.
 real_path() {
   [[ "$1" == /* ]] || set -- "$PWD/$1"
   echo "$(readlink -f -- "${1%/*}")/${1##*/}"
@@ -100,7 +100,7 @@ wt_tree() {
   GIT_INDEX_FILE="$index" git -C "$1" write-tree
   rm -f -- "$index"
 }
-# Create a committed repo $1 (optional $FORMAT) with files $2.. and push it to a mock sandbox.
+# Create a committed repo $1, or $FORMAT when given, with files $2.. and push it to a mock sandbox.
 project() {
   local d="$BATS_TEST_TMPDIR/$1" f
   local -a init=()
@@ -124,10 +124,10 @@ use_bundled() {
   cp -R -- "$ROOT/${kind}s/$name" "$OSHBX_CFG/${kind}s/$name"
 }
 # The bundled provider plugins, by name and not by a glob: another plugin may hold a profile.yaml next to a layer.
-# Each row: name|variable|auth_style|header|host|path|binary, with an empty path where the host serves that API alone.
-# shellcheck disable=SC2034
+# Rows hold name|variable|auth_style|header|host|path|binaries, with an empty path where the host serves that API alone.
+# shellcheck disable=SC2034  # the tests read it
 PROVIDER_PLUGINS=(
-  'anthropic|ANTHROPIC_API_KEY|header|x-api-key|api.anthropic.com||/usr/local/bin/claude'
+  'anthropic|ANTHROPIC_API_KEY|header|x-api-key|api.anthropic.com||/usr/local/bin/claude, /usr/local/bin/opencode'
   'zai-coding-plan|ZAI_CODING_PLAN_API_KEY|bearer|authorization|api.z.ai||/usr/local/bin/opencode'
   'openai|OPENAI_API_KEY|bearer|authorization|api.openai.com||/usr/local/bin/opencode'
   'opencode-console|OPENCODE_API_KEY|bearer|authorization|opencode.ai|/inference/**|/usr/local/bin/opencode'
@@ -229,7 +229,7 @@ listed() {
 }
 
 calls() { grep -E "$1" "$MOCK_LOG"; }
-# Extended regex assertion (bats-file assert_file_contains uses basic regex).
+# Assert through an extended regular expression. bats-file assert_file_contains takes a basic one alone.
 assert_file_matches() {
   grep -qE -- "$2" "$1" && return 0
   {
@@ -248,6 +248,7 @@ assert_matches() { [[ "$1" =~ $2 ]] || fail "expected '$1' to match '$2'"; }
 state_unwritable_after_apply() {
   local bin="$BATS_TEST_TMPDIR/bin"
   mkdir -p -- "$bin"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$3 $4" == "apply --whitespace=nowarn" ]] && mkdir -p -- "%s/%s.env.tmp"\n' \
     "$OSHBX_STATE_DIR" "$(sb_name "$1")" >"$bin/git"
   printf 'exec "%s" "$@"\n' "$(command -v git)" >>"$bin/git"
@@ -259,7 +260,9 @@ git_apply_killed_after_first_file() {
   mkdir -p -- "$bin"
   local real
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\nif [[ "$3 $4" == "apply --whitespace=nowarn" ]]; then\n' >"$bin/git"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '  "%s" -c core.autocrlf=false apply --include=a --whitespace=nowarn "${@:5}"; exit 130; fi\n' \
     "$real" >>"$bin/git"
   printf 'exec "%s" "$@"\n' "$real" >>"$bin/git"
@@ -271,7 +274,9 @@ git_apply_killed_blocking() {
   mkdir -p -- "$bin"
   local real
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\nif [[ "$3 $4" == "apply --whitespace=nowarn" ]]; then\n' >"$bin/git"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '  "%s" -c core.autocrlf=false apply --include=%s --whitespace=nowarn "${@:5}"\n' "$real" "$2" >>"$bin/git"
   printf '  rm -f -- "%s"; mkdir -p -- "%s/blocker"; printf x >"%s/blocker/f"; exit 130; fi\nexec "%s" "$@"\n' \
     "$2" "$2" "$2" "$real" >>"$bin/git"
@@ -282,7 +287,9 @@ git_apply_skips() {
   local bin="$BATS_TEST_TMPDIR/bin" real
   mkdir -p -- "$bin"
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$3 $4" == "apply --whitespace=nowarn" ]] || exec "%s" "$@"\n' "$real" >"$bin/git"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '  "%s" -c core.autocrlf=false apply --exclude=%s --whitespace=nowarn "${@:5}"\n' "$real" "$2" >>"$bin/git"
   chmod +x "$bin/git"
   printf '%s\n' "$bin"
@@ -291,9 +298,11 @@ git_apply_stops() {
   local bin="$BATS_TEST_TMPDIR/bin" real p
   mkdir -p -- "$bin"
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$3 $4" == "apply --whitespace=nowarn" ]] || exec "%s" "$@"\nexclude=()\n' \
     "$real" >"$bin/git"
   for p in "$@"; do printf 'exclude+=(--exclude=%q)\n' "$p" >>"$bin/git"; done
+  # shellcheck disable=SC2016  # the stub runs this
   printf '  "%s" -c core.autocrlf=false apply "${exclude[@]}" --whitespace=nowarn "${@:5}"\n  exit 130\n' "$real" \
     >>"$bin/git"
   chmod +x "$bin/git"
@@ -302,6 +311,7 @@ git_apply_stops() {
 git_locking_index() {
   local bin="$BATS_TEST_TMPDIR/bin"
   mkdir -p -- "$bin"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$*" != "update-index -z --index-info" ]] || touch "$PWD/.git/index.lock"\n' \
     >"$bin/git"
   printf 'exec "%s" "$@"\n' "$(command -v git)" >>"$bin/git"
@@ -312,7 +322,9 @@ cp_drops_a() {
   local bin="$1" real
   real="$(command -v cp)"
   printf '#!/usr/bin/env bash\n' >"$bin/cp"
+  # shellcheck disable=SC2016  # the stub runs this
   [[ -z "$2" ]] || printf '[[ "$3" != */before/x/a ]] || exit 1\n' >>"$bin/cp"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '"%s" "$@" && { [[ "$3" != */before/x ]] || rm -f -- "$4/a"; }\n' "$real" >>"$bin/cp"
   chmod +x "$bin/cp"
 }
@@ -342,7 +354,7 @@ sub_project() {
 oshbx_background() {
   (cd -- "$1" && trap - INT && exec bash "$OSHBX") >"$2" 2>&1 &
 }
-# bats --jobs starts its workers with SIGINT ignored, which no shell can reset: a test that sends INT skips there.
+# The jobs flag of bats starts its workers with SIGINT ignored, which no shell resets: a test sending INT skips there.
 skip_if_int_ignored() { [[ "$(trap -p INT)" != *"''"* ]] || skip "bats --jobs ignores SIGINT: run without --jobs"; }
 
 declared_store() {

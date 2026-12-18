@@ -542,7 +542,7 @@ setup() { common_setup; }
   assert_file_contains "$s/notes/keep.txt" keep
   run grep -F -x '/notes/app.log' "$s/.git/info/exclude"
   assert_success
-  # The directory has no line of its own: it would hide keep.txt as well.
+  # The directory has no line of its own. It would hide keep.txt as well.
   run grep -F -x '/notes/' "$s/.git/info/exclude"
   assert_failure
   run git -C "$s" status --porcelain -uall
@@ -578,7 +578,7 @@ setup() { common_setup; }
   project proj a
   mkdir -p -- "$d/secrets"
   printf 'x\n' >"$d/secrets/x"
-  # secrets is on the host and .env isn't: the message gives the command for .env alone.
+  # The host holds secrets and lacks .env. The message then gives the command for .env alone.
   git -C "$d" config --local --add oshbx.with secrets
   git -C "$d" config --local --add oshbx.with .env
   forget_calls
@@ -715,11 +715,13 @@ PLUGIN
   real_jq="$(command -v jq)"
   {
     printf '#!/usr/bin/env bash\n'
+    # shellcheck disable=SC2016  # the stub runs this
     printf 'printf "openshell %%s\\n" "$PWD" >>%q\n' "$trace"
     printf 'exec %q "$@"\n' "$TESTS_DIR/bin/openshell"
   } >"$bin/openshell"
   {
     printf '#!/usr/bin/env bash\n'
+    # shellcheck disable=SC2016  # the stub runs this
     printf 'printf "jq %%s\\n" "$PWD" >>%q\n' "$trace"
     printf 'exec %q "$@"\n' "$real_jq"
   } >"$bin/jq"

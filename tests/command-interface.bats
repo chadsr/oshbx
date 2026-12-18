@@ -11,7 +11,9 @@ two_agents() {
   use_bundled plugin docker
   stub_agent claude claude
   stub_agent opencode opencode
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude 'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary opencode 'printf "%s %s" opencode "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   printf '%s\n' "$d"
 }
@@ -105,7 +107,7 @@ usage_on_stderr() {
     esac
     refute_output --partial 'not a git repository'
   done
-  # plugins runs outside a repository, failing or not.
+  # plugins runs outside a repository whether it passes or fails.
   run bash -c 'cd -- "$1" && bash "$2" plugins disable opencode' _ "$BATS_TEST_TMPDIR" "$OSHBX"
   assert_success
   refute_output --partial 'not a git repository'
@@ -134,8 +136,8 @@ usage_on_stderr() {
   forget_calls
   local c
   local -a words=()
-  # --with comes before the words of a session or after push, and never without a path.
-  # The words are checked before the paths: --with nothere push is the usage.
+  # The with option comes before the words of a session or after push, and never without a path.
+  # Check the words before the paths. The nothere case then fails as the usage, not as a missing path.
   for c in 'pull --with .env' 'claude --with .env' '--with .env push' '--with nothere push' '--with'; do
     read -r -a words <<<"$c"
     run oshbx "$d" "${words[@]}"
@@ -164,13 +166,14 @@ usage_on_stderr() {
   two_agents proj
   printf '.env\n' >"$d/.gitignore"
   printf 'KEY=1\n' >"$d/.env"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude '[[ -f .env ]] && touch "$OSHBX_TEST_ROOT/saw-env"' \
     'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   run oshbx "$d" --with .env claude
   assert_success
   assert_equal "claude $OSHBX_TEST_ROOT/proj" "$(cat "$OSHBX_TEST_ROOT/ran")"
   assert_file_exists "$OSHBX_TEST_ROOT/saw-env"
-  # Only a command word after a pair is the usage: an agent whose name is part of one still runs.
+  # A command word alone after a pair counts as the usage. An agent whose name forms part of one still runs.
   stub_agent set set
   agent_binary set 'true'
   run oshbx "$d" --with .env set
@@ -187,6 +190,7 @@ usage_on_stderr() {
   mkdir -p -- "$d/secrets/old"
   printf 'one\n' >"$d/secrets/one.pem"
   printf 'two\n' >"$d/secrets/old/two.pem"
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary claude '[[ -f secrets/one.pem && ! -e secrets/old ]] && touch "$OSHBX_TEST_ROOT/saw-pem"' \
     'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   run oshbx "$d" --with 'secrets/*.pem' claude
@@ -308,6 +312,7 @@ usage_on_stderr() {
   printf 'a\n' >"$d/a"
   git -C "$d" add a
   git -C "$d" commit -qm a
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'echo agent >>"$PWD/a"; exit 3'
   run oshbx "$d"
   assert_equal 3 "$status"
@@ -425,7 +430,7 @@ usage_on_stderr() {
 }
 @test "command-interface: The host side is bash (An old bash): oshbx stops before it reads its libraries, and the message says which bash it needs" {
   local version min
-  # /bin/bash is the bash of the system, and the one that can be old.
+  # /bin/bash comes from the system, so its version can lag.
   min="$(sed -n 's/^BASH_MIN=//p' "$OSHBX")"
   version="$(/bin/bash -c 'echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))')"
   ((version < ${min%%.*} * 100 + ${min#*.})) || skip "/bin/bash is $(/bin/bash -c 'echo "$BASH_VERSION"')"

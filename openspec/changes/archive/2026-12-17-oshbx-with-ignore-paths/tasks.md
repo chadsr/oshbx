@@ -142,7 +142,7 @@ and its `sandbox exec` runs `prepare` with a real git in the directory that stan
       Verify that `bats --print-output-on-failure tests/pull.bats` passes.
 - [x] 3.2 In `oshbx`, in the branch of a session that joins, print one warning when `WITH` isn't empty,
       before the agent starts (decision 7).
-      In `tests/sessions.bats`, add the test of the scenario "With `--with`" of "Joining a running sandbox":
+      In `tests/sessions.bats`, add the test of the scenario "With the with flag" of "Joining a running sandbox":
       the output has the warning, `$MOCK_LOG` has no `sandbox upload`, and the agent runs.
       Verify that `bats --print-output-on-failure tests/sessions.bats` and `hk check oshbx` pass.
 

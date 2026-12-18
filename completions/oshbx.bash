@@ -10,7 +10,7 @@ _oshbx_is_agent() { [[ "$1" != .* && "$1" != */* && -d "$2/$1" ]]; }
 _oshbx_dirs() {
   local p="${1/#\~/"$HOME"}" e
   while IFS= read -r e; do
-    [[ "${p##*/}" == .* || "${e##*/}" != .* ]] || continue # hidden only when asked
+    [[ "${p##*/}" == .* || "${e##*/}" != .* ]] || continue # hidden unless asked for
     [[ "$1" != \~* ]] || e="${e/#"$HOME"/\~}"
     COMPREPLY+=("$e")
   done < <(compgen -d -- "$p")
@@ -23,12 +23,12 @@ _oshbx() {
   local -a words=() before=()
   COMPREPLY=()
   compopt -o filenames
-  # The value of --with or -w is a path, which the shell completes.
+  # The value of the with option or of -w gives a path, which the shell completes.
   case "${COMP_WORDS[COMP_CWORD - 1]:-}" in --with | -w)
     compopt -o default; return
     ;;
   esac
-  # The words before the current one, without the pairs --with PATH and -w PATH.
+  # The words before the current one, minus the with option or -w and the PATH after each.
   for ((i = 1; i < COMP_CWORD; i++)); do
     case "${before[-1]:-}" in
     --with | -w) unset 'before[-1]' ;;
@@ -41,7 +41,7 @@ _oshbx() {
     while IFS= read -r w; do words+=("$w"); done < <(_oshbx_agents "$dir")
     _oshbx_dirs "$cur"
   elif ((${#before[@]} == 0)); then
-    # After the pairs, a session starts with another pair or an agent: a command word there is the usage.
+    # After the pairs, a session starts with another pair or an agent. A command word there counts as the usage.
     read -r -a words <<<"--with -w"
     while IFS= read -r w; do words+=("$w"); done < <(_oshbx_agents "$dir")
     _oshbx_dirs "$cur"

@@ -1,14 +1,14 @@
 #!/bin/sh
 # shellcheck shell=sh
-# Sandbox-side dispatcher sent via sh -c after plugin fragments ($0 is oshbx).
+# Sandbox-side dispatcher sent via sh -c after plugin fragments, with $0 as oshbx.
 set -e
-# Disable checkout hooks and fsmonitor so an agent cannot run code during oshbx git calls.
+# Turn off checkout hooks and fsmonitor so an agent can't run code during oshbx git calls.
 export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
   GIT_CONFIG_KEY_1=core.fsmonitor GIT_CONFIG_VALUE_1=false
 cmd=$1
 shift
 
-# Filter stdin paths to real subdirectories under $1 (git lists nested repos by dir alone).
+# Filter stdin paths to real subdirectories under $1, as git lists nested repos by dir alone.
 dirs_among() {
   while IFS= read -r p; do
     p=${p%/}
@@ -20,13 +20,13 @@ own_repos() { git -C "$1" ls-files --cached --others --exclude-standard | dirs_a
 
 gitlinks() { git -C "$1" -c core.quotePath=false ls-files --stage | grep "^160000" | cut -f2-; }
 
-# Snapshot nested repo $1 via a temp git dir $2 and pack its objects into $3 (mirrors pull.sh).
+# Snapshot nested repo $1 via a temp git dir $2 and pack its objects into $3 as pull.sh does.
 own_tree() (
   dir=$1 gitdir=$2 parent=$3 n=0 p="" t=""
   rm -rf -- "${gitdir:?}"
   git --git-dir="$gitdir" init -q --object-format="$format"
   g() { env -u GIT_INDEX_FILE git --git-dir="$gitdir" --work-tree="$dir" -c advice.addEmbeddedRepo=false "$@"; }
-  # Read via temp file instead of a pipe so loop failures abort the shell under set -e.
+  # Read via temp file instead of a pipe so loop failures exit the shell under set -e.
   g ls-files --others --exclude-standard | dirs_among "$dir" >"$gitdir/oshbx-dirs"
   set -- .
   while IFS= read -r p; do
@@ -82,7 +82,7 @@ worktree_tree() {
 }
 
 case "$cmd" in
-# Args: workdir, branch, commit or FETCH_HEAD, object format, then the ignored paths the push sends.
+# Takes workdir, branch, commit or FETCH_HEAD, object format, then the ignored paths the push sends.
 # The checkout ignores those paths. `reset` and `clean` keep them.
 prepare)
   t=$1
@@ -114,7 +114,7 @@ prepare)
   ;;
 tree)
   t=$(worktree_tree "$1")
-  # Protect the base tree from git gc without failing the push if the ref lock is busy.
+  # Protect the base tree from git gc without failing the push on a busy ref lock.
   git -C "$1" update-ref refs/oshbx-sync/base "$t" ||
     echo "WARNING: this push is not kept under a ref: a git gc in the checkout can make the next pull fail" >&2
   echo "$t"
@@ -126,7 +126,7 @@ unsynced)
   worktree_tree "$1"
   git -C "$1" rev-parse HEAD
   ;;
-# Args $1 workdir, $2 base tree, $3 host head, $4 host branch, $5 host object format (empty on discard).
+# Args $1 workdir, $2 base tree, $3 host head, $4 host branch and $5 host object format, empty on discard.
 snap)
   cd "$1"
   if [ "$5" != "" ] && [ "$(git rev-parse --show-object-format)" != "$5" ]; then

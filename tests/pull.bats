@@ -3,22 +3,24 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# Fake git < 2.38 (no merge-tree --write-tree).
+# Fake git < 2.38, whose merge-tree has no write-tree flag.
 old_git() {
   local bin="$BATS_TEST_TMPDIR/bin" real
   mkdir -p -- "$bin"
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$1 $2" != "merge-tree -h" ]] || { echo "usage: git merge-tree <base-tree> <branch1> <branch2>"; exit 129; }\n' \
     >"$bin/git"
   printf 'exec "%s" "$@"\n' "$real" >>"$bin/git"
   chmod +x "$bin/git"
   printf '%s\n' "$bin"
 }
-# Fake git 2.38/2.39 (--write-tree without --merge-base).
+# Fake git 2.38/2.39, which have the write-tree flag without merge-base.
 mid_git() {
   local bin="$BATS_TEST_TMPDIR/bin" real
   mkdir -p -- "$bin"
   real="$(command -v git)"
+  # shellcheck disable=SC2016  # the stub runs this
   printf '#!/usr/bin/env bash\n[[ "$1 $2" != "merge-tree -h" ]] || { echo "usage: git merge-tree [--write-tree] <branch1> <branch2>"; exit 129; }\n' \
     >"$bin/git"
   printf 'exec "%s" "$@"\n' "$real" >>"$bin/git"

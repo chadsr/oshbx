@@ -29,12 +29,17 @@ Under a bash older than 4.4, the entry point SHALL stop with a message that give
 
 The text oshbx sends to the sandbox, its own and the `sandbox.sh` of every agent and plugin, SHALL be POSIX sh.
 It SHALL parse under `sh -n` where `/bin/sh` is dash, and run under busybox ash, the `sh` of the base.
-The lint SHALL read it as busybox ash as well as `sh`.
+The lint SHALL read it as busybox ash as well as `sh`, and SHALL parse it with `sh -n`.
 
 #### Scenario: Parsed as sh
 
 - **WHEN** `sh -n` parses the assembled text of a sandbox call
 - **THEN** it parses without error
+
+#### Scenario: Parsed by the lint
+
+- **WHEN** the lint runs where `/bin/sh` is dash
+- **THEN** `sh -n` parses the `sandbox.sh` of oshbx, of each agent, and of each plugin without error
 
 #### Scenario: Ash
 
@@ -50,11 +55,17 @@ The lint SHALL read it as busybox ash as well as `sh`.
 
 The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh,
 since `/bin/sh` is ash on Alpine and may be dash on a base of the user's own.
+The lint SHALL parse the helper scripts with `sh -n`.
 
 #### Scenario: A bashism in a layer
 
 - **WHEN** a `RUN` line of a layer uses a bashism
 - **THEN** the lint of the repository fails
+
+#### Scenario: A helper script that dash refuses
+
+- **WHEN** a helper script of a base or a layer has a syntax that dash refuses
+- **THEN** the lint fails
 
 ### Requirement: The tests are bash
 
@@ -77,12 +88,12 @@ Every executable file SHALL have a shebang.
 ### Requirement: What oshbx needs on the host
 
 The README SHALL state what oshbx needs on the host.
-That is Linux on x86_64 or aarch64, with coreutils and findutils from GNU or busybox,
+That's Linux on x86_64 or aarch64, with coreutils and findutils from GNU or busybox,
 or macOS on Apple Silicon with Docker Desktop.
-It is also bash 4.4 or newer, `flock` from util-linux, busybox or Homebrew, git 2.38 or newer, `jq`,
-the `openshell` command with its gateway, and
-(when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
-The README SHALL say that Intel Macs are not supported.
+It's also bash 4.4 or newer, `flock` from util-linux, busybox or Homebrew, git 2.38 or newer, `jq`,
+the `openshell` command with its gateway,
+and with `plugins/docker` also Docker and `allow_driver_config = true` in the configuration of the gateway.
+The README SHALL say that Intel Macs aren't supported.
 
 #### Scenario: The requirements in the README
 
@@ -111,3 +122,23 @@ The tests SHALL run on such a host in CI.
 - **WHEN** the tests run on macOS on Apple Silicon, with nothing installed from Homebrew but `bash`, `flock`,
   `jq` and what runs the tests
 - **THEN** they pass
+
+### Requirement: The lint reports the options that macOS lacks
+
+The lint SHALL report, in the host side and in the `run:` scripts of the jobs of the workflow that run on macOS,
+every option of a command that the tools of GNU answer and the tools of macOS refuse.
+
+#### Scenario: A flag macOS lacks
+
+- **WHEN** a file of the host side calls `sed -i` without a suffix, `date -d`, `stat -c` or `grep -P`
+- **THEN** the lint of the repository fails
+
+#### Scenario: A flag in a job on macOS
+
+- **WHEN** a job of the workflow that runs on macOS calls one of these at `run:`
+- **THEN** the lint of the repository fails
+
+#### Scenario: A fallback
+
+- **WHEN** a file of the host side calls the same command in the form of macOS as well, as `stat -f` next to `stat -c`
+- **THEN** the lint passes

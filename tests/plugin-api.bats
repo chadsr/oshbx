@@ -7,6 +7,7 @@ layer_plugin() {
   local name="$1"
   mkdir -p -- "$OSHBX_CFG/plugins/$name/image"
   printf '# shellcheck shell=bash\n' >"$OSHBX_CFG/plugins/$name/plugin.sh"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/$name/image/Dockerfile"
   : >"$OSHBX_CFG/plugins/$name/image/${name}-marker"
   printf '  %s_download:\n    name: %s\n    endpoints: []\n    binaries: []\n' "$name" "$name" \
@@ -111,6 +112,7 @@ PLUGIN
   ready proj
   rm -rf -- "$OSHBX_CFG/agents/a"
   stub_agent a a --sandbox --verbose
+  # shellcheck disable=SC2016  # the stub runs this
   agent_binary a 'printf "%s" "$*" >"$OSHBX_TEST_ROOT/args"'
   run oshbx "$d" a
   assert_success
@@ -643,6 +645,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   mkdir -p -- "$OSHBX_CFG/plugins/local/image"
+  # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/local/image/Dockerfile"
   : >"$OSHBX_CFG/plugins/local/image/local-marker"
   printf '  local_docs:\n    name: local docs\n    endpoints: []\n    binaries: []\n' \
