@@ -2,5 +2,5 @@
 ARG BASE
 FROM ${BASE}
 # Upstream ships a statically linked musl binary that runs on any Linux base.
-COPY --from=ghcr.io/jdx/mise:2026.12.12@sha256:3119e488a7f5f3b7eee6d31dda8ce7f78709bdc3c84c17619ee8c9dbcc59cd3e /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=ghcr.io/jdx/mise:2026.12.14@sha256:68ceb7211167d149314203a33d18f004085412d61b0187b2923b564b43586ea7 /usr/local/bin/mise /usr/local/bin/mise
 COPY mise.sh /etc/profile.d/mise.sh
