@@ -1,7 +1,25 @@
 #compdef oshbx
 
+# Print the plugins on that belong to the group $1. plugin.sh is read at each completion.
+_oshbx_group() {
+  local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx" root name file
+  root="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
+  for name in "${(@f)$(sed -n 's/^plugins=//p' "$cfg/config" 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//' |
+    tr -s '[:space:]' '\n')}"; do
+    [[ -n "$name" ]] || continue
+    file="$cfg/plugins/$name"
+    [[ -d "$file" ]] || file="$root/plugins/$name"
+    [[ -f "$file/plugin.sh" ]] || continue
+    if [[ "$1" == harness ]]; then
+      grep -qE '^[[:space:]]*oshbx_harness([^[:alnum:]_]|$)' "$file/plugin.sh" && echo "$name"
+    else
+      grep -qE "^[[:space:]]*${name//-/_}_credential[[:space:]]*\(\)" "$file/plugin.sh" && echo "$name"
+    fi
+  done
+}
+
 _oshbx() {
-  local -a cmds agents before subcmds
+  local -a cmds harnesses credentials before subcmds harness_default credential_default
   local i first
   # Each command with its help text, in the order of the entry point.
   cmds=(
@@ -16,15 +34,24 @@ _oshbx() {
     'halt:stop all idle sandboxes'
     'diagnose:check host, gateway, profile, and config prerequisites'
     'completion:print the completion script of bash, zsh or fish'
-    'plugins:list, enable or disable the bundled agents and plugins'
+    'plugins:list, enable or disable the bundled plugins'
   )
   subcmds=(
-    'enable:turn agents or plugins on'
-    'disable:turn agents or plugins off'
+    'enable:turn plugins on'
+    'disable:turn plugins off'
+    'harness:list the harnesses'
+    'credential:list the credential plugins'
   )
-  agents=("${XDG_CONFIG_HOME:-$HOME/.config}"/oshbx/agents/[^.]*(N-/:t))
+  harness_default=(
+    'default:set the default harness'
+  )
+  credential_default=(
+    'default:set the default credential plugin'
+  )
+  harnesses=(${(f)"$(_oshbx_group harness)"})
+  credentials=(${(f)"$(_oshbx_group credential)"})
 
-  # The value of --with or -w is a path. Return, or a value that matches no file goes on to the agents.
+  # The value of --with or -w is a path. Return, or a value that matches no file goes on to the harnesses.
   [[ ${words[CURRENT - 1]} == (--with|-w) ]] && { _files; return }
   # The words before the current one, without the pairs --with PATH and -w PATH.
   for ((i = 2; i < CURRENT; i++)); do
@@ -37,11 +64,11 @@ _oshbx() {
   0)
     if ((CURRENT == 2)); then
       _describe 'command' cmds
-      compadd -a agents
+      compadd -a harnesses
       compadd -- -v --version
     else
-      # After the pairs, a session starts with another pair or an agent: a command word there is the usage.
-      compadd -a agents
+      # After the pairs, a session starts with another pair or the plugin that runs an agent.
+      compadd -a harnesses
     fi
     compadd -- --with -w
     _directories
@@ -49,16 +76,29 @@ _oshbx() {
   1)
     case $first in
     pull) compadd -- --force; _directories ;;
-    prune) compadd -- --volumes ;;
+    prune) compadd -- --state ;;
     completion) compadd bash zsh fish ;;
     push) compadd -- --with -w; _directories ;;
     stop | rebuild | discard) _directories ;;
     setup | ls | halt | diagnose) ;;
     plugins) _describe 'command' subcmds ;;
-    *) (( ${agents[(Ie)$first]} )) && _directories ;; # an agent
+    *) (( ${harnesses[(Ie)$first]} )) && _directories ;; # a plugin that runs an agent
     esac
     ;;
-  2) [[ $first == pull && ${before[2]} == --force ]] && _directories ;;
+  2)
+    if [[ $first == pull && ${before[2]} == --force ]]; then _directories
+    elif [[ $first == plugins ]]; then
+      case ${before[2]} in
+      harness) _describe 'command' harness_default ;;
+      credential) _describe 'command' credential_default ;;
+      esac
+    fi
+    ;;
+  3)
+    if [[ $first == plugins && ${before[3]} == default ]]; then
+      case ${before[2]} in harness) compadd -a harnesses ;; credential) compadd -a credentials ;; esac
+    fi
+    ;;
   esac
 }
 

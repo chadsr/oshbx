@@ -3,7 +3,7 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# Put a podman on PATH that fails when its first word matches $1, and answers like the mock otherwise.
+# Put a podman on PATH that fails when its first word is $1 and answers like the mock otherwise.
 podman_failing() {
   mkdir -p -- "$BATS_TEST_TMPDIR/bin"
   {
@@ -29,7 +29,7 @@ podman_failing() {
   assert_line 'ok    profiles, as last set up'
   assert_line 'ok    provider one'
   assert_line 'ok    provider two'
-  assert_line 'ok    agents: a'
+  assert_line 'ok    harnesses: a'
   assert_line 'ok    image'
   assert_line 'ok    compute driver of the gateway: docker'
   assert_equal 9 "${#lines[@]}"
@@ -60,7 +60,7 @@ podman_failing() {
 @test "diagnose: Every link is checked (Podman is not running): the line names its fix, and the exit status is 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  plugins_off docker
   use_bundled plugin podman
   export MOCK_GATEWAY_DRIVER=podman
   podman_failing info
@@ -122,7 +122,7 @@ podman_failing() {
   assert_line 'ok    profiles, as last set up'
   assert_line "FAIL  provider one: run 'oshbx setup'"
   assert_line "FAIL  provider two: run 'oshbx setup'"
-  assert_line 'ok    agents: a'
+  assert_line 'ok    harnesses: a'
   assert_line 'pending image: built at the next oshbx'
 }
 
@@ -150,7 +150,7 @@ podman_failing() {
   rm -- "$cfg/one.yaml" "$cfg/two.yaml"
   use_bundled plugin anthropic
   write_plugin pass <<'PLUGIN'
-pass_secret() { echo from-pass; }
+pass_credential() { echo from-pass; }
 PLUGIN
   MOCK_PROFILES=import oshbx "$d" setup
   run oshbx "$d" diagnose
@@ -171,22 +171,23 @@ PLUGIN
   refute_output --partial 'a link failed'
 }
 
-@test "diagnose: No agent on (None on): it reports the failure, says to run oshbx plugins enable, and the exit status is 1" {
+@test "diagnose: No harness on (None on): it reports the failure, says to run oshbx plugins enable, and the exit status is 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/agents"
+  plugins_off a docker
+  rm -rf -- "$OSHBX_CFG/plugins"
   run oshbx "$d" diagnose
   assert_equal 1 "$status"
-  assert_line "FAIL  agent: none is on; run 'oshbx plugins enable <agent>'"
-  refute_output --partial 'ok    agents'
+  assert_line "FAIL  harness: none is on; run 'oshbx plugins enable <harness>'"
+  refute_output --partial 'ok    harnesses'
 }
 
 @test "diagnose: No credential in the output (A set-up machine): the output does not contain the value a plugin holds" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine <<'PLUGIN'
-mine_secret() { echo s3cret-value; }
-mine_diagnose() { link "the credential of mine" "unlock the store" test -n "$(mine_secret)" || DIAG_FAILED=1; }
+mine_credential() { echo s3cret-value; }
+mine_diagnose() { link "the credential of mine" "unlock the store" test -n "$(mine_credential)" || DIAG_FAILED=1; }
 PLUGIN
   run oshbx "$d" diagnose
   assert_success
@@ -194,7 +195,7 @@ PLUGIN
   refute_output --partial s3cret-value
 }
 
-@test "diagnose: The checks of agents and plugins (A plugin's link): a failure a plugin reports ends oshbx diagnose with status 1" {
+@test "diagnose: The checks of plugins (A plugin's link): a failure a plugin reports ends oshbx diagnose with status 1" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine <<'PLUGIN'
@@ -204,10 +205,42 @@ PLUGIN
   assert_equal 1 "$status"
   assert_line 'FAIL  the tool of mine: install it, the page of mine says how'
   assert_line 'a link failed: fix it, then run oshbx diagnose again'
-  agent_binary tool-of-mine 'true'
+  harness_binary tool-of-mine 'true'
   run oshbx "$d" diagnose
   assert_success
   assert_line 'ok    the tool of mine'
+}
+
+# The gateway plugin on and set up, with a curl that exits 0 once GATEWAY_UP is set.
+docker_mcp_set_up() {
+  local d="$1"
+  ready proj
+  use_bundled plugin docker-mcp
+  write_plugin pass <<'PLUGIN'
+pass_credential() { echo from-pass; }
+PLUGIN
+  # shellcheck disable=SC2016  # the stub runs this
+  harness_binary curl '[[ "$*" == "-fsS -m 2 http://127.0.0.1:8811/health" && -n "${GATEWAY_UP:-}" ]]'
+  MOCK_PROFILES=import oshbx "$d" setup
+}
+
+@test "diagnose: The gateway check of docker-mcp (The gateway is down): the line names its remedy, and the exit status is 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  docker_mcp_set_up "$d"
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line 'FAIL  Docker MCP gateway: nothing answers on port 8811 of the host; run the gateway as the README says'
+  assert_line 'a link failed: fix it, then run oshbx diagnose again'
+}
+
+@test "diagnose: The gateway check of docker-mcp (The gateway is up): the line says ok, and this check is no failure" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  docker_mcp_set_up "$d"
+  export GATEWAY_UP=1
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    Docker MCP gateway'
+  refute_output --partial FAIL
 }
 
 @test "diagnose: README start here: on a machine never set up, oshbx setup then oshbx diagnose ends with every link ok" {

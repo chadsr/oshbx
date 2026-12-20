@@ -699,7 +699,7 @@ setup() { common_setup; }
   refute_output --partial 'does not hold these as they are here'
 }
 
-@test "push: Host tool isolation: openshell and jq run from / during push, and relative up/down paths still resolve" {
+@test "push: Host tool isolation: openshell and jq run from /, and relative up/down paths still resolve" {
   local d="$BATS_TEST_TMPDIR/proj" bin="$BATS_TEST_TMPDIR/bin" trace="$BATS_TEST_TMPDIR/pwds" real_jq
   ready proj a
   declared_store
@@ -728,6 +728,11 @@ PLUGIN
   chmod +x "$bin/openshell" "$bin/jq"
   export PATH="$bin:$PATH"
   run oshbx "$d" push
+  assert_success
+  # The listing reads the answer of the gateway with jq.
+  listed proj "$d"
+  : >"$trace"
+  run oshbx "$d" ls
   assert_success
   assert_file_contains "$trace" '^openshell /$'
   assert_file_contains "$trace" '^jq /$'

@@ -60,7 +60,7 @@ since the packages are built and installed in CI alone.
       Last, `gh release create` with `--verify-tag` and generated notes,
       or `gh release upload --clobber` where the release exists.
       Give the job `contents: write`, `id-token: write` and `attestations: write`, and no other permission.
-      Verify that `hk check --all` passes, with zizmor and jactionlint on the new workflow,
+      Verify that `hk check --all` passes, with zizmor and arbitre on the new workflow,
       and that its steps from `stage` to `check` are those of the `package` job.
 
 ## 5. The README

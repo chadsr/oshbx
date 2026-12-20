@@ -4,7 +4,8 @@ FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e2
 # hadolint ignore=DL3018
 RUN apk add --no-cache bash git ca-certificates
 
-# OpenShell requires a passwd entry for the sandbox user; install -d only chowns named dirs, so list .local too.
+# OpenShell needs a passwd entry for the sandbox user.
+# install -d chowns only the directories it names, so .local is listed too.
 RUN addgroup -g 1000 sandbox \
   && adduser --uid 1000 --ingroup sandbox --home /sandbox --shell /bin/bash --disabled-password --no-create-home sandbox \
   && install -d -o sandbox -g sandbox -m 700 /sandbox \

@@ -4,26 +4,37 @@
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**A command-line wrapper for OpenShell with plugin support and isolated agent workspaces.**
+**An opinionated CLI wrapper for agents in OpenShell, with plugins and automatic git sync.**
 
 [Install](#installation) · [Quick start](#quick-start) · [Usage](#usage) · [Docs](https://chadsr.github.io/oshbx/)
 
 oshbx wraps the `openshell` command.
 It pushes your git working tree into a sandbox and starts one or more agents there.
 When the session ends, it merges the changes of an agent back into your working tree.
-Read the [docs](docs/src/index.md) at [chadsr.github.io/oshbx](https://chadsr.github.io/oshbx/).
 
 ## Features
 
-- **One sandbox per repository**, shared by the agents you enable.
-- **Agents and plugins are directories** that bring their own hooks, image layer, and network rules.
+- **One sandbox per repository**, shared by the harnesses you enable.
+- **Harnesses and plugins are directories** that bring their own hooks, image layer, and network rules.
 - **Changes come back as a three-way merge**, uncommitted, on top of your own uncommitted work.
+
+## What it decides for you
+
+- **A small sandbox.**
+  Alpine, bash and git, one user, and nothing an agent doesn't need.
+- **The network starts closed.**
+  A plugin opens a host, for one program.
+- **The agent writes in two places,** its copy of your tree and its home directory.
+  The system files are read-only.
+- **Keys stay with OpenShell.**
+  The sandbox works with a placeholder for each key.
+- **The agent doesn't ask before it acts,** because the sandbox is the guard.
+- **Telemetry and auto-updates are off,** and the logins of an agent are kept from one session to the next.
 
 ## Requirements
 
 - **Linux** on x86_64 or aarch64, with coreutils and findutils from GNU or busybox, as on Alpine.
-  **macOS** on Apple Silicon with Docker Desktop also works.
-  It doesn't support Intel Macs.
+  **macOS** on Apple Silicon with Docker Desktop works too.
 
 - **Bash 4.4+**, `flock`, `jq`, and git 2.38+.
   On macOS, install `bash`, `flock`, and `jq` with `brew install bash flock jq`.
@@ -33,7 +44,11 @@ Read the [docs](docs/src/index.md) at [chadsr.github.io/oshbx](https://chadsr.gi
   To install both, see the official [installation guides](https://docs.nvidia.com/openshell/latest/about/installation).
 
 - **Docker or Podman**, to use the `docker` or `podman` plugin.
-  The gateway must use it as its `compute_driver`, with `allow_driver_config = true` in `gateway.toml`.
+  The gateway must use it as its `compute_driver`.
+
+- **`allow_driver_config = true` in `gateway.toml`**, for a plugin that mounts a volume, such as `docker-mcp`.
+  That switch lets oshbx pass the settings of the compute driver to the gateway.
+  [Volumes](https://chadsr.github.io/oshbx/configuration.html#volumes) explains.
 
 ## Installation
 
@@ -101,12 +116,11 @@ To remove it, run `rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx ~/.config/fish
 A package puts the tree under `/usr/share/oshbx` and completes `oshbx` in bash, zsh, and fish.
 A tarball puts it under `~/.local/share/oshbx`.
 For a tarball, load the completions as the [docs describe](docs/src/install.md#completions).
-The bundled agents and plugins are in that folder.
-Turn them on with `oshbx plugins enable`.
+Turn the bundled plugins on with `oshbx plugins enable`.
 
 ## Quick start
 
-Turn on an agent, a driver, and the plugins that bring the keys your agent needs, then set up OpenShell:
+Turn on a harness, a driver, and the plugins that bring the keys your agent needs, then set up OpenShell:
 
 ```sh
 oshbx plugins enable claude docker pass anthropic
@@ -118,12 +132,14 @@ Then start a session from your repository:
 
 ```sh
 cd my-project
-oshbx          # start a session with the default agent
-oshbx claude   # start a session with a specific agent
+oshbx          # start a session with the default harness
+oshbx claude   # start a session with a specific harness
 ```
 
 The agent works in the sandbox, on a copy of your working tree.
 When the session ends, `oshbx` merges its changes back into your working tree, uncommitted.
+With two or more harnesses on, set the default first: `oshbx plugins harness default NAME`.
+With two or more credential plugins on, set the default the same way: `oshbx plugins credential default NAME`.
 The [quick start](docs/src/quick-start.md) of the docs goes through each step.
 
 ## Usage
@@ -137,25 +153,38 @@ oshbx stop    # pull, then stop the sandbox
 
 The [Commands](docs/src/commands.md) page of the docs lists every command.
 
+## Security
+
+The sandbox stands between the agent and your machine.
+It protects the machine from an agent that is buggy, or misled by something it reads.
+
+It doesn't protect you from what you allow:
+
+- **The agent doesn't ask before it acts.** Read the diff before you commit.
+- **Agents on one repository share a sandbox** and aren't isolated from each other.
+- **Plugins run on your machine as you.** Turn on only the ones you trust.
+- **A plugin gives the agent its host.**
+  With `github` on, the agent can change things on GitHub as you.
+
+The [Security](docs/src/security.md) page of the docs shows the boundaries in one picture.
+
 ## Sessions
 
-> [!CAUTION]
-> Agents on the same repository share one sandbox, image, network policy, and `HOME`.
-> They're **not isolated** from each other.
-> One agent can influence another through shared files such as `AGENTS.md`.
-> Don't enable two or more agents on a repository unless you trust them together.
+Don't enable two or more agents on a repository unless you trust them together: they share one sandbox.
+The [Sessions](docs/src/sessions.md) page of the docs says what sharing costs.
 
 ## Writing a plugin
 
-An agent or a plugin is a directory under `~/.config/oshbx/agents/` or `~/.config/oshbx/plugins/`, or a link to one.
-An agent requires `plugin.sh`.
-A plugin needs one of `plugin.sh`, `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml`.
-For examples, see `plugins/skills`, `plugins/pass`, and `plugins/docker`.
+A plugin is a directory under `~/.config/oshbx/plugins/`.
+Links to a directory elsewhere work too.
+It's on only when `plugins=` in `config` names it.
+It needs one of `plugin.sh`, `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml`.
+A harness is a plugin whose `plugin.sh` calls `oshbx_harness`.
+A credential plugin defines `<name>_credential` in its `plugin.sh`.
+Plugins share one shell with the core and with each other, with no isolation.
+Prefix every function and global with `<name>_`.
+For examples, see `plugins/skills`, `plugins/pass`, and `plugins/claude`.
 The docs cover [writing a plugin](docs/src/writing-a-plugin.md) in full.
-
-> [!CAUTION]
-> Plugins share one shell with the core and with each other, with no isolation.
-> Prefix every function and global with `<name>_`.
 
 ## Troubleshooting
 
@@ -164,23 +193,20 @@ For the rest, see [Troubleshooting](docs/src/troubleshooting.md) in the docs.
 
 ## Uninstall
 
-> [!CAUTION]
-> Deleting a sandbox discards its unpulled changes.
-> Run `oshbx pull <dir>` first on every repository with unsynced work.
+Deleting a sandbox discards its unpulled changes.
+Run `oshbx pull <dir>` first on every repository with unsynced work.
 
 <details>
 <summary>The steps</summary>
 
-1. Delete the sandboxes and their volumes:
+1. Delete the sandboxes and their saved state:
 
    ```sh
    for name in $(oshbx ls | cut -f1); do openshell sandbox delete "$name"; done
-   oshbx prune --volumes
-   docker volume ls -q | grep '^osb-' | xargs -r docker volume rm
+   oshbx prune --state
    ```
 
    The first line also deletes a sandbox that holds unsynced work.
-   Run the last line again if a volume is still in use.
 
 2. Remove the package or the tarball:
 

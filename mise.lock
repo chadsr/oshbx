@@ -2,6 +2,46 @@
 
 lockfile_version = 5
 
+[[tools.arbitre]]
+version = "3.0.0"
+backend = "packslip:github.com/jdx/arbitre"
+specifiers = ["3.0.0"]
+
+[tools.arbitre."platforms.linux-arm64"]
+checksum = "sha256:3102ab2308012ea3c82e2ed8b7c6209be533cae444a3f49b730e9649ba96bcac"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.linux-arm64-musl"]
+checksum = "sha256:3102ab2308012ea3c82e2ed8b7c6209be533cae444a3f49b730e9649ba96bcac"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.linux-x64"]
+checksum = "sha256:044b6c032ca208eb68f1a0d2f811ccf212d9cc1b7579ea1b850db130bf358a6d"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_linux_amd64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.linux-x64-musl"]
+checksum = "sha256:044b6c032ca208eb68f1a0d2f811ccf212d9cc1b7579ea1b850db130bf358a6d"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_linux_amd64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.macos-arm64"]
+checksum = "sha256:85994f7c5d89817c2c06e95d809def4ef98ca921c59270331ff27552e21608f6"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_darwin_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.macos-x64"]
+checksum = "sha256:da470b4cea091cf1d85599a2fbb8449c1072d8fa296f5fead57a79618b248bf2"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_darwin_amd64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.windows-x64"]
+checksum = "sha256:a30a5a5d66cdd686d14d1e70d18f64f011454224592f0b8e5c54ea99d66c4380"
+url = "https://github.com/jdx/arbitre/releases/download/v3.0.0/arbitre_3.0.0_windows_amd64.zip"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
 [[tools.bats]]
 version = "1.14.0"
 backend = "aqua:bats-core/bats-core"
@@ -36,6 +76,58 @@ url_api = "https://api.github.com/repos/bats-core/bats-core/tarball/refs/tags/v1
 checksum = "sha256:bb537b70b15b732f6d8827dd6578e3d8ce166636ce1f18ea9a074184fcce9177"
 url = "https://github.com/bats-core/bats-core/archive/refs/tags/v1.14.0.tar.gz"
 url_api = "https://api.github.com/repos/bats-core/bats-core/tarball/refs/tags/v1.14.0"
+
+[[tools.cargo-binstall]]
+version = "1.30.0"
+backend = "aqua:cargo-bins/cargo-binstall"
+specifiers = ["1.30.0"]
+
+[tools.cargo-binstall."platforms.linux-arm64"]
+checksum = "sha256:2cd9442a9e63aa054c2480c348b734c4199d99e36309224d88fcdf34a04a2d42"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-aarch64-unknown-linux-gnu.tgz"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870828876"
+provenance = "github-attestations"
+
+[tools.cargo-binstall."platforms.linux-arm64-musl"]
+checksum = "sha256:a6ecf6ba095275c13bf859566a541e820c699346250c57ea8d17b222050aaef7"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-aarch64-unknown-linux-musl.tgz"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870828919"
+provenance = "github-attestations"
+
+[tools.cargo-binstall."platforms.linux-x64"]
+checksum = "sha256:e469056e76921e9b09201e170a84970a62f2bac91cdb6e58db722f5d478cb9fe"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-x86_64-unknown-linux-gnu.tgz"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870829442"
+provenance = "github-attestations"
+
+[tools.cargo-binstall."platforms.linux-x64-musl"]
+checksum = "sha256:228d7123924318c2c1d86dbdac773660d8234e2c3de72f3f364de470b1f79467"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-x86_64-unknown-linux-musl.tgz"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870829481"
+provenance = "github-attestations"
+
+[tools.cargo-binstall."platforms.macos-arm64"]
+checksum = "sha256:8314c340c0fa8c14e86cc3f7201dbb06b6be9a6a734a40b1dbf0e2f8260594c4"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870828700"
+provenance = "github-attestations"
+
+[tools.cargo-binstall."platforms.macos-x64"]
+checksum = "sha256:c3308a126b28d782b7ce40f395615d6091a56e94b982286939764bcf2737d709"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-x86_64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870829266"
+provenance = "github-attestations"
+
+[tools.cargo-binstall."platforms.windows-x64"]
+checksum = "sha256:3e70541bcd136ad02c9391e87d385c475ada606940e86c49761ec00c6e7cfe4b"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.30.0/cargo-binstall-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/870829315"
+provenance = "github-attestations"
+
+[[tools."cargo:mdbook-mermaid"]]
+version = "0.17.1"
+backend = "cargo:mdbook-mermaid"
+specifiers = ["0.17.1"]
 
 [[tools.editorconfig-checker]]
 version = "4.0.2"
@@ -580,6 +672,11 @@ checksum = "sha256:c11b9f638c954cdc8701276519f95d8eee8a753cfb243c824e108e14d3a49
 url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681795"
 provenance = "github-attestations"
+
+[[tools.rust]]
+version = "stable"
+backend = "core:rust"
+specifiers = ["stable"]
 
 [[tools.shellcheck]]
 version = "0.12.0"

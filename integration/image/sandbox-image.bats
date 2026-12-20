@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# shellcheck shell=bats
+load 'test_helper'
+
+setup_file() {
+  real_tools
+  # The tags and the container names of this file. teardown_file removes whatever starts with them.
+  PREFIX="oshbx-check:$$-"
+  CONTAINERS="oshbx-check-$$-"
+  STAGES="$(mktemp -d)"
+  export PREFIX CONTAINERS STAGES
+  arm64_refs || fail "an image pinned by digest has no linux/arm64"
+  # Every image the tests read is built here, once.
+  chain "$PREFIX-all" alpine
+  TAG=$CHAIN_TAG
+  STAGE_TAGS=$CHAIN_TAGS
+  chain "$PREFIX-alone" alpine harness
+  ALONE=$CHAIN_TAG
+  mcp_extra
+  export TAG ALONE EXTRA STAGE_TAGS
+}
+
+@test "sandbox-image: An image a sandbox still runs from it: the driver refuses to remove the image of a stopped container" {
+  local tag n=0
+  local -a tags
+  # oshbx removes images without -f and relies on this refusal to keep the image of a sandbox that still exists.
+  read -ra tags <<<"$STAGE_TAGS"
+  for tag in "${tags[@]}"; do
+    n=$((n + 1))
+    "$DRIVER" create --name "$CONTAINERS$n" "$tag" true >/dev/null
+    run "$DRIVER" image rm "$tag"
+    [[ "$status" != 0 ]] || fail "$DRIVER removed the image of a stopped container: oshbx relies on its refusal"
+    "$DRIVER" rm "$CONTAINERS$n" >/dev/null
+  done
+}
+
+@test "sandbox-image: the home of the user of the image is writable" {
+  run "$DRIVER" run --rm --network none "$TAG" sh -c '
+    for d in . .config .cache .local .local/share .local/state; do
+      [ -w "$HOME/$d" ] || { echo "ERROR: not writable by the user of the image: $HOME/$d" >&2; exit 1; }
+    done'
+  assert_success
+}
+
+@test "sandbox-image: The user of the image: it is a number" {
+  run "$DRIVER" image inspect -f '{{.Config.User}}' "$TAG"
+  assert_success
+  [[ "$output" =~ ^[0-9]+(:[0-9]+)?$ ]] ||
+    fail "the user of the image is '$output', not a number: set USER in the base or the last layer"
+}
+
+@test "sandbox-image: A layer adds a harness or a tool: the configuration of a harness is under /etc and belongs to root" {
+  run "$DRIVER" run --rm --network none "$TAG" sh -c '
+    for d in /etc/opencode /etc/opencode/mcp /etc/opencode/opencode.json /etc/opencode/ask /etc/claude-code \
+      /etc/claude-code/mcp /etc/claude-code/managed-mcp.json /etc/claude-code/managed-settings.d /etc/codex \
+      /etc/codex/mcp /etc/codex/ask /etc/codex/managed_config.toml \
+      /etc/codex/requirements.toml /etc/profile.d/*.sh \
+      /etc/claude-code/managed-settings.d/github.json /etc/codex/ask/github.toml /etc/opencode/ask/github.json; do
+      [ -e "$d" ] || { echo "ERROR: missing: $d" >&2; exit 1; }
+      [ "$(stat -c %u "$d")" = 0 ] && [ ! -w "$d" ] ||
+        { echo "ERROR: the user of the image can change $d" >&2; exit 1; }
+    done'
+  assert_success
+}
+
+@test "sandbox-image: no file under the home of Codex belongs to root" {
+  # The volume for the sessions of Codex comes from the image: nothing under its CODEX_HOME can belong to root.
+  run "$DRIVER" run --rm --network none "$TAG" sh -c '
+    [ -z "$(find /sandbox/.local/share/codex -user root)" ] ||
+      { echo "ERROR: a file under /sandbox/.local/share/codex belongs to root, and the sessions of Codex fail there" >&2
+        exit 1; }'
+  assert_success
+}
+
+@test "sandbox-image: the fixed list of MCP servers in the image is the file of its plugin" {
+  local who
+  while IFS= read -r who; do
+    same_in_image "${LIST_DIR[$who]}/MCP_GATEWAY.${LIST_EXT[$who]}" "$TAG" \
+      "$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.$who.${LIST_EXT[$who]}"
+  done < <(rows)
+}
+
+@test "sandbox-image: the ask rules of github in the image are the files of its plugin" {
+  local in_image mine
+  while IFS=' ' read -r in_image mine; do
+    same_in_image "$in_image" "$TAG" "$ROOT/plugins/github/image/$mine"
+  done <<<'/etc/claude-code/managed-settings.d/github.json github.claude.json
+/etc/codex/ask/github.toml github.codex.toml
+/etc/opencode/ask/github.json github.opencode.json'
+}
+
+@test "sandbox-image: the fixed list of Codex ends with the rules of github" {
+  # Codex and OpenCode read their rules in the file of their fixed list, where its script wrote them at the end.
+  "$DRIVER" run --rm --network none "$TAG" cat /etc/codex/requirements.toml >"$STAGES/requirements.toml"
+  tail -c "$(($(wc -c <"$ROOT/plugins/github/image/github.codex.toml")))" "$STAGES/requirements.toml" |
+    cmp -s - "$ROOT/plugins/github/image/github.codex.toml" ||
+    fail "/etc/codex/requirements.toml doesn't end with the rules of github"
+}
+
+@test "sandbox-image: the policies of OpenCode end with the rules of github" {
+  "$DRIVER" run --rm --network none "$TAG" cat /etc/opencode/opencode.json |
+    jq -e --slurpfile rules "$ROOT/plugins/github/image/github.opencode.json" \
+      '.policies[-($rules[0] | length):] == $rules[0]' >/dev/null ||
+    fail "the policies of /etc/opencode/opencode.json don't end with the rules of github"
+}
+
+@test "sandbox-image: Pinned variables: every shell of the image has them" {
+  local shell pin
+  local -a argv
+  for shell in 'sh -c' 'bash -lc' 'bash -ic'; do
+    read -r -a argv <<<"$shell"
+    run "$DRIVER" run --rm --network none "$TAG" "${argv[@]}" env
+    [[ "$status" == 0 ]] || fail "a shell of the image did not start as $shell"
+    for pin in "${PINNED[@]}"; do
+      grep -qxF "$pin" <<<"$output" || fail "a shell of the image started as $shell has not $pin"
+    done
+  done
+}
+
+@test "sandbox-image: Pinned variables: a login shell of the image doesn't let a profile override them" {
+  local pin
+  for pin in "${PINNED[@]}"; do
+    run "$DRIVER" run --rm --network none "$TAG" bash -lc "${pin%%=*}=x"
+    [[ "$output" == *'readonly variable'* ]] ||
+      fail "a login shell of the image lets ${pin%%=*} be overridden"
+  done
+}
+
+@test "sandbox-image: A layer builds on every base: the binary of each tool runs in the image" {
+  local tool
+  for tool in git opencode claude codex mise openspec; do
+    run "$DRIVER" run --rm --network none "$TAG" "$tool" --version
+    [[ "$status" == 0 ]] || fail "$tool --version fails in the image"
+  done
+}
+
+@test "sandbox-image: every plugin that runs an agent has a row for its fixed list of MCP servers" {
+  local who row
+  while IFS= read -r who; do
+    [[ -n "${LIST_FILE[$who]:-}" ]] || fail "plugins/$who has no row in this file: its fixed list isn't checked"
+  done < <(in_group harness)
+  while IFS= read -r row; do
+    [[ " $(in_group harness | tr '\n' ' ')" == *" $row "* ]] ||
+      fail "this file has a row for $row, which isn't a plugin that runs an agent"
+  done < <(rows)
+}
+
+@test "sandbox-image: the fixed list of MCP servers has no server where no plugin adds one" {
+  # A call of the driver that fails must fail the check too.
+  set -o pipefail
+  local row
+  while IFS= read -r row; do
+    "$DRIVER" run --rm --network none "$ALONE" cat "${LIST_FILE[$row]}" | sh -c "${LIST_EMPTY[$row]}" ||
+      fail "the fixed list of $row has a server where no plugin adds one"
+  done < <(rows)
+}
+
+@test "sandbox-image: a harness doesn't load a server its agent planted" {
+  local row
+  while IFS= read -r row; do
+    mcp_list_of "$ALONE" "$row"
+  done < <(rows)
+}
+
+@test "sandbox-image: no file of the ask rules of github is in the chain of the plugins that run an agent alone" {
+  run "$DRIVER" run --rm --network none "$ALONE" sh -c '
+    for f in /etc/claude-code/managed-settings.d/github.json /etc/codex/ask/github.toml \
+      /etc/opencode/ask/github.json; do
+      [ ! -e "$f" ] || { echo "ERROR: $f is in the image" >&2; exit 1; }
+    done'
+  assert_success
+}
+
+@test "sandbox-image: a second plugin for MCP: every harness lists the server of each plugin" {
+  local row
+  while IFS= read -r row; do
+    mcp_list_of "$TAG" "$row" MCP_GATEWAY
+    mcp_list_of "$EXTRA" "$row" MCP_GATEWAY extra
+  done < <(rows)
+}
+
+@test "sandbox-image: the sandbox side runs under the sh of the image" {
+  local format out id want
+  for format in sha1 sha256; do
+    out="$(sandbox_text | "$DRIVER" run --rm -i --network none "$TAG" sh -c '
+      cat >/tmp/oshbx-sandbox.sh
+      sh -n /tmp/oshbx-sandbox.sh || exit 1
+      mkdir /tmp/repo && cd /tmp/repo && git init -q --object-format="$1" .
+      git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+      text="$(cat /tmp/oshbx-sandbox.sh)"
+      sh -c "$text" oshbx has-checkout "$PWD"
+      sh -c "$text" oshbx tree "$PWD"
+      sh -c "$text" oshbx marker hello && sh -c "$text" oshbx marker-read
+      mkdir /sandbox/.oshbx-sync && git bundle create /sandbox/.oshbx-sync/repo.bundle HEAD
+      mkdir /tmp/copy && sh -c "$text" oshbx prepare /tmp/copy main FETCH_HEAD "$1" &&
+        git -C /tmp/copy rev-parse --show-object-format HEAD' oshbx "$format")"
+    id='[0-9a-f]{40}'
+    [[ "$format" == sha1 ]] || id='[0-9a-f]{64}'
+    want="^yes"$'\n'"$id"$'\n'"hello"$'\n'"$format"$'\n'"$id"'$'
+    [[ "$out" =~ $want ]] || {
+      echo "ERROR: the sandbox side did not run as expected under the sh of the image, for a repository in the" \
+        "$format form:" >&2
+      echo "$out" >&2
+      return 1
+    }
+  done
+}

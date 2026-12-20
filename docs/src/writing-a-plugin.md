@@ -1,31 +1,37 @@
 # Writing a plugin
 
-An agent or a plugin is a directory in `agents/` or `plugins/` of the configuration folder, or a link to one.
-`oshbx plugins enable` makes the link for a bundled one.
+A plugin is a directory in `plugins/` of the configuration folder.
+Links to a directory elsewhere work too.
+A harness, the plugin that runs an agent, is a plugin that calls `oshbx_harness`.
+Turn your plugin on with `oshbx plugins enable NAME`, as you would a bundled one.
+A directory in `plugins/` alone is off.
 The smallest ones, `plugins/skills` and `plugins/pass`, belong to the repository of oshbx.
 
 ## Anatomy
 
 | File | What it holds |
 | --- | --- |
-| `plugin.sh` | Required for agents. Optional for plugins that have `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml` |
+| `plugin.sh` | Required for a harness. Optional for a plugin that has `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml` |
 | `sandbox.sh` | Functions that run in the sandbox, in POSIX sh |
 | `image/Dockerfile` | A layer on the base image |
 | `network.yaml` | The network rules the tool needs |
 | `profile.yaml` | A provider profile of OpenShell, which `oshbx setup` reads with the profiles of the folder. It makes a plugin alone. |
-| `README.md` | What the agent or the plugin adds |
+| `README.md` | What the plugin adds |
 
 ## Rules
 
-- The name of the directory gives the name of the agent or plugin.
+- The name of the directory gives the name of the plugin.
   It starts with a lowercase letter, then lowercase letters, digits, and `-`.
 
-- No agent has the name of a command, nor the name `sync`.
+- No plugin has the name of a group, `harness` or `credential`.
+  Both are words of `oshbx plugins`.
+
+- No harness has the name of a command, nor the name `sync`.
   The lock of a session of it would match the lock of every sync.
 
-- A plugin doesn't take the name of an enabled agent.
-  The command finds the directory and the hooks of each by name.
-  It stops and prints both directories.
+- oshbx reads `plugin.sh` with `grep`, without sourcing it.
+  A line that calls `oshbx_harness` makes a plugin a harness,
+  and a line that defines `<name>_credential()` makes it a credential plugin.
 
 - A hook takes the form of a function named `<name>_<hook>`.
 
@@ -43,17 +49,17 @@ The smallest ones, `plugins/skills` and `plugins/pass`, belong to the repository
 
 ## Hooks
 
-oshbx calls each hook that a plugin defines, the agents first and then the plugins, each in name order.
+oshbx calls the hooks of every plugin in name order.
 
 | Hook | When it runs |
 | --- | --- |
 | `setup_pre` | In `oshbx setup`, before the profiles |
 | `setup_post` | In `oshbx setup`, after the profiles and before the stamp that marks them as set up |
-| `secret` | For each credential of a profile, until a hook gives it |
+| `credential` | For each credential of a profile. Only the default credential plugin is asked |
 | `diagnose` | In `oshbx diagnose`, after the checks of the core |
-| `session_pre` | At the start of a session, before any build or push. The agent of the session comes first. |
-| `push_clean` | For every agent and plugin after the upload of the project, and before any `push_post` |
-| `push_post` | For every agent and plugin after every `push_clean` |
+| `session_pre` | At the start of a session, before any build or push. The harness of the session comes first. |
+| `push_clean` | For every plugin after the upload of the project, and before any `push_post` |
+| `push_post` | For every plugin after every `push_clean` |
 | `push_all_post` | At the end, after the upload of the project and of every extra checkout |
 | `checkouts` | Before a push, a rebuild, and a session. It lists the extra checkouts of the plugin. |
 | `image_built` | Once for each build of the image, on the final image |
@@ -62,7 +68,7 @@ oshbx reads the output of three hooks and does more than run them:
 
 | Hook | What oshbx reads |
 | --- | --- |
-| `secret NAME` | The value of the credential `NAME`, one line. Exit 0 with the value, 1 when the hook doesn't give it, and 2 after printing the reason for the missing credential, which ends the setup with that text. `PROFILE_ID` names the profile asked about. |
+| `credential NAME` | The value of the credential `NAME`, one line. Exit 0 with the value, 1 when the plugin gives none, which stops the setup, and 2 after printing the reason for the missing credential, which ends the setup with that text. `PROFILE_ID` names the profile asked about. |
 | `checkouts` | One line per extra checkout: `id<TAB>host directory<TAB>sandbox directory`. Exit 0. |
 | `diagnose` | Lines `ok NAME` or `FAIL NAME: what to do`, which `link NAME REMEDY CMD...` prints for a command. Follow it with `\|\| DIAG_FAILED=1`. |
 
@@ -72,15 +78,15 @@ A plugin that declares its compute driver may define optional `<name>_driver_*` 
 
 - `driver_image_build`, `driver_image_stale`, `driver_image_id`, `driver_image_run`
 
-- `driver_image_cleanup`, `driver_image_prune`, `driver_volumes_prepare`, `driver_volumes_rm_synced`
-
-- `driver_volumes_rm_orphans`, `driver_volumes_leftover`
+- `driver_image_cleanup`, `driver_image_prune`, `driver_volumes_prepare`
 
 `lib/oshbx/compute_driver.sh` provides them to a plugin that declares its compute driver.
+Of what a plugin declares, a driver hook deals with the volumes of `oshbx_mount` alone:
+the checkouts and the persisted directories are plain directories of the sandbox.
 
 `sandbox.sh` holds functions named `oshbx_<command>`, in POSIX sh, and no other code that runs.
 It sends the text on every call of `rsh`, with the fragments of the others and the part of the core.
-The agent of a session runs in a login shell, so the `PATH` that `/etc/profile.d` sets applies to it.
+The harness of a session runs in a login shell, so the `PATH` that `/etc/profile.d` sets applies to it.
 
 ## Declarations
 
@@ -88,10 +94,10 @@ Call these from `plugin.sh`, while oshbx sources it:
 
 | Declaration | What it declares |
 | --- | --- |
-| `oshbx_agent CMD [ARG...]` | What a session of the agent runs in the sandbox. An agent calls it once, and a plugin never. |
+| `oshbx_harness CMD [ARG...]` | What a session of the harness runs in the sandbox. A harness calls it once, at the start of a line of its `plugin.sh`. |
 | `oshbx_driver [COMPUTE_DRIVER]` | This plugin as the compute driver. A plugin that names it gets the driver hooks of oshbx, which a hook of the plugin may replace. |
-| `oshbx_persist DIR SUFFIX` | A volume `<sandbox>-SUFFIX` at `DIR`, read-write. Its contents last longer than the sandbox. |
-| `oshbx_mount VOLUME DIR [ro]` | The named volume at `DIR`, readonly with `ro` |
+| `oshbx_persist DIR` | A directory of the sandbox whose content lasts longer than the sandbox. oshbx saves it on the machine at the end of a pull that started the sandbox, and a new sandbox gets it back. `DIR` is a plain directory of the sandbox |
+| `oshbx_mount VOLUME DIR [ro]` | The named volume at `DIR`, readonly with `ro`. It needs a driver plugin |
 
 ## Variables
 
@@ -104,7 +110,7 @@ A hook can read these variables:
 | `TARGET` | Its directory in the sandbox |
 | `PREFIX` | The directory of the session, inside the repository |
 | `CMD` | The command: `session`, `push`, `pull`, `stop`, `rebuild`, `discard`, `prune`, `setup`, or `diagnose` |
-| `AGENT` | The agent of a session. Empty for every other command. |
+| `HARNESS` | The harness of a session. Empty for every other command. |
 | `STATE`, `STATE_DIR` | The state file of the checkout that oshbx syncs, and its folder |
 | `WORK` | The scratch directory, once `work_dir` ran |
 | `CHECKOUTS` | The extra checkouts of the push, the rebuild, and the session |
@@ -112,7 +118,7 @@ A hook can read these variables:
 | `IMAGE` | The final image of the chain |
 | `INPUTS` | The hash of what goes into the image, in `image_built` |
 | `OSHBX_CFG`, `OPENSHELL_CFG` | The configuration folders of oshbx and of OpenShell |
-| `OSHBX_PLUGIN`, `OSHBX_PLUGIN_DIR` | The agent or plugin whose hook runs, and its directory |
+| `OSHBX_PLUGIN`, `OSHBX_PLUGIN_DIR` | The plugin whose hook runs, and its directory |
 
 ## Helpers
 
@@ -133,7 +139,7 @@ A hook can read these variables:
 
 ## A layer
 
-`image/Dockerfile`, in the directory of an agent or a plugin, starts with:
+`image/Dockerfile`, in the directory of a plugin, starts with:
 
 ```dockerfile
 ARG BASE
@@ -161,14 +167,21 @@ Before it uses the final image, oshbx checks it.
 Its user must have a fixed uid, `git --version` must run without network access, and the `image_built` hooks must pass.
 When a check fails, oshbx removes the tag, and the next `oshbx` builds the image again.
 
+A plugin can add a rule that makes a harness ask you before the agent runs a command.
+Its layer copies one file for each harness into the directory of the rules that ask:
+`/etc/claude-code/managed-settings.d/` for [claude](plugins/claude.md), `/etc/codex/ask/` for [codex](plugins/codex.md),
+and `/etc/opencode/ask/` for [opencode](plugins/opencode.md).
+The page of each says what goes in its file, and how the layer makes the harness apply it.
+The [github](plugins/github.md) plugin shows a layer that does it for the three.
+
 ## Network rules
 
 The policy of a sandbox has two halves.
 
-`bases/<name>/policy.yaml` holds the half that doesn't change with the enabled agents and plugins.
+`bases/<name>/policy.yaml` holds the half that doesn't change with the enabled plugins.
 It has the rules of the file system and the rest, and no network rules.
 
-Each `network.yaml`, in the directory of an agent or a plugin, holds the network rules that its tool needs.
+Each `network.yaml`, in the directory of a plugin, holds the network rules that its tool needs.
 Write them as the entries that go under `network_policies:` in a policy of OpenShell, two spaces in:
 
 ```yaml
@@ -185,7 +198,7 @@ Write them as the entries that go under `network_policies:` in a policy of OpenS
 ```
 
 oshbx assembles the policy before it makes a sandbox.
-It starts from the base and then adds the entries of every agent and every plugin, in name order.
+It starts from the base and then adds the entries of every plugin, in name order.
 The rules of a fragment:
 
 - Each key appears once, across all the fragments together.
@@ -197,31 +210,25 @@ The rules of a fragment:
 
 oshbx checks the assembled policy, and lints it with `openshell policy lint`, before it builds anything.
 
-## Volumes
+## Volumes and saved state
 
-A volume keeps what must last longer than a sandbox, or brings in what exists already.
-`oshbx_persist DIR SUFFIX` in `plugin.sh` mounts the volume `<sandbox>-SUFFIX` at `DIR`, read-write.
-`DIR` gives an absolute path without blanks or quotes, and `SUFFIX` a name of letters, digits, `.`, `_`, and `-`.
-That volume comes with the sandbox, and it lasts longer than the sandbox.
+`oshbx_persist DIR` in `plugin.sh` declares a directory of the sandbox whose content must last longer than the sandbox.
+`DIR` is an absolute path without blanks or quotes, and a plain directory of the sandbox,
+which the agent can move or remove. oshbx saves it as plain files on the machine at the end of each pull
+that started the sandbox.
+[Saved state](configuration.md#saved-state) says what becomes of links, what a failed save or restore does,
+and which command removes the copies.
+
 `oshbx_mount VOLUME DIR [ro]` mounts `VOLUME` at `DIR`, readonly with `ro`.
 It makes a missing volume when it makes the sandbox.
+A volume that oshbx makes gets the labels OpenShell asks of a volume that a sandbox may mount,
+and one that exists already keeps its owner.
 
-A volume that oshbx makes gets the labels OpenShell asks of a volume that a sandbox may mount.
-One that a plugin persists belongs to the user of the image, so that the agent can write in it.
-A mounted one keeps its owner.
-
-The volumes of the synced directories come from oshbx itself.
-The checkout of the project gets `<sandbox>-checkout`, and each extra checkout gets `<sandbox>-checkout.<plugin>.<id>`.
-The suffix `checkout` goes to no agent or plugin, nor does any suffix that starts with `checkout.`.
-Each sandbox gets these volumes anew, so that nothing of a former checkout remains in them.
-`oshbx discard` of a sandbox that no longer exists removes them.
-`oshbx prune --volumes` alone removes the volumes of the agents and plugins.
-
-The volumes come to OpenShell via a volume-capable driver plugin, such as `plugins/docker`.
-That plugin needs `allow_driver_config = true` in the gateway.
+The volumes come to OpenShell as the configuration of its compute driver, via a driver plugin, such as `plugins/docker`.
+For that, the gateway needs `allow_driver_config = true`, which [Volumes](configuration.md#volumes) explains.
 
 A changed set of volumes, like a changed image or policy, replaces the sandbox at its next start, after its pull.
-A synced directory that the sandbox doesn't mount yet does the same.
+A synced directory that the sandbox doesn't hold yet doesn't replace it: the next push sends that checkout in.
 One that oshbx no longer syncs leaves the sandbox as it stands.
 
 ## Extra checkouts
@@ -239,7 +246,9 @@ oshbx checks each line before it syncs anything:
 - The id starts with a letter or a digit, then letters, digits, and `-`.
 
 - The sandbox directory lies directly below `/sandbox/`, and doesn't overlap the project.
-  It gets a volume of its own, mounted there, so the agent can't move it.
+  It's a plain directory of the sandbox.
+  The agent can move it or remove it.
+  The next pull reports it as gone, and the next push puts the tree there again.
 
 - No other checkout names the same sandbox directory.
 
@@ -251,7 +260,3 @@ oshbx pushes an extra checkout after the project, and pulls it together with the
 The `push_clean` and `push_post` hooks don't run for it.
 `push_all_post` runs at the end, once oshbx has pushed everything.
 It keeps its state in `<sandbox>.<plugin>-<id>.env`.
-
-A store that a plugin declares while its sandbox exists changes the volumes.
-The command fixes the volumes of a sandbox when it creates it.
-For that reason it builds the sandbox anew at its next start, after its pull.

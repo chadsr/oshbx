@@ -12,11 +12,8 @@ The book comes next, since everything else depends on a build that fails where i
       The README, `docs/` and the README of each plugin and agent pass the rules that are there.
       Verify that `vale --output=line --minAlertLevel error README.md docs/src plugins agents` exits 0,
       and that `hk check --all` passes.
-- [x] 1.2 In `.rumdl.toml`, add `[MD033] allowed-elements = ["details", "summary"]`
-      and a `[per-file-ignores]` table with `"**/SUMMARY.md" = ["MD025"]`.
-      Keep `flavor = "gfm"`.
-      Verify that `rumdl check` passes on a page with a `<details>` block
-      and on a `SUMMARY.md` with two headings of level 1, and that `rumdl fmt` leaves these headings as they are.
+- [x] 1.2 Leave `.rumdl.toml` alone.
+      Verify that `rumdl check` passes on `README.md` and on `docs/src/SUMMARY.md`.
 
 ## 2. Tooling and the book
 
@@ -46,7 +43,7 @@ The book comes next, since everything else depends on a build that fails where i
       `index.md`, `install.md`, `quick-start.md`, `sessions.md`, `sync.md`, `conflicts.md`, `commands.md`,
       `configuration.md`, `plugins.md`, `troubleshooting.md` and `uninstall.md`,
       from the content of `docs/reference.md` and `README.md` and in the voice of design 8.
-      A part title in `SUMMARY.md` is a heading of level 1.
+      `SUMMARY.md` has one heading of level 1, and the sidebar is flat.
       The page of the plugins links each plugin and each agent by a relative link to its page, as `plugins/docker.md`.
       Keep the row of `github` and the sentence on `origin`.
       Delete `docs/reference.md`.
@@ -100,7 +97,7 @@ The book comes next, since everything else depends on a build that fails where i
       The build job uses the actions of `ci.yml` pinned by commit.
       It runs `mdbook build docs` and uploads `docs/book`.
       The deploy job runs `actions/deploy-pages` in the environment `github-pages`, pinned by commit too.
-      Verify that `hk check .github/workflows/pages.yml` passes, with jactionlint and zizmor.
+      Verify that `hk check .github/workflows/pages.yml` passes, with arbitre and zizmor.
 
 ## 8. Checks
 

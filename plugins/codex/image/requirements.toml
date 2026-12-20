@@ -1,0 +1,3 @@
+# The image pins the binary, and an update from inside would try to replace it.
+[features]
+in_app_updates = false

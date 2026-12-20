@@ -1,6 +1,6 @@
 #!/bin/sh
 # shellcheck shell=sh
-# Sandbox-side dispatcher sent via sh -c after plugin fragments, with $0 as oshbx.
+# Dispatcher that runs in the sandbox. oshbx sends it as text, with $0 set to oshbx.
 set -e
 # Turn off checkout hooks and fsmonitor so an agent can't run code during oshbx git calls.
 export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
@@ -82,10 +82,12 @@ worktree_tree() {
 }
 
 case "$cmd" in
-# Takes workdir, branch, commit or FETCH_HEAD, object format, then the ignored paths the push sends.
-# The checkout ignores those paths. `reset` and `clean` keep them.
+# Args: workdir, branch, commit or FETCH_HEAD, object format, then ignored paths to exclude.
 prepare)
   t=$1
+  # Clear anything but a real directory, such as a link: the push puts the tree there.
+  { [ -d "$t" ] && [ ! -L "$t" ]; } || rm -rf -- "${t:?}"
+  [ ! -L "$t/.git" ] || rm -rf -- "${t:?}/.git"
   if [ "$3" = FETCH_HEAD ]; then
     if [ -d "$t/.git" ]; then
       # Reinit if an old checkout used a different object format.
@@ -126,7 +128,7 @@ unsynced)
   worktree_tree "$1"
   git -C "$1" rev-parse HEAD
   ;;
-# Args $1 workdir, $2 base tree, $3 host head, $4 host branch and $5 host object format, empty on discard.
+# Args: $1 workdir, $2 base tree, $3 host head, $4 host branch, $5 host object format (empty on discard).
 snap)
   cd "$1"
   if [ "$5" != "" ] && [ "$(git rev-parse --show-object-format)" != "$5" ]; then
@@ -150,7 +152,7 @@ snap)
   if [ "$c" != "$3" ] && ! git merge-base --is-ancestor HEAD "$3" 2>/dev/null; then
     if git merge-base --is-ancestor "$3" HEAD 2>/dev/null; then
       git bundle create .oshbx-sync-out/repo.bundle HEAD "^$3"
-      # A fast-forward of it may come from commits on the original host branch alone.
+      # The host branch can fast-forward only while HEAD is still on it ($4).
       if [ "$(git rev-parse --abbrev-ref HEAD)" = "$4" ]; then
         echo ff >>.oshbx-sync-out/.oshbx-sync-head
       fi
@@ -166,7 +168,25 @@ marker-read)
   cat /sandbox/.oshbx-layout 2>/dev/null || echo none
   ;;
 has-checkout)
-  if [ -d "$1/.git" ]; then echo yes; else echo no; fi
+  # A link at the path or at its .git counts as gone: it could lead out of the checkout.
+  if [ -L "$1" ] || [ -L "$1/.git" ]; then
+    echo no
+  elif [ -d "$1/.git" ]; then
+    echo yes
+  else echo no; fi
+  ;;
+# For each directory given, print "<dir|link|gone> <file count>," one line each, in order.
+persisted)
+  for d; do
+    if [ -L "$d" ]; then
+      k="link"
+    elif [ -d "$d" ]; then
+      k="dir"
+    else
+      k="gone"
+    fi
+    echo "$k $(find "$d" -type f 2>/dev/null | wc -l)"
+  done
   ;;
 *)
   # Dispatch plugin commands defined in sandbox.sh fragments as oshbx_<cmd>.

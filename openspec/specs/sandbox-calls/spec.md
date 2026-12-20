@@ -20,8 +20,8 @@ A call that runs a command in the sandbox SHALL pass `--no-login-shell`.
 
 ### Requirement: The sandbox call
 
-`rsh CMD [ARG...]` SHALL run in the sandbox, as the text of `sh -c`:
-the `sandbox.sh` of every agent and plugin that has one, then oshbx's own sandbox code.
+`rsh CMD [ARG...]` SHALL run in the sandbox, as the text of `sh -c`: the `sandbox.sh` of every plugin that has one,
+then oshbx's own sandbox code.
 It calls `oshbx_CMD` with the arguments, and `$0` is `oshbx`.
 
 #### Scenario: An unknown command

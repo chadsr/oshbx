@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "@anthropic-ai/claude-code-linux-arm64": "2.1.353",
+    "@anthropic-ai/claude-code-linux-arm64-musl": "2.1.353",
+    "@anthropic-ai/claude-code-linux-x64": "2.1.353",
+    "@anthropic-ai/claude-code-linux-x64-musl": "2.1.353"
+  },
+  "name": "oshbx-claude-layer",
+  "private": true
+}

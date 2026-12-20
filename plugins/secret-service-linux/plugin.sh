@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-secret_service_linux_secret() {
-  # Without the tool the setup stops and names the package to install.
+secret_service_linux_credential() {
+  # Without the tool, the setup stops and names the package to install.
   if ! command -v secret-tool >/dev/null; then
     echo "ERROR: secret-tool is not on PATH; install it: the package libsecret-tools on Debian and Ubuntu" >&2
     return 2

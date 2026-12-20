@@ -8,8 +8,8 @@ The spec asks as well that the sandbox side parse under `sh -n` where `/bin/sh` 
 
 ## What Changes
 
-- **The lint reports the options of GNU that macOS lacks in the host side**,
-  with the `macos-gnu-flags` rule of jactionlint, the linter of the workflow that the lint already runs.
+- **The lint reports the options of GNU that macOS lacks in the host side**, with the `macos-gnu-flags` rule of arbitre,
+  the linter of the workflow that the lint already runs.
   It reads each file of the host side as the `run:` script of a job that runs on macOS.
 - **The same rule reads the workflow**, at the level of an error.
 - **The lint parses the sandbox side and the helper scripts of the layers with `sh -n`**,
@@ -28,5 +28,5 @@ The change has nothing **BREAKING**.
 
 ## Impact
 
-Lint: `hk.pkl` gains a `macos-gnu-flags` step and an `sh-parse` step, plus the new file `.github/jactionlint.yaml`.
+Lint: `hk.pkl` gains a `macos-gnu-flags` step and an `sh-parse` step, plus the new file `.github/arbitre.yaml`.
 Specs: `portability`, `verification`.

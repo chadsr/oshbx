@@ -12,6 +12,7 @@
 /.yamlfmt.yaml export-ignore
 /biome.json export-ignore
 /hk.pkl export-ignore
+/Makefile export-ignore
 /mise.lock export-ignore
 /mise.toml export-ignore
 /openspec export-ignore

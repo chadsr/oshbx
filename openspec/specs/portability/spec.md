@@ -27,7 +27,7 @@ Under a bash older than 4.4, the entry point SHALL stop with a message that give
 
 ### Requirement: The sandbox side is POSIX sh
 
-The text oshbx sends to the sandbox, its own and the `sandbox.sh` of every agent and plugin, SHALL be POSIX sh.
+The text oshbx sends to the sandbox, its own and the `sandbox.sh` of every plugin, SHALL be POSIX sh.
 It SHALL parse under `sh -n` where `/bin/sh` is dash, and run under busybox ash, the `sh` of the base.
 The lint SHALL read it as busybox ash as well as `sh`, and SHALL parse it with `sh -n`.
 
@@ -39,7 +39,7 @@ The lint SHALL read it as busybox ash as well as `sh`, and SHALL parse it with `
 #### Scenario: Parsed by the lint
 
 - **WHEN** the lint runs where `/bin/sh` is dash
-- **THEN** `sh -n` parses the `sandbox.sh` of oshbx, of each agent, and of each plugin without error
+- **THEN** `sh -n` parses the `sandbox.sh` of oshbx and of each plugin without error
 
 #### Scenario: Ash
 
@@ -91,14 +91,19 @@ The README SHALL state what oshbx needs on the host.
 That's Linux on x86_64 or aarch64, with coreutils and findutils from GNU or busybox,
 or macOS on Apple Silicon with Docker Desktop.
 It's also bash 4.4 or newer, `flock` from util-linux, busybox or Homebrew, git 2.38 or newer, `jq`,
-the `openshell` command with its gateway,
-and with `plugins/docker` also Docker and `allow_driver_config = true` in the configuration of the gateway.
+the `openshell` command with its gateway, and with `plugins/docker` also Docker.
+A plugin that mounts needs `allow_driver_config = true` in the gateway.
 The README SHALL say that Intel Macs aren't supported.
 
 #### Scenario: The requirements in the README
 
 - **WHEN** someone reads the requirements in the README
 - **THEN** the README lists each of these
+
+#### Scenario: A plugin that mounts
+
+- **WHEN** someone reads the requirements in the README
+- **THEN** it ties `allow_driver_config = true` to the plugins that mount a volume, and it says what that switch opens
 
 ### Requirement: The host side runs on busybox
 

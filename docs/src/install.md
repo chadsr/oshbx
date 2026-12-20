@@ -3,8 +3,7 @@
 ## Requirements
 
 - **Linux** on x86_64 or aarch64, with coreutils and findutils from GNU or busybox, as on Alpine.
-  **macOS** on Apple Silicon with Docker Desktop works too.
-  It doesn't run on Intel Macs.
+  **macOS** on Apple Silicon with Docker Desktop or alternatives.
 
 - **Bash 4.4 or later**, `flock`, `jq`, and git 2.38 or later.
   On macOS, install `bash`, `flock`, and `jq` with `brew install bash flock jq`.
@@ -14,7 +13,10 @@
   To install both, see the [installation guides](https://docs.nvidia.com/openshell/latest/about/installation).
 
 - **Docker or Podman**, to use the `docker` or the `podman` plugin.
-  The gateway must use it as its `compute_driver`, with `allow_driver_config = true` in `gateway.toml`.
+  The gateway must use it as its `compute_driver`.
+
+- **`allow_driver_config = true` in `gateway.toml`**, for a plugin that mounts a volume, such as `docker-mcp`.
+  [Volumes](configuration.md#volumes) says what that switch opens.
 
 ## Download
 

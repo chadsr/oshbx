@@ -31,8 +31,7 @@ The docs have no site to search, and the README of each plugin
   and vale check the prose.
   The tests cover scripts alone, and the change adds none.
 - **The docs pass the lint rules as they are.**
-  The README, the docs and the README of each plugin pass the rules of vale that are there,
-  and two options go into `.rumdl.toml`.
+  The README, the docs and the README of each plugin pass the rules of vale and of rumdl that are there.
   `openspec/` is linted apart from this change.
 
 Nothing is **BREAKING**: no command, configuration or plugin changes.
@@ -57,8 +56,7 @@ Nothing is **BREAKING**: no command, configuration or plugin changes.
 - **Tooling:** `mdbook` 0.5.4 pinned in `mise.toml`; `docs/book.toml`; one `docs` step in `hk.pkl`,
   which runs `mdbook build docs`; `/docs/book/` in `.gitignore`, and `.github/workflows/pages.yml`.
   All of it works without a script of our own.
-- **Lint:** two options in `.rumdl.toml`.
-  `.vale.ini` is unchanged, and its rules apply to the docs as they are.
+- **Lint:** the rules stay as they are, in `.vale.ini` and in `.rumdl.toml`.
   `openspec/` keeps the rules it has: its errors are fixed apart from this change.
 - **Tests:** none added.
   The assertions that pinned the text of a README go out of `tests/bundled-plugins.bats`

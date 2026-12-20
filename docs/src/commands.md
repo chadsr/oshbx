@@ -6,9 +6,9 @@
 
 | Command | Action |
 | --- | --- |
-| `oshbx [dir]` | Start a session with the default agent |
-| `oshbx <agent> [dir]` | Start a session with `<agent>` |
-| `oshbx --with PATH [agent] [dir]` | Start a session and send the gitignored `PATH` |
+| `oshbx [dir]` | Start a session with the default harness |
+| `oshbx <harness> [dir]` | Start a session with `<harness>` |
+| `oshbx --with PATH [harness] [dir]` | Start a session and send the gitignored `PATH` |
 | `oshbx push [dir]` | Push the working tree into the sandbox |
 | `oshbx push --with PATH [dir]` | Push the working tree and the gitignored `PATH` |
 | `oshbx pull [dir]` | Merge sandbox changes back into the working tree |
@@ -18,7 +18,8 @@
 | `oshbx discard [dir]` | Remove the sandbox, keeping unpulled changes under a git ref |
 
 `oshbx rebuild` builds the whole chain again without the cache.
-It makes the sandbox anew, with the volumes of the extra checkouts, and it doesn't run an agent.
+It makes the sandbox anew, and it doesn't run an agent.
+The new sandbox gets the saved state of the plugins before its first session.
 
 ## Commands that take no directory
 
@@ -27,13 +28,16 @@ A word after one of these commands prints the usage.
 | Command | Action |
 | --- | --- |
 | `oshbx setup` | Configure the OpenShell profiles and providers |
-| `oshbx ls` | List the sandboxes of oshbx with the agents that have a session on them |
-| `oshbx prune [--volumes]` | Delete stopped sandboxes without unsynced work |
+| `oshbx ls` | List the sandboxes of oshbx with the harnesses that have a session on them |
+| `oshbx prune [--state]` | Delete stopped sandboxes without unsynced work |
 | `oshbx halt` | Stop every sandbox without a session |
 | `oshbx diagnose` | Check the host, the gateway, the profiles, and the configuration |
-| `oshbx plugins` | List the bundled agents and plugins |
-| `oshbx plugins enable NAME...` | Link bundled agents and plugins into the configuration folder |
-| `oshbx plugins disable NAME...` | Remove that link alone |
+| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder, with their group and default |
+| `oshbx plugins enable NAME...` | Turn plugins on by adding them to `plugins=` in `config` |
+| `oshbx plugins disable NAME...` | Turn plugins off by removing them from `plugins=`. The directory of the plugin and its provider in OpenShell stay |
+| `oshbx plugins harness` | List the harnesses alone |
+| `oshbx plugins credential` | List the credential plugins alone |
+| `oshbx plugins GROUP default NAME` | Set the default harness or credential plugin, which must be on |
 | `oshbx completion bash\|zsh\|fish` | Print the completion script of that shell |
 | `oshbx --version` | Print the version of oshbx |
 
@@ -42,10 +46,12 @@ A word after one of these commands prints the usage.
 `oshbx setup` gives the sandboxes their credentials.
 A profile takes the form of a `*.yaml` in `~/.config/openshell/profiles/`.
 It can also be the `profile.yaml` of an enabled plugin.
-For each credential that a profile names, it asks every agent and plugin for the value.
+For each credential that a profile names, it asks the default credential plugin for the value.
 Then it creates the provider of the profile with them, or updates it.
 A value never stands on a command line.
 The profile takes its credentials from `env_vars`, inline or as a block list, as `openshell profile export` writes them.
+A credential with `required: false` is optional.
+When the plugin doesn't give a value, the setup goes on and the provider gets a value in its place.
 
 Run `oshbx setup` again after you replace a key.
 It hands the new value to OpenShell, and sandboxes that run apply the update.
@@ -59,7 +65,7 @@ It prints the `id` and both files, and says how to keep one.
 
 ## `oshbx diagnose`
 
-`oshbx diagnose` checks the `openshell` command, the gateway, the profiles, the providers, and the agents.
+`oshbx diagnose` checks the `openshell` command, the gateway, the profiles, the providers, and the harnesses.
 It checks too the driver or the sandbox source in use, `from=` or `template=`.
 It verifies that the gateway runs the compute driver that the enabled plugin names.
 Then it runs the `diagnose` hooks, where `plugins/docker` checks Docker and `oshbx-sandbox`.
@@ -67,7 +73,7 @@ Then it runs the `diagnose` hooks, where `plugins/docker` checks Docker and `osh
 ## `oshbx ls` and `oshbx halt`
 
 `oshbx ls` prints one line per sandbox of oshbx.
-Each line shows the name of the sandbox, the top level of its checkout, and the agents with a session on it.
+Each line shows the name of the sandbox, the top level of its checkout, and the harnesses with a session on it.
 The command stops with an error when the gateway doesn't answer.
 
 `oshbx halt` stops every sandbox of oshbx that no session uses.
@@ -80,8 +86,9 @@ For that reason, `oshbx halt` belongs in a script that runs at boot: a unit of s
 Its checkouts must match what the last push or pull left.
 It keeps the sandbox that holds unsynced work, that it can't read, or that has no state file.
 It prints that sandbox with the command that deals with it.
-It removes too the state of a sandbox that OpenShell no longer lists, and the images that oshbx no longer uses.
-`--volumes` also removes the volumes that its agents persisted.
+It removes too the state files of a sandbox that OpenShell no longer lists, and the images that oshbx no longer uses.
+Before it deletes a sandbox, it saves what the plugins persist in it.
+`oshbx prune --state` removes that [saved state](configuration.md#saved-state) as well.
 
 ## Completions
 

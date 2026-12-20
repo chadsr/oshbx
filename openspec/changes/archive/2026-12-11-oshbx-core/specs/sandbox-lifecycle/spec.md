@@ -46,14 +46,42 @@ A `rebuild` is alone exempt: it creates the sandbox without a commit.
 
 ### Requirement: Name of a sandbox
 
-oshbx SHALL name a repository's sandbox `osb-<5 of the basename>-<8 of the hash of its path>`: 18 characters,
-under the gateway's limit of 19. oshbx finds a sandbox by its name, so a rename of the command leaves the prefix alone:
-its volumes stay with it.
+oshbx SHALL name a repository's sandbox
+`<the first 12 characters of the name of its directory>-<the first 6 hex digits of the hash of its path>`: 19 characters
+at most, without a prefix.
+The directory counts in lower case, and a run of characters that aren't a letter or a digit is one `-`,
+a dash the directory itself has included, and without a `-` at either end.
+The hash is of the top level of the repository. oshbx SHALL NOT prefix the names of its sandboxes or their files.
 
 #### Scenario: A long directory name
 
 - **WHEN** a repository's directory has a long name
-- **THEN** oshbx names its sandbox with 18 characters, and the checkout inside the sandbox has the whole name
+- **THEN** oshbx names its sandbox with 19 characters, and the checkout inside the sandbox has the whole name
+
+#### Scenario: A short directory name
+
+- **WHEN** a repository's directory has the name `App`, and the hash of its path starts with `1a2b3c`
+- **THEN** oshbx names its sandbox `app-1a2b3c`
+
+#### Scenario: A name with other characters
+
+- **WHEN** a repository's directory has the name `My_Project (2)`
+- **THEN** the sandbox's name starts with `my-project-2-`
+
+#### Scenario: A dash next to other characters
+
+- **WHEN** a repository's directory has the name `a-_b`
+- **THEN** the sandbox's name starts with `a-b-`
+
+#### Scenario: A cut at a dash
+
+- **WHEN** a repository's directory has the name `abc-def-ghi-jkl`
+- **THEN** the sandbox's name starts with `abc-def-ghi-`
+
+#### Scenario: A name without a letter or a digit
+
+- **WHEN** the name of a repository's directory has no letter and no digit
+- **THEN** the sandbox's name starts with `repo-`
 
 ### Requirement: One sandbox per repository
 

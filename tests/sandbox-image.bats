@@ -3,6 +3,9 @@
 load 'test_helper'
 setup() { common_setup; }
 
+# Parallel bats tests ignore SIGINT, and a test here sends it.
+export BATS_NO_PARALLELIZE_WITHIN_FILE=true
+
 with_layer() {
   mkdir -p -- "$OSHBX_CFG/$1s/$2/image"
   # shellcheck disable=SC2016  # the stub runs this
@@ -16,33 +19,33 @@ second_base() {
 }
 four_stages() {
   ready proj
-  rm -rf -- "$OSHBX_CFG/agents/a"
-  stub_agent claude
-  stub_agent opencode
-  with_layer agent claude
-  with_layer agent opencode
+  plugins_off a
+  stub_harness claude
+  stub_harness opencode
+  with_layer plugin claude
+  with_layer plugin opencode
   write_plugin mise </dev/null
   write_plugin pass </dev/null
   with_layer plugin mise
-  printf 'agent=claude\n' >"$OSHBX_CFG/config"
+  printf 'harness=claude\n' >>"$OSHBX_CFG/config"
 }
 builds() { grep -E '^docker build -' "$MOCK_LOG"; }
 tag_of() { sed -E 's/.* -t ([^[:space:]]+) [^[:space:]]+$/\1/' <<<"$1"; }
 built_once() {
   ready proj a
-  with_layer agent a
-  agent_binary a 'true'
+  with_layer plugin a
+  harness_binary a 'true'
   run oshbx "$1"
   assert_success
 }
 
-@test "sandbox-image: The chain (Agents then plugins): the chain is the base, claude, opencode, mise, and its result is oshbx-sandbox" {
+@test "sandbox-image: The chain of layers (Plugins in name order): the chain is the base, claude, mise, opencode, and its result is oshbx-sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   four_stages
   run oshbx "$d" rebuild
   assert_success
   run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
-  assert_output "$(printf 'docker build context: claude-marker\ndocker build context: opencode-marker\ndocker build context: mise-marker')"
+  assert_output "$(printf 'docker build context: claude-marker\ndocker build context: mise-marker\ndocker build context: opencode-marker')"
   run builds
   assert_equal 4 "${#lines[@]}"
   assert_matches "$(tag_of "${lines[0]}")" '^oshbx-base:[0-9a-f]{12}$'
@@ -100,7 +103,7 @@ built_once() {
 
 @test "sandbox-image: Pinned variables (A profile tries to override): each variable a base or a layer sets with ENV is held readonly by its file under /etc/profile.d" {
   local dockerfile dir env
-  for dockerfile in "$ROOT"/bases/*/Dockerfile "$ROOT"/agents/*/image/Dockerfile "$ROOT"/plugins/*/image/Dockerfile; do
+  for dockerfile in "$ROOT"/bases/*/Dockerfile "$ROOT"/plugins/*/image/Dockerfile "$ROOT"/plugins/*/image/Dockerfile; do
     dir="$(dirname "$dockerfile")"
     while IFS= read -r env; do
       assert_regex "$env" '^ENV [^[:space:]]+$'
@@ -126,7 +129,7 @@ built_once() {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   second_base
-  printf 'base=other\n' >"$OSHBX_CFG/config"
+  printf 'base=other\n' >>"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_success
   assert_file_contains "$MOCK_LOG" '^docker build context: other-marker$'
@@ -137,7 +140,7 @@ built_once() {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   second_base
-  printf 'base=alpin\n' >"$OSHBX_CFG/config"
+  printf 'base=alpin\n' >>"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial "the base alpin is not in $OSHBX_CFG/bases or $ROOT/bases: the bases there are alpine other."
@@ -149,7 +152,7 @@ built_once() {
 @test "sandbox-image: The inputs of an image (The label): oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {
   local d="$BATS_TEST_TMPDIR/proj" label other
   ready proj
-  with_layer agent a
+  with_layer plugin a
   run oshbx "$d" rebuild
   assert_success
   label="$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
@@ -157,7 +160,7 @@ built_once() {
   assert_file_matches "$MOCK_LOG" "^docker build --no-cache --build-arg BASE=oshbx-base:[0-9a-f]{12} --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=$label -t oshbx-sandbox "
   run oshbx "$d" rebuild
   assert_equal "$label" "$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
-  printf 'x' >>"$OSHBX_CFG/agents/a/image/a-marker"
+  printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
   run oshbx "$d" rebuild
   other="$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   [[ "$other" =~ ^[0-9a-f]{12}$ && "$other" != "$label" ]]
@@ -175,7 +178,7 @@ built_once() {
   assert_success
   refute_output --partial 'image build'
   refute_output --partial 'replacing'
-  printf 'x' >>"$OSHBX_CFG/agents/a/image/a-marker"
+  printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
   edited "$d"
   forget_calls
   run oshbx "$d"
@@ -186,12 +189,12 @@ built_once() {
   assert_file_contains "$d/a" agent
 }
 
-@test "sandbox-image: Built again when the inputs change (An agent turned on): the hash changes, the image is built again, and the sandbox is replaced at its next start" {
+@test "sandbox-image: Built again when the inputs change (A plugin turned on): the hash changes, the image is built again, and the sandbox is replaced at its next start" {
   local d="$BATS_TEST_TMPDIR/proj"
   built_once "$d"
-  stub_agent b
-  with_layer agent b
-  printf 'agent=a\n' >"$OSHBX_CFG/config"
+  stub_harness b
+  with_layer plugin b
+  printf 'harness=a\n' >>"$OSHBX_CFG/config"
   edited "$d"
   forget_calls
   run oshbx "$d"
@@ -208,7 +211,7 @@ built_once() {
   built_once "$d"
   base="$(tag_of "$(builds | head -n 1)")"
   assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
-  printf 'x' >>"$OSHBX_CFG/agents/a/image/a-marker"
+  printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
   forget_calls
   run oshbx "$d"
   assert_success
@@ -326,7 +329,7 @@ oshbx-sandbox" "$output"
   printf 'abc\nsha256:7\n' >"$images/dangling/sha256:7"
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   for source in 'from=ghcr.io/example/sandbox:latest' 'template=my-tmpl'; do
-    printf '%s\n' "$source" >"$OSHBX_CFG/config"
+    printf '%s\nplugins=a docker\n' "$source" >"$OSHBX_CFG/config"
     forget_calls
     run oshbx "$BATS_TEST_TMPDIR" prune
     assert_success
@@ -355,11 +358,11 @@ oshbx-sandbox" "$output"
   assert_file_contains "$MOCK_LOG" '^docker build context: linked$'
 }
 
-@test "sandbox-image: Rebuild (No cache): every build is made with --no-cache, the sandbox is created, and no agent command runs" {
+@test "sandbox-image: Rebuild (No cache): every build is made with --no-cache, the sandbox is created, and no harness runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine </dev/null
-  with_layer agent a
+  with_layer plugin a
   with_layer plugin mine
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
   run oshbx "$d" rebuild
@@ -370,9 +373,9 @@ oshbx-sandbox" "$output"
   assert_output 0
   assert_file_contains "$MOCK_LOG" "^openshell sandbox create .* --name $(sb_name "$d") "
   assert_not_called 'openshell sandbox exec .* -- a$'
-  agent_binary a 'true'
+  harness_binary a 'true'
   forget_calls
-  printf 'x' >>"$OSHBX_CFG/agents/a/image/a-marker"
+  printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
   run oshbx "$d"
   assert_success
   assert_not_called '^docker build --no-cache'
@@ -382,7 +385,7 @@ oshbx-sandbox" "$output"
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
-  cat >>"$OSHBX_CFG/agents/a/plugin.sh" <<'PLUGIN'
+  cat >>"$OSHBX_CFG/plugins/a/plugin.sh" <<'PLUGIN'
 a_image_built() { docker run --rm --network none "$IMAGE" a --version; }
 PLUGIN
   export MOCK_IMAGE_VERIFY_FAIL=a
@@ -404,9 +407,8 @@ PLUGIN
 
 @test "sandbox-image: The image is checked before it is used (A signal during the build): the build is ended with oshbx, the tag is removed, and the next start builds the image again" {
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/session.log" i sig pid rc
-  skip_if_int_ignored
   ready proj
-  agent_binary a 'true'
+  harness_binary a 'true'
   export MOCK_DOCKER_BUILD_WAIT=oshbx-sandbox
   for sig in TERM INT; do
     rm -f -- "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
@@ -436,37 +438,6 @@ PLUGIN
   assert_file_exists "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
 }
 
-@test "sandbox-image: The user of the image (A name): oshbx stops and names the remedy" {
-  local d="$BATS_TEST_TMPDIR/proj"
-  ready proj
-  rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
-  export MOCK_IMAGE_USER=opencode
-  run oshbx "$d" rebuild
-  assert_failure
-  assert_output --partial "the user of the image oshbx-sandbox is 'opencode', not a number. Set USER to a number in the base or in the last layer, then run 'oshbx rebuild $d'"
-  assert_not_called 'openshell sandbox create'
-}
-
-@test "sandbox-image: The user of the image (A number): oshbx goes on, and uses it as the owner of the volumes it creates" {
-  local d="$BATS_TEST_TMPDIR/proj" name
-  ready proj
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/data data
-PLUGIN
-  rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
-  name="$(sb_name "$d")"
-  run oshbx "$d" rebuild
-  assert_success
-  assert_file_exists "$OSHBX_TEST_SBOX/$name"
-  assert_file_contains "$MOCK_LOG" "^docker run --rm --user 0:0 --cap-drop ALL --cap-add CHOWN --network none --read-only --security-opt no-new-privileges:true --entrypoint /bin/chown -v $name-data:/v oshbx-sandbox 1000:1000 /v$"
-  rm -- "$OSHBX_TEST_SBOX/$name" "$OSHBX_TEST_SBOX/volumes/$name-data"
-  export MOCK_IMAGE_USER=1001:1002
-  forget_calls
-  run oshbx "$d" rebuild
-  assert_success
-  assert_file_contains "$MOCK_LOG" " --entrypoint /bin/chown -v $name-data:/v oshbx-sandbox 1001:1002 /v$"
-}
-
 @test "sandbox-image: Clear failures before anything is built (No Dockerfile): oshbx stops and names the missing file" {
   local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/mine/image"
   ready proj
@@ -491,7 +462,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine </dev/null
-  with_layer agent a
+  with_layer plugin a
   with_layer plugin mine
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
   export MOCK_DOCKER_BUILD_FAIL=mine-marker
@@ -509,9 +480,9 @@ PLUGIN
   assert_not_called 'openshell sandbox create'
 }
 
-@test "sandbox-image: A layer adds one thing (The configuration of an agent): every bundled agent keeps its configuration under /etc, which the build writes for root" {
+@test "sandbox-image: A layer adds a harness or a tool (The configuration of a harness): every bundled harness keeps its configuration under /etc, which the build writes for root" {
   local dir
-  for dir in "$ROOT"/agents/*/image; do
+  for dir in "$ROOT"/plugins/opencode/image "$ROOT"/plugins/claude/image "$ROOT"/plugins/codex/image; do
     run grep -E '^COPY [^#]* /etc/[a-z-]+/?$' "$dir/Dockerfile"
     assert_success
     refute_output --partial -- '--chown'
@@ -522,33 +493,42 @@ PLUGIN
 
 @test "sandbox-image: A layer builds on every base (A binary for one libc): a layer that brings a binary for one libc fails its build naming the base" {
   local dir
-  for dir in "$ROOT"/agents/*/image "$ROOT"/plugins/*/image; do
+  for dir in "$ROOT"/plugins/*/image; do
     awk '/echo "ERROR:/{if (!/\/etc\/os-release/) bad = 1} END{exit bad}' "$dir/Dockerfile"
-    if grep -q -E 'claude-code-linux|node-(glibc|musl)' "$dir/Dockerfile" ||
+    if grep -q -E 'claude-code-linux|codex-linux-|node-(glibc|musl)' "$dir/Dockerfile" ||
       grep -q 'ghcr.io/anomalyco/opencode' "$dir/Dockerfile"; then
       run grep -c 'echo "ERROR: the layer of the' "$dir/Dockerfile"
       assert_success
       ((output >= 1))
     fi
   done
-  assert_file_matches "$ROOT/agents/opencode/image/Dockerfile" 'no binary for this base'
+  assert_file_matches "$ROOT/plugins/opencode/image/Dockerfile" 'no binary for this base'
 }
 
-@test "sandbox-image: A layer builds on every base (An image of one architecture): tests/image.sh names an image pinned by digest that has no linux/arm64, before any build" {
+@test "sandbox-image: A layer builds on every base (An image of one architecture): the image run fails on an image pinned by digest that has no linux/arm64, before any build" {
   local ref
-  # Every pinned image has linux/arm64: the builds start, and the first fails on request.
-  MOCK_DOCKER_BUILD_FAIL=Dockerfile run bash "$TESTS_DIR/image.sh"
-  assert_failure
-  assert_output --partial 'mock docker: the build of oshbx-check:'
+  # shellcheck source=../integration/image/test_helper.bash
+  source "$ROOT/integration/image/test_helper.bash"
+  export DRIVER=docker # the mock answers under this name, whatever the machine runs
+  # Every pinned image has linux/arm64.
+  run arm64_refs
+  assert_success
   refute_output --partial 'has no linux/arm64'
   assert_file_matches "$MOCK_LOG" '^docker buildx imagetools inspect --raw docker/dockerfile:1@sha256:[0-9a-f]{64}$'
-  ref="$(sed -nE 's/^COPY --from=([^[:space:]]+) .*/\1/p' "$ROOT/agents/opencode/image/Dockerfile")"
+  ref="$(sed -nE 's/^COPY --from=([^[:space:]]+) .*/\1/p' "$ROOT/plugins/opencode/image/Dockerfile")"
   assert_matches "$ref" '^ghcr\.io/[^[:space:]]+@sha256:[0-9a-f]{64}$'
   export MOCK_DOCKER_NO_ARM64="${ref##*@}"
   forget_calls
-  run bash "$TESTS_DIR/image.sh"
+  run arm64_refs
   assert_failure
   assert_output --partial "ERROR: $ref has no linux/arm64"
   run builds
   assert_failure
+}
+
+@test "sandbox-image: The fixed lists of MCP servers (A helper bats loads): its tables are global" {
+  # shellcheck source=../integration/image/test_helper.bash
+  source "$ROOT/integration/image/test_helper.bash"
+  [[ "$(rows)" == $'claude\ncodex\nopencode' ]] ||
+    fail "a table of the helper is local to the function that loaded it"
 }

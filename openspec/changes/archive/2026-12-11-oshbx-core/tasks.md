@@ -11,7 +11,7 @@ Each task group adds the tests and the README sections its own work calls for.
       and the directories `lib/oshbx/`, `agents/`, `plugins/`, `bases/`, `examples/profiles/` and `tests/`.
       Verify `oshbx --force` prints a usage that gives every command of the command set and exits 1.
 - [x] 1.2 Pin the fifteen development tools in `mise.toml` and generate the lock files in this repository.
-      Verify `mise install` succeeds, `mise ls` names biome, editorconfig-checker, hadolint, hk, jactionlint, jq, pkl,
+      Verify `mise install` succeeds, `mise ls` names biome, editorconfig-checker, hadolint, hk, arbitre, jq, pkl,
       rumdl, shellcheck, shellharden, shfmt, taplo, typos, yamlfmt and zizmor alone,
       and the scenario of `verification` “Pinned development tools” named “A lock file” passes.
 - [x] 1.3 Add `mise.ci.toml`, which adds the `openshell` command from `github:ai-openshell/openshell` to the `ci`

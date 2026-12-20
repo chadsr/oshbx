@@ -16,26 +16,28 @@ steps = new Mapping {
   ["check-symlinks"] = Builtins.check_symlinks
   ["destroyed-symlinks"] = Builtins.destroyed_symlinks
   ["detect-private-key"] = Builtins.detect_private_key
-  // Builds the site, so a sidebar page with no file fails the check.
+  // Builds the site, so a sidebar page with no file fails the check, and so does a diagram missing from it.
   ["docs"] = new Step {
     glob = List("docs/**")
     check = new CommandSpec {
-      command = "mdbook build docs"
+      command =
+        #"""
+        mdbook-mermaid install docs && mdbook build docs &&
+        grep -q 'class="mermaid"' docs/book/security.html &&
+        ls docs/book/mermaid-*.min.js
+        """#
       effect = "write"
     }
   }
   ["editorconfig-checker"] = Builtins.editorconfig_checker
   ["end-of-file-fixer"] = Builtins.newlines
   ["hadolint"] = Builtins.hadolint
-  ["jactionlint"] = Builtins.jactionlint
-  // jactionlint reads workflows alone: each file of the host side becomes the run: script of a job on macOS.
-  // shortcut: a finding's line counts the six wrapper lines; drop the offset when jactionlint reads a script.
+  ["arbitre"] = Builtins.arbitre
   ["macos-gnu-flags"] = new Step {
     glob =
       List(
         "oshbx",
         "lib/oshbx/*.sh",
-        "agents/*/plugin.sh",
         "plugins/*/plugin.sh",
         "completions/*.bash",
         "packaging/*.sh",
@@ -46,8 +48,7 @@ steps = new Mapping {
         {
           printf 'on: push\njobs:\n  x:\n    runs-on: macos-latest\n    steps:\n      - run: |\n'
           sed 's/^/          /' "$f"
-        } | jactionlint --select macos-gnu-flags --strict-exit --shellcheck= --no-online \
-            --stdin-filename "$f" - || exit 1
+        } | arbitre --select macos-gnu-flags --strict-exit --stdin-filename "$f" - || exit 1
       done
       """#
   }
@@ -55,7 +56,7 @@ steps = new Mapping {
   ["mixed-line-ending"] = Builtins.mixed_line_ending
   // Wrap network.yaml fragments under version/network_policies before passing to openshell policy lint.
   ["openshell-policy"] = new Step {
-    glob = List("bases/*/policy.yaml", "agents/*/network.yaml", "plugins/*/network.yaml")
+    glob = List("bases/*/policy.yaml", "plugins/*/network.yaml")
     check =
       #"""
       for f in {{files}}; do
@@ -79,7 +80,7 @@ steps = new Mapping {
   ["rumdl-format"] = Builtins.rumdl_format
   ["shellcheck"] = Builtins.shellcheck
   ["shellcheck-busybox"] = new Step {
-    glob = List("lib/oshbx/sandbox.sh", "agents/*/sandbox.sh", "plugins/*/sandbox.sh")
+    glob = List("lib/oshbx/sandbox.sh", "plugins/*/sandbox.sh")
     check = "shellcheck --shell=busybox {{files}}"
   }
   // Parses with the sh of the machine, which is dash on the runner of CI, as the spec asks.
@@ -87,10 +88,8 @@ steps = new Mapping {
     glob =
       List(
         "lib/oshbx/sandbox.sh",
-        "agents/*/sandbox.sh",
         "plugins/*/sandbox.sh",
         "bases/*/profile.sh",
-        "agents/*/image/*.sh",
         "plugins/*/image/*.sh",
       )
     check = "for f in {{files}}; do sh -n \"$f\" || exit 1; done"

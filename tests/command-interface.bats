@@ -9,12 +9,12 @@ two_agents() {
   git -C "$d" commit -q --allow-empty -m init
   use_bundled base alpine
   use_bundled plugin docker
-  stub_agent claude claude
-  stub_agent opencode opencode
+  stub_harness claude claude
+  stub_harness opencode opencode
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary claude 'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  harness_binary claude 'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary opencode 'printf "%s %s" opencode "$PWD" >"$OSHBX_TEST_ROOT/ran"'
+  harness_binary opencode 'printf "%s %s" opencode "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   printf '%s\n' "$d"
 }
 
@@ -28,10 +28,10 @@ two_agents() {
   assert_success
   assert_output 1
   local c
-  for c in 'oshbx \[--with PATH\]\.\.\. \[dir\]' '\[--with PATH\]\.\.\. <agent> \[dir\]' \
+  for c in 'oshbx \[--with PATH\]\.\.\. \[dir\]' '\[--with PATH\]\.\.\. <harness> \[dir\]' \
     'oshbx push \[--with PATH\]\.\.\. \[dir\]' 'pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' 'oshbx setup' \
-    'oshbx ls' 'oshbx prune' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish' \
-    'oshbx plugins \[enable|disable NAME\.\.\.\]'; do
+    'oshbx ls' 'oshbx prune \[--state\]' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish' \
+    'oshbx plugins \[enable|disable NAME\.\.\. | GROUP \[default NAME\]\]'; do
     run grep -q -- "$c" "$err"
     assert_success
   done
@@ -45,7 +45,7 @@ two_agents() {
   run "$bin/oshbx" --force
   assert_failure
   assert_equal 1 "$status"
-  assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <agent> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--volumes] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish | oshbx plugins [enable|disable NAME...]'
+  assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <harness> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--state] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish | oshbx plugins [enable|disable NAME... | GROUP [default NAME]]'
 }
 
 # oshbx $1 prints the usage on standard error.
@@ -70,9 +70,15 @@ usage_on_stderr() {
 
 @test "command-interface: The words of the plugins command (No name): oshbx plugins enable or disable without a name, or with an option, is the usage, to stderr, with status 1" {
   local words
-  for words in 'plugins enable' 'plugins disable' 'plugins enable --force' 'plugins disable docker --force'; do
+  for words in 'plugins enable' 'plugins disable' 'plugins enable --force' 'plugins disable docker --force' \
+    'plugins harness default' 'plugins harness default --force'; do
     usage_on_stderr "$words"
   done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: The words of the plugins command (A third word): oshbx plugins harness default claude extra is the usage, to stderr, with status 1" {
+  usage_on_stderr 'plugins harness default claude extra'
   assert_not_called 'openshell'
 }
 
@@ -97,8 +103,8 @@ usage_on_stderr() {
   assert_output --regexp '^base_tree=[0-9a-f]{40}$'
 }
 
-@test "command-interface: Command set (A command that needs no repository): ls, halt, prune, setup, diagnose and plugins run outside any git repository, and resolve no directory" {
-  local cmd
+@test "command-interface: Command set (A command outside any repository): ls, halt, prune, setup, diagnose and plugins run outside any git repository, and resolve no directory" {
+  local cmd words
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   for cmd in ls halt prune setup diagnose plugins; do
     run bash -c 'cd -- "$1" && bash "$2" "$3"' _ "$BATS_TEST_TMPDIR" "$OSHBX" "$cmd"
@@ -116,6 +122,13 @@ usage_on_stderr() {
   refute_output --partial 'not a git repository'
   run bash -c 'cd -- "$1" && bash "$2" setup' _ "$BATS_TEST_TMPDIR" "$OSHBX"
   assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles"
+  # The plugins words run outside a repository too.
+  for cmd in 'plugins enable opencode' 'plugins harness' 'plugins harness default opencode'; do
+    read -r -a words <<<"$cmd"
+    run bash -c 'cd -- "$1" && bash "$2" "${@:4}"' _ "$BATS_TEST_TMPDIR" "$OSHBX" -- "${words[@]}"
+    assert_success
+    refute_output --partial 'not a git repository'
+  done
 }
 
 @test "command-interface: Usage (An option elsewhere): oshbx --force and oshbx push --force are the usage, to stderr, with status 1" {
@@ -137,8 +150,9 @@ usage_on_stderr() {
   local c
   local -a words=()
   # The with option comes before the words of a session or after push, and never without a path.
-  # Check the words before the paths. The nothere case then fails as the usage, not as a missing path.
-  for c in 'pull --with .env' 'claude --with .env' '--with .env push' '--with nothere push' '--with'; do
+  # The words are checked before the paths: the nothere case then fails as the usage, not as a missing path.
+  for c in 'pull --with .env' 'claude --with .env' '--with .env push' '--with nothere push' '--with' \
+    '--state' 'push --state'; do
     read -r -a words <<<"$c"
     run oshbx "$d" "${words[@]}"
     assert_failure
@@ -161,21 +175,21 @@ usage_on_stderr() {
   assert_file_exists "$(sb "$d")/secrets/x"
 }
 
-@test "command-interface: The with option (Before the words of a session): oshbx --with .env claude pushes .env, then the claude agent runs for that repository" {
+@test "command-interface: The with option (Before the words of a session): oshbx --with .env claude pushes .env, then the claude harness runs for that repository" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   printf '.env\n' >"$d/.gitignore"
   printf 'KEY=1\n' >"$d/.env"
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary claude '[[ -f .env ]] && touch "$OSHBX_TEST_ROOT/saw-env"' \
+  harness_binary claude '[[ -f .env ]] && touch "$OSHBX_TEST_ROOT/saw-env"' \
     'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   run oshbx "$d" --with .env claude
   assert_success
   assert_equal "claude $OSHBX_TEST_ROOT/proj" "$(cat "$OSHBX_TEST_ROOT/ran")"
   assert_file_exists "$OSHBX_TEST_ROOT/saw-env"
-  # A command word alone after a pair counts as the usage. An agent whose name forms part of one still runs.
-  stub_agent set set
-  agent_binary set 'true'
+  # A command word alone after the pair counts as the usage, except that a plugin whose name is one still runs.
+  stub_harness set set
+  harness_binary set 'true'
   run oshbx "$d" --with .env set
   assert_success
   run grep -c " --workdir /sandbox/proj -- set$" "$MOCK_LOG"
@@ -183,7 +197,7 @@ usage_on_stderr() {
   assert_output 1
 }
 
-@test "command-interface: The with option (A pattern): oshbx --with 'secrets/*.pem' claude pushes the .pem files of secrets, then the claude agent runs" {
+@test "command-interface: The with option (A pattern): oshbx --with 'secrets/*.pem' claude pushes the .pem files of secrets, then the claude harness runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   printf 'secrets/\n' >"$d/.gitignore"
@@ -191,7 +205,7 @@ usage_on_stderr() {
   printf 'one\n' >"$d/secrets/one.pem"
   printf 'two\n' >"$d/secrets/old/two.pem"
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary claude '[[ -f secrets/one.pem && ! -e secrets/old ]] && touch "$OSHBX_TEST_ROOT/saw-pem"' \
+  harness_binary claude '[[ -f secrets/one.pem && ! -e secrets/old ]] && touch "$OSHBX_TEST_ROOT/saw-pem"' \
     'printf "%s %s" claude "$PWD" >"$OSHBX_TEST_ROOT/ran"'
   run oshbx "$d" --with 'secrets/*.pem' claude
   assert_success
@@ -210,7 +224,7 @@ usage_on_stderr() {
   assert_file_contains "$(sb "$d")/pkg/local.env" KEY=1
 }
 
-@test "command-interface: The agent word (An agent is named): oshbx claude starts a session of the claude agent for the current directory" {
+@test "command-interface: The harness word (A harness on the command line): oshbx claude starts a session of the claude harness for the current directory" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   run oshbx "$d" claude
@@ -220,11 +234,11 @@ usage_on_stderr() {
   assert_success
 }
 
-@test "command-interface: A word that names no agent is a directory (A path): a first word that names no agent is the directory, and the default agent runs there" {
+@test "command-interface: A word that isn't a command or a harness is a directory (A path): a first word that names no harness is the directory, and the default harness runs there" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  stub_agent a a
-  agent_binary a 'true'
+  stub_harness a a
+  harness_binary a 'true'
   mkdir -p -- "$d/inner"
   printf 'x\n' >"$d/inner/x"
   run bash -c 'cd -- "$1" && bash "$2" ./inner' _ "$d" "$OSHBX"
@@ -233,35 +247,52 @@ usage_on_stderr() {
   assert_success
 }
 
-@test "command-interface: Command names win over agents (An agent named like a command): an agent directory named pull stops oshbx, which runs nothing" {
+@test "command-interface: Command names win over harnesses (A plugin named like a command): a plugin directory named pull stops oshbx, which runs nothing" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  mkdir -p -- "$OSHBX_CFG/agents/pull"
-  printf '# shellcheck shell=bash\noshbx_agent whatever\n' >"$OSHBX_CFG/agents/pull/plugin.sh"
+  mkdir -p -- "$OSHBX_CFG/plugins/pull"
+  printf '# shellcheck shell=bash\noshbx_harness whatever\n' >"$OSHBX_CFG/plugins/pull/plugin.sh"
+  plugins_on pull
   forget_calls
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "the agent pull is named like a command"
-  assert_output --partial "$OSHBX_CFG/agents/pull"
+  assert_output --partial "the plugin pull is named like a command"
+  assert_output --partial "$OSHBX_CFG/plugins/pull"
   run cat "$MOCK_LOG"
   assert_output ''
 }
 
-@test "command-interface: Command names win over agents (An agent named sync): an agent directory named sync stops oshbx: the lock of its session would be the lock of every sync" {
+@test "command-interface: Command names win over harnesses (A plugin named sync): a plugin directory named sync stops oshbx: the lock of its session would be the lock of every sync" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  mkdir -p -- "$OSHBX_CFG/agents/sync"
-  printf '# shellcheck shell=bash\noshbx_agent whatever\n' >"$OSHBX_CFG/agents/sync/plugin.sh"
+  mkdir -p -- "$OSHBX_CFG/plugins/sync"
+  printf '# shellcheck shell=bash\noshbx_harness whatever\n' >"$OSHBX_CFG/plugins/sync/plugin.sh"
+  plugins_on sync
   forget_calls
   run oshbx "$d" sync
   assert_failure
-  assert_output --partial 'no agent is called sync'
-  assert_output --partial "$OSHBX_CFG/agents/sync"
+  assert_output --partial 'no plugin is called sync'
+  assert_output --partial "$OSHBX_CFG/plugins/sync"
   run cat "$MOCK_LOG"
   assert_output ''
 }
 
-@test "command-interface: An agent wins over a directory (The agent runs): an agent that is on wins over a directory of its name" {
+@test "command-interface: Command names win over harnesses (A plugin named as a group): a plugin directory named harness stops oshbx, names the directory, and runs nothing" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$OSHBX_CFG/plugins/harness"
+  printf '# shellcheck shell=bash\noshbx_harness whatever\n' >"$OSHBX_CFG/plugins/harness/plugin.sh"
+  plugins_on harness
+  forget_calls
+  run oshbx "$d" harness
+  assert_failure
+  assert_output --partial "the plugin harness is named as a group"
+  assert_output --partial "$OSHBX_CFG/plugins/harness"
+  run cat "$MOCK_LOG"
+  assert_output ''
+}
+
+@test "command-interface: A harness before a directory (The harness runs): a harness that is on wins over a directory of its name" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
   mkdir -p -- "$d/claude"
@@ -274,10 +305,10 @@ usage_on_stderr() {
   assert_output 1
 }
 
-@test "command-interface: An agent wins over a directory (The directory is opened): oshbx ./claude runs the default agent for the repository of that directory" {
+@test "command-interface: A harness before a directory (The directory is opened): oshbx ./claude runs the default harness for the repository of that directory" {
   local d="$BATS_TEST_TMPDIR/proj"
   two_agents proj
-  printf 'agent=claude\n' >"$OSHBX_CFG/config"
+  printf 'harness=claude\n' >>"$OSHBX_CFG/config"
   mkdir -p -- "$d/claude"
   printf 'x\n' >"$d/claude/x"
   run oshbx "$d" ./claude
@@ -287,12 +318,12 @@ usage_on_stderr() {
   assert_success
 }
 
-@test "command-interface: Directory resolution (Run from a subdirectory): the whole repository is synced, and the agent starts in the sandbox's copy of the subdirectory" {
+@test "command-interface: Directory resolution (Run from a subdirectory): the whole repository is synced, and the harness starts in the sandbox's copy of the subdirectory" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  stub_agent a a
+  stub_harness a a
   use_bundled base alpine
-  agent_binary a 'true'
+  harness_binary a 'true'
   mkdir -p -- "$d/pkg/sub"
   printf 'b\n' >"$d/pkg/sub/b"
   printf 'a\n' >"$d/a"
@@ -306,14 +337,14 @@ usage_on_stderr() {
   assert_file_exists "$(sb "$d")/pkg/sub/b"
 }
 
-@test "command-interface: Session exit status (The agent fails): the pull at exit runs, and oshbx exits with the status of the agent" {
+@test "command-interface: The exit status of a session (The harness fails): the pull at exit runs, and oshbx exits with the status of the harness" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   printf 'a\n' >"$d/a"
   git -C "$d" add a
   git -C "$d" commit -qm a
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary a 'echo agent >>"$PWD/a"; exit 3'
+  harness_binary a 'echo agent >>"$PWD/a"; exit 3'
   run oshbx "$d"
   assert_equal 3 "$status"
   assert_file_contains "$d/a" agent
@@ -323,7 +354,7 @@ usage_on_stderr() {
   local c
   local -a words=()
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  for c in 'ls some-directory' 'halt some-directory' 'prune some-directory' 'prune --volumes extra' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
+  for c in 'ls some-directory' 'halt some-directory' 'prune some-directory' 'prune --state extra' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
     read -r -a words <<<"$c"
     run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
     assert_failure
@@ -332,21 +363,30 @@ usage_on_stderr() {
   assert_not_called 'openshell'
 }
 
-@test "command-interface: Usage (The option of prune): oshbx prune --volumes prunes with the volumes, and --volumes after anything else is the usage" {
+@test "command-interface: Usage (The option of prune): oshbx prune --state prunes with the saved state, and --state after anything else is the usage" {
   local c
   local -a words=()
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  run oshbx "$BATS_TEST_TMPDIR" prune --volumes
+  run oshbx "$BATS_TEST_TMPDIR" prune --state
   assert_success
   assert_output '==> nothing to prune'
   forget_calls
-  for c in '--volumes' 'push --volumes' 'pull --force --volumes' 'prune --volumes --volumes'; do
+  for c in '--state' 'push --state' 'pull --force --state' 'prune --state --state'; do
     read -r -a words <<<"$c"
     run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
     assert_failure
     assert_equal 1 "$status"
     assert_output --partial 'usage: oshbx'
   done
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: Usage (An option that is gone): oshbx prune --volumes is the usage, on stderr, with status 1" {
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  run oshbx "$BATS_TEST_TMPDIR" prune --volumes
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'oshbx prune [--state]'
   assert_not_called 'openshell'
 }
 

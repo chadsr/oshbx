@@ -3,22 +3,22 @@
 load 'test_helper'
 setup() { common_setup; }
 
+# $1 is the `required:` of the credential, `true` by default.
 credentialed() {
-  local var vars="A_KEY"
-  ((${#} == 0)) || vars="$*"
+  local vars="A_KEY" required="${1:-true}"
   configured proj
   {
     echo 'id: one'
     echo 'credentials:'
     echo '  - name: api_key'
     printf '    env_vars: [%s]\n' "${vars// /, }"
-    echo '    required: true'
+    echo "    required: ${required}"
   } >"$XDG_CONFIG_HOME/openshell/profiles/one.yaml"
   sha256sum "$XDG_CONFIG_HOME"/openshell/profiles/*.yaml >"$OSHBX_STATE_DIR/profiles.sha256"
   export KEY="$BATS_TEST_TMPDIR/key"
   printf 'old\n' >"$KEY"
   write_plugin mine <<'PLUGIN'
-mine_secret() { cat "$KEY"; }
+mine_credential() { cat "$KEY"; }
 PLUGIN
 }
 sandboxes() {
@@ -40,6 +40,7 @@ anthropic_twice() {
   local cfg="$XDG_CONFIG_HOME/openshell/profiles"
   mkdir -p -- "$OSHBX_CFG/plugins/anthropic" "$cfg"
   printf 'id: anthropic\nenv_vars: [ANTHROPIC_API_KEY]\n' >"$OSHBX_CFG/plugins/anthropic/profile.yaml"
+  plugins_on anthropic
   cp -- "$OSHBX_CFG/plugins/anthropic/profile.yaml" "$cfg/anthropic.yaml"
 }
 
@@ -69,7 +70,7 @@ anthropic_twice() {
   anthropic_twice
   rm -- "$cfg/anthropic.yaml"
   write_plugin pass <<'PLUGIN'
-pass_secret() { echo from-pass; }
+pass_credential() { echo from-pass; }
 PLUGIN
   export MOCK_PROFILES=import
   run oshbx "$BATS_TEST_TMPDIR" setup
@@ -101,12 +102,12 @@ imports_profile() {
   export MOCK_PROFILES=import
   for row in "${PROVIDER_PLUGINS[@]}"; do
     name="${row%%|*}"
-    rm -rf -- "$OSHBX_CFG/plugins" "$cfg"
+    rm -rf -- "$OSHBX_CFG/plugins" "$OSHBX_CFG/config" "$cfg"
     mkdir -p -- "$cfg"
     rm -f -- "$OSHBX_STATE_DIR/profiles.sha256"
     forget_calls
     write_plugin pass <<'PLUGIN'
-pass_secret() { echo from-pass; }
+pass_credential() { echo from-pass; }
 PLUGIN
     run imports_profile "$name"
     assert_success
@@ -116,7 +117,7 @@ PLUGIN
 @test "setup: The profiles (A profile of a plugin): oshbx setup treats the profile of a plugin as a file of the folder" {
   local name=anthropic as_file cfg="$XDG_CONFIG_HOME/openshell/profiles"
   write_plugin pass <<'PLUGIN'
-pass_secret() { echo from-pass; }
+pass_credential() { echo from-pass; }
 PLUGIN
   export MOCK_PROFILES=import
   mkdir -p -- "$cfg"
@@ -138,10 +139,11 @@ PLUGIN
   oshbx "$BATS_TEST_TMPDIR" plugins enable "$name"
   run oshbx "$BATS_TEST_TMPDIR" plugins disable "$name"
   assert_success
+  forget_calls
   mkdir -p -- "$cfg"
   printf 'id: one\ncredentials:\n  - name: api_key\n    env_vars: [A_KEY]\n    required: true\n' >"$cfg/one.yaml"
   write_plugin pass <<'PLUGIN'
-pass_secret() { echo from-pass; }
+pass_credential() { echo from-pass; }
 PLUGIN
   export MOCK_PROFILES=import
   run oshbx "$BATS_TEST_TMPDIR" setup
@@ -174,7 +176,7 @@ credentials:
     required: true
 YAML
   write_plugin mine <<'PLUGIN'
-mine_secret() { echo from-mine; }
+mine_credential() { echo from-mine; }
 PLUGIN
   export MOCK_PROFILES=import
   run oshbx "$d" setup
@@ -217,101 +219,155 @@ PLUGIN
   assert_equal 'id: two' "$(cat "$XDG_CONFIG_HOME/openshell/profiles/two.yaml")"
 }
 
-@test "setup: The credential protocol (A plugin names the credential): the value comes from aaa, and pass is not asked" {
-  local d="$BATS_TEST_TMPDIR/proj"
+@test "setup: The credential hook (The default plugin gives the credential): with credential=pass, the value comes from pass and keychain-macos is not asked" {
+  local d="$BATS_TEST_TMPDIR/proj" asked="$BATS_TEST_TMPDIR/asked"
   credentialed
-  rm -rf -- "$OSHBX_CFG/plugins/mine"
-  write_plugin aaa <<'PLUGIN'
-aaa_secret() { echo from-aaa; }
-PLUGIN
+  plugins_off mine
+  export ASKED="$asked"
   write_plugin pass <<'PLUGIN'
-pass_secret() { echo asked >"$BATS_TEST_TMPDIR/pass-asked"; echo from-pass; }
+pass_credential() { echo from-pass; }
 PLUGIN
+  write_plugin keychain-macos <<'PLUGIN'
+keychain_macos_credential() { echo asked >"$ASKED"; echo from-keychain; }
+PLUGIN
+  printf 'credential=pass\n' >>"$OSHBX_CFG/config"
   export MOCK_PROFILES=known
   run oshbx "$d" setup
   assert_success
-  assert_file_contains "$MOCK_LOG" '^  A_KEY=from-aaa$'
-  run grep from-pass "$MOCK_LOG"
-  assert_failure
-  assert_not_exists "$BATS_TEST_TMPDIR/pass-asked"
+  assert_file_contains "$MOCK_LOG" '^  A_KEY=from-pass$'
+  assert_not_exists "$asked"
 }
 
-@test "setup: The credential protocol (No plugin gives it): the setup stops, and names the credential, the profile and that a plugin that does is needed" {
-  local d="$BATS_TEST_TMPDIR/proj"
-  credentialed
-  rm -rf -- "$OSHBX_CFG/plugins/mine"
-  export MOCK_PROFILES=known
-  run oshbx "$d" setup
-  assert_failure
-  assert_output --partial 'no plugin gives A_KEY for profile one: install a plugin that does, or write one'
-  assert_not_called 'openshell provider'
-  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
-}
-
-@test "setup: The credential protocol (A hook stops on it): the setup stops and names the plugin and the credential" {
+@test "setup: The credential hook (No plugin gives it): the setup stops and gives the credential, the profile and the plugin, and says to set another default" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   export MOCK_PROFILES=known
   write_plugin mine <<'PLUGIN'
-mine_secret() { echo "ERROR: unlock the store first" >&2; return 2; }
+mine_credential() { return 1; }
+PLUGIN
+  run oshbx "$d" setup
+  assert_failure
+  assert_output --partial 'ERROR: the mine plugin gives no A_KEY for profile one'
+  assert_output --partial 'oshbx plugins credential default NAME'
+  assert_not_called 'openshell provider'
+  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "setup: Credential plugins without a default (The Keychain and pass): the setup stops before it asks any plugin, names both, and says how to choose" {
+  local d="$BATS_TEST_TMPDIR/proj" asked="$BATS_TEST_TMPDIR/asked"
+  credentialed
+  plugins_off mine
+  export ASKED="$asked"
+  write_plugin keychain-macos <<'PLUGIN'
+keychain_macos_credential() { echo asked >"$ASKED"; echo from-keychain; }
+PLUGIN
+  write_plugin pass <<'PLUGIN'
+pass_credential() { echo asked >"$ASKED"; echo from-pass; }
+PLUGIN
+  export MOCK_PROFILES=known
+  run oshbx "$d" setup
+  assert_failure
+  assert_output --partial 'two credential plugins or more are on and config names none: keychain-macos and pass'
+  assert_output --partial 'oshbx plugins credential default NAME'
+  assert_output --partial 'oshbx plugins disable NAME'
+  assert_not_exists "$asked"
+  assert_not_called 'openshell provider'
+}
+
+@test "setup: The credential hook (A hook stops on it): the setup stops and names the plugin and the credential" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed
+  export MOCK_PROFILES=known
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "ERROR: unlock the store first" >&2; return 2; }
 PLUGIN
   run oshbx "$d" setup
   assert_equal 1 "$status"
   assert_output --partial 'unlock the store first'
   assert_equal 1 "$(grep -c 'ERROR:' <<<"$output")"
   write_plugin mine <<'PLUGIN'
-mine_secret() { return 3; }
+mine_credential() { return 3; }
 PLUGIN
   run oshbx "$d" setup
   assert_equal 1 "$status"
-  assert_output --partial 'ERROR: the secret hook of plugin mine stopped with 3 on A_KEY'
+  assert_output --partial 'ERROR: the credential hook of plugin mine stopped with 3 on A_KEY'
   assert_not_called 'openshell provider'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: The credential protocol (A hook gives an empty value or more than one line): the setup stops and names the plugin and the credential" {
+@test "setup: The credential hook (A hook gives an empty value or more than one line): the setup stops and names the plugin and the credential" {
   local d="$BATS_TEST_TMPDIR/proj"
   credentialed
   export MOCK_PROFILES=known
   write_plugin mine <<'PLUGIN'
-mine_secret() { printf 'l1\nl2\n'; }
+mine_credential() { printf 'l1\nl2\n'; }
 PLUGIN
   run oshbx "$d" setup
   assert_equal 1 "$status"
-  assert_output --partial "ERROR: the secret hook of plugin mine gave more than one line for A_KEY: a credential is one line that isn't empty"
+  assert_output --partial "ERROR: the credential hook of plugin mine gave more than one line for A_KEY: a credential is one line that isn't empty"
   assert_not_called 'openshell provider'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
   write_plugin mine <<'PLUGIN'
-mine_secret() { :; }
+mine_credential() { :; }
 PLUGIN
   run oshbx "$d" setup
   assert_equal 1 "$status"
-  assert_output --partial "ERROR: the secret hook of plugin mine gave an empty value for A_KEY: a credential is one line that isn't empty"
+  assert_output --partial "ERROR: the credential hook of plugin mine gave an empty value for A_KEY: a credential is one line that isn't empty"
   assert_not_called 'openshell provider'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
-@test "setup: A plugin that names a credential is asked first (The order): aaa is asked before zzz, and its answer wins" {
-  local d="$BATS_TEST_TMPDIR/proj" asked="$BATS_TEST_TMPDIR/asked"
-  credentialed A_KEY B_KEY
-  rm -rf -- "$OSHBX_CFG/plugins/mine"
-  export ASKED="$asked"
-  write_plugin aaa <<'PLUGIN'
-aaa_secret() {
-  echo "aaa $1" >>"$ASKED"
-  [[ "$1" == A_KEY ]] || return 1
-  echo from-aaa
+@test "setup: An optional credential (An optional credential without a value): the setup goes on, the provider gets a value that isn't empty, and the output says that the credential is optional" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed false
+  export MOCK_PROFILES=known
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "ERROR: the store is locked" >&2; return 2; }
+PLUGIN
+  run oshbx "$d" setup
+  assert_success
+  assert_output --partial 'ERROR: the store is locked'
+  assert_line '==> no A_KEY for profile one: the credential is optional'
+  run grep -E '^  A_KEY=.+$' "$MOCK_LOG"
+  assert_success
+  assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
-PLUGIN
-  write_plugin zzz <<'PLUGIN'
-zzz_secret() { echo "zzz $1" >>"$ASKED"; echo from-zzz; }
-PLUGIN
+
+@test "setup: An optional credential (An optional credential with a value): the provider gets that value, as for any credential" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed false
+  printf 'from-the-store\n' >"$KEY"
   export MOCK_PROFILES=known
   run oshbx "$d" setup
   assert_success
-  assert_equal "$(printf 'aaa A_KEY\naaa B_KEY\nzzz B_KEY')" "$(cat "$asked")"
-  assert_file_contains "$MOCK_LOG" '^  A_KEY=from-aaa$'
-  assert_file_contains "$MOCK_LOG" '^  B_KEY=from-zzz$'
+  assert_file_contains "$MOCK_LOG" '^  A_KEY=from-the-store$'
+  refute_output --partial 'the credential is optional'
+}
+
+@test "setup: The credential hook (A hook stops on it, after an optional credential): the setup stops on the credential that isn't optional" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  configured proj
+  cat >"$XDG_CONFIG_HOME/openshell/profiles/one.yaml" <<'YAML'
+id: one
+credentials:
+  - name: api_key
+    required: false
+    env_vars:
+      - A_KEY
+  - name: other
+    env_vars: [B_KEY]
+    required: true
+YAML
+  export MOCK_PROFILES=known
+  write_plugin mine <<'PLUGIN'
+mine_credential() { return 2; }
+PLUGIN
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial 'A_KEY for profile one: the credential is optional'
+  refute_output --partial 'B_KEY for profile one: the credential is optional'
+  assert_not_called 'openshell provider'
+  assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
 
 @test "setup: No credential on a command line (A provider is created): no call to OpenShell carries the value in its arguments" {
@@ -473,7 +529,7 @@ credentials:
     required: true
 YAML
   write_plugin mine <<'PLUGIN'
-mine_secret() { echo from-mine; }
+mine_credential() { echo from-mine; }
 PLUGIN
   export MOCK_PROFILES=import
   run oshbx "$d" setup

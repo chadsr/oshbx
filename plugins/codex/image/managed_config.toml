@@ -1,0 +1,10 @@
+# The sandbox of Codex needs a user namespace, which the sandbox of OpenShell doesn't give: each command would fail.
+sandbox_mode = "danger-full-access"
+# The policy blocks the hosts of the update check and of the telemetry.
+check_for_update_on_startup = false
+
+[analytics]
+enabled = false
+
+[feedback]
+enabled = false

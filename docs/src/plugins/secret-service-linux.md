@@ -1,4 +1,4 @@
-# secret-service-linux
+# `secret-service-linux` plugin
 
 The credentials of the provider profiles, from the Secret Service of Linux.
 
@@ -7,13 +7,13 @@ The credentials of the provider profiles, from the Secret Service of Linux.
   Each credential is an entry of service `openshell` and username `NAME`.
 - **Needs in the sandbox** nothing.
   It has no layer, and it declares neither a volume nor a mount nor a network rule.
-- **Declares** the `secret` hook.
+- **Declares** the `credential` hook.
 
-## The secret hook
+## The credential hook
 
 A credential is a variable a profile names in its `env_vars`.
-When `oshbx setup` asks for one, it asks every agent and plugin that has a `secret` hook, in name order.
-This plugin answers for each variable that the plugins before it didn't name:
+When `oshbx setup` asks for one, it asks the default credential plugin alone.
+This plugin answers for each variable:
 
 ```text
 secret-tool lookup service openshell username NAME
@@ -23,14 +23,13 @@ secret-tool lookup service openshell username NAME
 A missing entry stops `oshbx setup` and names the command that adds it,
 `secret-tool store --label="openshell NAME" service openshell username NAME`.
 The same message covers a host where no Secret Service answers, as over SSH.
-`secret-tool lookup` exits with 1 in both cases.
 Where `secret-tool` isn't on PATH, the setup stops and names the package that has it.
 
 The value goes to OpenShell, which keeps it and hands the agent a placeholder.
 It never enters a sandbox.
 
-A plugin of yours that provides a credential names it in its own `secret` hook and returns 1 for the others.
-When its name sorts before `secret-service-linux`, oshbx asks it before this one.
+A plugin of yours that gives a credential defines `<name>_credential` in the same way.
+With two or more credential plugins on, `oshbx plugins credential default NAME` says which one `oshbx setup` asks.
 
 ## Set a credential
 
@@ -50,5 +49,3 @@ secret-tool lookup service openshell username ANTHROPIC_API_KEY
 Run the command that adds an entry again to replace the key.
 `secret-tool clear service openshell username NAME` removes the entry.
 The page of each provider plugin gives its variable.
-
-Link one plugin that gives credentials, since `pass` stops the setup on a credential it lacks.

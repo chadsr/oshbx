@@ -12,11 +12,11 @@ OSHBX="$ROOT/oshbx"
 command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 # shellcheck disable=SC2120  # the helper calls it on standard input alone
 command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
-# The mode, the inode and the kind of a file: the stat of BSD answers -f where that of GNU answers -c.
+# The mode, the inode and the kind of a file. BSD stat takes -f where GNU stat takes -c.
 file_mode() { stat -c %a -- "$@" 2>/dev/null || stat -f %Lp -- "$@"; }
 file_inode() { stat -c %i -- "$@" 2>/dev/null || stat -f %i -- "$@"; }
 file_kind() { { stat -c %F -- "$@" 2>/dev/null || stat -f %HT -- "$@"; } | tr '[:upper:]' '[:lower:]'; }
-# Edit a file in place. The sed of BSD requires an extension after -i, which leaves a backup to remove.
+# Edit a file in place. BSD sed requires an extension after -i, so the backup is removed after.
 sed_i() {
   local file="${*: -1}"
   sed -i.bak "$@" && rm -f -- "${file}.bak"
@@ -40,7 +40,7 @@ common_setup() {
   for mock in openshell docker podman pass openspec mise; do
     [[ "$(command -v "$mock")" == "$TESTS_DIR/bin/$mock" ]] || fail "mock $mock is not first in PATH"
   done
-  unset CLAUDE_CONFIG_DIR PASSWORD_STORE_DIR
+  unset CLAUDE_CONFIG_DIR CODEX_HOME PASSWORD_STORE_DIR
   # Leave the repo dir so tools like mise never pick up the repo's own config files.
   cd -- "$BATS_TEST_TMPDIR" || fail "cannot enter $BATS_TEST_TMPDIR"
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -66,7 +66,14 @@ basename_drops_trailing_dot() {
 }
 
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
-sb() { echo "$OSHBX_TEST_ROOT/$(basename -- "$1")"; }
+# The basename of $1 cleaned as oshbx does for the checkout, or 'repo' when nothing is left.
+sb_base() {
+  local base
+  base="$(basename -- "$(real_path "$1")")"
+  base="$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9-' '-' | sed -E 's/^-+//; s/-+$//')"
+  printf '%s\n' "${base:-repo}"
+}
+sb() { echo "$OSHBX_TEST_ROOT/$(sb_base "$1")"; }
 # BSD readlink -f needs the last component to exist. The parent alone goes through it.
 real_path() {
   [[ "$1" == /* ]] || set -- "$PWD/$1"
@@ -75,7 +82,7 @@ real_path() {
 sb_name() {
   local top
   top="$(real_path "$1")"
-  printf 'osb-%s-%s' "$(printf '%s' "$(basename -- "$top")" | cut -c1-5)" "$(printf '%s' "$top" | sha1sum | cut -c1-8)"
+  printf '%s-%s' "$(sb_base "$top" | cut -c1-12 | sed -E 's/-+$//')" "$(printf '%s' "$top" | sha1sum | cut -c1-6)"
 }
 made_sandbox() {
   local name
@@ -83,8 +90,8 @@ made_sandbox() {
   touch "$OSHBX_TEST_SBOX/$name"
   mkdir -p -- "$OSHBX_STATE_DIR"
   printf 'dir=%s\ntarget=/sandbox/%s\nbranch=\nhost_head=\nbase_tree=\n' "$(real_path "$1")" \
-    "$(basename -- "$1")" >"$OSHBX_STATE_DIR/$name.env"
-  printf 'oshbx-sync=/sandbox/%s\n' "$(basename -- "$1")" >"$OSHBX_TEST_SBOX/$name.annotations"
+    "$(sb_base "$1")" >"$OSHBX_STATE_DIR/$name.env"
+  printf 'oshbx-sync=/sandbox/%s\n' "$(sb_base "$1")" >"$OSHBX_TEST_SBOX/$name.annotations"
 }
 gone_checkout_state() {
   local tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
@@ -100,7 +107,7 @@ wt_tree() {
   GIT_INDEX_FILE="$index" git -C "$1" write-tree
   rm -f -- "$index"
 }
-# Create a committed repo $1, or $FORMAT when given, with files $2.. and push it to a mock sandbox.
+# Create the repo $1 with the files $2.., in the object format $FORMAT when set, and push it to a mock sandbox.
 project() {
   local d="$BATS_TEST_TMPDIR/$1" f
   local -a init=()
@@ -119,35 +126,67 @@ project() {
 
 use_bundled() {
   local kind="$1" name="$2"
-  [[ "$kind" == agent || "$kind" == plugin || "$kind" == base ]] || fail "use_bundled: agent, plugin or base"
+  [[ "$kind" == plugin || "$kind" == base ]] || fail "use_bundled: plugin or base"
   mkdir -p -- "$OSHBX_CFG/${kind}s"
   cp -R -- "$ROOT/${kind}s/$name" "$OSHBX_CFG/${kind}s/$name"
+  [[ "$kind" != plugin ]] || plugins_on "$name"
 }
-# The bundled provider plugins, by name and not by a glob: another plugin may hold a profile.yaml next to a layer.
-# Rows hold name|variable|auth_style|header|host|path|binaries, with an empty path where the host serves that API alone.
+# Rewrite the plugins line of the config, sorted on one line as oshbx writes it. A fixture not in it is off.
+config_plugins() {
+  local file="$OSHBX_CFG/config" name line
+  local -a keep=() names=()
+  local -A on=()
+  [[ ! -f "$file" ]] || while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == plugins=* ]]; then
+      line="${line%%#*}"
+      read -r -a names <<<"${line#plugins=}"
+      for name in "${names[@]}"; do on["$name"]=1; done
+    else
+      keep+=("$line")
+    fi
+  done <"$file"
+  for name in "$@"; do
+    if [[ "$name" == -* ]]; then unset "on[${name#-}]"; else on["$name"]=1; fi
+  done
+  ((${#on[@]})) || [[ -f "$file" ]] || return 0
+  mkdir -p -- "$OSHBX_CFG"
+  mapfile -t names < <(printf '%s\n' "${!on[@]}" | LC_ALL=C sort)
+  printf '%s\n' "${keep[@]}" "plugins=${names[*]-}" >"$file"
+}
+plugins_on() { config_plugins "$@"; }
+plugins_off() { config_plugins "${@/#/-}"; }
+# A link in plugins/ to TARGET: the user makes links, and oshbx leaves them.
+link_plugin() {
+  mkdir -p -- "$OSHBX_CFG/plugins"
+  ln -s -- "$2" "$OSHBX_CFG/plugins/$1"
+}
+# The bundled provider plugins, by name: another plugin may hold a profile.yaml next to a layer.
+# Rows hold name|variable|auth_style|header|host|path|binaries. The path is empty where the host serves that API alone.
 # shellcheck disable=SC2034  # the tests read it
 PROVIDER_PLUGINS=(
   'anthropic|ANTHROPIC_API_KEY|header|x-api-key|api.anthropic.com||/usr/local/bin/claude, /usr/local/bin/opencode'
   'zai-coding-plan|ZAI_CODING_PLAN_API_KEY|bearer|authorization|api.z.ai||/usr/local/bin/opencode'
-  'openai|OPENAI_API_KEY|bearer|authorization|api.openai.com||/usr/local/bin/opencode'
+  'openai|OPENAI_API_KEY|bearer|authorization|api.openai.com||/usr/local/bin/opencode, /usr/local/lib/codex/bin/codex'
   'opencode-console|OPENCODE_API_KEY|bearer|authorization|opencode.ai|/inference/**|/usr/local/bin/opencode'
   'ollama-cloud|OLLAMA_API_KEY|bearer|authorization|ollama.com|/v1/**|/usr/local/bin/opencode'
   'zai|ZAI_API_KEY|bearer|authorization|api.z.ai|/api/paas/v4/**|/usr/local/bin/opencode'
 )
-stub_agent() {
+stub_harness() {
   local name="$1"
   shift
   ((${#})) || set -- "$name"
-  mkdir -p -- "$OSHBX_CFG/agents/$name"
-  printf '# shellcheck shell=bash\noshbx_agent' >"$OSHBX_CFG/agents/$name/plugin.sh"
-  printf ' %q' "$@" >>"$OSHBX_CFG/agents/$name/plugin.sh"
-  printf '\n' >>"$OSHBX_CFG/agents/$name/plugin.sh"
+  mkdir -p -- "$OSHBX_CFG/plugins/$name"
+  printf '# shellcheck shell=bash\noshbx_harness' >"$OSHBX_CFG/plugins/$name/plugin.sh"
+  printf ' %q' "$@" >>"$OSHBX_CFG/plugins/$name/plugin.sh"
+  printf '\n' >>"$OSHBX_CFG/plugins/$name/plugin.sh"
+  plugins_on "$name"
 }
 write_plugin() {
   mkdir -p -- "$OSHBX_CFG/plugins/$1"
   cat >"$OSHBX_CFG/plugins/$1/plugin.sh"
+  plugins_on "$1"
 }
-agent_binary() {
+harness_binary() {
   local name="$1"
   shift
   mkdir -p -- "$BATS_TEST_TMPDIR/bin"
@@ -196,7 +235,7 @@ ready() {
     git -C "$d" add -A
     git -C "$d" commit -qm files
   fi
-  stub_agent a
+  stub_harness a
   use_bundled base alpine
   use_bundled plugin docker
 }
@@ -212,7 +251,6 @@ pulled_before_replaced() {
 
 mounts() { grep '^openshell sandbox create ' "$MOCK_LOG" | tail -n 1 | grep -o -E '\{"type":"volume"[^}]*\}'; }
 mount_entry() { printf '{"type":"volume","source":"%s","target":"%s","read_only":%s}' "$1" "$2" "${3:-false}"; }
-checkout_mount() { mount_entry "$(sb_name "$1")-checkout" "/sandbox/$(basename -- "$1")"; }
 
 assert_not_called() {
   run grep "^$1" "$MOCK_LOG"
@@ -243,7 +281,7 @@ assert_file_matches() {
 }
 assert_matches() { [[ "$1" =~ $2 ]] || fail "expected '$1' to match '$2'"; }
 
-# Wrapper factories below create a temporary git or cp shim and print its directory for PATH.
+# The factories below write a git or cp shim and print its directory for PATH.
 
 state_unwritable_after_apply() {
   local bin="$BATS_TEST_TMPDIR/bin"
@@ -350,12 +388,10 @@ sub_project() {
   oshbx "$d" push
 }
 
-# Run oshbx in the background with default SIGINT handling, since non-interactive shells ignore SIGINT in bg jobs.
+# Run oshbx in the background with SIGINT reset: non-interactive shells ignore it in background jobs.
 oshbx_background() {
   (cd -- "$1" && trap - INT && exec bash "$OSHBX") >"$2" 2>&1 &
 }
-# The jobs flag of bats starts its workers with SIGINT ignored, which no shell resets: a test sending INT skips there.
-skip_if_int_ignored() { [[ "$(trap -p INT)" != *"''"* ]] || skip "bats --jobs ignores SIGINT: run without --jobs"; }
 
 declared_store() {
   local store="$BATS_TEST_TMPDIR/store"

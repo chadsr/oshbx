@@ -5,21 +5,20 @@
 DRIVER_BUILD_ARGS=()
 DRIVER_STAGE_N=0
 DRIVER_IMAGE_UNCHECKED=""
-DRIVER_IMAGE_USER=""
 DRIVER_TMP_TAGS=()
 DRIVER_BUILD_CACHE=()
-# The hooks a plugin with a compute driver gets from this file, when it doesn't define them itself.
+# The hooks a driver plugin gets from this file when it defines none of its own.
 # shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
 COMPUTE_DRIVER_HOOKS=(preflight image_cleanup image_prune image_stale image_id image_run image_build
-  volumes_prepare volumes_rm_synced volumes_rm_orphans volumes_leftover marker_fragment create_args)
+  volumes_prepare marker_fragment create_args)
 
 compute_driver_preflight() {
   local dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
+  dir="${dir#"$OSHBX_ROOT/"}"
   command -v "$COMPUTE_DRIVER" >/dev/null || die "${COMPUTE_DRIVER} not found"
   [[ -z "$CFG_TEMPLATE" ]] ||
     die "template= cannot be used with ${dir}" \
       "(run 'oshbx plugins disable ${OSHBX_PLUGIN}' to use an OpenShell template)"
-  [[ -z "$CFG_FROM" ]] || compute_driver_image_user "$CFG_FROM"
 }
 
 compute_driver_image_cleanup() {
@@ -30,8 +29,7 @@ compute_driver_image_cleanup() {
   [[ -z "${CHAIN_HASHES:-}" ]] || compute_driver_images_prune >/dev/null
 }
 
-# Print the images of former chains while the code removes them.
-# Never with -f: the refusal of the compute driver keeps the image a sandbox still runs from.
+# Remove the images of former chains and print them. Never with -f: an image a sandbox runs on is kept.
 compute_driver_images_prune() {
   local tag id
   local -a tags=()
@@ -76,23 +74,6 @@ compute_driver_stage_build() {
   }
 }
 
-compute_driver_image_user() {
-  local img="${1:-$IMAGE}"
-  if ! DRIVER_IMAGE_USER="$("$COMPUTE_DRIVER" image inspect -f '{{.Config.User}}' "$img" 2>/dev/null)"; then
-    [[ -z "$CFG_FROM" ]] ||
-      die "no local ${COMPUTE_DRIVER^} image ${img}: pull it first, or remove from= from ${OSHBX_CFG}/config"
-    die "no image ${img}: run 'oshbx ${TOP}' to build it"
-  fi
-  [[ "$DRIVER_IMAGE_USER" =~ ^[0-9]+(:[0-9]+)?$ ]] || {
-    if [[ -n "$CFG_FROM" ]]; then
-      die "the user of the image ${img} is '${DRIVER_IMAGE_USER:-not set}', not a number"
-    fi
-    DRIVER_IMAGE_UNCHECKED=1
-    image_check_failed "the user of the image ${img} is '${DRIVER_IMAGE_USER:-not set}', not a number." \
-      "Set USER to a number in the base or in the last layer, then run 'oshbx rebuild ${TOP}'"
-  }
-}
-
 compute_driver_image_stale() {
   local built
   built="$("$COMPUTE_DRIVER" image inspect -f '{{ index .Config.Labels "oshbx.inputs" }}' "$IMAGE" 2>/dev/null)" ||
@@ -121,7 +102,7 @@ compute_driver_image_build() {
     log "image build: ${IMAGE} (inputs ${INPUTS})"
     base_tag="oshbx-base:${CHAIN_HASHES[0]}"
     prev="$base_tag"
-    # Rebuild the base when its hash changed, on a no-cache rebuild, or when the base makes the whole chain.
+    # Build the base when its hash changed, on a no-cache rebuild, or when it is the whole chain.
     if ((REBUILD)) || ((${#CHAIN[@]} == 1)) || ! "$COMPUTE_DRIVER" image inspect "$base_tag" >/dev/null 2>&1; then
       ((${#CHAIN[@]} != 1)) || prev="$IMAGE"
       compute_driver_stage_build "$prev" "$BASE_DIR" "" ||
@@ -142,7 +123,6 @@ compute_driver_image_build() {
     check_image
     DRIVER_IMAGE_UNCHECKED=""
   fi
-  compute_driver_image_user
 }
 
 compute_driver_volume_create() {
@@ -150,85 +130,18 @@ compute_driver_volume_create() {
     --label openshell.ai/sandbox-attachable-workspace=default "$1" >/dev/null
 }
 
-# Create missing volumes. Recreate synced checkout volumes fresh and chown persisted ones to DRIVER_IMAGE_USER.
+# Create the volumes plugins mount. One that exists is left alone, with the owner it has.
 compute_driver_volumes_prepare() {
-  local m p v rest owner i img="${CFG_FROM:-$IMAGE}" dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
-  if [[ -z "$DRIVER_IMAGE_USER" ]] && ((${#OSHBX_PERSIST[@]})); then
-    [[ -z "$CFG_TEMPLATE" ]] ||
-      die "persisted volumes with ${dir} require a local image to set volume ownership (cannot use template=)"
-    compute_driver_image_user "$img"
-  fi
-  owner="$DRIVER_IMAGE_USER"
-  # USER without a gid reuses the uid as the gid, a shortcut. Set USER uid:gid in bases that need another group.
-  [[ "$owner" == *:* ]] || owner="$owner:$owner"
+  local m v rest
   for m in "${OSHBX_MOUNTS[@]}"; do
     read -r v rest <<<"$m"
     "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 || compute_driver_volume_create "$v"
   done
-  for p in "${OSHBX_PERSIST[@]}"; do
-    v="$SANDBOX_NAME-${p%% *}"
-    if is_synced "$p" && "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1; then
-      # Wait for the deleted sandbox's container to release the volume.
-      for ((i = 0; i < 30; i++)); do
-        "$COMPUTE_DRIVER" volume rm "$v" >/dev/null 2>&1 && break
-        sleep 1
-      done
-      "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 &&
-        die "cannot remove the volume ${v}: something still uses it. Stop that, then run oshbx again"
-    fi
-    "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 && continue
-    compute_driver_volume_create "$v"
-    "$COMPUTE_DRIVER" run --rm --user 0:0 --cap-drop ALL --cap-add CHOWN --network none --read-only \
-      --security-opt no-new-privileges:true --entrypoint /bin/chown -v "$v:/v" "$img" "$owner" /v ||
-      die "cannot make the volume ${v} the property of user ${owner}: is /bin/chown in the image?"
-  done
 }
 
-compute_driver_volumes_rm_synced() {
-  local -a v=()
-  mapfile -t v < <("$COMPUTE_DRIVER" volume ls --quiet 2>/dev/null | grep -E "^${SANDBOX_NAME}-checkout(\.|$)")
-  ((${#v[@]} == 0)) || compute_driver_volumes_rm "${v[@]}"
-}
-
-# Remove every volume oshbx made unless stdin names its sandbox.
-compute_driver_volumes_rm_orphans() {
-  local -a keep=() v=()
-  local name
-  mapfile -t keep
-  while IFS= read -r name; do
-    [[ "$name" =~ ^(osb-[a-z0-9-]{1,5}-[0-9a-f]{8})- ]] || continue
-    [[ " ${keep[*]} " != *" ${BASH_REMATCH[1]} "* ]] || continue
-    v+=("$name")
-  done < <("$COMPUTE_DRIVER" volume ls --quiet 2>/dev/null)
-  ((${#v[@]} == 0)) || compute_driver_volumes_rm "${v[@]}"
-}
-
-# A deleted sandbox's container may release its volumes a moment later.
-compute_driver_volumes_rm() {
-  local -a try=("$@") left=()
-  local i v
-  for ((i = 0; i < 30 && ${#try[@]}; i++)); do
-    left=()
-    for v in "${try[@]}"; do "$COMPUTE_DRIVER" volume rm "$v" >/dev/null 2>&1 || left+=("$v"); done
-    try=("${left[@]}")
-    if ((${#try[@]})); then sleep 1; fi
-  done
-  if ((${#try[@]})); then
-    echo "WARNING: volumes still in use: ${try[*]} (remove with '${COMPUTE_DRIVER} volume rm' once free)" >&2
-  fi
-}
-
-compute_driver_volumes_leftover() {
-  local left
-  left="$("$COMPUTE_DRIVER" volume ls --quiet 2>/dev/null | grep "^${SANDBOX_NAME}-" || true)"
-  left="${left//$'\n'/ }"
-  [[ -z "$left" ]] ||
-    echo "WARNING: volumes kept: ${left} (remove with '$COMPUTE_DRIVER volume rm')" >&2
-}
-
-# Pass $1 to omit synced checkouts when hashing the layout marker, since removed checkouts don't force replacement.
+# The volumes a plugin mounts, as the driver's own configuration for OpenShell.
 compute_driver_mounts_json() {
-  local m rest p ro sep=""
+  local m rest ro sep=""
   printf '{"%s":{"mounts":[' "$COMPUTE_DRIVER"
   for m in "${OSHBX_MOUNTS[@]}"; do
     rest="${m% *}"
@@ -237,26 +150,21 @@ compute_driver_mounts_json() {
     printf '%s{"type":"volume","source":"%s","target":"%s","read_only":%s}' "$sep" "${rest%% *}" "${rest#* }" "$ro"
     sep=,
   done
-  for p in "${OSHBX_PERSIST[@]}"; do
-    [[ -z "${1:-}" ]] || ! is_synced "$p" || continue
-    printf '%s{"type":"volume","source":"%s-%s","target":"%s","read_only":false}' "$sep" "$SANDBOX_NAME" \
-      "${p%% *}" "${p#* }"
-    sep=,
-  done
   printf ']}}'
 }
 
-compute_driver_marker_fragment() {
-  compute_driver_mounts_json without-the-synced
-}
+compute_driver_marker_fragment() { compute_driver_mounts_json; }
 
+# The call passes a driver configuration only when a plugin mounts a volume.
 compute_driver_create_args() {
+  ((${#OSHBX_MOUNTS[@]})) || return 0
   printf '%s\0' --driver-config-json "$(compute_driver_mounts_json)"
 }
 
-# The diagnose of the plugin's compute driver: $1 carries the question of its link, the rest of $@ its check.
+# Diagnose the compute driver: $1 names the check, the rest of $@ is its command.
 compute_driver_diagnose() {
   local dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
+  dir="${dir#"$OSHBX_ROOT/"}"
   # shellcheck disable=SC2034  # read by diagnose()
   link "$COMPUTE_DRIVER" "$1" "${@:2}" || DIAG_FAILED=1
   if [[ -n "$CFG_TEMPLATE" ]]; then

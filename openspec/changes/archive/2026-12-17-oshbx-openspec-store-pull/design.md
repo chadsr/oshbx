@@ -10,7 +10,7 @@ The change builds on:
   then the state files `<sandbox>.<plugin>-<id>.env` of that sandbox, each through `in_checkout`,
   which takes the lock `<plugin>-<id>.lock`: one sync per checkout, whatever the sandbox.
   The `checkouts` hooks run in `push`, in `rebuild` and in a session alone.
-- **The name of a sandbox comes from the path of its repository**, `osb-<name>-<hash of the top level>`.
+- **The name of a sandbox comes from the path of its repository**, `<name of the directory>-<hash of the top level>`.
   A checkout that other sandboxes sync has no sandbox with that name.
 - **Each command takes the sync lock of its sandbox, `<sandbox>.sync.lock`, on descriptor 7, for its whole run**,
   and a session releases it while the agent runs.

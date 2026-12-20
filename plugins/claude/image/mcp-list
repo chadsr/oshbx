@@ -1,0 +1,19 @@
+#!/bin/sh
+# Writes the fixed list of MCP servers of Claude Code out of /etc/claude-code/mcp: one file for each server.
+set -eu
+out=/etc/claude-code/managed-mcp.json
+mkdir -p /etc/claude-code/mcp
+servers=''
+for f in /etc/claude-code/mcp/*.json; do
+  [ -f "$f" ] || continue
+  # A fragment that isn't a JSON object makes the file unreadable.
+  case "$(tr -d '[:space:]' <"$f")" in '{'*'}') ;; *)
+    echo "ERROR: $f is not a JSON object" >&2
+    exit 1
+    ;;
+  esac
+  name="${f##*/}"
+  name="${name%.json}"
+  servers="$servers\"$name\":$(cat "$f"),"
+done
+printf '{"mcpServers":{%s}}\n' "${servers%,}" >"$out"

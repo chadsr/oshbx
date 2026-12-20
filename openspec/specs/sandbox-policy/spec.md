@@ -8,18 +8,6 @@ and checks it offline before the sandbox exists.
 
 ## Requirements
 
-### Requirement: Assembly at each start
-
-Before oshbx creates or keeps a sandbox, it SHALL assemble its policy in the scratch folder.
-It starts with the static half from `bases/<base>/policy.yaml`
-and adds `network_policies:` with the entries of every `network.yaml` of the agents that are on,
-then those of the plugins, in name order.
-
-#### Scenario: An agent and a plugin with rules
-
-- **WHEN** the agent `opencode` and the plugin `mise` are on and both have a `network.yaml`
-- **THEN** the assembled policy contains the base's static half, then the entries of `opencode`, then those of `mise`
-
 ### Requirement: Form of a network fragment
 
 A `network.yaml` SHALL contain the entries that go under `network_policies:` and nothing else,
@@ -105,3 +93,14 @@ The assembled policy SHALL be part of the layout marker, so that a changed rule 
 
 - **WHEN** a plugin adds an endpoint to its `network.yaml`
 - **THEN** oshbx replaces the sandbox at its next start, after its pull
+
+### Requirement: The policy is assembled at each start
+
+Before oshbx creates or keeps a sandbox, it SHALL assemble its policy in the scratch folder.
+It starts with the static half from `bases/<base>/policy.yaml`
+and adds `network_policies:` with the entries of every `network.yaml` of the plugins that are on, in name order.
+
+#### Scenario: Plugins with rules
+
+- **WHEN** the plugins `mise` and `opencode` are on and both have a `network.yaml`
+- **THEN** the assembled policy contains the base's static half, then the entries of `mise`, then those of `opencode`

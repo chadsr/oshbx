@@ -1,4 +1,4 @@
-# mise
+# `mise` plugin
 
 mise installs the tools of a repository in the sandbox after each push.
 

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-# Copy $2 from $1 into $3, following symlinks. Skip dangling links, because cp -rL aborts on them.
-# One cp per directory. GNU cp alone has a parents flag, which does it in one go.
+# Copy $2 from $1 into $3, following links but skipping dangling ones, which cp -rL aborts on.
+# One cp per directory, since only GNU cp can create parent directories.
 cp_follow() {
   local d
   local -a files=()
@@ -37,7 +37,7 @@ chain_stages() {
   resolve_base
   [[ -f "$BASE_DIR/Dockerfile" ]] || die "the base ${BASE} has no Dockerfile: ${BASE_DIR}/Dockerfile"
   CHAIN=("base/$BASE") CHAIN_DIRS=("$BASE_DIR")
-  for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
+  for name in "${OSHBX_PLUGINS[@]}"; do
     [[ -d "${OSHBX_DIR[$name]}/image" ]] || continue
     [[ -f "${OSHBX_DIR[$name]}/image/Dockerfile" ]] || die "the layer of ${name} has no Dockerfile:" \
       "${OSHBX_DIR[$name]}/image/Dockerfile (add one, or remove the image directory)"
@@ -95,8 +95,8 @@ image_check_failed() {
 }
 
 create_sandbox() {
-  local -a providers=() source_args=() driver_args=()
-  local profile id synced
+  local -a providers=() source_args=() driver_args=() mounting=()
+  local profile id synced verb
   for profile in "${PROFILE_FILES[@]}"; do
     id="$(profile_id "$profile")"
     osx provider get "$id" >/dev/null 2>&1 || die "provider ${id} not found: run 'oshbx setup'"
@@ -122,14 +122,25 @@ create_sandbox() {
     IFS=,
     printf '%s' "${OSHBX_SYNCED[*]}"
   )"
-  # Run it via step so that signals trigger create_cut, since the gateway keeps creating after an interrupted detach.
+  # Run it via step so a signal runs create_cut. The gateway keeps creating after an interrupted detach.
   step create_cut openshell sandbox create --detach "${source_args[@]}" "${providers[@]}" --policy "$POLICY" \
     "${driver_args[@]}" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
     --annotation "oshbx-sync=$synced" || {
+      # The gateway takes a driver's configuration only when its owner allows it.
+      mapfile -t mounting < <(printf '%s\n' "${OSHBX_MOUNT_BY[@]}" | LC_ALL=C sort -u)
+      if ((${#mounting[@]})); then
+        verb=mount
+        ((${#mounting[@]} == 1)) || verb=mounts
+        echo "NOTE: $(and_words "${mounting[@]}") ${verb} a volume, and that needs allow_driver_config = true in the" \
+          "configuration of the OpenShell gateway. Allow it there, or turn the plugin that mounts off:" \
+          "oshbx plugins disable ${mounting[*]}" >&2
+      fi
       GONE=sandbox
       return 1
     }
   SANDBOX_UP=1
+  # The marker is written once the state is in. A sandbox cut short before then is replaced at its next start.
+  state_restore
   rsh marker "$MARKER"
 }
 
@@ -153,7 +164,7 @@ unsynced() {
   [[ "$have" != "$(state base_tree)"$'\n'"$(state host_head)" ]]
 }
 
-# True when the project checkout or an extra checkout holds unsynced work or fails to read.
+# True when the project checkout or an extra checkout has unsynced work or cannot be read.
 holds_work() {
   local st dir sdir rc
   unsynced && return 0
@@ -200,7 +211,7 @@ recreate_sandbox() {
   done
   log "$1: replacing ${SANDBOX_NAME}"
   osx sandbox delete "$SANDBOX_NAME" >/dev/null || return 1
-  # Clear SANDBOX_UP so that EXIT doesn't try to stop the deleted sandbox if create_sandbox fails.
+  # Clear SANDBOX_UP: on a failed create_sandbox, EXIT must not stop the deleted sandbox.
   SANDBOX_UP=""
   rm -f -- "$STATE_DIR/$SANDBOX_NAME."*.env
   create_sandbox
@@ -221,7 +232,7 @@ sandbox_info() {
 stop_sandbox() {
   local rc=0
   [[ "$GONE" != sandbox ]] || return 0
-  # Skip stopping if the sandbox doesn't exist yet or if something deleted it already.
+  # This run started nothing, so check that the sandbox still exists before stopping it.
   if [[ -z "$SANDBOX_UP" ]]; then
     work_dir
     sandbox_info >/dev/null 2>&1 || rc=$?
@@ -233,22 +244,22 @@ stop_sandbox() {
     echo "WARNING: ${SANDBOX_NAME} is not stopped: run 'openshell sandbox stop ${SANDBOX_NAME}'" >&2
 }
 
-# List agents with active locks on this sandbox, optionally excluding lock path $1.
-running_agents() {
-  local lock agent
+# List what runs in the sessions on this sandbox, except the session that holds lock $1.
+running_harnesses() {
+  local lock harness
   local -A seen=()
   [[ -d "$STATE_DIR" ]] || return 0
   for lock in "$STATE_DIR/$SANDBOX_NAME."*.lock; do
     [[ -f "$lock" && "$lock" != "$STATE_DIR/$SANDBOX_NAME.sync.lock" ]] || continue
     [[ -z "${1:-}" || "$lock" != "$1" ]] || continue
     lock_held "$lock" || continue
-    agent="${lock##*/}"
-    agent="${agent#"$SANDBOX_NAME."}"
-    agent="${agent%.lock}"
-    agent="${agent%%.*}"
-    [[ -z "${seen[$agent]+x}" ]] || continue
-    seen["$agent"]=1
-    printf '%s\n' "$agent"
+    harness="${lock##*/}"
+    harness="${harness#"$SANDBOX_NAME."}"
+    harness="${harness%.lock}"
+    harness="${harness%%.*}"
+    [[ -z "${seen[$harness]+x}" ]] || continue
+    seen["$harness"]=1
+    printf '%s\n' "$harness"
   done
   return 0
 }
@@ -257,17 +268,17 @@ lock_held() { (
   { exec 9<"$1"; } 2>/dev/null || exit 1
   ! flock -s -n 9
 ); }
-agent_runs() {
+harness_runs() {
   local lock
   for lock in "$STATE_DIR/$SANDBOX_NAME.$1.lock" "$STATE_DIR/$SANDBOX_NAME.$1."*.lock; do
     [[ -f "$lock" ]] && lock_held "$lock" && return 0
   done
   return 1
 }
-session_runs() { [[ -n "$(running_agents)" ]]; }
-others_run() { [[ -n "$(running_agents "$SESSION_LOCK")" ]]; }
+session_runs() { [[ -n "$(running_harnesses)" ]]; }
+others_run() { [[ -n "$(running_harnesses "$SESSION_LOCK")" ]]; }
 
-# Start a sandbox before it turns Ready. Returns 2 for a missing sandbox.
+# Start a sandbox unless it is Ready. Returns 2 if it is missing.
 start_sandbox() {
   local info out phase
   info="$(sandbox_info)" || return $?
@@ -286,7 +297,7 @@ start_sandbox() {
 
 network_fragments() {
   local name
-  for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
+  for name in "${OSHBX_PLUGINS[@]}"; do
     [[ -f "${OSHBX_DIR[$name]}/network.yaml" ]] || continue
     printf '%s\n' "${OSHBX_DIR[$name]}/network.yaml"
   done
@@ -301,13 +312,13 @@ assemble_policy() {
     "Copy the base's directory into ${OSHBX_CFG}/bases, from the bases/ of the oshbx repository"
   ! grep -q '^network_policies:' "$base_policy" ||
     die "${base_policy} holds network_policies: the policy.yaml of a base is the static half only." \
-      "Move its rules into the network.yaml of an agent or a plugin"
+      "Move its rules into the network.yaml of a plugin"
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     any=x
     ! grep -q '^network_middlewares:' "$f" || die "${f} declares network middlewares, which a fragment cannot do." \
       "Take its network_middlewares line out"
-    # Reject duplicate two-space policy keys across fragments before concatenating YAML.
+    # Reject a policy key that two fragments define, before their YAML is concatenated.
     while IFS= read -r line; do
       [[ "$line" =~ ^"  "([a-z0-9_-]+): ]] || continue
       key="${BASH_REMATCH[1]}"
@@ -366,7 +377,7 @@ policy_read_only() {
   ' "$POLICY" >"$POLICY.new" && mv -f -- "$POLICY.new" "$POLICY"
 }
 
-# MARKER omits synced checkouts. Instead, the code checks them against the sandbox annotation.
+# MARKER leaves the synced checkouts out: one that appears is a plain directory, so the sandbox is kept.
 compute_marker() {
   local source_id frag=""
   if [[ -n "$CFG_FROM" ]]; then
@@ -390,7 +401,7 @@ preflight() {
   resolve_base
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     if ! driver_has driver_image_build; then
-      for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
+      for name in "${OSHBX_PLUGINS[@]}"; do
         [[ ! -d "${OSHBX_DIR[$name]}/image" ]] || has_layers=1
       done
       if [[ -n "$has_layers" ]]; then
@@ -445,32 +456,15 @@ reconcile() {
   why="$(replacement_reason "$marker")"
   if [[ -n "$why" ]]; then
     pull_all || die "not replacing ${SANDBOX_NAME}: the pull failed and its work would be deleted with it"
+    [[ -z "$STATE_SAVE_FAILED" ]] ||
+      die "not replacing ${SANDBOX_NAME}: the save of what the plugins persist failed, and the sandbox holds the" \
+        "only copy. Fix what the warning above names, then run oshbx again"
     recreate_sandbox "sandbox $why"
   fi
 }
 
 replacement_reason() {
-  local missing rc=0
-  [[ "$1" == "$MARKER" ]] || {
-    echo "layout, image, mount or policy changed"; return 0
-  }
-  missing="$(unmounted_synced)" || rc=$?
-  ((rc != 0)) || echo "no mount for ${missing}, a directory oshbx syncs"
-}
-
-# Print the first synced dir missing from the sandbox's oshbx-sync annotation.
-# Returns 1 with every dir present and 2 with the annotation unreadable.
-unmounted_synced() {
-  local d noted
-  driver_has driver_volumes_prepare || return 1
-  noted="$(osx sandbox get "$SANDBOX_NAME" -o json 2>/dev/null)" || return 2
-  noted=",$(jq -r '.annotations["oshbx-sync"] // empty' <<<"$noted"),"
-  for d in "${OSHBX_SYNCED[@]}"; do
-    [[ "$noted" == *",$d,"* ]] || {
-      printf '%s\n' "$d"; return 0
-    }
-  done
-  return 1
+  [[ "$1" == "$MARKER" ]] || echo "layout, image, mount or policy changed"
 }
 
 # Refuse joining if the image or sandbox would need a rebuild or replacement.
@@ -480,7 +474,7 @@ join_check() {
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     chain_inputs
     if driver_call driver_image_stale; then
-      join_refused "the image would be built again: a file of a layer changed, or an agent or a plugin" \
+      join_refused "the image would be built again: a file of a layer changed, or a plugin" \
         "with a layer was turned on"
     fi
   fi
@@ -492,7 +486,7 @@ join_check() {
 
 join_refused() {
   local who
-  who="$(running_agents "$SESSION_LOCK" | paste -sd' ' -)"
+  who="$(running_harnesses "$SESSION_LOCK" | paste -sd' ' -)"
   die "not joining: $*, and a session of ${who} runs on ${SANDBOX_NAME}. A session that joins never rebuilds the" \
     "image nor replaces the sandbox. End that session, then start yours again"
 }

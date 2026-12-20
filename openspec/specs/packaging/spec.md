@@ -9,8 +9,8 @@ what a release publishes, and how a user verifies a release.
 
 ### Requirement: A package contains the tree of a tag
 
-A package of oshbx SHALL hold what `git archive` holds of its tag: the entry point, `lib/`, `agents/`, `plugins/`,
-`bases/`, `docs/`, `completions/`, `README.md` and `LICENSE`, and nothing a checkout has beside those.
+A package of oshbx SHALL hold what `git archive` holds of its tag: the entry point, `lib/`, `plugins/`, `bases/`,
+`docs/`, `completions/`, `README.md` and `LICENSE`, and nothing a checkout has beside those.
 The `.deb` and the `.rpm` SHALL install the same files and links.
 The one file beside the tree SHALL be `LICENSE` once more at `/usr/share/licenses/oshbx/LICENSE`,
 which the rpm marks as a license file.
@@ -38,7 +38,7 @@ which the rpm marks as a license file.
 ### Requirement: The install location of a package
 
 A package SHALL install the tree under `/usr/share/oshbx/`, since none of its files depends on an architecture,
-and `/usr/bin/oshbx` SHALL be a link to `/usr/share/oshbx/oshbx`. oshbx SHALL find its libraries, agents,
+and `/usr/bin/oshbx` SHALL be a link to `/usr/share/oshbx/oshbx`. oshbx SHALL find its libraries,
 plugins and bases there as a checkout has them.
 
 #### Scenario: The link on the PATH
@@ -177,7 +177,7 @@ The step after them SHALL give the folder of the tree, and say that a package co
 
 - **WHEN** the step after the subheadings is read
 - **THEN** it gives `/usr/share/oshbx` for a package and `~/.local/share/oshbx` for a tarball,
-  as the folder of the bundled agents and plugins, and says to turn them on with `oshbx plugins enable`
+  as the folder of the bundled plugins, and says to turn them on with `oshbx plugins enable`
 
 ### Requirement: The packages of one commit are the same from every build
 

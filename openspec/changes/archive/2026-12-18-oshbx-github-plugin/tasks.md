@@ -9,7 +9,7 @@ and those of `origin` in `tests/push.bats`.
 
 ## 1. The `github` plugin
 
-- [ ] 1.1 In `plugins/github/profile.yaml`,
+- [x] 1.1 In `plugins/github/profile.yaml`,
       write the profile of the requirement "The profile of GitHub comes with the plugin" (decision 2).
       `id` is `github`, `display_name` is `GitHub` and `category` is `source_control`.
       The credential `token` has `env_vars: [GH_TOKEN]`, `required: true`, `auth_style: bearer`,

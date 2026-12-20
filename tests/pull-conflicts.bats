@@ -202,7 +202,7 @@ setup() { common_setup; }
   run oshbx "$d" pull
   assert_failure
   assert_output --partial 'to resolve from the last pull'
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_failure
   assert_output --partial 'to resolve from the last pull'

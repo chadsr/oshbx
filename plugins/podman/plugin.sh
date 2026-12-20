@@ -1,10 +1,9 @@
 # shellcheck shell=bash
-# Podman as the compute driver, covering Podman's part alone. The rest comes from lib/oshbx/compute_driver.sh.
+# Podman as the compute driver. The shared hooks come from lib/oshbx/compute_driver.sh.
 
 oshbx_driver podman
 
-# Podman has no daemon to ask.
-# A container of the sandbox image answers once the image exists, and podman info answers until then.
+# With no daemon to ask, run a container of the image, or podman info before the image exists.
 podman_diagnose() {
   local check=(info)
   podman image inspect "$IMAGE" >/dev/null 2>&1 && check=(run --rm --network none "$IMAGE" true)

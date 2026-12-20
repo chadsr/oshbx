@@ -1,0 +1,157 @@
+[
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:git push *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh api *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr close *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr comment *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr create *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr edit *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr merge *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr ready *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr reopen *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh pr review *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue close *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue comment *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue create *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue delete *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue edit *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue reopen *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh issue transfer *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh repo archive *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh repo create *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh repo delete *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh repo edit *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh repo fork *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh repo rename *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh release create *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh release delete *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh release upload *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh secret set *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh workflow run *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh gist create *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh gist delete *"
+  },
+  {
+    "action": "experimental.tool.auto",
+    "effect": "deny",
+    "resource": "shell:gh gist edit *"
+  }
+]

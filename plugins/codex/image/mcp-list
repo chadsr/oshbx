@@ -1,0 +1,57 @@
+#!/bin/sh
+# Writes the fixed list of MCP servers of Codex out of /etc/codex/mcp: one file for each server.
+# Writes the rules of plugins that ask out of /etc/codex/ask at the end of requirements.toml.
+set -eu
+defs=/etc/codex/managed_config.toml
+list=/etc/codex/requirements.toml
+mkdir -p /etc/codex/mcp /etc/codex/ask
+# The part of an earlier run goes first. A table comes last in TOML, and the script writes its part there.
+strip() {
+  awk '/^(\[mcp_servers|\[\[rules\.prefix_rules\]\])/ { skip = 1; next }
+    /^\[/ { skip = 0 } /^mcp_servers|^# The (fixed list of MCP servers|rules of plugins that ask)$/ { next } !skip' "$1"
+}
+tables=''
+allows=''
+for f in /etc/codex/mcp/*.toml; do
+  [ -f "$f" ] || continue
+  name="${f##*/}"
+  name="${name%.toml}"
+  url=$(sed -n 's/^url[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' "$f")
+  cmd=$(sed -n 's/^command[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' "$f")
+  # The list allows a server by its URL or, for stdio, by its command.
+  if [ "$url" != "" ]; then
+    identity="identity = { url = \"$url\" }"
+  elif [ "$cmd" != "" ]; then
+    identity="identity = { command = \"$cmd\" }"
+  else
+    echo "ERROR: $f has neither a url nor a command" >&2
+    exit 1
+  fi
+  # The name is a quoted key, so that a dot in it stays in it.
+  tables="$tables
+[mcp_servers.\"$name\"]
+$(cat "$f")
+"
+  allows="$allows
+[mcp_servers.\"$name\"]
+$identity
+"
+done
+asks=''
+for f in /etc/codex/ask/*.toml; do
+  [ -f "$f" ] || continue
+  # A table of another kind stops the build here.
+  # shortcut: the check reads the headers of tables alone, until the image has a parser for TOML.
+  if grep -E '^[[:space:]]*\[' "$f" | grep -q -v -E '^[[:space:]]*\[\[rules\.prefix_rules\]\][[:space:]]*(#.*)?$'; then
+    echo "ERROR: $f has a table other than [[rules.prefix_rules]]" >&2
+    exit 1
+  fi
+  asks="$asks
+$(cat "$f")
+"
+done
+base=$(strip "$defs")
+printf '%s\n# The fixed list of MCP servers\n%s' "$base" "$tables" >"$defs"
+base=$(strip "$list")
+printf '%s\n# The fixed list of MCP servers\n%s\n# The rules of plugins that ask\n%s' "$base" "${allows:-[mcp_servers]
+}" "$asks" >"$list"

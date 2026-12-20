@@ -15,9 +15,13 @@ oshbx_stdin_open() {
   printf 'a\n' >"$d/a"
   git -C "$d" add a
   git -C "$d" commit -qm a
-  agent_binary a 'true'
+  harness_binary a 'true'
   forget_calls
   run oshbx_stdin_open "$d"
+  assert_success
+  # The first push sends a bundle, since the checkout is empty.
+  # The second runs `git cat-file` in the checkout and sends the range.
+  run oshbx_stdin_open "$d" push
   assert_success
   run grep -E '^openshell sandbox exec --no-login-shell' "$MOCK_LOG"
   assert_success

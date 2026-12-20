@@ -6,6 +6,7 @@ setup() { common_setup; }
 layer_plugin() {
   local name="$1"
   mkdir -p -- "$OSHBX_CFG/plugins/$name/image"
+  plugins_on "$name"
   printf '# shellcheck shell=bash\n' >"$OSHBX_CFG/plugins/$name/plugin.sh"
   # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/$name/image/Dockerfile"
@@ -16,19 +17,20 @@ layer_plugin() {
 # The plugin podman, which names podman as its compute driver.
 podman_plugin() {
   ready proj
-  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  plugins_off docker
   export MOCK_GATEWAY_DRIVER=podman
   write_plugin podman <<'PLUGIN'
 oshbx_driver podman
 PLUGIN
 }
 
-@test "plugin-api: Anatomy of an agent or plugin (The minimum): a directory with only plugin.sh or only profile.yaml loads, and no layer is built for it" {
+@test "plugin-api: Anatomy of a plugin (The smallest plugin): a directory with only plugin.sh or only profile.yaml loads, and no layer is built for it" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin bare </dev/null
   mkdir -p -- "$OSHBX_CFG/plugins/prov"
   printf 'id: prov\n' >"$OSHBX_CFG/plugins/prov/profile.yaml"
+  plugins_on prov
   # A plugin that brings a profile, turned on after the setup: oshbx setup reads it before the rebuild.
   MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
   run oshbx "$d" rebuild
@@ -40,7 +42,7 @@ PLUGIN
   assert_failure
 }
 
-@test "plugin-api: Anatomy of an agent or plugin (Everything): with sandbox.sh, image/ and network.yaml, its layer is built and its rules join the policy" {
+@test "plugin-api: Anatomy of a plugin (Everything): with sandbox.sh, image/ and network.yaml, its layer is built and its rules join the policy" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   layer_plugin tools
@@ -67,13 +69,14 @@ PLUGIN
   assert_output --partial "tools ran with $OSHBX_TEST_ROOT/repo"
 }
 
-@test "plugin-api: The plugin file only declares (ls, halt and plugins skip it): ls, halt and plugins source no plugin.sh" {
+@test "plugin-api: The plugin file declares without acting (ls and halt skip it): ls, halt and the words of plugins source no plugin.sh" {
   local marker="$BATS_TEST_TMPDIR/sourced" cmd
   write_plugin mine <<PLUGIN
 touch "$marker"
 PLUGIN
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  for cmd in 'ls' 'halt' 'plugins' 'plugins enable opencode' 'plugins disable opencode'; do
+  stub_harness a
+  for cmd in 'ls' 'halt' 'plugins' 'plugins enable opencode' 'plugins disable opencode' 'plugins harness default a'; do
     read -r -a words <<<"$cmd"
     run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
     assert_success
@@ -81,7 +84,7 @@ PLUGIN
   done
 }
 
-@test "plugin-api: The plugin file only declares (Every other command loads it): before anything else is done, even where the command stops at once" {
+@test "plugin-api: The plugin file declares without acting (Every other command loads it): before anything else is done, even where the command stops at once" {
   local marker="$BATS_TEST_TMPDIR/sourced" cmd
   write_plugin mine <<PLUGIN
 touch "$marker"
@@ -101,46 +104,79 @@ PLUGIN
   write_plugin mine <<PLUGIN
 touch "$marker"
 PLUGIN
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$BATS_TEST_TMPDIR/proj"
   assert_success
   assert_file_exists "$marker"
 }
 
-@test "plugin-api: An agent registers its command (A command with arguments): oshbx <agent> runs it with its arguments" {
+@test "plugin-api: A harness registers its command (A command with arguments): oshbx <harness> runs it with its arguments" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/agents/a"
-  stub_agent a a --sandbox --verbose
+  plugins_off a
+  stub_harness a a --sandbox --verbose
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary a 'printf "%s" "$*" >"$OSHBX_TEST_ROOT/args"'
+  harness_binary a 'printf "%s" "$*" >"$OSHBX_TEST_ROOT/args"'
   run oshbx "$d" a
   assert_success
   assert_equal '--sandbox --verbose' "$(cat "$OSHBX_TEST_ROOT/args")"
-  printf '# shellcheck shell=bash\noshbx_agent one\noshbx_agent two\n' >"$OSHBX_CFG/agents/a/plugin.sh"
+  printf '# shellcheck shell=bash\noshbx_harness one\noshbx_harness two\n' >"$OSHBX_CFG/plugins/a/plugin.sh"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'the agent a says twice what its session runs in the sandbox'
-  printf '# shellcheck shell=bash\noshbx_agent\n' >"$OSHBX_CFG/agents/a/plugin.sh"
+  assert_output --partial 'the harness a says twice what its session runs in the sandbox'
+  printf '# shellcheck shell=bash\noshbx_harness\n' >"$OSHBX_CFG/plugins/a/plugin.sh"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_agent: the command the session of a runs is missing'
+  assert_output --partial 'oshbx_harness: the command the session of a runs is missing'
 }
 
-@test "plugin-api: A plugin does not register a command (A plugin calls it): oshbx stops and names the plugin" {
+@test "plugin-api: A harness registers its command (No command): a plugin with the line of the harness group that registers no command stops oshbx, which names it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  write_plugin tools <<'PLUGIN'
-oshbx_agent mine
+  write_plugin mute <<'PLUGIN'
+if false; then
+oshbx_harness mute
+fi
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'the plugin tools calls oshbx_agent: only an agent says what its session runs'
-  mkdir -p -- "$OSHBX_CFG/agents/mute"
-  printf '# shellcheck shell=bash\n' >"$OSHBX_CFG/agents/mute/plugin.sh"
+  assert_output --partial "the harness mute does not say what a session of it runs in the sandbox"
+  plugins_off mute
+  # The lists go by a line that starts with oshbx_harness. The loader reads the same line.
+  write_plugin tools <<'PLUGIN'
+true && oshbx_harness tools
+PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'the agent mute does not say what a session of it runs in the sandbox'
+  assert_output --partial "the plugin tools calls oshbx_harness from a line that doesn't start with it"
+}
+
+@test "plugin-api: Groups (A harness the user wrote): oshbx plugins lists codex under harness, and oshbx codex starts a session of it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_off a
+  stub_harness codex codex
+  harness_binary codex 'true'
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  assert_line --regexp '^harness +on +auto +codex '
+  run oshbx "$d" codex
+  assert_success
+  run grep "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj -- codex$" "$MOCK_LOG"
+  assert_success
+}
+
+@test "plugin-api: Groups (A credential plugin the user wrote): oshbx plugins lists vault under credential" {
+  write_plugin vault <<'PLUGIN'
+vault_credential() { echo from-vault; }
+PLUGIN
+  run oshbx "$BATS_TEST_TMPDIR" plugins
+  assert_success
+  assert_line --regexp '^credential +on +auto +vault '
+  run oshbx "$BATS_TEST_TMPDIR" plugins credential default vault
+  assert_success
+  assert_output '==> the default credential is vault'
+  assert_file_contains "$OSHBX_CFG/config" '^credential=vault$'
 }
 
 @test "plugin-api: Names (A hook is found): oshbx diagnose calls my_tool_diagnose of the plugin my-tool" {
@@ -157,26 +193,25 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   write_plugin first <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools data
+oshbx_persist /sandbox/.local/share/tools
 PLUGIN
   write_plugin second <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools state
+oshbx_persist /sandbox/.local/share/tools
 PLUGIN
   run oshbx "$d" pull
   assert_failure
   assert_output --partial 'first and second both declare it'
-  write_plugin second <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/other data
+}
+
+@test "plugin-api: Declarations (A suffix): a plugin that gives oshbx_persist a second argument stops oshbx, which prints the form oshbx_persist DIR" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  write_plugin mine <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools data
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'oshbx_persist: the volume suffix data is taken: first and second both use it'
-  write_plugin second <<'PLUGIN'
-oshbx_persist /sandbox/x
-PLUGIN
-  run oshbx "$d" pull
-  assert_failure
-  assert_output --partial 'usage: oshbx_persist DIR SUFFIX'
+  assert_output --partial 'usage: oshbx_persist DIR'
 }
 
 @test "plugin-api: Declarations (A mode that is not allowed): oshbx stops and prints the form oshbx_mount VOLUME DIR [ro]" {
@@ -277,13 +312,13 @@ PLUGIN
   assert_output --partial 'it went on'
 }
 
-@test "plugin-api: session_pre runs for the chosen agent alone (Two agents on): the hooks of the other agents do not run, those of every plugin do" {
+@test "plugin-api: session_pre runs for the chosen harness alone (The hook of the other harness): the hook of the other harness does not run, those of every other plugin do" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/agents/a"
-  stub_agent a a
-  stub_agent b b
-  agent_binary a 'true'
+  plugins_off a
+  stub_harness a a
+  stub_harness b b
+  harness_binary a 'true'
   write_plugin one <<'PLUGIN'
 a_session_pre() { log "a prepares"; }
 b_session_pre() { log "b prepares"; }
@@ -303,15 +338,15 @@ PLUGIN
   assert_equal '==> two prepares' "${lines[2]}"
 }
 
-@test "plugin-api: Removals before installs (Two agents, one path): what one agent removes in push_clean, another installs afterwards in push_post" {
+@test "plugin-api: Removals come before installs (Two harnesses, one path): what one harness removes in push_clean, another installs afterwards in push_post" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  stub_agent a a
-  stub_agent b b
-  printf '# shellcheck shell=bash\noshbx_agent a\na_push_clean() { sx -- rm -rf -- /sandbox/x; }\n' \
-    >"$OSHBX_CFG/agents/a/plugin.sh"
-  printf '# shellcheck shell=bash\noshbx_agent b\nb_push_post() { sx -- mkdir -p /sandbox/x; sx -- touch /sandbox/x/c; }\n' \
-    >"$OSHBX_CFG/agents/b/plugin.sh"
+  stub_harness a a
+  stub_harness b b
+  printf '# shellcheck shell=bash\noshbx_harness a\na_push_clean() { sx -- rm -rf -- /sandbox/x; }\n' \
+    >"$OSHBX_CFG/plugins/a/plugin.sh"
+  printf '# shellcheck shell=bash\noshbx_harness b\nb_push_post() { sx -- mkdir -p /sandbox/x; sx -- touch /sandbox/x/c; }\n' \
+    >"$OSHBX_CFG/plugins/b/plugin.sh"
   run oshbx "$d" push
   assert_success
   assert_file_exists "$OSHBX_TEST_ROOT/x/c"
@@ -404,25 +439,25 @@ PLUGIN
   assert_line 'a link failed: fix it, then run oshbx diagnose again'
 }
 
-@test "plugin-api: What a hook may read (The chosen agent): AGENT is the agent of the session, and CMD is session" {
+@test "plugin-api: Variables a hook reads (The chosen harness): HARNESS is the harness of the session, and CMD is session" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/agents/a"
-  stub_agent claude claude
-  agent_binary claude 'true'
-  printf '# shellcheck shell=bash\noshbx_agent claude\n' >"$OSHBX_CFG/agents/claude/plugin.sh"
-  cat >>"$OSHBX_CFG/agents/claude/plugin.sh" <<'PLUGIN'
+  plugins_off a
+  stub_harness claude claude
+  harness_binary claude 'true'
+  printf '# shellcheck shell=bash\noshbx_harness claude\n' >"$OSHBX_CFG/plugins/claude/plugin.sh"
+  cat >>"$OSHBX_CFG/plugins/claude/plugin.sh" <<'PLUGIN'
 claude_session_pre() {
-  log "AGENT=$AGENT CMD=$CMD SANDBOX_NAME=$SANDBOX_NAME TOP=$TOP TARGET=$TARGET STATE=$STATE WORK=$WORK"
+  log "HARNESS=$HARNESS CMD=$CMD SANDBOX_NAME=$SANDBOX_NAME TOP=$TOP TARGET=$TARGET STATE=$STATE WORK=$WORK"
 }
-claude_push_post() { log "in a push: AGENT='$AGENT' CMD=$CMD CHECKOUTS=${#CHECKOUTS[@]}"; }
+claude_push_post() { log "in a push: HARNESS='$HARNESS' CMD=$CMD CHECKOUTS=${#CHECKOUTS[@]}"; }
 PLUGIN
   run oshbx "$d" claude
   assert_success
-  assert_output --partial "AGENT=claude CMD=session SANDBOX_NAME=$(sb_name "$d") TOP=$d TARGET=/sandbox/proj"
+  assert_output --partial "HARNESS=claude CMD=session SANDBOX_NAME=$(sb_name "$d") TOP=$d TARGET=/sandbox/proj"
   assert_output --partial "STATE=$OSHBX_STATE_DIR/$(sb_name "$d").env WORK=$TMPDIR/oshbx/work."
   run oshbx "$d" push
-  assert_output --partial "in a push: AGENT='' CMD=push CHECKOUTS=0"
+  assert_output --partial "in a push: HARNESS='' CMD=push CHECKOUTS=0"
 }
 
 @test "plugin-api: Helpers (A message for the user): log prints ==> tools installed" {
@@ -496,7 +531,7 @@ PLUGIN
   write_plugin mine <<'PLUGIN'
 mine_image_built() { oshbx_runs; }
 PLUGIN
-  agent_binary a 'true'
+  harness_binary a 'true'
   export MOCK_IMAGE_VERIFY_FAIL=mine
   run oshbx "$d"
   assert_failure
@@ -536,17 +571,11 @@ PLUGIN
   assert_failure
   assert_output --partial "oshbx_mount: not a directory a volume can go at: '/mnt/my tools'"
   write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/state 'my data'
+oshbx_persist '/sandbox/my data'
 PLUGIN
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "oshbx_persist: not a name for a volume suffix: 'my data'"
-  write_plugin mine <<'PLUGIN'
-oshbx_persist '/sandbox/my data' data
-PLUGIN
-  run oshbx "$d" pull
-  assert_failure
-  assert_output --partial "oshbx_persist: not a directory a volume can go at: '/sandbox/my data'"
+  assert_output --partial "oshbx_persist: not a directory to persist: '/sandbox/my data'"
 }
 
 @test "plugin-api: Declarations (A name of a compute driver that is not one): oshbx stops and names the value" {
@@ -569,7 +598,7 @@ PLUGIN
 @test "plugin-api: A named compute driver (A driver without a name): it provides its own driver hooks, and one it does not define is not there" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  plugins_off docker
   write_plugin mine <<'PLUGIN'
 oshbx_driver
 mine_driver_image_build() { log "built by mine"; }
@@ -584,9 +613,9 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj"
   podman_plugin
   write_plugin tools <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools data
+oshbx_mount shared-tools /mnt/tools
 PLUGIN
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_contains "$MOCK_LOG" '^podman build --label oshbx.inputs='
@@ -596,15 +625,14 @@ PLUGIN
 }
 
 @test "plugin-api: A named compute driver (The key of the driver configuration): the driver configuration oshbx passes is keyed by that name" {
-  local d="$BATS_TEST_TMPDIR/proj" name
+  local d="$BATS_TEST_TMPDIR/proj"
   podman_plugin
   write_plugin tools <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools data
+oshbx_mount shared-tools /mnt/tools
 PLUGIN
-  name="$(sb_name "$d")"
   run oshbx "$d" rebuild
   assert_success
-  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--driver-config-json \\{\"podman\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"${name}-data\","
+  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--driver-config-json \\{\"podman\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"shared-tools\","
   run grep -c -- '--driver-config-json {"docker"' "$MOCK_LOG"
   assert_failure
 }
@@ -624,27 +652,11 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" '^podman build '
 }
 
-@test "plugin-api: The suffix of a synced directory is oshbx's own (A suffix of oshbx): a plugin that uses it stops oshbx" {
-  local d="$BATS_TEST_TMPDIR/proj"
-  project proj a
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/mine checkout
-PLUGIN
-  run oshbx "$d" pull
-  assert_failure
-  assert_output --partial "oshbx_persist: the suffix 'checkout' is reserved"
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/mine checkout.mine
-PLUGIN
-  run oshbx "$d" pull
-  assert_failure
-  assert_output --partial "oshbx_persist: the suffix 'checkout.mine' is reserved"
-}
-
 @test "plugin-api: Optional plugin.sh: a plugin with only image/ or network.yaml loads, and an empty plugin dir fails" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   mkdir -p -- "$OSHBX_CFG/plugins/local/image"
+  plugins_on local
   # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/local/image/Dockerfile"
   : >"$OSHBX_CFG/plugins/local/image/local-marker"
@@ -655,39 +667,33 @@ PLUGIN
   assert_file_contains "$MOCK_LOG" '^docker build context: local-marker$'
   assert_file_contains "$(assembled_policy)" '^  local_docs:$'
   mkdir -p -- "$OSHBX_CFG/plugins/empty"
+  plugins_on empty
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "the plugin empty in $OSHBX_CFG/plugins/empty has no plugin.sh, image/, network.yaml, sandbox.sh or profile.yaml"
 }
 
-@test "plugin-api: Anatomy of an agent or plugin (A plugin that a profile alone doesn't make): a directory with a file that is none of the five stops oshbx" {
+@test "plugin-api: Anatomy of a plugin (A plugin that a profile alone doesn't make): a directory with a file that is none of the five stops oshbx" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   mkdir -p -- "$OSHBX_CFG/plugins/notes"
+  plugins_on notes
   printf '# notes\n' >"$OSHBX_CFG/plugins/notes/README.md"
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "the plugin notes in $OSHBX_CFG/plugins/notes has no plugin.sh, image/, network.yaml, sandbox.sh or profile.yaml"
 }
 
-@test "plugin-api: A plugin and an agent don't share a name (A plugin named as an agent): oshbx stops and names the agent and both directories" {
-  local d="$BATS_TEST_TMPDIR/proj"
-  ready proj
-  write_plugin a </dev/null
-  run oshbx "$d" pull
-  assert_failure
-  assert_output --partial "the plugin a in $OSHBX_CFG/plugins/a has the name of an agent that is on: $OSHBX_CFG/agents/a"
-}
-
-@test "plugin-api: Compute driver: an agent cannot declare a driver, and two driver plugins fail naming both" {
+@test "plugin-api: Compute driver: a harness cannot declare a driver, and two driver plugins fail naming both" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
-  mkdir -p -- "$OSHBX_CFG/agents/bad"
-  printf '# shellcheck shell=bash\noshbx_agent bad\noshbx_driver\n' >"$OSHBX_CFG/agents/bad/plugin.sh"
+  mkdir -p -- "$OSHBX_CFG/plugins/bad"
+  plugins_on bad
+  printf '# shellcheck shell=bash\noshbx_harness bad\noshbx_driver\n' >"$OSHBX_CFG/plugins/bad/plugin.sh"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'the agent bad calls oshbx_driver: only a plugin can provide a compute driver'
-  rm -rf -- "$OSHBX_CFG/agents/bad"
+  assert_output --partial "the harness bad calls oshbx_driver: a harness can't provide a compute driver"
+  plugins_off bad
   write_plugin drv-one <<'PLUGIN'
 oshbx_driver
 PLUGIN

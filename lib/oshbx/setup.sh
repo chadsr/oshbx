@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 profile_id() { awk '/^id:/{print $2; exit}' "$1" | tr -d "'\""; }
-# Extract env_vars entries from either inline [A, B] or block YAML lists.
+# Print the env_vars of profile $1, from an inline [A, B] list or a block list.
 profile_vars() {
   awk '
     function out(s) { gsub(/["\047 \t]/, "", s); if (s != "") print s }
@@ -26,7 +26,53 @@ profile_vars() {
   ' "$1"
 }
 
-# The *.yaml of the folder, sorted, then the profile.yaml of each enabled plugin.
+# Whether the credential of $2 in the profile $1 has `required: false`.
+profile_optional() {
+  awk -v v="$2" '
+    function out(s) { gsub(/["\047 \t]/, "", s); return s }
+    function flush() {
+      if (has && req == "false") found = 1
+      has = 0
+      req = ""
+    }
+    /^[ \t]*$/ || /^[ \t]*#/ { next }
+    !inside { inside = $0 ~ /^credentials:/; next }
+    {
+      match($0, /^[ \t]*/)
+      part = $0
+      sub(/[ \t]#.*$/, "", part)
+      if ($0 ~ /^[ \t]*-/ && (!in_entry || RLENGTH <= n)) {
+        flush()
+        in_entry = 1
+        n = RLENGTH
+        block = 0
+        sub(/^[ \t]*-[ \t]*/, "", part)
+      } else if (!in_entry || RLENGTH <= n) {
+        flush()
+        inside = in_entry = 0
+        next
+      }
+      if (block && $0 ~ /^[ \t]*- /) {
+        sub(/^[ \t]*-[ \t]*/, "", part)
+        if (out(part) == v) has = 1
+        next
+      }
+      block = 0
+      if (match(part, /env_vars:[ \t]*/)) {
+        s = substr(part, RSTART + RLENGTH)
+        if (s ~ /^\[/) {
+          sub(/\].*/, "", s)
+          m = split(substr(s, 2), A, ",")
+          for (j = 1; j <= m; j++) if (out(A[j]) == v) has = 1
+        } else block = 1
+      }
+      if (match(part, /required:[ \t]*/)) req = out(substr(part, RSTART + RLENGTH))
+    }
+    END { flush(); exit !found }
+  ' "$1"
+}
+
+# Fill PROFILE_FILES: the *.yaml of the profiles folder, sorted, then the profile.yaml of each enabled plugin.
 profile_files() {
   local name
   PROFILE_FILES=()
@@ -37,7 +83,7 @@ profile_files() {
   done
 }
 
-# The plugin whose profile.yaml matches FILE, if any.
+# Print the enabled plugin whose profile.yaml is $1, if any.
 profile_plugin() {
   local name
   for name in "${OSHBX_PLUGINS[@]}"; do
@@ -69,45 +115,45 @@ profiles() {
   done
 }
 
-# Verify both checksums and file count to catch newly added profiles.
-# -c with the output dropped: GNU's status flag and busybox's -s differ.
+# Check the sums and the count, which catches an added profile. No quiet flag: GNU and busybox differ.
 profiles_current() {
   [[ -s "$STATE_DIR/profiles.sha256" ]] && sha256sum -c "$STATE_DIR/profiles.sha256" >/dev/null 2>&1 &&
     (($(wc -l <"$STATE_DIR/profiles.sha256") == ${#PROFILE_FILES[@]}))
 }
 
-# Return codes 0 found, 1 unhandled by any hook, 2 a hook printed an error, 3 unexpected hook failure.
-secret() {
+# Returns 0 with the value, 1 without one, 2 after the hook's own error, 3 on any other status.
+credential() {
   local name v rc=0 given=""
-  for name in "${OSHBX_AGENTS[@]}" "${OSHBX_PLUGINS[@]}"; do
-    [[ "$(type -t "${name//-/_}_secret")" == function ]] || continue
-    v="$(capture_hook "$name" secret "$1")" || rc=$?
-    case $rc in
-    0)
-      # pass show prints the notes of an entry too, and OpenShell would store them as the key.
-      [[ -n "$v" ]] || given="an empty value"
-      [[ "$v" != *$'\n'* ]] || given="more than one line"
-      [[ -z "$given" ]] || {
-        echo "ERROR: the secret hook of plugin ${name} gave ${given} for $1: a credential is one line" \
-          "that isn't empty" >&2
-        return 2
-      }
-      printf '%s\n' "$v"
-      return 0
-      ;;
-    1) rc=0 ;;
-    2) return 2 ;;
-    *)
-      echo "ERROR: the secret hook of plugin ${name} stopped with ${rc} on $1" >&2
-      return 3
-      ;;
-    esac
-  done
-  return 1
+  name="$(pick credential)" || return 1
+  v="$(capture_hook "$name" credential "$1")" || rc=$?
+  case $rc in
+  0)
+    # pass show prints an entry's notes too, and OpenShell would store them as the key.
+    [[ -n "$v" ]] || given="an empty value"
+    [[ "$v" != *$'\n'* ]] || given="more than one line"
+    [[ -z "$given" ]] || {
+      echo "ERROR: the credential hook of plugin ${name} gave ${given} for $1: a credential is one line" \
+        "that isn't empty" >&2
+      return 2
+    }
+    printf '%s\n' "$v"
+    return 0
+    ;;
+  1)
+    echo "ERROR: the ${name} plugin gives no $1 for profile ${PROFILE_ID}: set another default with" \
+      "'oshbx plugins credential default NAME'" >&2
+    return 1
+    ;;
+  2) return 2 ;;
+  *)
+    echo "ERROR: the credential hook of plugin ${name} stopped with ${rc} on $1" >&2
+    return 3
+    ;;
+  esac
 }
 
 setup() {
-  local profile id rv var val out name rc
+  local profile id rv var val out name
   local -a vars=() create_env=() create_args=()
   work_dir
   # Clear stamp upfront so a partial setup never looks current.
@@ -122,9 +168,9 @@ setup() {
       log "profile import: ${id}"
       osx profile import -f "$profile" --global >/dev/null
     else
-      # update requires the stored resource_version, injected into a temp copy.
+      # profile update needs the stored resource_version, so add it to a temp copy.
       rv="$(osx profile export "$id" --global | sed -n 's/^resource_version: *//p')"
-      # The a command of BSD sed takes its text on the next line alone.
+      # BSD sed takes the text of the a command on the next line alone.
       grep -v '^resource_version:' "$profile" | sed "/^id:/a\\
 resource_version: ${rv}" >"$WORK/profile.yaml"
       log "profile update: ${id}"
@@ -135,10 +181,12 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
     create_args=()
     for var in "${vars[@]}"; do
       PROFILE_ID=$id
-      rc=0
-      val="$(secret "$var")" || rc=$?
-      ((rc == 0 || rc == 1)) || exit 1
-      ((rc == 0)) || die "no plugin gives ${var} for profile ${PROFILE_ID}: install a plugin that does, or write one"
+      if ! val="$(credential "$var")"; then
+        # The image reads the variable, and the provider gets a placeholder value instead.
+        profile_optional "$profile" "$var" || exit 1
+        val=oshbx-none
+        log "no ${var} for profile ${id}: the credential is optional"
+      fi
       create_env+=("$var=${val}")
       create_args+=(--credential "$var")
     done

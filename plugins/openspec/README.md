@@ -1,4 +1,4 @@
-# openspec
+# `openspec` plugin
 
 The OpenSpec store a repository declares, and the OpenSpec configuration of the host.
 

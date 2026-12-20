@@ -22,7 +22,7 @@ PLUGIN
     ready "$p" a
     oshbx "$BATS_TEST_TMPDIR/$p" push || fail "the push of $p failed"
   done
-  # The mock has one root for all sandboxes, emptied when one is replaced: give each its checkouts back.
+  # The mock has one root for all sandboxes, emptied by each push. Give each project its checkouts back.
   for p in "${@:2}"; do
     d="$OSHBX_TEST_ROOT/$p"
     rm -rf -- "$d" "$OSHBX_TEST_ROOT/mine-$p"
@@ -31,10 +31,11 @@ PLUGIN
   done
 }
 
-@test "extra-checkouts: Declaring an extra checkout (A declared checkout is synced): it is pushed after the project, and its edits come back with the pull" {
+@test "extra-checkouts: Declaring an extra checkout (A declared checkout is synced): it is pushed after the project as a plain directory, and its edits come back with the pull" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store" n
+  local -a pushes=()
   ready proj a b
-  agent_binary a 'true'
+  harness_binary a 'true'
   oshbx "$d"
   declared_store
   echo agent >>"$(sb "$d")/b"
@@ -43,16 +44,16 @@ PLUGIN
   run oshbx "$d" push
   assert_success
   assert_output --regexp "push .* -> ${n}:/sandbox/mine-one"
-  assert_output --partial "no mount for /sandbox/mine-one, a directory oshbx syncs: replacing $n"
-  pulled_before_replaced
+  refute_output --partial 'replacing'
   assert_file_contains "$d/b" agent
-  assert_equal "$(checkout_mount "$d")
-$(mount_entry "$n-checkout.mine.one" /sandbox/mine-one)" "$(mounts)"
-  run grep -n -E '^==> push ' <<<"$output"
-  assert_success
-  assert_equal 2 "${#lines[@]}"
-  [[ "${lines[0]}" == *":/sandbox/proj ("* ]]
-  [[ "${lines[1]}" == *":/sandbox/mine-one ("* ]]
+  # The project goes in first, and the extra checkout after it.
+  mapfile -t pushes < <(grep -E '^==> push ' <<<"$output")
+  assert_equal 2 "${#pushes[@]}"
+  [[ "${pushes[0]}" == *":/sandbox/proj ("* ]]
+  [[ "${pushes[1]}" == *":/sandbox/mine-one ("* ]]
+  assert_not_called 'openshell sandbox delete'
+  assert_equal '' "$(mounts)"
+  assert_not_called '^docker volume'
   assert_file_contains "$OSHBX_STATE_DIR/$n.mine-one.env" '^target=/sandbox/mine-one$'
   assert_file_exists "$OSHBX_TEST_ROOT/mine-one/s.md"
   echo agent >>"$OSHBX_TEST_ROOT/mine-one/s.md"
@@ -174,7 +175,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store"
   ready proj a
   declared_store
-  # The store ignores a file of that name too, so there is something that must not go in.
+  # The store ignores a file of that name too, which must not go in either.
   printf '.env\n' >"$d/.gitignore"
   printf 'KEY=project\n' >"$d/.env"
   printf '.env\n' >"$store/.gitignore"
@@ -359,7 +360,7 @@ PLUGIN
   n1="$(sb_name "$d1")"
   exec 7>"$OSHBX_STATE_DIR/$n1.sync.lock"
   flock 7
-  agent_binary sleep 'exit 0'
+  harness_binary sleep 'exit 0'
   echo by-p1 >"$OSHBX_TEST_ROOT/mine-p1/p1.md"
   echo by-p2 >"$OSHBX_TEST_ROOT/mine-p2/p2.md"
   run oshbx "$store" pull

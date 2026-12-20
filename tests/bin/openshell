@@ -216,7 +216,12 @@ case "$cmd $sub" in
   [[ -z "${MOCK_SYNC_PACK:-}" || "${5:-}" != snap ]] ||
     cp -- "$MOCK_SYNC_PACK" "${6//\/sandbox\//$root/}/.oshbx-sync-out/worktree.pack"
   ;;
+# MOCK_UPLOAD_FAIL and MOCK_DOWNLOAD_FAIL: an extended regex the remote path matches, or nothing.
 "sandbox upload")
+  [[ -z "${MOCK_UPLOAD_FAIL:-}" || ! "$3" =~ $MOCK_UPLOAD_FAIL ]] || {
+    echo "Error: mock openshell: cannot upload to $3" >&2
+    exit 1
+  }
   local_=$(readlink -f -- "$2")
   dest="${3//\/sandbox\//$root/}"
   [[ "$dest" != /sandbox ]] || dest="$root"
@@ -231,6 +236,10 @@ case "$cmd $sub" in
   fi
   ;;
 "sandbox download")
+  [[ -z "${MOCK_DOWNLOAD_FAIL:-}" || ! "$2" =~ $MOCK_DOWNLOAD_FAIL ]] || {
+    echo "Error: mock openshell: cannot download $2" >&2
+    exit 1
+  }
   remote="${2//\/sandbox\//$root/}"
   mkdir -p -- "${3%/*}"
   cp -R -- "$remote" "$3"

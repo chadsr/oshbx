@@ -3,6 +3,7 @@ bats
 biome
 BSD
 coreutils
+docker-mcp
 findutils
 glibc
 GNU

@@ -1,10 +1,10 @@
-# docker
+# `docker` plugin
 
 The optional Docker compute driver of oshbx.
-It builds the image chain and manages Docker volumes.
+It builds the image chain and manages the Docker volumes a plugin mounts.
 
 - **Needs on the host** the Docker engine.
-  The host also needs an OpenShell gateway whose `compute_driver` is `docker` with `allow_driver_config = true`,
-  in `gateway.toml`.
-- **Needs in the sandbox** `/bin/chown` in the sandbox image.
-- **Declares** `oshbx_driver`, with image build, volume lifecycle, `--driver-config-json` mounts, and `diagnose` checks.
+  The host also needs an OpenShell gateway whose `compute_driver` is `docker`, and, for a plugin that mounts a volume,
+  `allow_driver_config = true` in `gateway.toml`.
+- **Declares** `oshbx_driver`, with image build, the volumes of `oshbx_mount`, their `--driver-config-json` mounts,
+  and `diagnose` checks.

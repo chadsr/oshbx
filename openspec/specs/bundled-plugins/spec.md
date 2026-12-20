@@ -7,8 +7,10 @@ Docker and Podman get a compute driver plugin.
 The other plugins bring the tools of a repository through mise, the OpenSpec store a repository declares,
 the skills of the host, the credentials in pass, in the keychain of macOS and in the Secret Service of Linux,
 and the access to GitHub.
+`github` also holds the rule that makes each bundled harness ask the user before a write on GitHub.
 `anthropic`, `zai-coding-plan`, `openai`, `opencode-console`,
 `ollama-cloud` and `zai` bring a provider profile of OpenShell, one API each.
+`docker-mcp` brings the tools of a Docker MCP Gateway on the host through a provider profile.
 
 ## Requirements
 
@@ -27,13 +29,19 @@ and what it declares.
 The `docker` plugin SHALL call `oshbx_driver docker` and define what's Docker's alone:
 the build arguments of BuildKit and the question of its `diagnose` hook.
 Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker,
-manage Docker volumes and `--driver-config-json` mounts,
+manage the volumes a plugin mounts and their `--driver-config-json` mounts,
 and check the Docker daemon and sandbox image in `oshbx diagnose`.
 
 #### Scenario: Optional Docker driver
 
 - **WHEN** `plugins/docker` isn't on and `config` sets `from=` or `template=`
 - **THEN** oshbx creates and runs sandboxes without invoking `docker` or passing `--driver-config-json`
+
+#### Scenario: No plugin that mounts
+
+- **WHEN** `plugins/docker` is on and no plugin mounts a volume
+- **THEN** oshbx builds the image chain with Docker,
+  and it creates the sandbox without making a volume and without passing a driver configuration
 
 ### Requirement: The mise layer
 
@@ -142,13 +150,13 @@ The README SHALL say to open a repository with oshbx when it's trusted with that
 
 ### Requirement: The credentials in pass
 
-The pass plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone:
+The pass plugin SHALL give, in its `credential` hook, each credential of a profile:
 the entry `openshell/NAME` of the password store, at `$PASSWORD_STORE_DIR` or `$HOME/.password-store`.
-It's asked last.
+`oshbx setup` SHALL ask it when it's the default credential plugin.
 
 #### Scenario: An entry for the pass plugin
 
-- **WHEN** a profile gives a credential that the other plugins leave alone and the entry exists
+- **WHEN** a profile gives a credential and the entry exists
 - **THEN** its value comes from `pass show openshell/NAME`
 
 #### Scenario: A missing entry
@@ -163,19 +171,19 @@ It's asked last.
 
 ### Requirement: The credentials in the keychain
 
-The keychain-macos plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone:
+The keychain-macos plugin SHALL give, in its `credential` hook, each credential of a profile:
 the generic password of service `openshell` and account `NAME` in the keychain of macOS.
-Where `security` isn't on PATH, the hook SHALL return 1, and oshbx asks the next plugin.
+Where `security` isn't on PATH, the hook SHALL return 1, which says that the plugin gives none.
 
 #### Scenario: An entry for the keychain-macos plugin
 
-- **WHEN** a profile gives a credential that the other plugins leave alone and the keychain has the entry
+- **WHEN** a profile gives a credential and the keychain has the entry
 - **THEN** its value comes from `security find-generic-password -s openshell -a NAME -w`
 
 #### Scenario: The tool is missing
 
-- **WHEN** `security` isn't on PATH and a plugin after it has a `secret` hook
-- **THEN** the keychain-macos plugin returns 1, and oshbx asks that plugin
+- **WHEN** `security` isn't on PATH
+- **THEN** the keychain-macos plugin returns 1, and the setup says to set another default
 
 #### Scenario: A missing entry
 
@@ -189,13 +197,13 @@ Where `security` isn't on PATH, the hook SHALL return 1, and oshbx asks the next
 
 ### Requirement: The credentials in the Secret Service
 
-The secret-service-linux plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone:
+The secret-service-linux plugin SHALL give, in its `credential` hook, each credential of a profile:
 the secret with the attributes `service=openshell` and `username=NAME` in the Secret Service.
 Where `secret-tool` isn't on PATH, the setup SHALL stop and say which package has the tool.
 
 #### Scenario: An entry for the secret-service-linux plugin
 
-- **WHEN** a profile gives a credential that the other plugins leave alone and the Secret Service has the entry
+- **WHEN** a profile gives a credential and the Secret Service has the entry
 - **THEN** its value comes from `secret-tool lookup service openshell username NAME`
 
 #### Scenario: The tool is missing
@@ -240,14 +248,19 @@ With a plugin off, its part doesn't go in.
 The `podman` plugin SHALL call `oshbx_driver podman` and define what's Podman's alone:
 the question of its `diagnose` hook.
 Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman,
-manage Podman volumes and `--driver-config-json` mounts keyed `podman`,
+manage the volumes a plugin mounts and their `--driver-config-json` mounts keyed `podman`,
 and check Podman and the sandbox image in `oshbx diagnose`.
 
 #### Scenario: Podman instead of Docker
 
 - **WHEN** `plugins/podman` is on, `plugins/docker` isn't, and a session starts
-- **THEN** oshbx builds the image chain, prepares the volumes and creates the sandbox through `podman`,
-  and passes a driver configuration keyed `podman`
+- **THEN** oshbx builds the image chain and creates the sandbox through `podman`,
+  and passes no driver configuration when no plugin mounts a volume
+
+#### Scenario: A plugin that mounts
+
+- **WHEN** `plugins/podman` is on and a plugin mounts a volume
+- **THEN** oshbx prepares that volume and passes a driver configuration keyed `podman`
 
 #### Scenario: Docker and Podman on
 
@@ -294,8 +307,8 @@ The plugin SHALL hold `README.md` and nothing else.
 
 ### Requirement: The profile of the OpenAI API
 
-The `openai` plugin SHALL hold a `profile.yaml`
-that gives the `opencode` binary the key of the OpenAI API through the variable `OPENAI_API_KEY`,
+The `openai` plugin SHALL hold a `profile.yaml` that gives the `opencode` binary
+and the `codex` binary the key of the OpenAI API through the variable `OPENAI_API_KEY`,
 as `auth_style: bearer` for the `authorization` header.
 Its endpoint SHALL be `api.openai.com` with no `path`, because that host serves that API alone.
 The profile SHALL name that variable and SHALL NOT contain a value of it.
@@ -305,7 +318,7 @@ The plugin SHALL hold `README.md` and nothing else.
 
 - **WHEN** someone reads `plugins/openai/profile.yaml`
 - **THEN** it declares `OPENAI_API_KEY` as `auth_style: bearer` for the `authorization` header,
-  and `api.openai.com` with no `path` for `/usr/local/bin/opencode`
+  and `api.openai.com` with no `path` for `/usr/local/bin/opencode` and for `/usr/local/lib/codex/bin/codex`
 
 #### Scenario: Nothing else
 
@@ -442,7 +455,8 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of GitHub.
 #### Scenario: Nothing else
 
 - **WHEN** someone reads `plugins/github`
-- **THEN** it has `image/Dockerfile`, `image/profile.sh`, `profile.yaml`, `plugin.sh` and `README.md` alone
+- **THEN** it has `image/Dockerfile`, `image/profile.sh`, `profile.yaml`, `plugin.sh` and `README.md` alone,
+  and under `image/` the three files of its ask rules
 
 ### Requirement: Git takes its token from `gh`
 
@@ -465,3 +479,234 @@ Where that fails, oshbx SHALL warn and the push SHALL go on.
 
 - **WHEN** `gh auth setup-git` fails in the sandbox
 - **THEN** oshbx warns, says to run `gh auth setup-git` inside the sandbox, and the push goes on
+
+### Requirement: The github plugin asks before a write on GitHub
+
+With the plugin on, each bundled harness SHALL ask the user before the agent runs `git push`
+or a command of `gh` of the list below.
+The rules of the plugin SHALL be for these commands alone.
+With the plugin off, every bundled harness SHALL run without these rules.
+
+#### Scenario: A write asks
+
+- **WHEN** a session runs with the plugin on and the agent runs `git push`, `gh pr create` or `gh secret set`
+- **THEN** the harness asks the user before the command runs, and a refusal sends nothing to GitHub
+
+#### Scenario: The list
+
+- **WHEN** someone reads the file of a harness under `plugins/github/image/`
+- **THEN** its rules are for these commands alone: `git push`; `gh api`; `gh pr` with `close`, `comment`, `create`,
+  `edit`, `merge`, `ready`, `reopen`, `review`; `gh issue` with `close`, `comment`, `create`, `delete`, `edit`,
+  `reopen`, `transfer`; `gh repo` with `archive`, `create`, `delete`, `edit`, `fork`, `rename`;
+  `gh release` with `create`, `delete`, `upload`; `gh secret set`; `gh workflow run`; `gh gist` with `create`, `delete`,
+  `edit`
+
+#### Scenario: A read asks nothing
+
+- **WHEN** a session runs with the plugin on and the agent runs `gh pr view` or `gh pr list`
+- **THEN** each bundled harness asks nothing
+
+#### Scenario: The plugin is off
+
+- **WHEN** oshbx builds the chain with the plugin off
+- **THEN** no bundled harness has a rule of the plugin
+
+### Requirement: The github plugin holds its ask rules alone
+
+The plugin SHALL hold its ask rules in one file for each bundled harness under `image/`,
+and nowhere else. oshbx SHALL put none of them in the bundled configuration of a harness.
+The README of the plugin SHALL say which commands ask.
+
+#### Scenario: Only the plugin holds the rules
+
+- **WHEN** someone reads the bundled configuration of each harness and `plugins/github/image/`
+- **THEN** no rule of a harness names `gh` or `git push`, and one file of the plugin names them for each harness
+
+#### Scenario: The README says which commands ask
+
+- **WHEN** someone reads the README of the plugin
+- **THEN** it says that each command of the list asks
+
+### Requirement: The layer of the github plugin copies its ask rules
+
+The `Dockerfile` of the plugin SHALL copy a file of ask rules into the directory of each bundled harness,
+then run each script of the fixed list that the layers before it installed,
+and read the configuration of Codex back when the layer of Codex is before it.
+
+#### Scenario: The rules reach each harness
+
+- **WHEN** someone reads the `Dockerfile` of the plugin
+- **THEN** it copies a file of ask rules into `/etc/claude-code/managed-settings.d/`,
+  into `/etc/codex/ask/` and into `/etc/opencode/ask/`, and runs each script of the fixed list after that.
+  It reads the configuration of Codex back with `codex app-server --print-startup-config`
+
+### Requirement: The mount of docker-mcp
+
+The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only.
+
+#### Scenario: The mount
+
+- **WHEN** oshbx creates a sandbox with the plugin on
+- **THEN** `/mnt/mcp-downloads` of the sandbox is the volume `docker-mcp-downloads`, mounted read-only
+
+#### Scenario: The instruction line
+
+- **WHEN** someone reads the README of the plugin
+- **THEN** it gives a line for the instruction file of the harness
+  that says to save the files of an MCP tool under `/mnt/mcp-downloads`
+
+### Requirement: The gateway check of docker-mcp
+
+The `diagnose` hook of the `docker-mcp` plugin SHALL check that the Docker MCP Gateway answers on port 8811 of the host,
+print `ok` for it or `FAIL` with a remedy, and mark the failure.
+
+#### Scenario: The gateway is down
+
+- **WHEN** `oshbx diagnose` runs and nothing answers at `http://127.0.0.1:8811/health`
+- **THEN** its output has `FAIL  Docker MCP gateway:` and a remedy, and its exit status is 1
+
+#### Scenario: The gateway is up
+
+- **WHEN** `oshbx diagnose` runs and the gateway answers there
+- **THEN** its output has `ok    Docker MCP gateway`, and this check isn't what makes it fail
+
+### Requirement: The layer of docker-mcp
+
+The `docker-mcp` plugin SHALL hold an `image/Dockerfile` that adds the definition of one MCP server, `MCP_GATEWAY`,
+to the fixed list of each bundled harness: `/etc/opencode/mcp/MCP_GATEWAY.json`,
+`/etc/claude-code/mcp/MCP_GATEWAY.json` and `/etc/codex/mcp/MCP_GATEWAY.toml`.
+The layer SHALL run each script of the fixed list that the layers before it installed.
+It SHALL write nothing else, and never a file that a harness reads its MCP servers from.
+
+#### Scenario: The server in OpenCode
+
+- **WHEN** someone reads `/etc/opencode/mcp/MCP_GATEWAY.json` of the final image
+- **THEN** it defines `MCP_GATEWAY` at `http://host.openshell.internal:8811/mcp`, of the type `remote`,
+  with the header `Authorization: Bearer {env:MCP_GATEWAY_AUTH_TOKEN}` and no OAuth
+
+#### Scenario: The server in Claude Code
+
+- **WHEN** someone reads `/etc/claude-code/mcp/MCP_GATEWAY.json` of the final image
+- **THEN** it defines `MCP_GATEWAY` at `http://host.openshell.internal:8811/mcp`, of the type `http`,
+  with the header `Authorization: Bearer ${MCP_GATEWAY_AUTH_TOKEN}`
+
+#### Scenario: The server in Codex
+
+- **WHEN** someone reads `/etc/codex/mcp/MCP_GATEWAY.toml` of the final image
+- **THEN** it has `url = "http://host.openshell.internal:8811/mcp"`
+  and `bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"`
+
+#### Scenario: No other file changes
+
+- **WHEN** someone reads `plugins/docker-mcp/image/Dockerfile`
+- **THEN** it copies its three files into the directories of the fixed list alone and runs the scripts:
+  it edits no file of a harness and no file of the sandbox instructions
+
+#### Scenario: A server of their own
+
+- **WHEN** someone reads the README of the plugin
+- **THEN** it says that each harness loads its MCP servers from the fixed list alone,
+  and shows how a plugin of the user adds one
+
+### Requirement: The limit of a call of docker-mcp
+
+The definition of `MCP_GATEWAY` SHALL limit a call of a tool to 300 seconds in each bundled harness,
+in the form of its harness, so that a call ends when the gateway is down or stuck.
+The README SHALL say the limit, and how a user sets another in a copy of the plugin.
+
+#### Scenario: The limit in OpenCode
+
+- **WHEN** someone reads `/etc/opencode/mcp/MCP_GATEWAY.json` of the final image
+- **THEN** it has `timeout` with `execution` set to `300000`, in milliseconds
+
+#### Scenario: The limit in Claude Code
+
+- **WHEN** someone reads `/etc/claude-code/mcp/MCP_GATEWAY.json` of the final image
+- **THEN** it has `timeout` set to `300000`, in milliseconds
+
+#### Scenario: The limit in Codex
+
+- **WHEN** someone reads `/etc/codex/mcp/MCP_GATEWAY.toml` of the final image
+- **THEN** it has `tool_timeout_sec = 300`
+
+#### Scenario: One limit
+
+- **WHEN** someone reads the three files
+- **THEN** they name the same number of seconds
+
+#### Scenario: A limit of their own
+
+- **WHEN** someone reads the README of the plugin
+- **THEN** it says that a call of a tool ends at the limit, and how to change the number in a copy of the plugin
+
+### Requirement: The profile of the Docker MCP Gateway comes with the plugin
+
+The `docker-mcp` plugin SHALL hold a `profile.yaml` with the id `mcp-gateway` that gives `/usr/local/bin/claude`,
+`/usr/local/bin/opencode` and `/usr/local/bin/codex` the variable `MCP_GATEWAY_AUTH_TOKEN` as `auth_style: bearer`
+for the `authorization` header, at `host.openshell.internal` on port 8811.
+The credential SHALL be `required: false`.
+It SHALL list the variable in `env_vars` and SHALL NOT contain its value.
+With the plugin off, oshbx SHALL NOT give a sandbox a provider of the gateway.
+
+#### Scenario: The plugin is on
+
+- **WHEN** `oshbx setup` runs with the plugin on and OpenShell doesn't know the profile
+- **THEN** it lints and imports the profile, and it creates the provider `mcp-gateway`
+
+#### Scenario: The plugin is off
+
+- **WHEN** the plugin is off
+- **THEN** `oshbx setup` asks OpenShell nothing about the profile,
+  and oshbx creates every sandbox without a provider of the gateway
+
+#### Scenario: The plugin turned off after a setup
+
+- **WHEN** the plugin was on at the last `oshbx setup`, is off now and another profile is on, and `oshbx` runs
+- **THEN** the session stops and says to run `oshbx setup`,
+  and the sandbox oshbx makes after that doesn't get a provider of the gateway
+
+#### Scenario: The profile matches the binaries
+
+- **WHEN** someone reads `plugins/docker-mcp/profile.yaml`
+- **THEN** it declares `MCP_GATEWAY_AUTH_TOKEN` as `auth_style: bearer` for the `authorization` header,
+  with `required: false`, `host.openshell.internal` on port 8811 for `/usr/local/bin/claude`,
+  `/usr/local/bin/opencode` and `/usr/local/bin/codex`, and the file has no value of the token
+
+#### Scenario: With and without a token
+
+- **WHEN** someone reads the README of the plugin
+- **THEN** it gives the variable `MCP_GATEWAY_AUTH_TOKEN` and says where the credential plugins keep it
+- **AND** it says that the gateway runs without auth when no plugin has the value
+
+#### Scenario: Nothing else
+
+- **WHEN** someone reads `plugins/docker-mcp`
+- **THEN** it has `image/Dockerfile`, `image/MCP_GATEWAY.claude.json`, `image/MCP_GATEWAY.codex.toml`,
+  `image/MCP_GATEWAY.opencode.json`, `profile.yaml`, `plugin.sh` and `README.md` alone
+
+### Requirement: The gateway allows every tool
+
+The endpoint of the profile SHALL allow every core MCP method: `allow_all_known_mcp_methods: true`,
+and the revisions `2025-03-26`, `2025-06-18`, `2025-11-25` and `2026-07-28`.
+The profile SHALL have no `rules` and no `deny_rules`.
+
+#### Scenario: Any tool
+
+- **WHEN** a harness that the profile lists calls a tool of the gateway
+- **THEN** OpenShell lets the call through, whatever the name of the tool
+
+#### Scenario: Any revision
+
+- **WHEN** such a harness sends a request in one of the four revisions, or with no revision in the header
+- **THEN** OpenShell accepts the revision of the request
+
+#### Scenario: No rule
+
+- **WHEN** someone reads `plugins/docker-mcp/profile.yaml`
+- **THEN** it has no `rules` and no `deny_rules`
+
+#### Scenario: An allowlist of their own
+
+- **WHEN** someone reads the README of the plugin
+- **THEN** it shows how to copy the plugin into the plugins directory of the oshbx config
+  and add a `rules` entry with `tool: any`, which lets the calls of those tools through alone

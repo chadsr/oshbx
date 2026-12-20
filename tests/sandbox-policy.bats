@@ -4,8 +4,8 @@ load 'test_helper'
 setup() { common_setup; }
 
 fragment() {
-  mkdir -p -- "$OSHBX_CFG/$1s/$2"
-  printf '  %s_api:\n    name: the rules of %s\n' "$2" "$2" >"$OSHBX_CFG/$1s/$2/network.yaml"
+  mkdir -p -- "$OSHBX_CFG/plugins/$1"
+  printf '  %s_api:\n    name: the rules of %s\n' "$1" "$1" >"$OSHBX_CFG/plugins/$1/network.yaml"
 }
 linted_policy_is_created() {
   local p
@@ -14,31 +14,31 @@ linted_policy_is_created() {
   assert_file_contains "$MOCK_LOG" "^openshell sandbox create .*--policy $p "
 }
 
-@test "sandbox-policy: Assembly at each start (Two bring rules): the assembled policy holds the base's static half, then the entries of opencode, then those of mise" {
+@test "sandbox-policy: The policy is assembled at each start (Plugins with rules): the assembled policy holds the base's static half, then the entries of aaa, mise, opencode and zz, in name order" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
   run oshbx "$d" rebuild
   assert_success
   assert_equal "$(cat -- "$base")" "$(cat "$(assembled_policy)")"
   linted_policy_is_created
-  rm -rf -- "$OSHBX_CFG/agents/a"
-  stub_agent aaa
-  stub_agent opencode
+  plugins_off a
+  stub_harness aaa
+  stub_harness opencode
   write_plugin pass </dev/null
   write_plugin mise </dev/null
   write_plugin zz </dev/null
-  fragment agent aaa
-  fragment agent opencode
-  fragment plugin mise
-  fragment plugin zz
-  printf 'agent=opencode\n' >"$OSHBX_CFG/config"
+  fragment aaa
+  fragment opencode
+  fragment mise
+  fragment zz
+  printf 'harness=opencode\n' >>"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_success
   assert_equal "$(
     cat -- "$base"
     printf 'network_policies:\n'
-    cat "$OSHBX_CFG/agents/aaa/network.yaml" "$OSHBX_CFG/agents/opencode/network.yaml" \
-      "$OSHBX_CFG/plugins/mise/network.yaml" "$OSHBX_CFG/plugins/zz/network.yaml"
+    cat "$OSHBX_CFG/plugins/aaa/network.yaml" "$OSHBX_CFG/plugins/mise/network.yaml" \
+      "$OSHBX_CFG/plugins/opencode/network.yaml" "$OSHBX_CFG/plugins/zz/network.yaml"
   )" "$(cat "$(assembled_policy)")"
   linted_policy_is_created
   run grep pass "$(assembled_policy)"
@@ -99,7 +99,7 @@ linted_policy_is_created() {
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial "$base holds network_policies: the policy.yaml of a base is the static half only."
-  assert_output --partial 'Move its rules into the network.yaml of an agent or a plugin'
+  assert_output --partial 'Move its rules into the network.yaml of a plugin'
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox create'
   assert_not_called 'openshell sandbox delete'
@@ -189,7 +189,7 @@ PLUGIN
   ready proj a
   write_plugin mine </dev/null
   printf '  mine_api:\n    endpoints:\n      - host: example.com\n' >"$f"
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   run oshbx "$d"

@@ -33,7 +33,13 @@ github_on() {
   sha256sum "$OSHBX_CFG/plugins/github/profile.yaml" >>"$OSHBX_STATE_DIR/profiles.sha256"
   touch "$OSHBX_TEST_SBOX/provider-github"
 }
-# Gives oshbx a PATH without the tool: a directory that has it stands in through links to its other entries.
+# The plugin of the gateway on, with the last setup and its provider in place.
+docker_mcp_on() {
+  use_bundled plugin docker-mcp
+  sha256sum "$OSHBX_CFG/plugins/docker-mcp/profile.yaml" >>"$OSHBX_STATE_DIR/profiles.sha256"
+  touch "$OSHBX_TEST_SBOX/provider-mcp-gateway"
+}
+# Remove the tool $1 from PATH by replacing a directory that has it with links to its other entries.
 without_tool() {
   local tool=$1 dir f view
   local -a dirs=() path=()
@@ -53,6 +59,41 @@ without_tool() {
   local IFS=:
   export PATH="${path[*]}"
 }
+# The commands the three ask rules files under image/ name, the same list for each.
+GITHUB_ASKS=(
+  'git push' 'gh api'
+  'gh pr close' 'gh pr comment' 'gh pr create' 'gh pr edit' 'gh pr merge' 'gh pr ready' 'gh pr reopen' 'gh pr review'
+  'gh issue close' 'gh issue comment' 'gh issue create' 'gh issue delete' 'gh issue edit'
+  'gh issue reopen' 'gh issue transfer'
+  'gh repo archive' 'gh repo create' 'gh repo delete' 'gh repo edit' 'gh repo fork' 'gh repo rename'
+  'gh release create' 'gh release delete' 'gh release upload'
+  'gh secret set' 'gh workflow run'
+  'gh gist create' 'gh gist delete' 'gh gist edit'
+)
+# Print one line per Codex rule: the tokens of its pattern, then " *" and its decision. The rule is a prefix.
+codex_asks() {
+  awk '/^pattern = /{ p = $0; sub(/^pattern = \[/, "", p); sub(/\]$/, "", p); gsub(/\{ token = "|" \}/, "", p); gsub(/, /, " ", p) }
+    /^decision = /{ d = $0; gsub(/decision = |"/, "", d); print p " * " d }' "$1"
+}
+# Print the commands of the Claude Code ask rules, with " *" where a rule matches arguments after them.
+claude_rules() { jq -r '.permissions.ask[] | sub("^Bash\\("; "") | sub("\\)$"; "")' "$1"; }
+# Print the commands of the OpenCode statements with the effect $1, as claude_rules does.
+opencode_rules() { jq -r --arg e "$1" '.[] | select(.effect == $e) | .resource | sub("^shell:"; "")' "$2"; }
+# True when a rule from stdin matches the command $1: one ending in " *" also matches it with arguments.
+# stdin is read to the end, or the pipe before it can break under pipefail.
+names_command() {
+  local r found=1
+  while IFS= read -r r; do
+    if [[ "$r" == *" *" ]]; then
+      r="${r% *}"
+      if [[ "$1" == "$r" || "$1" == "$r "* ]]; then found=0; fi
+    elif [[ "$1" == "$r" ]]; then
+      found=0
+    fi
+  done
+  return "$found"
+}
+sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
 
 @test "bundled-plugins: The profile of a provider plugin (The profile matches the binary): each plugin holds a profile.yaml for its binary, with its variable, its placement, its host and its path" {
   local row name var style header host path binary f
@@ -70,6 +111,18 @@ without_tool() {
     assert_file_matches "$f" "^binaries: \\[$binary\\]\$"
     assert_equal 1 "$(grep -v '^#' "$f" | grep -c "$var")"
   done
+}
+
+@test "bundled-plugins: The profile of the OpenAI API (The profile matches the binary): the profile gives OPENAI_API_KEY as bearer for authorization, at api.openai.com alone, to opencode and to codex" {
+  local f="$ROOT/plugins/openai/profile.yaml"
+  assert_equal openai "$(sed -n 's/^id://p' "$f" | tr -d ' ')"
+  assert_file_matches "$f" '^    env_vars: \[OPENAI_API_KEY\]$'
+  assert_file_matches "$f" '^    auth_style: bearer$'
+  assert_file_matches "$f" '^    header_name: authorization$'
+  assert_equal 'api.openai.com' "$(grep -E '^[[:space:]]+- host: ' "$f" | sed -E 's/^ *- host: //')"
+  assert_equal "" "$(sed -n -E 's/^ *path: //p' "$f")"
+  assert_file_matches "$f" '^binaries: \[/usr/local/bin/opencode, /usr/local/lib/codex/bin/codex\]$'
+  assert_equal 1 "$(grep -v '^#' "$f" | grep -c OPENAI_API_KEY)"
 }
 
 @test "bundled-plugins: The profile of a provider plugin (Nothing else): each plugin holds profile.yaml and README.md alone" {
@@ -91,18 +144,10 @@ without_tool() {
   assert_equal "" "$(printf '%s\n' "${vars[@]}" | LC_ALL=C sort | uniq -d)"
 }
 
-@test "bundled-plugins: A plugin and an agent don't share a name (No bundled plugin is named as a bundled agent): no name is in agents/ and in plugins/" {
-  local plugin shared=""
-  for plugin in "$ROOT"/plugins/*; do
-    [[ ! -e "$ROOT/agents/${plugin##*/}" ]] || shared+="${plugin##*/} "
-  done
-  assert_equal "" "$shared"
-}
-
 @test "bundled-plugins: The mise layer (The check): mise --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins mise
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_matches "$OSHBX_CFG/plugins/mise/image/Dockerfile" '^COPY .* /usr/local/bin/mise$'
@@ -153,7 +198,7 @@ without_tool() {
 @test "bundled-plugins: The download hosts (The hosts): every host of the plugin's network.yaml is in the policy of the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" hosts
   bundled_plugins mise
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   hosts="$(grep -E '^ *- host: ' "$OSHBX_CFG/plugins/mise/network.yaml" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
@@ -163,7 +208,7 @@ without_tool() {
 @test "bundled-plugins: The download hosts (A mirror): the policy holds the mirror and none of the hosts the file came with" {
   local d="$BATS_TEST_TMPDIR/proj" mine="$OSHBX_CFG/plugins/mise/network.yaml"
   bundled_plugins mise
-  agent_binary a 'true'
+  harness_binary a 'true'
   printf '  mise_tools:\n    name: a mirror of our own\n    endpoints:\n      - host: packages.example.org\n' >"$mine"
   run oshbx "$d"
   assert_success
@@ -173,7 +218,7 @@ without_tool() {
 @test "bundled-plugins: The openspec layer (The binary runs): openspec --version ran in the final image, with no network, and with telemetry off" {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_plugins openspec
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox openspec --version$'
@@ -287,17 +332,16 @@ without_tool() {
   assert_output '  ZAI_CODING_PLAN_API_KEY=t0k3n'
 }
 
-@test "bundled-plugins: The credentials in the keychain (The tool is missing): the plugin returns 1, and pass gives the credential" {
+@test "bundled-plugins: The credentials in the keychain (The tool is missing): the plugin returns 1, and the setup says to set another default" {
   local d="$BATS_TEST_TMPDIR/proj"
-  credential_profile keychain-macos pass
-  pass_entry "$HOME/.password-store"
-  export MOCK_PASS_TOKEN=t0k3n
+  credential_profile keychain-macos
   without_tool security
   run oshbx "$d" setup
-  assert_success
-  run grep t0k3n "$MOCK_LOG"
-  assert_output '  ZAI_CODING_PLAN_API_KEY=t0k3n'
+  assert_equal 1 "$status"
+  assert_output --partial 'ERROR: the keychain-macos plugin gives no ZAI_CODING_PLAN_API_KEY'
+  assert_output --partial 'oshbx plugins credential default NAME'
   assert_not_called '^security '
+  assert_not_called 'provider create --name two'
 }
 
 @test "bundled-plugins: The credentials in the keychain (A missing entry): the setup stops and names security add-generic-password" {
@@ -395,22 +439,54 @@ without_tool() {
   assert_not_exists "$OSHBX_TEST_ROOT/.config/openspec"
 }
 
-@test "bundled-plugins: The Podman driver plugin (Podman instead of Docker): a session builds, prepares the volumes and creates the sandbox through podman" {
-  local d="$BATS_TEST_TMPDIR/proj" name
+@test "bundled-plugins: The Docker driver plugin (No plugin that mounts): a session builds the image chain with Docker and creates the sandbox without making a volume and without passing a driver configuration" {
+  local d="$BATS_TEST_TMPDIR/proj"
   ready proj
-  rm -rf -- "$OSHBX_CFG/plugins/docker"
+  rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
+  write_plugin tools <<'PLUGIN'
+oshbx_persist /sandbox/.local/share/tools
+PLUGIN
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build --label oshbx.inputs='
+  assert_not_called '^docker volume'
+  assert_not_called 'openshell sandbox create .*--driver-config-json'
+}
+
+@test "bundled-plugins: The Podman driver plugin (Podman instead of Docker): a session builds the image chain and creates the sandbox through podman, with no driver configuration when no plugin mounts a volume" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_off docker
   use_bundled plugin podman
   export MOCK_GATEWAY_DRIVER=podman
   write_plugin tools <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools data
+oshbx_persist /sandbox/.local/share/tools
 PLUGIN
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_contains "$MOCK_LOG" '^podman build --label oshbx.inputs='
-  assert_file_contains "$MOCK_LOG" '^podman volume create '
-  name="$(sb_name "$d")"
-  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--driver-config-json \\{\"podman\":\\{\"mounts\":\\[\\{\"type\":\"volume\",\"source\":\"${name}-data\","
+  assert_not_called '^podman volume'
+  assert_not_called 'openshell sandbox create .*--driver-config-json'
+  assert_not_called '^docker '
+}
+
+@test "bundled-plugins: The Podman driver plugin (A plugin that mounts): oshbx prepares the volume through podman and passes a driver configuration keyed podman" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_off docker
+  use_bundled plugin podman
+  export MOCK_GATEWAY_DRIVER=podman
+  write_plugin mine <<'PLUGIN'
+oshbx_mount shared-tools /mnt/tools
+PLUGIN
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^podman volume create --label openshell.ai/sandbox-attachable=true --label openshell.ai/sandbox-attachable-workspace=default shared-tools$'
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create .*--driver-config-json \{"podman":\{"mounts":\[\{"type":"volume","source":"shared-tools","target":"/mnt/tools","read_only":false\}'
+  assert_equal "$(mount_entry shared-tools /mnt/tools)" "$(mounts)"
   assert_not_called '^docker '
 }
 
@@ -427,7 +503,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/github/image"
   ready proj
   github_on
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox gh --version$'
@@ -442,7 +518,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" exec='^openshell sandbox exec --no-login-shell \S+ -- '
   ready proj a
   github_on
-  agent_binary gh true
+  harness_binary gh true
   export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig"
   run oshbx "$d" push
   assert_success
@@ -456,7 +532,7 @@ PLUGIN
 @test "bundled-plugins: Git takes its token from gh (The plugin is off): gh didn't run in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
-  agent_binary gh true
+  harness_binary gh true
   run oshbx "$d" push
   assert_success
   run grep -e 'gh auth' -e 'git config --global' "$MOCK_LOG"
@@ -504,10 +580,10 @@ PLUGIN
   run grep github "$MOCK_LOG"
   assert_failure
   git -C "$d" commit -q --allow-empty -m init
-  stub_agent a
+  stub_harness a
   use_bundled base alpine
   use_bundled plugin docker
-  agent_binary a 'true'
+  harness_binary a 'true'
   forget_calls
   run oshbx "$d"
   assert_success
@@ -520,11 +596,11 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   github_on
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   assert_file_matches "$MOCK_LOG" '^openshell sandbox create .*--provider github'
-  rm -r -- "$OSHBX_CFG/plugins/github"
+  plugins_off github
   forget_calls
   run oshbx "$d"
   assert_equal 1 "$status"
@@ -557,7 +633,229 @@ PLUGIN
   assert_equal 1 "$(grep -v '^#' "$f" | grep -c GH_TOKEN)"
 }
 
-@test "bundled-plugins: The profile of GitHub comes with the plugin (Nothing else): the plugin has its layer, profile.yaml, plugin.sh and README.md alone" {
-  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/profile.sh\nplugin.sh\nprofile.yaml' \
+@test "bundled-plugins: The profile of GitHub comes with the plugin (Nothing else): the plugin has its layer with the three files of its ask rules, profile.yaml, plugin.sh and README.md alone" {
+  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/github.claude.json\nimage/github.codex.toml\nimage/github.opencode.json\nimage/profile.sh\nplugin.sh\nprofile.yaml' \
     "$(find "$ROOT/plugins/github" -mindepth 1 | sed 's|.*/github/||' | LC_ALL=C sort)"
+}
+
+@test "bundled-plugins: The github plugin asks before a write on GitHub (A write asks): each file of the plugin makes its harness ask before each command of the list, and has a rule for these alone" {
+  local c f="$ROOT/plugins/github/image" claude=() codex=() opencode=()
+  for c in "${GITHUB_ASKS[@]}"; do
+    claude+=("Bash($c)" "Bash($c *)")
+    codex+=("$c * prompt-user")
+    opencode+=("experimental.tool.auto deny shell:$c *")
+  done
+  assert_equal "$(sorted "${claude[@]}")" "$(jq -r '.permissions.ask[]' "$f/github.claude.json" | LC_ALL=C sort)"
+  assert_equal "$(sorted "${codex[@]}")" "$(codex_asks "$f/github.codex.toml" | LC_ALL=C sort)"
+  assert_equal "$(sorted "${opencode[@]}")" "$(jq -r '.[] | "\(.action) \(.effect) \(.resource)"' "$f/github.opencode.json" | LC_ALL=C sort)"
+  # Codex: one table per rule, and every header is the same.
+  assert_equal "${#GITHUB_ASKS[@]}" "$(grep -c '^\[' "$f/github.codex.toml")"
+  assert_equal '[[rules.prefix_rules]]' "$(grep '^\[' "$f/github.codex.toml" | LC_ALL=C sort -u)"
+}
+
+@test "bundled-plugins: The github plugin asks before a write on GitHub (A read asks nothing): a read of gh matches no rule of each file" {
+  local c f="$ROOT/plugins/github/image"
+  for c in 'gh pr view' 'gh pr list'; do
+    if claude_rules "$f/github.claude.json" | names_command "$c"; then fail "Claude Code asks before $c"; fi
+    if codex_asks "$f/github.codex.toml" | sed 's/ prompt-user$//' | names_command "$c"; then fail "Codex asks before $c"; fi
+    if opencode_rules deny "$f/github.opencode.json" | names_command "$c"; then fail "OpenCode asks before $c"; fi
+  done
+}
+
+@test "bundled-plugins: The github plugin asks before a write on GitHub (The plugin is off): no layer of another plugin copies into the three directories, so with the plugin off no harness has the rules" {
+  local f
+  for f in "$ROOT"/plugins/*/image/Dockerfile; do
+    [[ "$f" != "$ROOT/plugins/github/image/Dockerfile" ]] || continue
+    echo "${f#"$ROOT/"}"
+    run grep -E 'managed-settings\.d|/etc/(codex|opencode)/ask' "$f"
+    assert_failure
+  done
+}
+
+@test "bundled-plugins: The github plugin holds its ask rules alone (Only the plugin holds the rules): no rule in the bundled configuration of a harness names gh or git push, and the plugin has a file of ask rules for each harness" {
+  local f
+  run grep -E 'Bash\(gh |shell:gh |"gh"|git push' "$ROOT/plugins/opencode/image/opencode.jsonc" \
+    "$ROOT/plugins/claude/image/managed-settings.json" "$ROOT/plugins/codex/image/managed_config.toml" \
+    "$ROOT/plugins/codex/image/requirements.toml"
+  assert_failure
+  for f in github.claude.json github.codex.toml github.opencode.json; do
+    assert_file_exists "$ROOT/plugins/github/image/$f"
+  done
+}
+
+@test "bundled-plugins: The layer of the github plugin copies its ask rules (The rules reach each harness): the Dockerfile copies a file into the directory of each harness, then runs each script of the fixed list" {
+  local f="$ROOT/plugins/github/image/Dockerfile" readback
+  # Each copy follows the one before, and the line that runs the scripts comes next.
+  # shellcheck disable=SC2016  # the text is what the Dockerfile says
+  assert_equal 'COPY github.claude.json /etc/claude-code/managed-settings.d/github.json
+COPY github.codex.toml /etc/codex/ask/github.toml
+COPY github.opencode.json /etc/opencode/ask/github.json
+RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue; sh "$s"; done' "$(grep -A 3 -m 1 '^COPY github\.claude\.json' "$f")"
+  # After the scripts, the layer reads the Codex configuration back. The command is on the line after its RUN.
+  readback="command -v codex >/dev/null || exit 0; exec codex app-server --print-startup-config --strict-config"
+  assert_equal "RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check \\
+    sh -c '$readback'" "$(grep -A 1 '^RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check' "$f")"
+  assert [ "$(grep -n -m 1 '^RUN --mount=type=tmpfs,target=/check HOME=/check' "$f" | cut -d: -f1)" -gt "$(grep -n -m 1 'mcp-list-\*' "$f" | cut -d: -f1)" ]
+}
+
+@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (The plugin is on): oshbx setup imports the profile, goes on without a token in pass, and gives the provider the token once it is there" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  pass_profile
+  use_bundled plugin docker-mcp
+  pass_entry "$HOME/.password-store"
+  export MOCK_PASS_TOKEN=t0k3n
+  run oshbx "$d" setup
+  assert_success
+  assert_output --partial '==> profile import: mcp-gateway'
+  assert_output --partial '==> provider create: mcp-gateway'
+  assert_output --partial 'ERROR: missing pass entry openshell/MCP_GATEWAY_AUTH_TOKEN'
+  assert_output --partial '==> no MCP_GATEWAY_AUTH_TOKEN for profile mcp-gateway: the credential is optional'
+  assert_file_matches "$MOCK_LOG" '^  MCP_GATEWAY_AUTH_TOKEN=.+$'
+  pass_entry "$HOME/.password-store" MCP_GATEWAY_AUTH_TOKEN
+  forget_calls
+  run oshbx "$d" setup
+  assert_success
+  refute_output --partial 'the credential is optional'
+  assert_file_contains "$MOCK_LOG" '^pass show openshell/MCP_GATEWAY_AUTH_TOKEN$'
+  assert_file_contains "$MOCK_LOG" '^  MCP_GATEWAY_AUTH_TOKEN=t0k3n$'
+  run grep t0k3n <<<"$output"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (The plugin is off): oshbx setup asks OpenShell nothing about mcp-gateway, and a sandbox gets no provider of the gateway" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  pass_profile
+  pass_entry "$HOME/.password-store"
+  export MOCK_PASS_TOKEN=t0k3n
+  run oshbx "$d" setup
+  assert_success
+  refute_output --partial mcp-gateway
+  run grep mcp-gateway "$MOCK_LOG"
+  assert_failure
+  git -C "$d" commit -q --allow-empty -m init
+  stub_harness a
+  use_bundled base alpine
+  use_bundled plugin docker
+  harness_binary a 'true'
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create '
+  run grep -- '--provider mcp-gateway' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (The plugin turned off after a setup): the session says to run oshbx setup, and the sandbox made after that gets no provider of the gateway" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  docker_mcp_on
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create .*--provider mcp-gateway'
+  plugins_off docker-mcp
+  forget_calls
+  run oshbx "$d"
+  assert_equal 1 "$status"
+  assert_output --partial "run 'oshbx setup'"
+  assert_not_called 'openshell sandbox delete'
+  assert_not_called 'openshell sandbox create'
+  export MOCK_PROFILES=import
+  forget_calls
+  run oshbx "$d" setup
+  assert_success
+  refute_output --partial mcp-gateway
+  run grep mcp-gateway "$MOCK_LOG"
+  assert_failure
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_file_matches "$MOCK_LOG" '^openshell sandbox create '
+  run grep -- '--provider mcp-gateway' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (The profile matches the binaries): the profile gives MCP_GATEWAY_AUTH_TOKEN as bearer for authorization, as optional, at host.openshell.internal on port 8811, to claude, codex and opencode, and names no value" {
+  local f="$ROOT/plugins/docker-mcp/profile.yaml"
+  assert_equal mcp-gateway "$(sed -n 's/^id://p' "$f" | tr -d ' ')"
+  assert_file_matches "$f" '^    env_vars: \[MCP_GATEWAY_AUTH_TOKEN\]$'
+  assert_file_matches "$f" '^    required: false$'
+  assert_file_matches "$f" '^    auth_style: bearer$'
+  assert_file_matches "$f" '^    header_name: authorization$'
+  assert_equal host.openshell.internal "$(sed -nE 's/^ +- host: //p' "$f")"
+  assert_equal 8811 "$(sed -nE 's/^ +port: //p' "$f")"
+  assert_file_matches "$f" '^binaries: \[/usr/local/bin/claude, /usr/local/bin/codex, /usr/local/bin/opencode\]$'
+  assert_equal 1 "$(grep -v '^#' "$f" | grep -c MCP_GATEWAY_AUTH_TOKEN)"
+}
+
+@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (Nothing else): the plugin has its layer, profile.yaml, plugin.sh and README.md alone" {
+  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/MCP_GATEWAY.claude.json\nimage/MCP_GATEWAY.codex.toml\nimage/MCP_GATEWAY.opencode.json\nplugin.sh\nprofile.yaml' \
+    "$(find "$ROOT/plugins/docker-mcp" -mindepth 1 | sed 's|.*/docker-mcp/||' | LC_ALL=C sort)"
+}
+
+@test "bundled-plugins: The mount of docker-mcp (The mount): /mnt/mcp-downloads of the sandbox is the volume docker-mcp-downloads, mounted read-only" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  docker_mcp_on
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_equal "$(mount_entry docker-mcp-downloads /mnt/mcp-downloads true)" "$(mounts)"
+}
+
+@test "bundled-plugins: The layer of docker-mcp (No other file changes): the Dockerfile copies its three files into the directories of the fixed list and runs the scripts" {
+  local f="$ROOT/plugins/docker-mcp/image/Dockerfile"
+  # shellcheck disable=SC2016  # the text is what the Dockerfile says
+  assert_equal 'COPY MCP_GATEWAY.opencode.json /etc/opencode/mcp/MCP_GATEWAY.json
+COPY MCP_GATEWAY.claude.json /etc/claude-code/mcp/MCP_GATEWAY.json
+COPY MCP_GATEWAY.codex.toml /etc/codex/mcp/MCP_GATEWAY.toml
+RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue; sh "$s"; done' "$(grep -E '^(COPY|ADD|RUN) ' "$f")"
+}
+
+@test "bundled-plugins: The layer of docker-mcp (The server in OpenCode): the file the layer copies defines MCP_GATEWAY as remote, with a bearer header from the variable and no OAuth" {
+  local f="$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.opencode.json"
+  assert_equal remote "$(jq -r .type "$f")"
+  assert_equal 'http://host.openshell.internal:8811/mcp' "$(jq -r .url "$f")"
+  assert_equal 'Bearer {env:MCP_GATEWAY_AUTH_TOKEN}' "$(jq -r '.headers.Authorization' "$f")"
+  assert_equal false "$(jq -r .oauth "$f")"
+}
+
+@test "bundled-plugins: The layer of docker-mcp (The server in Claude Code): the file the layer copies defines MCP_GATEWAY as http, with a bearer header from the variable" {
+  local f="$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.claude.json"
+  assert_equal http "$(jq -r .type "$f")"
+  assert_equal 'http://host.openshell.internal:8811/mcp' "$(jq -r .url "$f")"
+  assert_equal "Bearer \${MCP_GATEWAY_AUTH_TOKEN}" "$(jq -r '.headers.Authorization' "$f")"
+}
+
+@test "bundled-plugins: The layer of docker-mcp (The server in Codex): the file the layer copies has the URL of the gateway and reads the token from MCP_GATEWAY_AUTH_TOKEN" {
+  local f="$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.codex.toml"
+  run grep -v '^[[:space:]]*#' "$f"
+  assert_output 'url = "http://host.openshell.internal:8811/mcp"
+bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"
+tool_timeout_sec = 300'
+}
+
+@test "bundled-plugins: The limit of a call of docker-mcp (The limit in OpenCode): the fragment the layer copies sets timeout.execution to 300000 milliseconds" {
+  assert_equal 300000 "$(jq -r .timeout.execution "$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.opencode.json")"
+}
+
+@test "bundled-plugins: The limit of a call of docker-mcp (The limit in Claude Code): the fragment the layer copies sets timeout to 300000 milliseconds" {
+  assert_equal 300000 "$(jq -r .timeout "$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.claude.json")"
+}
+
+@test "bundled-plugins: The limit of a call of docker-mcp (The limit in Codex): the fragment the layer copies sets tool_timeout_sec to 300" {
+  assert_file_matches "$ROOT/plugins/docker-mcp/image/MCP_GATEWAY.codex.toml" '^tool_timeout_sec = 300$'
+}
+
+@test "bundled-plugins: The limit of a call of docker-mcp (One limit): the three fragments give the same number of seconds" {
+  local d="$ROOT/plugins/docker-mcp/image" oc cl cx
+  oc=$(($(jq -r .timeout.execution "$d/MCP_GATEWAY.opencode.json") / 1000))
+  cl=$(($(jq -r .timeout "$d/MCP_GATEWAY.claude.json") / 1000))
+  cx="$(sed -n 's/^tool_timeout_sec = //p' "$d/MCP_GATEWAY.codex.toml")"
+  assert_equal "$oc $oc $oc" "$oc $cl $cx"
+}
+
+@test "bundled-plugins: The gateway allows every tool (No rule): the profile has no rules and no deny_rules" {
+  run grep -E '^[[:space:]]*(rules|deny_rules):' "$ROOT/plugins/docker-mcp/profile.yaml"
+  assert_failure
 }

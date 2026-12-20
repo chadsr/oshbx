@@ -411,7 +411,7 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
 
 ### 12. Tooling and tests
 
-- **Tools.** mise pins the development tools: biome, editorconfig-checker, hadolint, hk, jactionlint, jq, pkl, rumdl,
+- **Tools.** mise pins the development tools: biome, editorconfig-checker, hadolint, hk, arbitre, jq, pkl, rumdl,
   shellcheck, shellharden, shfmt, taplo, typos, yamlfmt, zizmor.
   A second configuration adds the `openshell` command
   for the policy lint alone. mise generates the lock files in this repository.

@@ -20,7 +20,7 @@ The tests never run the real tools of the developer.
 
 The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint,
 the sandbox side as busybox ash with shellcheck, the POSIX side with `sh -n`,
-the options that macOS lacks with the `macos-gnu-flags` rule of jactionlint, the workflow with actionlint,
+the options that macOS lacks with the `macos-gnu-flags` rule of arbitre, the workflow with actionlint,
 the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl, the prose with vale,
 the typos with typos, the workflow's security with zizmor, the `check-*` steps and a build of the docs.
 
@@ -75,15 +75,6 @@ away from their defaults.
 - **WHEN** a test makes oshbx write its state
 - **THEN** the state goes under the folders of the test and never under those of the developer
 
-### Requirement: A test chooses what's on
-
-The test helper SHALL offer a way to put a bundled agent, plugin or base into the configuration folder of a test.
-
-#### Scenario: An agent in a test
-
-- **WHEN** a test puts the agent `opencode` into its configuration folder
-- **THEN** that agent alone is on for that test
-
 ### Requirement: Pinned development tools
 
 A mise configuration with a lock file SHALL pin the development tools.
@@ -108,3 +99,12 @@ It SHALL fail when a package doesn't install or when `oshbx --version` doesn't r
 
 - **WHEN** the `.deb` and the `.rpm` install
 - **THEN** `oshbx --version` exits with status 0 from each, and the workflow goes on
+
+### Requirement: A test chooses the plugins that are on
+
+The test helper SHALL offer a way to put a bundled plugin or base into the configuration folder of a test.
+
+#### Scenario: A harness in a test
+
+- **WHEN** a test puts the harness `opencode` into its configuration folder
+- **THEN** that plugin alone is on for that test

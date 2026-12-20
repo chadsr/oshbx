@@ -98,8 +98,8 @@ and then names `docker volume rm` as the way to remove it.
 
 ## Risks / trade-offs
 
-- [A volume of another tool has a name in the oshbx pattern] → Its name must match `osb-<project>-<8 hex digits>`,
-  the first eight of the SHA-1 of a repository path.
+- [A volume of another tool has a name in the oshbx pattern] → Its name must match `<project>-<6 hex digits>`,
+  the first six of the SHA-1 of a repository path.
   Label volumes if oshbx ever shares a Docker with a tool that uses such names.
 - [Something kills prune after it starts a sandbox and before it deletes it] → The sandbox keeps its work,
   and `oshbx halt` stops the sandbox at the next boot.

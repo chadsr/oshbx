@@ -1,15 +1,15 @@
-# OpenCode
+# `opencode` plugin
 
-OpenCode as an agent of oshbx, run with `oshbx opencode`.
+OpenCode as a harness of oshbx, with `oshbx opencode`.
+A harness is the plugin that runs the agent.
 
 - **Registers** the command `opencode`, which a session runs in the sandbox.
-- **Persists** `<sandbox>-data` at `/sandbox/.local/share/opencode`,
-  `<sandbox>-state` at `/sandbox/.local/state/opencode` and `<sandbox>-plan` at `/sandbox/.opencode/plan`.
-  They hold the sessions and the prompt history of OpenCode, along with its plans.
-  A replacement sandbox mounts the three volumes again.
-- **Copies in** at every push, into `/sandbox/.config/opencode`,
-  each of these entries of the host's `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` that exists.
-  The entries are `AGENTS.md`, `agents`, `cli.json`, `commands`, `dcp.jsonc`, and `opencode.jsonc`.
+- **Persists** `/sandbox/.local/share/opencode`,
+  `/sandbox/.local/state/opencode` and `/sandbox/.opencode/plan` with `oshbx_persist`.
+  They hold the sessions and the prompt history of OpenCode,
+  along with its plans. oshbx saves them on the machine as [saved state](../configuration.md#saved-state).
+- **Copies in** at every push, into `/sandbox/.config/opencode`, each of `AGENTS.md`, `agents`, `cli.json`, `commands`,
+  `dcp.jsonc`, and `opencode.jsonc` of the host's `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` that exists.
   The layer follows links.
 - **Removes** what the agent may have planted in their place, before the copy and on every push.
   That's `/sandbox/.config/opencode`, every entry of `/sandbox/.opencode` but `plan`, `/sandbox/opencode.json`,
@@ -22,23 +22,36 @@ pinned by digest.
 It adds `/etc/opencode`, which belongs to root.
 A tool that OpenCode runs, such as node for an MCP server, comes from a layer of your own.
 
-**This agent runs on the alpine base**, the one oshbx bundles.
+**This harness runs on the alpine base**, the one oshbx bundles: upstream builds the binary for musl alone.
 On a base of your own built on glibc, the build of the layer stops and names the base.
 Bring a layer of your own with the glibc build of the release instead.
 
 ## The configuration of the sandbox
 
-Every run of OpenCode in the image reads `/etc/opencode/opencode.jsonc` before the configuration of the user.
+Every run of OpenCode in the image reads `/etc/opencode/opencode.jsonc` over the configuration of the host
+that a push copies in.
 `opencode debug config` lists the sources.
-It points at the instructions file.
-It lets the agent read outside the checkout, where the plugins mount what they bring,
-and denies the agent every MCP server.
-It has no provider and no MCP server.
-Both appear as comments in it, for a layer to copy into `/etc/opencode/opencode.json`.
-The layer also appends the server's `mcp.use` allow to the `policies` of this file, and nowhere else.
+The configuration of the host adds to it. oshbx sets these, and the file leaves every other setting alone.
 
-It also turns off the self-updater of OpenCode.
-An update belongs in a new layer.
+- **Freedom of the agent.**
+  The permissions allow reading `*.env` and `*.env.*`.
+  Without them, OpenCode asks before a `.env` file that `--with` sends in.
+- **What the sandbox needs to work.**
+  `instructions` names `/etc/opencode/sandbox.AGENTS.md`.
+  Without it, the agent wouldn't know how its work returns.
+- **The pair for a pinned image.**
+  `OPENCODE_DISABLE_AUTOUPDATE=1` turns the self-updater off.
+  It's `readonly` in `/etc/profile.d/opencode.sh`.
+  Without it, OpenCode would try to replace a binary that the image pins.
+  An update belongs in a new layer.
+  OpenCode has no telemetry to turn off.
+  It exports OpenTelemetry when `OTEL_EXPORTER_OTLP_ENDPOINT` has a value, and nothing gives it one.
+
+The file has no provider and no MCP server.
+Both appear as comments in it, for a layer to copy into `/etc/opencode/opencode.json`.
+
+No setting of oshbx removes what OpenCode asks by itself.
+That's the `question` tool, which puts its own question to you, and the prompt before the first web search.
 
 The copy goes in unchanged from the host.
 Keep keys out of it and declare a variable instead, as the provider plugins do.
@@ -53,20 +66,42 @@ It works in a snapshot, whose work returns through a git merge.
 `network.yaml` names what OpenCode itself reaches.
 That's `models.opencode.ai`, and the registries it installs the packages of its MCP servers and plugins from.
 
-This file doesn't list any host of the models.
+`network.yaml` doesn't list the host of the models.
 A provider profile of OpenShell names it, for the binaries that may connect to it.
 Add `/usr/local/bin/opencode` to the `binaries` of your profile,
 as the `profile.yaml` of a bundled provider plugin shows.
 
 ## Customizing
 
-Keep your personal tools, `/etc/opencode/opencode.json`, appends to `sandbox.AGENTS.md`,
-the `mcp.use` allow in `/etc/opencode/opencode.jsonc`, and extra `network.yaml` hosts in a separate plugin.
-Name it `~/.config/oshbx/plugins/local/`, with no `plugin.sh`.
-Then `agents/opencode` can stay symlinked to upstream.
+A layer extends the bundled configuration with `agents/`, `commands`, `skills/` and `plugins/` under `/etc/opencode`.
+A layer overrides the bundled configuration by replacing `/etc/opencode/opencode.jsonc`.
 
-## Notes for maintainers
+Keep your personal tools, appends to `sandbox.AGENTS.md` and extra `network.yaml` hosts in a separate plugin too.
+Name it `~/.config/oshbx/plugins/personal/`, with no `plugin.sh`.
+It copies each file where it belongs in its `image/Dockerfile`.
+Its name must sort after `opencode`, since a later layer replaces the file of an earlier one.
+Then `plugins/opencode` can stay a link to upstream.
+Put `opencode` and `personal` both in `plugins=` in `config`.
 
-Upstream builds the binary of `ghcr.io/anomalyco/opencode` for musl, which limits this agent to the alpine base.
-The layer installs the binary alone.
-The plugin package stays out, as do the toolchain and node.
+`/etc/opencode/opencode.json` is the fixed list of MCP servers.
+OpenCode loads its MCP servers from that list alone.
+A server in the `opencode.jsonc` of your host or of a project doesn't load.
+A plugin adds one with a file in `/etc/opencode/mcp/`, named after the server,
+and a `RUN` line in its `image/Dockerfile`:
+
+```dockerfile
+COPY my-server.json /etc/opencode/mcp/my-server.json
+RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue; sh "$s"; done
+```
+
+A plugin that sorts later by name replaces a server of the same file name.
+`docker-mcp` adds `MCP_GATEWAY` to the list when it's on.
+
+**A rule that asks goes through a plugin.**
+`/etc/opencode/ask/` has one file for each plugin, named after it, with an array of statements of policy.
+Each statement has the action `experimental.tool.auto` and the effect `deny`.
+The script of the fixed list writes them into `opencode.json`,
+where a statement that asks does so each time and a project can't lift it.
+A plugin copies its file there and runs the `RUN` line of the MCP servers.
+One that sorts later by name replaces a file of the same name.
+`github` adds its rules when it's on.

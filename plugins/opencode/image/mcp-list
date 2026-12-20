@@ -1,0 +1,39 @@
+#!/bin/sh
+# Writes the fixed list of MCP servers of OpenCode out of /etc/opencode/mcp: one file for each server.
+# Writes the rules of plugins that ask out of /etc/opencode/ask at the end of the policies of the same file.
+set -eu
+out=/etc/opencode/opencode.json
+mkdir -p /etc/opencode/mcp /etc/opencode/ask
+servers=''
+policies='{"action":"mcp.use","effect":"deny","resource":"*"}'
+for f in /etc/opencode/mcp/*.json; do
+  [ -f "$f" ] || continue
+  # A fragment that isn't a JSON object makes the file unreadable, and the deny with it.
+  case "$(tr -d '[:space:]' <"$f")" in '{'*'}') ;; *)
+    echo "ERROR: $f is not a JSON object" >&2
+    exit 1
+    ;;
+  esac
+  name="${f##*/}"
+  name="${name%.json}"
+  servers="$servers\"$name\":$(cat "$f"),"
+  policies="$policies,{\"action\":\"mcp.use\",\"effect\":\"allow\",\"resource\":\"$name\"}"
+done
+asks=''
+for f in /etc/opencode/ask/*.json; do
+  [ -f "$f" ] || continue
+  # A file that isn't a JSON array makes the file unreadable, and the deny with it.
+  # shortcut: the check reads the brackets at both ends alone, until the image has a parser for JSON.
+  body="$(tr -d '[:space:]' <"$f")"
+  case "$body" in '['*']') ;; *)
+    echo "ERROR: $f is not a JSON array" >&2
+    exit 1
+    ;;
+  esac
+  # An empty array doesn't add a statement.
+  [ "$body" != '[]' ] || continue
+  # The statements go in without the brackets of the array that holds them.
+  # The lines without text go first, and sed finds each bracket on the first line or on the last.
+  asks="$asks$(grep -v '^[[:space:]]*$' "$f" | sed '1s/^[[:space:]]*\[//; $s/\][[:space:]]*$//'),"
+done
+printf '{"mcp":{"servers":{%s}},"policies":[%s%s]}\n' "${servers%,}" "$policies" "${asks:+,${asks%,}}" >"$out"

@@ -1,4 +1,4 @@
-# Skills
+# `skills` plugin
 
 The skills of the host, `$HOME/.agents/skills`, for what runs in the sandbox.
 

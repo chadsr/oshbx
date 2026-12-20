@@ -1,0 +1,124 @@
+# A pattern is a list of tokens: Codex stops at its start on a bare string here.
+[[rules.prefix_rules]]
+pattern = [{ token = "git" }, { token = "push" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "api" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "close" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "comment" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "create" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "edit" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "merge" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "ready" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "reopen" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "pr" }, { token = "review" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "close" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "comment" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "create" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "delete" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "edit" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "reopen" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "issue" }, { token = "transfer" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "repo" }, { token = "archive" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "repo" }, { token = "create" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "repo" }, { token = "delete" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "repo" }, { token = "edit" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "repo" }, { token = "fork" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "repo" }, { token = "rename" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "release" }, { token = "create" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "release" }, { token = "delete" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "release" }, { token = "upload" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "secret" }, { token = "set" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "workflow" }, { token = "run" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "gist" }, { token = "create" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "gist" }, { token = "delete" }]
+decision = "prompt-user"
+
+[[rules.prefix_rules]]
+pattern = [{ token = "gh" }, { token = "gist" }, { token = "edit" }]
+decision = "prompt-user"

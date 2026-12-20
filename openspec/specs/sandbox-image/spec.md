@@ -2,23 +2,10 @@
 
 ## Purpose
 
-The image a sandbox runs from has a base, one layer per agent that is on and one per plugin that brings a tool.
+The image a sandbox runs from has a base and one layer per plugin that brings a tool.
 This spec says how oshbx builds that chain and when it builds it again.
 
 ## Requirements
-
-### Requirement: The chain
-
-oshbx SHALL build the sandbox image as a chain.
-The base comes first.
-Then comes a layer for every agent that is on, in name order,
-and then a layer for every plugin that is on and has an `image/` directory, in name order.
-The final tag SHALL be `oshbx-sandbox`.
-
-#### Scenario: Agents then plugins
-
-- **WHEN** the agents `claude` and `opencode`, and the plugins `mise` with a layer and `pass` without one, are on
-- **THEN** the chain is base, `claude`, `opencode`, `mise`, and its result is `oshbx-sandbox`
 
 ### Requirement: Form of a layer
 
@@ -100,16 +87,6 @@ A base or a layer SHALL pin every image it refers to by digest, in `FROM` and in
 - **WHEN** a `FROM` or a `COPY --from` of a base or a layer has no digest
 - **THEN** Renovate proposes its digest
 
-### Requirement: A layer adds one thing
-
-A layer SHALL add one thing: an agent or the tool of a plugin.
-The configuration of an agent goes under `/etc` and belongs to root, since the agent can replace any file in its HOME.
-
-#### Scenario: The configuration of an agent
-
-- **WHEN** oshbx builds an agent's layer
-- **THEN** its configuration is under `/etc/<agent>` and belongs to root
-
 ### Requirement: A layer builds on every base
 
 A layer SHALL build on every base that oshbx bundles, on x86_64 and on aarch64.
@@ -140,21 +117,6 @@ in the order of the chain.
 
 - **WHEN** oshbx builds the chain
 - **THEN** `oshbx-sandbox` has the label `oshbx.inputs` with that hash
-
-### Requirement: Rebuild on changed inputs
-
-When the label of `oshbx-sandbox` differs from the hash oshbx computes, oshbx SHALL build the chain again.
-The next start of the sandbox then replaces it, after its pull.
-
-#### Scenario: A file of a layer changed
-
-- **WHEN** a file in the `image/` directory of a layer changed since oshbx built the image
-- **THEN** the next start builds the chain again
-
-#### Scenario: An agent turned on
-
-- **WHEN** a user turns on an agent with a layer
-- **THEN** the hash changes, oshbx builds the image again, and the next start replaces the sandbox
 
 ### Requirement: A separate hash for the base
 
@@ -189,23 +151,23 @@ following links. oshbx SHALL skip a link whose target doesn't exist, and the bui
 ### Requirement: Rebuild
 
 `oshbx rebuild` SHALL build every stage of the chain without the layer cache, then create the sandbox.
-It doesn't need a commit or an agent command.
+It doesn't need a commit or a harness command.
 
 #### Scenario: No cache
 
 - **WHEN** `oshbx rebuild` runs
-- **THEN** Docker gets `--no-cache` for every build, oshbx creates the sandbox, and no agent command runs
+- **THEN** Docker gets `--no-cache` for every build, oshbx creates the sandbox, and no harness runs
 
 ### Requirement: Checks before the first use
 
 After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access,
-and then the `image_built` hook of every agent and plugin that defines one.
+and then the `image_built` hook of every plugin that defines one.
 When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
 The next start then builds the image again.
 
 #### Scenario: A tool doesn't run
 
-- **WHEN** the binary of an agent doesn't run in the new image
+- **WHEN** the binary of a harness doesn't run in the new image
 - **THEN** oshbx removes the tag without creating a sandbox, and the next start builds the image again
 
 ### Requirement: No unchecked image under the tag
@@ -219,22 +181,6 @@ and oshbx SHALL NOT leave such an image under the tag.
 - **WHEN** a signal meant for oshbx alone ends it while oshbx builds the final image
 - **THEN** the build ends with it and no unchecked image keeps the `oshbx-sandbox` tag.
   The next start builds the image again
-
-### Requirement: The user of the image
-
-oshbx SHALL read the `USER` of the final image.
-When it's not a numeric uid, with an optional gid, oshbx SHALL stop and give the remedy:
-set `USER` to a number in the base or in the last layer.
-
-#### Scenario: A name
-
-- **WHEN** the `USER` of the final image is `opencode`
-- **THEN** oshbx stops and gives the remedy
-
-#### Scenario: A number
-
-- **WHEN** the `USER` of the final image is `1000`
-- **THEN** oshbx goes on and uses 1000 as the owner of the volumes it creates
 
 ### Requirement: Checks before the first build
 
@@ -294,3 +240,40 @@ With `from=` or `template=` in `config`, oshbx SHALL leave every image alone.
 
 - **WHEN** `config` holds `from=` or `template=` and `oshbx prune` runs
 - **THEN** the images stay as they are
+
+### Requirement: The chain of layers
+
+oshbx SHALL build the sandbox image as a chain.
+The base comes first.
+Then comes a layer for every plugin that is on and has an `image/` directory, in name order.
+The final tag SHALL be `oshbx-sandbox`.
+
+#### Scenario: Plugins in name order
+
+- **WHEN** the plugins `claude` with a layer, `mise` with a layer, `opencode` with a layer and `pass` without one are on
+- **THEN** the chain is base, `claude`, `mise`, `opencode`, and its result is `oshbx-sandbox`
+
+### Requirement: A layer adds a harness or a tool
+
+A layer SHALL add one thing: a harness or the tool of a plugin.
+The configuration of a harness goes under `/etc` and belongs to root, since the agent can replace any file in its HOME.
+
+#### Scenario: The configuration of a harness
+
+- **WHEN** oshbx builds the layer of a harness
+- **THEN** its configuration is under `/etc/<harness>` and belongs to root
+
+### Requirement: Rebuild on a changed input
+
+When the label of `oshbx-sandbox` differs from the hash oshbx computes, oshbx SHALL build the chain again.
+The next start of the sandbox then replaces it, after its pull.
+
+#### Scenario: A file of a layer changed
+
+- **WHEN** a file in the `image/` directory of a layer changed since oshbx built the image
+- **THEN** the next start builds the chain again
+
+#### Scenario: A plugin turned on
+
+- **WHEN** a user turns on a plugin with a layer
+- **THEN** the hash changes, oshbx builds the image again, and the next start replaces the sandbox

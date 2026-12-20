@@ -2,30 +2,30 @@
 
 ## Purpose
 
-A session is one run of an agent.
+A session is one run of a harness.
 The requirements below cover what happens before it starts and after it ends,
 the locks that keep commands and sessions from working against each other,
-and more than one agent side by side in one sandbox.
+and more than one harness side by side in one sandbox.
 
 ## Requirements
 
 ### Requirement: The sequence of a session
 
 A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date, push, release the sync lock,
-and run the agent in the sandbox with the directory the user named as its working directory. oshbx SHALL make
+and run the harness in the sandbox with the directory the user named as its working directory. oshbx SHALL make
 that directory first when the upload left it out, as one that is gitignored or empty.
 At the end it SHALL pull and stop the sandbox.
 
 #### Scenario: In that order
 
 - **WHEN** `oshbx` runs
-- **THEN** the hooks run before oshbx builds anything, the push ends before the agent starts,
-  and the pull runs after the agent ends
+- **THEN** the hooks run before oshbx builds anything, the push ends before the harness starts,
+  and the pull runs after the harness ends
 
 #### Scenario: A directory the upload doesn't send
 
 - **WHEN** a session starts in a directory that the upload doesn't send, because it's gitignored or empty
-- **THEN** oshbx makes the directory in the sandbox, and the agent runs in it
+- **THEN** oshbx makes the directory in the sandbox, and the harness runs in it
 
 ### Requirement: Bringing the sandbox up to date
 
@@ -61,24 +61,24 @@ and matches its layout marker.
 
 ### Requirement: Pull at exit
 
-When the agent ends, whatever its exit status, oshbx SHALL pull before it exits.
+When the harness ends, whatever its exit status, oshbx SHALL pull before it exits.
 A pull that fails SHALL name the command that brings the work back.
 
 #### Scenario: The pull fails at exit
 
-- **WHEN** the agent ended and the pull at exit fails
+- **WHEN** the harness ended and the pull at exit fails
 - **THEN** oshbx prints that the work is still in the sandbox, with `oshbx pull <dir>` to retry with
 
 #### Scenario: Another command holds the lock at exit
 
-- **WHEN** the agent ends and another command holds the sync lock for a minute
+- **WHEN** the harness ends and another command holds the sync lock for a minute
 - **THEN** oshbx says the work is still in the sandbox and names `oshbx stop <dir>`,
   and leaves the sandbox running for that command
 
 ### Requirement: The sync lock
 
 Every command SHALL hold the sync lock, `<sandbox>.sync.lock`, for its whole run.
-A session SHALL hold it while it starts and while it pulls at exit, and release it while the agent runs.
+A session SHALL hold it while it starts and while it pulls at exit, and release it while the harness runs.
 A command that finds the lock taken SHALL wait up to 60 seconds, then stop and say so.
 
 #### Scenario: A sync in flight
@@ -98,27 +98,15 @@ A command that finds the lock taken SHALL wait up to 60 seconds, then stop and s
 
 ### Requirement: The session lock
 
-A session SHALL hold the lock `<sandbox>.<agent>.<pid>.lock` for its whole run, and remove it when it ends.
+A session SHALL hold the lock `<sandbox>.<harness>.<pid>.lock` for its whole run, and remove it when it ends.
 It SHALL take it under the sync lock,
 so that a session which waits has no lock of its own and isn't taken for one
 that runs. oshbx SHALL sweep stale unlocked session lock files under the sync lock.
 
 #### Scenario: A session runs
 
-- **WHEN** a session of the agent `claude` runs
-- **THEN** the session holds `<sandbox>.claude.<pid>.lock` for as long as the agent runs, and removes it when it ends
-
-### Requirement: More than one session of the same agent
-
-A second session of the same agent on the same repository SHALL join the running sandbox under the same rules
-as another agent: it pulls without uploading and never rebuilds nor replaces the sandbox,
-and it leaves the sandbox up while the first session still runs.
-
-#### Scenario: The same agent twice
-
-- **WHEN** `oshbx claude` runs while a session of the `claude` agent runs on that repository
-- **THEN** oshbx pulls without an upload and starts the second `claude` session in the same sandbox,
-  and the last session out stops the sandbox
+- **WHEN** a session of the harness `claude` runs
+- **THEN** the session holds `<sandbox>.claude.<pid>.lock` for as long as the harness runs, and removes it when it ends
 
 ### Requirement: oshbx pull runs alongside a session
 
@@ -127,7 +115,7 @@ It takes the sync lock alone, and SHALL NOT stop the sandbox at its end while a 
 
 #### Scenario: Work comes back meanwhile
 
-- **WHEN** `oshbx pull` runs while the agent's interface is up
+- **WHEN** `oshbx pull` runs while a harness's interface is up
 - **THEN** the work of the agent comes back and the sandbox stays up.
   The pull at exit brings the rest
 
@@ -135,35 +123,35 @@ It takes the sync lock alone, and SHALL NOT stop the sandbox at its end while a 
 
 `push`, `stop`, `rebuild` and `discard` SHALL stop, right after they take the sync lock,
 while any session runs on that sandbox.
-The message SHALL name the agents that run.
+The message SHALL name the harnesses that run.
 
 #### Scenario: A push under a session
 
 - **WHEN** `oshbx push` runs while a session runs on that sandbox
-- **THEN** the push stops without an upload, and the message gives the agent of the session
+- **THEN** the push stops without an upload, and the message gives the harness of the session
 
 ### Requirement: Joining a running sandbox
 
 A session that finds another session running on the sandbox SHALL join it: it pulls,
-then starts its agent in the same sandbox.
+then starts its harness in the same sandbox.
 It SHALL NOT upload the tree again, so the edits of the running session stay.
-A path that `--with` names SHALL NOT be sent either, and oshbx SHALL say so before the agent starts.
-When it stops before its agent runs, the session that runs SHALL keep the sandbox.
+A path that `--with` names SHALL NOT be sent either, and oshbx SHALL say so before the harness starts.
+When it stops before its harness runs, the session that runs SHALL keep the sandbox.
 
 #### Scenario: Side by side
 
-- **WHEN** `oshbx claude` runs while a session of the `opencode` agent is up
-- **THEN** oshbx pulls without an upload and starts the `claude` agent in the same sandbox
+- **WHEN** `oshbx claude` runs while a session of the `opencode` harness is up
+- **THEN** oshbx pulls without an upload and starts the `claude` harness in the same sandbox
 
 #### Scenario: With the with flag
 
-- **WHEN** `oshbx --with .env claude` runs while a session of the `opencode` agent is up
+- **WHEN** `oshbx --with .env claude` runs while a session of the `opencode` harness is up
 - **THEN** oshbx pulls and starts `claude` in the same sandbox without sending `.env`,
   and says so before `claude` starts
 
 #### Scenario: A pull that fails
 
-- **WHEN** `oshbx claude` runs while a session of the `opencode` agent is up, and the pull it begins with fails
+- **WHEN** `oshbx claude` runs while a session of the `opencode` harness is up, and the pull it begins with fails
 - **THEN** oshbx stops, and the sandbox isn't stopped under the session that runs
 
 ### Requirement: A joining session never rebuilds or replaces
@@ -192,19 +180,9 @@ A session that ends while another runs SHALL leave the sandbox running.
 - **WHEN** the second session ends
 - **THEN** it pulls and stops the sandbox
 
-### Requirement: Switching agents
-
-A session that starts once the other agent's session ended SHALL see the tree as the host has it,
-since that session pulled at its exit.
-
-#### Scenario: The other agent
-
-- **WHEN** the `claude` agent's session starts after a session of the `opencode` agent ended
-- **THEN** it sees every edit the `opencode` agent made
-
 ### Requirement: A failed start stops the sandbox
 
-When a step before the agent runs fails, oshbx SHALL stop the sandbox before it exits.
+When a step before the harness runs fails, oshbx SHALL stop the sandbox before it exits.
 
 #### Scenario: The image doesn't pass its check
 
@@ -239,9 +217,9 @@ When that folder belongs to another user, or is writable by others, oshbx SHALL 
 - **THEN** oshbx makes the scratch directory under that directory, taken from where oshbx started,
   and the repository has nothing new in it
 
-### Requirement: Agents aren't isolated from each other
+### Requirement: Harnesses aren't isolated from each other
 
-The agents on a sandbox SHALL share one image, one policy, and one HOME.
+The harnesses on a sandbox SHALL share one image, one policy, and one HOME.
 One can run the binary of another or edit its configuration, and each can steer the others through files in the tree,
 such as `CLAUDE.md` or `AGENTS.md`.
 The README SHALL say so.
@@ -249,11 +227,11 @@ The README SHALL say so.
 #### Scenario: The README says so
 
 - **WHEN** a user reads the README's section on sessions
-- **THEN** it states that the agents of a sandbox aren't isolated from each other
+- **THEN** it states that the harnesses of a sandbox aren't isolated from each other
 
 ### Requirement: No automatic sync
 
-oshbx SHALL NOT sync while the agent runs.
+oshbx SHALL NOT sync while the harness runs.
 Edits made on the host arrive in the sandbox at the next start that pushes.
 `oshbx pull` in another terminal brings work back meanwhile.
 
@@ -261,3 +239,25 @@ Edits made on the host arrive in the sandbox at the next start that pushes.
 
 - **WHEN** the host edits a file while a session runs
 - **THEN** the agent doesn't see it until a session starts that pushes
+
+### Requirement: More than one session of the same harness
+
+A second session of the same harness on the same repository SHALL join the running sandbox under the same rules
+as another harness: it pulls without uploading and never rebuilds nor replaces the sandbox,
+and it leaves the sandbox up while the first session still runs.
+
+#### Scenario: The same harness twice
+
+- **WHEN** `oshbx claude` runs while a session of the `claude` harness runs on that repository
+- **THEN** oshbx pulls without an upload and starts the second `claude` session in the same sandbox,
+  and the last session out stops the sandbox
+
+### Requirement: Switching harnesses
+
+A session that starts once the other harness's session ended SHALL see the tree as the host has it,
+since that session pulled at its exit.
+
+#### Scenario: The other harness
+
+- **WHEN** the session of the `claude` harness starts after a session of the `opencode` harness ended
+- **THEN** it sees every edit made in the `opencode` session

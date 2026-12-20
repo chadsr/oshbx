@@ -85,7 +85,7 @@ The requirements are in `specs/`, which this document doesn't restate.
 
 2. **The book is in `docs/`.**
    `docs/book.toml` is the root of the book, `docs/src/` holds the pages and `docs/src/SUMMARY.md` the sidebar,
-   where a part title is a heading of level 1.
+   which is flat: one list, and the pages of the plugins nested.
    The output goes to `docs/book/`, which git ignores.
    The docs are self-contained and go into the package without an entry in `.gitattributes`.
    The source holds markdown only, since mdBook would copy anything else into the site.
@@ -95,7 +95,7 @@ The requirements are in `specs/`, which this document doesn't restate.
 3. **The README keeps what the specs require and links to the rest.**
    Header with the badges and a one-line navigation, then an introduction, features, prerequisites, installation,
    quick start, usage with the caution on sessions, four lines on writing a plugin with its caution, and development.
-   The block that verifies a download and the uninstall steps are collapsed.
+   The block that verifies a download and the uninstall steps are ordinary sections.
    Install and the quick start exist twice, in the README and in the docs:
    the specs require the former and a self-contained guide requires the latter.
    The README has the minimum.
@@ -208,9 +208,9 @@ The requirements are in `specs/`, which this document doesn't restate.
     It took `ai-tells` out as a whole, and turned `write-good.E-Prime`, `write-good.Passive`, `proselint.CurlyQuotes`,
     `Vale.Spelling` and `Google.Headings` off for the README, `docs/` and the README of each plugin and agent.
     Those files follow the rules of the repository instead, and `hk check --all` passes on them.
-    In `.rumdl.toml`, MD033 allows `details` and `summary` for the collapsed blocks,
-    and MD025 is ignored in `SUMMARY.md`, where a part title is a second heading of level 1.
-    Without that line, `rumdl fmt` demotes the part titles and the sidebar loses its parts.
+    The owner rejected two lines of `.rumdl.toml` as well: MD033 for the collapsed blocks of the README,
+    and MD025 for the part titles of the sidebar.
+    The README unfolds those blocks, and the sidebar is flat, so `.rumdl.toml` is as it was.
     `flavor = "gfm"` stays.
     `openspec/` keeps the rules it has.
     Its errors are being fixed apart from this change, and this change doesn't write a rule for it.
@@ -236,8 +236,6 @@ The requirements are in `specs/`, which this document doesn't restate.
   and the page of the plugins and `sync.md` keep both.
 - [`typos` may reject a new word, as `mdBook`] → Task 4.3 adds it to `_typos.toml`.
   Spelling is no longer vale's job: `Vale.Spelling` is off.
-- [`rumdl fmt` would demote the part titles of `SUMMARY.md`,
-  and the sidebar of mdBook would have no parts] → Task 1.2 ignores MD025 in that file, before task 4.1 writes it.
 - [`.vale.ini` has edits that aren't committed] → This change doesn't touch that file.
 - [An edit of `.gitignore` returns as a conflict of a merge] → One line, `/docs/book/`.
 - [A file under `docs/src/` that the sidebar doesn't list is left out of the site without an error] → mdBook has no
