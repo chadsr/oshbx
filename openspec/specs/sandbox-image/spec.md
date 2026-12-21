@@ -106,7 +106,7 @@ A layer that can't support a base or an architecture SHALL fail the build with a
 #### Scenario: An image of one architecture
 
 - **WHEN** a layer copies from an image pinned by a digest that has no aarch64
-- **THEN** `tests/image.sh` fails and names the image
+- **THEN** `make test-image` fails before a build, and the message gives the image
 
 ### Requirement: The inputs of an image
 

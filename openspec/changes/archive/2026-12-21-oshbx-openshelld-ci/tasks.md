@@ -58,7 +58,7 @@ One is complete when its run on GitHub shows it.
   `gateway.toml` has `[openshell]` with `version = 2` and `[openshell.drivers.docker]`,
   and `strings` finds `allow_driver_config`, `compute_driver`, `OPENSHELL_COMPUTE_DRIVER`,
   `OPENSHELL_SERVER_PORT` and `OPENSHELL_LOCAL_TLS_DIR` in `openshelld`.
-- [ ] 1.3 Every test removes what it made.
+- [x] 1.3 Every test removes what it made.
   `teardown` ends a session that still runs through `go-first`, and waits for the session to go.
   It deletes the sandbox while the gateway lists it, and waits for its containers to go.
   It deletes the provider and the profile, and removes the scratch folder last.
@@ -116,7 +116,7 @@ One is complete when its run on GitHub shows it.
   - With `if: failure()`: the log of the daemon.
     With `if: always()`: the daemon stopped.
   Verify: `hk check --all` passes, with actionlint, zizmor and arbitre on the workflow.
-- [ ] 2.2 The job passes in CI.
+- [x] 2.2 The job passes in CI.
   A run started by `workflow_dispatch` on the branch passes `Test (gateway)` on each driver.
   Every test of `integration/` is `ok`, and none is skipped.
   The run also shows that `openshelld` takes the drop-in and the variables of the job,
@@ -124,7 +124,7 @@ One is complete when its run on GitHub shows it.
   It shows whether `openshell gateway add` succeeds in the job,
   and whether `oshbx setup` takes the profile `oshbx-real`. design.md takes the answers under Risks
   and in Open Questions.
-- [ ] 2.3 The gate of the two jobs works in CI.
+- [x] 2.3 The gate of the two jobs works in CI.
   The environment `heavy-tests` exists, with a required reviewer.
   `test-macos` has the line of `environment` of 2.1 in place of its `if:`,
   and GNU parallel among its packages of Homebrew.
@@ -133,7 +133,7 @@ One is complete when its run on GitHub shows it.
   the action for bats and the step for the API of Podman of 2.1.
   It stays on every pull request and runs `make test-image`.
   Verify: `hk check --all` passes.
-- [ ] 2.5 `test-image` passes in CI on each driver.
+- [x] 2.5 `test-image` passes in CI on each driver.
   A pull request shows both legs green, and the leg on `podman` shows that every layer builds.
   The test of `image rm` without `-f` is skipped there, since Podman doesn't refuse.
 
