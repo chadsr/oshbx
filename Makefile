@@ -1,17 +1,19 @@
 # macOS has no nproc.
 JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
-BATS = bats --timing --jobs "$(JOBS)" --recursive --print-output-on-failure
+# bats sleeps a second when no slot is free; twice the jobs keep the cores busy.
+SUITE_JOBS ?= $(shell echo $$(($(JOBS) * 2)))
+BATS = bats --timing --recursive --print-output-on-failure
 
 .PHONY: test test-integration test-cov test-image
 
 test:
-	$(BATS) tests
+	$(BATS) --jobs "$(SUITE_JOBS)" tests
 
 test-integration:
-	$(BATS) integration/gateway
+	$(BATS) --jobs "$(JOBS)" integration/gateway
 
 test-cov:
-	kcov --include-path=oshbx,lib/oshbx "$(CURDIR)/coverage" $(BATS) tests
+	kcov --include-path=oshbx,lib/oshbx "$(CURDIR)/coverage" $(BATS) --jobs "$(SUITE_JOBS)" tests
 
 test-image:
-	$(BATS) integration/image
+	$(BATS) --jobs "$(JOBS)" integration/image
