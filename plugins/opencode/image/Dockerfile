@@ -5,7 +5,7 @@ USER root
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
 # The upstream image ships a musl binary, so this layer needs the alpine base.
-COPY --from=ghcr.io/anomalyco/opencode:2.6.4@sha256:a7cd119cf3188e9ef6644515f45feed443798af5eca1e2b6c5f78c07147f6779 /usr/local/bin/opencode /usr/local/bin/opencode
+COPY --from=ghcr.io/anomalyco/opencode:2.6.6@sha256:26b99bad81464381a53abfc5abc4e958432b6e28479a7fd8bf916099cd303263 /usr/local/bin/opencode /usr/local/bin/opencode
 # Root-owned under /etc so the sandbox user cannot modify it.
 COPY opencode.jsonc sandbox.AGENTS.md /etc/opencode/
 # The script writes the fixed list of MCP servers from the files of /etc/opencode/mcp.
