@@ -38,11 +38,9 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fish zsh
-      - uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
-        id: bats
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          bats-version: 1.14.0
-          detik-install: false
+          install_args: bats jq http:bats-support http:bats-assert http:bats-file
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: kcov-cache
         with:
@@ -54,9 +52,7 @@ jobs:
           key: kcov-${{ runner.os }}-${{ runner.arch }}-v1
       - if: steps.kcov-cache.outputs.cache-hit != 'true'
         run: /home/linuxbrew/.linuxbrew/bin/brew install kcov
-      - run: PATH="/home/linuxbrew/.linuxbrew/bin:$PATH" make test-cov
-        env:
-          BATS_LIB_PATH: ${{ steps.bats.outputs.lib-path }}
+      - run: PATH="/home/linuxbrew/.linuxbrew/bin:$PATH" mise exec -- make test-cov
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: coverage/bats.*/cobertura.xml
