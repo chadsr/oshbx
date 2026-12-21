@@ -39,7 +39,7 @@ The change builds on:
 - Integration tests of bats, one file per area, to run by hand and in CI,
   that show oshbx works against the gateway a user gets from the package.
 - The sandbox images checked by bats on Docker and on Podman, where `tests/image.sh` names Docker alone.
-- A job that costs nothing on an ordinary pull request.
+- A job that costs nothing on a pull request until a reviewer approves it.
 - The same job runs before the merge of the pull request that can break it, a bump of the package.
 - Renovate moves the pin of the package, as it does for each other dependency.
 
@@ -48,13 +48,13 @@ The change builds on:
 - A real harness in a sandbox of the gateway.
   `integration/gateway/` runs stub harnesses, and `integration/image/` checks the layers with the driver alone.
 - The VM driver.
-- A schedule, and a run on every pull request.
+- A schedule, and a run on every commit of every pull request without an approval.
 - One version of the `openshell` command for the lint and for this job.
 
 ## Decisions
 
 ```text
-push to main   workflow_dispatch   pull request with label `openshell-package`
+push to main   workflow_dispatch   pull request, after the approval of the environment `heavy-tests`
       \               |                        /
        \--------------|-----------------------/
                       v
@@ -98,7 +98,7 @@ The release is `prereleases` while the pin is `pre`, and `v<pin>` after.
 `OPENSHELL_PACKAGE: pre` in the environment of the job in `ci.yml`.
 In `renovate.jsonc`, a second manager of `custom.regex` reads the variable from `ci.yml` with the `github-releases`
 datasource of `ai-openshell/packages`.
-A rule puts `openshell-package` on the pull requests of that dependency.
+The job runs on the pull request of a new tag once a reviewer approves it (decision 4).
 
 `pre` is not a version, so renovate has nothing to compare until upstream tags a release.
 The first change to a tag is by hand.
@@ -107,26 +107,29 @@ From then on each new tag is a pull request.
 - [The pin in `mise.toml`] → mise doesn't install a Debian package.
 - [The URL of the `.deb` and a checksum in the workflow] → Renovate follows neither.
 
-### 4. The job runs under the gate of macOS, and on a pull request with the label
+### 4. The job runs on a pull request behind the approval of an environment, as the job for macOS does
 
 ```yaml
-if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'openshell-package')
+environment: ${{ github.event_name == 'pull_request' && 'heavy-tests' || '' }}
 ```
 
-with `needs: lint` alone: it never waits for `test-macos`, which is skipped on every pull request.
+with `needs: lint` alone: it never waits for `test-macos`.
 
-The label is the one difference from macOS.
+`test-macos` gets the same line and loses its gate.
+A pull request sees macOS too.
+On a push to `main` and by `workflow_dispatch` the name is empty, and the job runs at once.
+On a pull request the job waits until a required reviewer of the environment `heavy-tests` approves it.
+That approval is the button, and one lets every job of the run that waits for it run.
 A pull request that bumps the package is the one where the real gateway can refuse what oshbx sends.
-Renovate opens that pull request, so it can put the label on it.
-One expression avoids what `oshbx-portability-lint` had to fix for macOS, where a pull request had turned `main` red.
+Its reviewer approves the job before the merge.
+The environment is created by hand with its reviewers: one that a workflow makes has no protection rule.
 
-- [The gate of macOS alone] → A bump merges blind, and `main` turns red when the package breaks oshbx.
-- [Every pull request] → Minutes on each commit, and the contract changes in few pull requests.
+- [The gate of macOS alone, off on every pull request] → The author of a pull request never sees macOS before the merge,
+  and a bump merges blind, so `main` turns red when the package breaks oshbx.
+- [Every pull request, without an approval] → Minutes on each commit, and the contract changes in few pull requests.
+- [A label on the pull request of a bump] → A label isn't an approval, since anyone who can write adds it,
+  and the job starts at the next commit.
 - [A schedule] → The pin changes by pull request alone.
-  A schedule would run the same pin again.
-- [A fast run of the contract on every pull request,
-  and the full run on `main`] → The round trip is the whole job once the package is a download.
-  Nothing is left to split off.
 
 ### 5. `openshelld` runs in the background, as upstream runs it by hand
 
@@ -168,26 +171,34 @@ and the gateway takes it only when the one who runs the gateway allows it.
 
 `integration/` has `gateway/`, with a `test_helper.bash` and five files of bats, and `image/` (decision 10).
 Each directory has the helper that bats loads by itself, with the guard of its run alone.
-Each file of `gateway/` finds the registered gateway through the real folder of the configuration.
-It moves the folders of the configuration and the state of oshbx to a scratch folder,
-and its first `rebuild` builds the image from the bundled base alone.
+The files of `gateway/` find the registered gateway through the real folder of the configuration.
+A test moves the folders of the configuration and the state of oshbx to a scratch folder of its own.
+The first `rebuild` of the run builds the image from the bundled base alone.
 
 - The files are outside `tests/`, and the suite doesn't run them or a real tool.
-  `make test-integration` runs `bats --recursive --print-output-on-failure integration/gateway`.
+  `make test-integration` runs `bats --jobs <n> --recursive --print-output-on-failure integration/gateway`.
+  The tests run in parallel, across the files and within a file, and no test reads what another made.
 - The areas are those of the suite, and the files take their names: `sandbox-lifecycle`, `push`, `pull`,
   `sandbox-volumes` and `sessions`.
   A failure in one area leaves the others alone, and a file runs by hand on its own.
 - Each file loads `test_helper`, which loads the one of `tests/` and never calls `common_setup`.
   `setup_file` fails when a mock is first on `PATH`, when no gateway is registered or when the driver doesn't run.
   A file that skips would be a test that passes without running.
-- `setup_file` builds the world and does what its area needs before the tests.
-  `teardown_file` removes what the file made and fails when any of it is left. bats 1.14.0 runs it
-  after a failed `setup_file`, and reports its failure as a failed test.
-- The plugins `first` and `second` are stub harnesses, as `stub_harness` in `tests/test_helper.bash` writes them.
-  `first` persists `/sandbox/first-keep`, and the two meet through the files `up-first` and `go-first`.
+- `setup` builds the world of the test with a sandbox that's up,
+  and a file whose area needs another start writes its own.
+  `teardown` removes what the test made and fails when any of it is left. bats 1.14.0 runs it after a failed `setup`,
+  and reports its failure as a failed test.
+- `setup_file` builds the image once per run, in a world that goes at once, under a lock.
+  The tests leave `rebuild` alone: it builds without the cache and gives the image another id,
+  which makes oshbx replace every sandbox that exists.
+  The sandbox of a test comes from a session of `once`, a plugin whose agent is `true`, which ends at once.
+- The plugins `first`, `second` and `once` are stub harnesses,
+  as `stub_harness` in `tests/test_helper.bash` writes them.
+  `first` persists `/sandbox/first-keep`, and the first two meet through the files `up-first` and `go-first`.
 - The plugin `stub` declares an extra checkout and brings `profile.yaml`,
-  a profile with an empty list of credentials and of endpoints, `id: oshbx-real`.
-- `config` has `plugins=<driver> first second stub` and `harness=first`.
+  a profile with an empty list of credentials and of endpoints, `id: oshbx-real-<file>-<number>`,
+  so that no test meets the provider of another.
+- `config` has `plugins=<driver> first second once stub` and `harness=first`.
   The driver is the bundled plugin of the matrix (decision 9), which `plugins=` turns on like the others.
 - `oshbx setup` runs before the first `rebuild`,
   because oshbx stops without a profile and the gateway has to know the provider of each profile
@@ -206,7 +217,8 @@ and its first `rebuild` builds the image from the bundled base alone.
 ### 8. The jobs get bats from mise, and install five tools alone
 
 The step of the integration tests is `make test-integration`,
-which runs `bats --recursive --print-output-on-failure integration/gateway`.
+which runs `bats --jobs <n> --recursive --print-output-on-failure integration/gateway`. bats runs the tests in parallel
+through GNU parallel, which the image of `ubuntu-latest` has.
 `test-image` runs `make test-image`.
 `ubuntu-latest` doesn't have bats.
 Each job runs `jdx/mise-action`, the action of `lint`,
@@ -273,10 +285,10 @@ and its tests check the image.
 *Alternatives:*
 
 - [The script, with `docker` read from a variable] → It stays a script that stops at its first error, in `tests/`.
-- [The images in `test-gateway`] → A Dockerfile that builds with Docker
-  and not with Podman is found under the label gate, so after its merge, and each leg builds the chain for nothing.
-- [The leg on `podman` under the label gate] → The leg doesn't run on a pull request,
-  and the break is found after the merge.
+- [The images in `test-gateway`] → A Dockerfile that builds with Docker and not with Podman is found only
+  after an approval, so after its merge, and each leg builds the chain for nothing.
+- [The leg on `podman` behind the approval] → The leg waits for a reviewer on each pull request,
+  and the break is found late.
 
 ## Risks / Trade-offs
 
@@ -300,8 +312,7 @@ and its tests check the image.
   and the `openshell` command may look
   for its certificate there] → Link `openshell` from the real folder of the state into the scratch one,
   as the files do with the folder of the configuration.
-- [Each file runs `oshbx setup` and a `rebuild`, which builds without the cache] → The base builds once per file.
-  The first run shows the time.
+- [The image is built once per run, without the cache, before the first test] → The first run shows the time.
 - [The Dockerfiles of the base and of every layer use the syntax of BuildKit,
   and no run has built them with Podman
   or run the image on rootless Podman of the runner] → The leg on `podman` of `test-image` shows it.
@@ -314,11 +325,16 @@ and its tests check the image.
 - [A call that hangs waits for the 15 minutes of the job,
   and no teardown runs] → Read the timings of the first run and set `BATS_TEST_TIMEOUT`.
 - [Renovate waits seven days for a new tag, by `minimumReleaseAge`] → The same as for each other dependency.
-- [A bump by hand without the label skips the job] → `main` runs it right after the merge, and the label is one click.
-- [A label added to a pull request that's open doesn't start the workflow] → The job runs on the next commit of
-  that pull request, and `workflow_dispatch` on the branch runs it at once.
-  Renovate sets the labels when it opens a pull request.
-- [The job isn't a required check] → It's skipped on most pull requests.
+- [The environment `heavy-tests` doesn't exist, or has no reviewer] → A workflow can make the environment itself,
+  without a protection rule.
+  Then the job runs without a gate.
+  Create it with its reviewers by hand, before the first pull request.
+- [An empty name for the environment,
+  and the approval of a pull request from a fork] → The documents of GitHub don't describe the first,
+  and don't mention the second for this gate.
+  The first runs show.
+- [A new commit cancels the run that waits] → The jobs of the new run wait for a new approval.
+- [The jobs aren't required checks] → A pull request can merge while they wait.
 - [The lint uses the `openshell` command of the pin of mise,
   and this job the one of the package] → The lint checks the fragments of the policy with the version oshbx develops
   against.
@@ -328,10 +344,13 @@ and its tests check the image.
 
 Nothing to migrate.
 To undo the change, delete `test-gateway`, `integration/`, the target `test-integration` and the matrix of `test-image`,
-the manager and the rule of renovate, and put `tests/image.sh` back.
+the manager of renovate and the environment of the two jobs, and put `tests/image.sh` back.
 
 ## Open Questions
 
+- Why did `openshell sandbox delete` fail on Podman at the end of each file of the first run?
+  → The teardown retries the delete and prints what it said.
+  A failure after the retries points at the driver of upstream.
 - Where does the `openshell` command of the package keep the certificate it needs for the gateway,
   in the folder of the configuration or in the one of the state?
   → The first run of the job shows.

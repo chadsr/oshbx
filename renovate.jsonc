@@ -81,11 +81,6 @@
     {
       "groupName": "hk",
       "matchDepNames": ["hk", "jdx/hk"]
-    },
-    // The label makes the job of the real gateway run on the pull request that bumps the package.
-    {
-      "addLabels": ["openshell-package"],
-      "matchDepNames": ["ai-openshell/packages"]
     }
   ],
   "rangeStrategy": "bump",

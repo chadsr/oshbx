@@ -15,14 +15,9 @@ COPY managed-settings.json CLAUDE.md /etc/claude-code/
 # The script writes the fixed list of MCP servers from the files of /etc/claude-code/mcp.
 COPY mcp-list /usr/local/lib/oshbx/mcp-list-claude
 RUN sh /usr/local/lib/oshbx/mcp-list-claude
+COPY install.sh /tmp/install-claude.sh
 RUN --mount=type=bind,from=package,source=/package/node_modules/@anthropic-ai,target=/tmp/claude-packages \
-    case "$(uname -m)" in aarch64 | arm64) set -- arm64 x64 ;; *) set -- x64 arm64 ;; esac; \
-    for arch; do for suffix in "" -musl; do \
-      bin="/tmp/claude-packages/claude-code-linux-$arch$suffix/claude"; \
-      if "$bin" --version >/dev/null 2>&1; then exec install -m 755 "$bin" /usr/local/bin/claude; fi; \
-    done; done; \
-    echo "ERROR: the layer of the claude agent has no binary for this base: $(. /etc/os-release && echo "$ID $VERSION_ID"). Claude Code is published for x86_64 and aarch64 Linux with glibc or musl" >&2; \
-    exit 1
+    sh /tmp/install-claude.sh && rm /tmp/install-claude.sh
 ENV CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude
 COPY profile.sh /etc/profile.d/claude.sh
 USER 1000

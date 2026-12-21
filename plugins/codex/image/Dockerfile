@@ -12,14 +12,9 @@ ENV CODEX_HOME=/sandbox/.local/share/codex
 # Codex keeps its state there and warns when it is missing.
 RUN mkdir -p "$CODEX_HOME" && chown 1000:1000 "$CODEX_HOME"
 # Codex looks for rg and other tools next to its binary, so the whole package tree is copied.
+COPY install.sh /tmp/install-codex.sh
 RUN --mount=type=bind,from=package,source=/package/node_modules/@openai,target=/tmp/codex-packages \
-    case "$(uname -m)" in aarch64 | arm64) set -- codex-linux-arm64 aarch64-unknown-linux-musl ;; *) set -- codex-linux-x64 x86_64-unknown-linux-musl ;; esac; \
-    tree="/tmp/codex-packages/$1/vendor/$2"; \
-    if [ ! -x "$tree/bin/codex" ]; then \
-      echo "ERROR: the layer of the codex plugin has no binary of Codex for this base: $(. /etc/os-release && echo "$ID $VERSION_ID"). npm ci installed no package of Codex for $(uname -m), so this image can't provide it here." >&2; \
-      exit 1; \
-    fi; \
-    install -d /usr/local/lib/codex && cp -R "$tree/." /usr/local/lib/codex/
+    sh /tmp/install-codex.sh && rm /tmp/install-codex.sh
 # Run on tmpfs, since Codex writes helper files at each start and would leave them root-owned.
 RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check /usr/local/lib/codex/bin/codex --version
 COPY --chmod=755 codex.sh /usr/local/bin/codex

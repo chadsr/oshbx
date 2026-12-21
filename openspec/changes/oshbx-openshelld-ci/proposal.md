@@ -13,14 +13,15 @@ A run takes minutes, so it has no place on every commit of every pull request.
 - **Integration tests of bats that run oshbx against the real gateway.**
   `integration/gateway/` contains one file per area, outside `tests/`, and `make test-integration` runs them.
   The areas are `sandbox-lifecycle`, `push`, `pull`, `sandbox-volumes` and `sessions`.
-  On a scratch repository, with stub harnesses, a file runs its area from the first `rebuild` to the `discard`.
+  On a scratch repository, with stub harnesses, each test has a sandbox of its own and runs in parallel.
   The suite keeps its mocks and doesn't run them.
-- **A job of its own.**
+- **A job of its own, behind an approval on a pull request.**
   `Test (gateway)` in the workflow of CI.
   It runs on a push to `main` and by `workflow_dispatch`, as the job for macOS does.
-  It also runs on a pull request that bumps the package of OpenShell,
+  On a pull request, the two jobs wait for the approval of a reviewer of the environment `heavy-tests`,
+  which the author of the pull request can give.
+  A pull request that bumps the package of OpenShell gets it,
   because there the real gateway can refuse what oshbx sends.
-  It runs on no other pull request.
 - **The same files run on Docker and on Podman.**
   The job is a matrix over the two drivers, and no file of `integration/gateway/` names a driver.
   Its helper writes the plugin of the driver into `plugins=`, from `OPENSHELL_COMPUTE_DRIVER`.
@@ -36,7 +37,6 @@ A run takes minutes, so it has no place on every commit of every pull request.
 - **The package is pinned, and renovate keeps the pin.**
   The version is pinned in the workflow.
   Renovate follows the tags of the releases of `ai-openshell/packages` and moves the pin to each new one.
-  It also puts a label on its pull request, and that label makes the job run there.
   Until upstream tags a release, the pin is the prerelease channel.
 
 ## Capabilities
@@ -59,11 +59,12 @@ None.
 - Files: `integration/` (new: `gateway/` and `image/`, each with a `test_helper.bash` and its files of bats),
   `tests/image.sh` (deleted), `tests/sandbox-image.bats` (one test), `Makefile`
   (the targets `test-integration` and `test-image`),
-  `.github/workflows/ci.yml` (the jobs `test-gateway` and `test-image`), `renovate.jsonc`
-  (one custom manager and one rule), `openspec/specs/verification/spec.md`, `openspec/specs/sandbox-image/spec.md`.
+  `.github/workflows/ci.yml` (the jobs `test-gateway` and `test-image`, and the environment of `test-macos`),
+  `renovate.jsonc` (one custom manager), `openspec/specs/verification/spec.md`, `openspec/specs/sandbox-image/spec.md`.
 - Order: apply after `oshbx-plugins-config-list`.
   The tests turn their plugins on with `plugins=`, the line that change adds.
   `oshbx-local-state` applies next and rewrites the cases of `integration/` on the volumes of a sandbox.
+- Outside the repository, the environment `heavy-tests` has to exist, with its required reviewers.
 - Outside the repository, each job needs a runner with Docker and Podman.
   `test-gateway` also needs the releases of `ai-openshell/packages`, and its gateway listens on `127.0.0.1:17670`.
 - This change leaves out a real harness in a sandbox of the gateway: `integration/gateway/` runs stub harnesses.

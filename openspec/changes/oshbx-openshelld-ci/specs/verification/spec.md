@@ -7,13 +7,20 @@
 The repository SHALL hold `integration/gateway/` outside `tests/`, with one file of bats per area,
 that runs oshbx against the real `openshelld` gateway on a scratch repository, on Docker and on Podman.
 The files and their assertions SHALL be the same on each driver.
-Each file SHALL fail without a registered gateway or without the driver it runs on, and SHALL remove what it made.
+Each file SHALL fail before its first test without a registered gateway or without the driver it runs on.
+Each test SHALL have a scratch folder, a provider and a sandbox of its own, depend on no other test,
+and remove what it made.
 
 #### Scenario: It passes
 
 - **WHEN** the files run on a machine where `openshelld` is registered and the driver runs
 - **THEN** they set up a provider that has no credential, and they go through `rebuild`, `push`, `pull`,
   two sessions in one sandbox and `discard`, and every test passes
+
+#### Scenario: In parallel
+
+- **WHEN** the files run with `--jobs`
+- **THEN** the tests run in parallel, across the files and within a file, and each passes as it does alone
 
 #### Scenario: The same files on each driver
 
@@ -23,9 +30,9 @@ Each file SHALL fail without a registered gateway or without the driver it runs 
 
 #### Scenario: It removes what it made
 
-- **WHEN** a file ends, by success or by failure
-- **THEN** `openshell sandbox list` has no sandbox of the file, the `volume ls` of the driver has no volume of it,
-  its scratch folder is gone, and `openshell provider get` fails for the provider of the file
+- **WHEN** a test ends, by success or by failure
+- **THEN** `openshell sandbox list` has no sandbox of the test, the `volume ls` of the driver has no volume of it,
+  its scratch folder is gone, and `openshell provider get` fails for the provider of the test
 
 #### Scenario: Not in the suite
 
@@ -68,8 +75,9 @@ They SHALL fail without the driver, and SHALL remove the images and the containe
 ### Requirement: A job for the real gateway
 
 CI SHALL run the integration tests in a job of its own, once per driver: Docker and Podman.
-The job SHALL run on a push to `main`, by `workflow_dispatch`, and on a pull request with the label `openshell-package`.
-On no other pull request SHALL it run, and it SHALL not wait for the job of macOS.
+The job SHALL run on a push to `main` and by `workflow_dispatch`.
+On a pull request SHALL it wait for the approval of a reviewer of the environment `heavy-tests` before it runs,
+as the job for macOS does, and it SHALL not wait for that job.
 
 #### Scenario: A push to `main`
 
@@ -81,16 +89,15 @@ On no other pull request SHALL it run, and it SHALL not wait for the job of macO
 - **WHEN** the workflow starts by `workflow_dispatch`
 - **THEN** the job runs on the branch that was chosen
 
-#### Scenario: A pull request with the label
+#### Scenario: A pull request
 
-- **WHEN** a pull request has the label `openshell-package`,
-  which renovate puts on the pull requests that bump the package of OpenShell
-- **THEN** the job runs, although the job of macOS is skipped
+- **WHEN** a pull request opens or gets a commit
+- **THEN** the job waits for the approval of a reviewer of `heavy-tests`, and runs on each driver once it's given
 
-#### Scenario: Any other pull request
+#### Scenario: Without an approval
 
-- **WHEN** a pull request without the label opens or gets a commit
-- **THEN** the job is skipped, and the other jobs run as before
+- **WHEN** nobody approves the environment
+- **THEN** the job doesn't run, and the other jobs run as before
 
 ### Requirement: A job for the sandbox images on each driver
 
@@ -122,8 +129,7 @@ Renovate SHALL move the pin to each new tag of the releases of that repository.
 #### Scenario: A new release
 
 - **WHEN** `ai-openshell/packages` publishes a release with a new tag
-- **THEN** renovate opens a pull request that moves the pin to it,
-  and that pull request has the label `openshell-package`
+- **THEN** renovate opens a pull request that moves the pin to it, and the job runs there once a reviewer approves it
 
 #### Scenario: The prerelease channel
 

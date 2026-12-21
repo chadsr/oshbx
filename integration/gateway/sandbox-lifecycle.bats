@@ -2,8 +2,7 @@
 # shellcheck shell=bats
 load 'test_helper'
 
-setup_file() {
-  real_tools
+setup() {
   # A dash next to an underscore: the name of the sandbox shows what oshbx makes of it.
   world oshbx-_sandbox-lifecycle
   sandbox_up

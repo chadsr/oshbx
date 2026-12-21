@@ -279,9 +279,11 @@ in_app_updates = false'
 
 @test "bundled-harnesses: The Claude Code harness (The binary runs): the layer checks claude --version as it builds" {
   # shellcheck disable=SC2016  # the stub runs this
-  assert_file_matches "$ROOT/plugins/claude/image/Dockerfile" 'if "\$bin" --version'
+  assert_file_matches "$ROOT/plugins/claude/image/install.sh" 'if "\$bin" --version'
   # shellcheck disable=SC2016  # the stub runs this
-  assert_file_matches "$ROOT/plugins/claude/image/Dockerfile" 'exec install -m 755 "\$bin" /usr/local/bin/claude'
+  assert_file_matches "$ROOT/plugins/claude/image/install.sh" 'exec install -m 755 "\$bin" /usr/local/bin/claude'
+  assert_file_matches "$ROOT/plugins/claude/image/Dockerfile" '^COPY install\.sh /tmp/install-claude\.sh$'
+  assert_file_matches "$ROOT/plugins/claude/image/Dockerfile" '^    sh /tmp/install-claude\.sh && rm /tmp/install-claude\.sh$'
 }
 
 @test "bundled-harnesses: The Claude Code harness (The host's configuration): it is in the sandbox after a push, under the directory that persists, and the rest of the host's stays out" {
@@ -438,10 +440,13 @@ in_app_updates = false'
 @test "bundled-harnesses: Both harnesses run on the base (Alpine on aarch64): the layer of Codex picks its package of aarch64 by uname -m, and names the base when it has none for it" {
   # Only the Codex layer is checked, since OpenCode comes in two architectures and the Claude layer picks as Codex does.
   # An aarch64 build would prove the binaries, and it doesn't run here.
-  local f="$ROOT/plugins/codex/image/Dockerfile"
+  local f="$ROOT/plugins/codex/image/install.sh"
+  assert_file_matches "$ROOT/plugins/codex/image/Dockerfile" '^COPY install\.sh /tmp/install-codex\.sh$'
+  assert_file_matches "$ROOT/plugins/codex/image/Dockerfile" '^    sh /tmp/install-codex\.sh && rm /tmp/install-codex\.sh$'
   assert_file_matches "$f" 'aarch64 \| arm64\) set -- codex-linux-arm64 aarch64-unknown-linux-musl'
   assert_file_matches "$f" '\*\) set -- codex-linux-x64 x86_64-unknown-linux-musl'
-  assert_file_matches "$f" 'echo "ERROR: the layer of the codex plugin has no .*for this base: \$\(\. /etc/os-release'
+  # shellcheck disable=SC2016  # a regex that grep reads
+  assert_file_matches "$f" 'echo "ERROR: the layer of the codex plugin has no .*for this base: \$base'
   # npm installs the package of the build alone, so each architecture has to be named.
   assert_file_matches "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-arm64"'
   assert_file_matches "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-x64"'

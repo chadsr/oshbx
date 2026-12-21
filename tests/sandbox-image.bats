@@ -492,15 +492,18 @@ PLUGIN
 }
 
 @test "sandbox-image: A layer builds on every base (A binary for one libc): a layer that brings a binary for one libc fails its build naming the base" {
-  local dir
+  local dir f
   for dir in "$ROOT"/plugins/*/image; do
-    awk '/echo "ERROR:/{if (!/\/etc\/os-release/) bad = 1} END{exit bad}' "$dir/Dockerfile"
-    if grep -q -E 'claude-code-linux|codex-linux-|node-(glibc|musl)' "$dir/Dockerfile" ||
-      grep -q 'ghcr.io/anomalyco/opencode' "$dir/Dockerfile"; then
-      run grep -c 'echo "ERROR: the layer of the' "$dir/Dockerfile"
-      assert_success
-      ((output >= 1))
-    fi
+    # A layer picks its binary in its Dockerfile or in a script that it runs.
+    for f in "$dir/Dockerfile" "$dir"/*.sh; do
+      [[ -f "$f" ]] || continue
+      awk '/echo "ERROR:/ && !/\/etc\/os-release|\$base/ {bad = 1} END{exit bad}' "$f"
+      if grep -q -E 'claude-code-linux|codex-linux-|node-(glibc|musl)' "$f" || grep -q 'ghcr.io/anomalyco/opencode' "$f"; then
+        run grep -c 'echo "ERROR: the layer of the' "$f"
+        assert_success
+        ((output >= 1))
+      fi
+    done
   done
   assert_file_matches "$ROOT/plugins/opencode/image/Dockerfile" 'no binary for this base'
 }

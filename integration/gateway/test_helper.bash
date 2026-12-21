@@ -4,6 +4,8 @@
 source "$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)/../../tests/test_helper.bash"
 # The compute driver, as the CI job names it. The files call the driver through this alone.
 DRIVER="${OPENSHELL_COMPUTE_DRIVER:-docker}"
+# The tests inherit the config folder that the world of setup_file exports.
+export OPEN_CFG="${OPEN_CFG:-${XDG_CONFIG_HOME:-$HOME/.config}/openshell}"
 
 # A file that skipped would pass without running.
 real_tools() {
@@ -15,9 +17,25 @@ real_tools() {
   "$DRIVER" info >/dev/null 2>&1 || fail "$DRIVER doesn't run"
 }
 
-# A scratch folder per file. The linked config of OpenShell is how its command finds the gateway.
+# The image is built once per run, in a world that goes at once.
+setup_file() {
+  real_tools
+  world || {
+    local rc=$?
+    teardown
+    return "$rc"
+  }
+  teardown
+}
+
+# A world and a sandbox of its own per test, so that the tests run in parallel.
+setup() {
+  world
+  sandbox_up
+}
+
+# A scratch folder per test. The linked config of OpenShell is how its command finds the gateway.
 world() {
-  local open_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/openshell"
   # Physical, like the paths oshbx prints, and outside the repository for the mise shims.
   SCRATCH="$(cd -- "$(mktemp -d)" && pwd -P)"
   export SCRATCH
@@ -29,10 +47,13 @@ world() {
   OSHBX_CFG="$XDG_CONFIG_HOME/oshbx"
   OSHBX_STATE_DIR="$XDG_STATE_HOME/oshbx-sync"
   # The repository is in the directory $1, for a file that needs a name oshbx cleans.
-  REPO="$SCRATCH/${1:-repo}" STORE="$SCRATCH/store" PROVIDER=oshbx-real
-  export REPO STORE PROVIDER
+  # Each test has a provider of its own, so that the tests run in parallel.
+  REPO="$SCRATCH/${1:-repo}" STORE="$SCRATCH/store"
+  PROVIDER="oshbx-real-${BATS_TEST_FILENAME##*/}"
+  # bats numbers setup_file -1, and the build world takes the 0.
+  PROVIDER="${PROVIDER%.bats}-$((${BATS_TEST_NUMBER:-0} < 0 ? 0 : BATS_TEST_NUMBER))"
   mkdir -p -- "$OSHBX_STATE_DIR" "$XDG_CONFIG_HOME"
-  ln -s -- "$open_cfg" "$XDG_CONFIG_HOME/openshell"
+  ln -s -- "$OPEN_CFG" "$XDG_CONFIG_HOME/openshell"
 
   git init -q -b main --object-format=sha256 "$REPO"
   # The agent commits with this identity in the sandbox.
@@ -67,28 +88,55 @@ oshbx_harness sh first.sh
 oshbx_persist /sandbox/first-keep
 PLUGIN
   stub_harness second sh second.sh
+  stub_harness once true
   # shellcheck disable=SC2016  # the plugin reads the path when it loads
   write_plugin stub <<PLUGIN
 stub_checkouts() { printf 'stub\t%s\t/sandbox/stub-store\n' '$STORE'; }
 PLUGIN
   local profile="$OSHBX_CFG/plugins/stub/profile.yaml"
-  printf 'id: oshbx-real\ndisplay_name: oshbx real\ncredentials: []\nendpoints: []\n' >"$profile"
-  printf 'plugins=%s first second stub\nharness=first\n' "$DRIVER" >"$OSHBX_CFG/config"
+  printf 'id: %s\ndisplay_name: oshbx real\ncredentials: []\nendpoints: []\n' "$PROVIDER" >"$profile"
+  printf 'plugins=%s first second once stub\nharness=first\n' "$DRIVER" >"$OSHBX_CFG/config"
 
   TOP="$(git -C "$REPO" rev-parse --show-toplevel)"
   NAME="$(sb_name "$TOP")"
-  export TOP NAME
   openshell sandbox list -o json >/dev/null 2>&1 || fail "the command finds no gateway from the scratch folder"
-  oshbx "$REPO" setup
-  oshbx "$REPO" rebuild
-  TARGET="$(sed -n 's/^target=//p' "$OSHBX_STATE_DIR/$NAME.env")"
-  export TARGET
+  oshbx "$REPO" setup || fail "oshbx setup failed in $REPO"
+  # The image is built once per run, since a rebuild changes it under the sandboxes that exist.
+  # The child has no function of this shell, so it runs the script by its path.
+  flock "${TMPDIR:-/tmp}/oshbx-gateway-$UID.lock" \
+    bash -c '[[ -e "$3" ]] && exit 0; cd -- "$2" && bash "$1" rebuild && touch "$3"' oshbx "$OSHBX" "$REPO" \
+    "${BATS_RUN_TMPDIR:?}/image" ||
+    fail "the image doesn't build, or the first sandbox isn't created"
 }
 
-# A push stops the sandbox at its end.
+# The directory of the checkout in the sandbox, as oshbx wrote it down.
+read_target() { TARGET="$(sed -n 's/^target=//p' "$OSHBX_STATE_DIR/$NAME.env")"; }
+
+# A session creates the sandbox, and this one ends at once: its plugin runs true.
+make_sandbox() { oshbx "$REPO" once; }
+
+# The session stopped the sandbox at its end.
 sandbox_up() {
-  oshbx "$REPO" push
+  make_sandbox
   openshell sandbox start "$NAME"
+  read_target
+}
+
+# The first session pushes and keeps the sandbox up, until go-first exists.
+first_session() {
+  local i
+  start_session "$REPO" first "$SCRATCH/first.log"
+  FIRST_PID=$!
+  for ((i = 0; i < 90; i++)); do
+    in_sandbox test -f up-first && break
+    kill -0 "$FIRST_PID" 2>/dev/null || break
+    sleep 1
+  done
+  read_target
+  in_sandbox test -f up-first || {
+    cat "$SCRATCH/first.log"
+    fail "the agent of the first session made no edit"
+  }
 }
 
 # As oshbx calls it, from / and without stdin.
@@ -106,33 +154,45 @@ containers_gone() {
   done
 }
 
+# True while the gateway still lists the sandbox $1.
+gateway_lists() { openshell sandbox list --names | grep -qx "$1"; }
+
 # $! is oshbx itself, and the output goes to $3.
 start_session() { (cd -- "$1" && trap - INT && exec bash "$OSHBX" "$2") >"$3" 2>&1 & }
 
 # Fails when the gateway doesn't answer.
 leftovers() {
-  local sandboxes
+  local sandboxes volumes
   sandboxes="$(openshell sandbox list -o json | jq -r '.sandboxes[]?.name')" || return 1
   grep -qx "$NAME" <<<"$sandboxes" && echo "the sandbox $NAME"
+  volumes="$("$DRIVER" volume ls -q --filter "name=$NAME" 2>/dev/null)" &&
+    [[ -n "$volumes" ]] && echo "the volumes $(tr '\n' ' ' <<<"$volumes")"
   openshell provider get "$PROVIDER" >/dev/null 2>&1 && echo "the provider $PROVIDER"
   openshell profile describe "$PROVIDER" --global >/dev/null 2>&1 && echo "the profile $PROVIDER"
   return 0
 }
 
-teardown_file() {
-  local left="" i
+teardown() {
+  local left="" del="" containers="" i
   [[ -n "${SCRATCH:-}" ]] || return 0
   # A session still running would write under the scratch folder at its exit.
+  # Its agent ends on go-first, and the session pulls and stops before it goes.
   if [[ -n "${FIRST_PID:-}" ]]; then
-    kill "$FIRST_PID" 2>/dev/null || true
+    in_sandbox touch go-first || true
     for ((i = 0; i < 30; i++)); do
       kill -0 "$FIRST_PID" 2>/dev/null || break
       sleep 1
     done
+    kill "$FIRST_PID" 2>/dev/null || true
   fi
   if [[ -n "${NAME:-}" ]]; then
-    openshell sandbox delete "$NAME" >/dev/null 2>&1 || true
-    containers_gone "$NAME" || true
+    # The gateway needs a moment at times, as after a creation cut short.
+    for ((i = 0; i < 10; i++)); do
+      gateway_lists "$NAME" || break
+      del="$(openshell sandbox delete "$NAME" 2>&1)" || true
+      sleep 1
+    done
+    containers_gone "$NAME" || containers="the containers of $NAME"
   fi
   if [[ -n "${PROVIDER:-}" ]]; then
     openshell provider delete "$PROVIDER" >/dev/null 2>&1 || true
@@ -141,9 +201,10 @@ teardown_file() {
   if [[ -n "${NAME:-}" ]]; then
     left="$(leftovers)" || left="cannot tell what is left: the gateway doesn't answer"
   fi
+  left="$containers${left:+ $left}"
   # Removed last, because its link is how the command finds the gateway.
   cd -- / || true
   rm -rf -- "$SCRATCH"
   [[ ! -e "$SCRATCH" ]] || left+=" the scratch $SCRATCH"
-  [[ -z "$left" ]] || fail "left behind: $left"
+  [[ -z "$left" ]] || fail "left behind: $left"$'\n'"sandbox delete said: ${del:-nothing}"
 }
