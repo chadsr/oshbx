@@ -176,7 +176,7 @@ A test moves the folders of the configuration and the state of oshbx to a scratc
 The first `rebuild` of the run builds the image from the bundled base alone.
 
 - The files are outside `tests/`, and the suite doesn't run them or a real tool.
-  `make test-integration` runs `bats --jobs <n> --recursive --print-output-on-failure integration/gateway`.
+  `make test-integration` runs `bats --timing --jobs <n> --recursive --print-output-on-failure integration/gateway`.
   The tests run in parallel, across the files and within a file, and no test reads what another made.
 - The areas are those of the suite, and the files take their names: `sandbox-lifecycle`, `push`, `pull`,
   `sandbox-volumes` and `sessions`.
@@ -217,8 +217,8 @@ The first `rebuild` of the run builds the image from the bundled base alone.
 ### 8. The jobs get bats from mise, and install five tools alone
 
 The step of the integration tests is `make test-integration`,
-which runs `bats --jobs <n> --recursive --print-output-on-failure integration/gateway`. bats runs the tests in parallel
-through GNU parallel, which the image of `ubuntu-latest` has.
+which runs `bats --timing --jobs <n> --recursive --print-output-on-failure integration/gateway`. bats runs the tests in
+parallel through GNU parallel, which the image of `ubuntu-latest` has.
 `test-image` runs `make test-image`.
 `ubuntu-latest` doesn't have bats.
 Each job runs `jdx/mise-action`, the action of `lint`,

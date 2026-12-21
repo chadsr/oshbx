@@ -1,6 +1,6 @@
 # macOS has no nproc.
 JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
-BATS = bats --jobs "$(JOBS)" --recursive --print-output-on-failure
+BATS = bats --timing --jobs "$(JOBS)" --recursive --print-output-on-failure
 
 .PHONY: test test-integration test-cov test-image
 

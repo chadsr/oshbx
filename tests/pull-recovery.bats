@@ -3,9 +3,6 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# Parallel bats tests ignore SIGINT, and a test here sends it.
-export BATS_NO_PARALLELIZE_WITHIN_FILE=true
-
 interrupted_pull() {
   local d="$1"
   echo agent >>"$(sb "$d")/a"
@@ -381,8 +378,7 @@ interrupted_pull() {
   } >"$tree/oshbx"
   ln -s "${OSHBX%/*}/lib/oshbx" "$tree/lib/oshbx"
   probe_oc() {
-    # Reset SIGINT to default for non-interactive bash, which would ignore it in the background.
-    (cd -- "$1" && trap - INT && probe="$probe" exec bash "$tree/oshbx" pull)
+    (cd -- "$1" && probe="$probe" exec_int_default bash "$tree/oshbx" pull)
   }
   run probe_oc "$d"
   assert_success

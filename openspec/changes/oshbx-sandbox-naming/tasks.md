@@ -72,7 +72,7 @@ Apply the change after `oshbx-openshelld-ci` and `oshbx-local-state` are archive
 
 ## 4. The integration tests
 
-- [ ] 4.1 In `integration/gateway/sandbox-lifecycle.bats`,
+- [x] 4.1 In `integration/gateway/sandbox-lifecycle.bats`,
       put the repository of the file in the directory `oshbx-_sandbox-lifecycle`, a dash next to an underscore:
       `world` in its helper takes the directory.
       Add the case `A dash next to other characters` of `Name of a sandbox`:

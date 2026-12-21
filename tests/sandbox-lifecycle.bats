@@ -3,9 +3,6 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# Parallel bats tests ignore SIGINT, and a test here sends it.
-export BATS_NO_PARALLELIZE_WITHIN_FILE=true
-
 store_plugin() {
   write_plugin p <<'PLUGIN'
 p_checkouts() { [[ -n "${DECLARE:-}" && -f "$DECLARE" ]] || return 0; printf 's\t%s\t/sandbox/store\n' "$STORE"; }

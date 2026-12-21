@@ -388,9 +388,12 @@ sub_project() {
   oshbx "$d" push
 }
 
+# bash cannot reset SIGINT it inherited as ignored, as in a parallel bats test: perl can.
+exec_int_default() { exec perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' -- "$@"; }
+
 # Run oshbx in the background with SIGINT reset: non-interactive shells ignore it in background jobs.
 oshbx_background() {
-  (cd -- "$1" && trap - INT && exec bash "$OSHBX") >"$2" 2>&1 &
+  (cd -- "$1" && exec_int_default bash "$OSHBX") >"$2" 2>&1 &
 }
 
 declared_store() {

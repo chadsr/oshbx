@@ -3,9 +3,6 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# Parallel bats tests ignore SIGINT, and a test here sends it.
-export BATS_NO_PARALLELIZE_WITHIN_FILE=true
-
 with_layer() {
   mkdir -p -- "$OSHBX_CFG/$1s/$2/image"
   # shellcheck disable=SC2016  # the stub runs this
