@@ -3,7 +3,6 @@
 ## Context
 
 Motivation is in proposal.md.
-Requirements are in `specs/bundled-plugins/spec.md`.
 
 Constraints on the approach:
 

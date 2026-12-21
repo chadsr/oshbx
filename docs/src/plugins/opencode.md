@@ -11,7 +11,7 @@ A harness is the plugin that runs the agent.
 - **Copies in** at every push, into `/sandbox/.config/opencode`, each of `AGENTS.md`, `agents`, `cli.json`, `commands`,
   `dcp.jsonc`, and `opencode.jsonc` of the host's `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` that exists.
   The layer follows links.
-- **Removes** what the agent may have planted in their place, before the copy and on every push.
+- **Removes** what the agent may have planted in their place before the copy of every push.
   That's `/sandbox/.config/opencode`, every entry of `/sandbox/.opencode` but `plan`, `/sandbox/opencode.json`,
   `/sandbox/opencode.jsonc`, `/sandbox/AGENTS.md`, `/sandbox/CLAUDE.md`, and `/sandbox/.claude`.
 
@@ -94,7 +94,7 @@ COPY my-server.json /etc/opencode/mcp/my-server.json
 RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue; sh "$s"; done
 ```
 
-A plugin that sorts later by name replaces a server of the same file name.
+A plugin that sorts later by name replaces a server of the same filename.
 `docker-mcp` adds `MCP_GATEWAY` to the list when it's on.
 
 **A rule that asks goes through a plugin.**

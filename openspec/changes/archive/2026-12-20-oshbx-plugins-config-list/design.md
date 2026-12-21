@@ -35,8 +35,6 @@ The approach depends on these facts:
   in the message of an unknown setting and in the table of `docs/src/configuration.md`.
   `oshbx-local-state` removes that setting after this change.
 
-The requirements live in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**

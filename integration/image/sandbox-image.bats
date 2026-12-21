@@ -23,7 +23,8 @@ setup_file() {
 @test "sandbox-image: An image a sandbox still runs from it: the driver refuses to remove the image of a stopped container" {
   local tag n=0
   local -a tags
-  # oshbx removes images without -f and relies on this refusal to keep the image of a sandbox that still exists.
+  # oshbx removes images without -f and relies on this refusal, which only Docker gives.
+  [[ "$DRIVER" == docker ]] || skip "Podman removes without -f the image of a container that never ran"
   read -ra tags <<<"$STAGE_TAGS"
   for tag in "${tags[@]}"; do
     n=$((n + 1))

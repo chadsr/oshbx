@@ -7,17 +7,17 @@ DRIVER="${OPENSHELL_COMPUTE_DRIVER:-docker}"
 # shellcheck source=../../lib/oshbx/plugin.sh
 . "$ROOT/lib/oshbx/plugin.sh"
 
-# A file that skipped would pass without running.
+# It fails rather than skips, since a file that is skipped passes without running.
 real_tools() {
   [[ "$(command -v "$DRIVER")" != "$TESTS_DIR/bin/$DRIVER" ]] || fail "the mock $DRIVER is first on PATH"
   "$DRIVER" info >/dev/null 2>&1 || fail "$DRIVER doesn't run"
 }
 
-# A digest of one architecture puts a binary of x86_64 in an image built on a Mac, and Rosetta hides it from the builds.
+# Every image pinned by digest needs linux/arm64, or a build on a Mac runs an x86_64 binary under Rosetta.
 arm64_refs() {
   local ref index
   while IFS= read -r ref; do
-    # Each driver reads the registry with its own command. A Mac with Docker Desktop has no skopeo.
+    # Each driver reads the registry with its own command, since a Mac has no skopeo.
     case "$DRIVER" in
     docker) index="$("$DRIVER" buildx imagetools inspect --raw "$ref")" ;;
     # Podman refuses a reference with a tag and a digest.
@@ -33,7 +33,7 @@ arm64_refs() {
     "$ROOT"/plugins/*/image/Dockerfile | sort -u)
 }
 
-# The bundled plugins of a group.
+# Print the bundled plugins in group $1.
 in_group() {
   local dir
   for dir in "$ROOT"/plugins/*; do
@@ -41,7 +41,7 @@ in_group() {
   done
 }
 
-# The base, then the layer of each plugin: every plugin, or those of a group alone.
+# Print the base $1, then the layer of every plugin or of group $2 alone.
 stages() {
   local dir
   echo "$ROOT/bases/$1"
@@ -67,7 +67,7 @@ build() {
   "$DRIVER" build "${arg[@]}" -t "$3" "$stage"
 }
 
-# Builds the base and the layers that `stages` names for $2, or for the group in $3, each on the one before.
+# Build the chain that `stages` names: base $2, then each layer on the one before.
 # CHAIN_TAG is the tag of the last and CHAIN_TAGS every tag, as one line.
 chain() {
   local dir n=0 prev='' tags=()
@@ -82,7 +82,7 @@ chain() {
   export CHAIN_TAGS="${tags[*]}"
 }
 
-# The fixed list of MCP servers of each plugin that runs an agent, with its file and the command that lists it.
+# Where the fixed list of MCP servers of each plugin is, and the command that lists it.
 # bats loads this file inside a function.
 declare -gA LIST_DIR=([opencode]=/etc/opencode/mcp [claude]=/etc/claude-code/mcp [codex]=/etc/codex/mcp)
 declare -gA LIST_FILE=(
@@ -103,10 +103,10 @@ declare -gA LIST_EXT=([opencode]=json [claude]=json [codex]=toml)
 declare -gA FRAGMENT=(
   [opencode]='{"type": "remote", "url": "http://127.0.0.1:9/mcp"}'
   [claude]='{"type": "http", "url": "http://127.0.0.1:9/mcp"}'
-  # A server of stdio for Codex, so that its identity by command runs here.
+  # A server of stdio for Codex, since it is told apart by its command.
   [codex]='command = "cat"'
 )
-# Where the agent of each plugin plants a server. Run before the command that lists.
+# Plant a server where the agent of each plugin writes, before its list command runs.
 plant_opencode() {
   f="$HOME/.config/opencode/opencode.json"
   mkdir -p "${f%/*}"
@@ -132,8 +132,8 @@ PINNED=(
   OPENSPEC_TELEMETRY=0
 )
 
-# In the image $1, the fixed list of $2 belongs to root, a server its agent plants there isn't in the output of
-# the command that lists its servers, and each name after it is.
+# In the image $1, check that the fixed list of $2 belongs to root and hides a planted server.
+# Each name in the rest of $@ must be in the output of the command that lists.
 mcp_list_of() {
   local tag="$1" who="$2" out listed name
   shift 2
@@ -142,8 +142,8 @@ mcp_list_of() {
     [ -f "$f" ] || { echo "ERROR: missing: $f" >&2; exit 1; }
     [ "$(stat -c %u "$f")" = 0 ] && [ ! -w "$f" ] ||
       { echo "ERROR: the user of the image can change $f" >&2; exit 1; }' oshbx "${LIST_FILE[$who]}" || return 1
-  # The plant and the lists run in one container, so the planted file is there when the agent lists.
-  # The list command of OpenCode reads an empty registry in a location it hasn't seen. The retries run in it.
+  # One container runs the plant and the list command, with the planted file in place.
+  # OpenCode may answer with an empty registry in a location it hasn't seen, which the retries cover.
   out="$("$DRIVER" run --rm --network none "$tag" sh -c '
 eval "$1"
 for try in 1 2 3 4 5; do
@@ -152,7 +152,7 @@ for try in 1 2 3 4 5; do
   sleep 2
 done
 echo "$out"' oshbx "$(declare -f "plant_$who"); plant_$who" "${LIST_CMD[$who]}" "${1:-}")" || true
-  # A line that says disabled doesn't count as listed. Codex prints that word for a server that's switched off.
+  # A line with "disabled" doesn't count as listed, since Codex prints it for a server that's off.
   listed="$(grep -v disabled <<<"$out" || true)"
   [[ "$listed" != *planted* ]] || {
     echo "ERROR: $who loads a server its agent planted: $out" >&2
@@ -195,7 +195,7 @@ same_in_image() {
   "$DRIVER" run --rm --network none "$2" cat "$1" | cmp -s - "$3" || fail "$1 in the image differs from its plugin"
 }
 
-# The containers of this file that the driver still has, or its images.
+# Print the containers of this file that the driver still has, or its images for the argument images.
 mine() {
   if [[ "$1" == images ]]; then
     # Podman lists an image built here under localhost/.
@@ -208,7 +208,7 @@ mine() {
 teardown_file() {
   local left
   [[ -n "${PREFIX:-}" ]] || return 0
-  # The containers go first. They keep their images.
+  # The containers go first, since they keep their images.
   mine names | xargs -r "$DRIVER" rm -f >/dev/null 2>&1 || true
   mine images | xargs -r "$DRIVER" image rm -f >/dev/null 2>&1 || true
   left="$(mine names)$(mine images)"

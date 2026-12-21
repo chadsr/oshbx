@@ -33,8 +33,6 @@ The approach depends on these facts:
   the three completion scripts and `docs/reference.md` that aren't committed.
   This change edits them as they are.
 
-The requirements live in `specs/`, which this document doesn't restate.
-
 ## Goals / non-goals
 
 **Goals:**
@@ -116,8 +114,8 @@ A line of five names leaves the user to guess which three ran.
 
 A link of the configuration folder goes, whatever its target, a link whose target is gone included:
 that's what lets the loader run again.
-A directory of the user's stays, and oshbx stops with the `rm -r --`
-that removes it. oshbx checks the whole list of names before the first link goes.
+A directory of the user's stays, and oshbx stops with the `rm -r --` that removes it,
+after checking the whole list of names before the first link goes.
 *Alternative: a directory goes too, with a question or a `--force`.*
 A directory contains the work of the user,
 and a copy of a bundled plugin looks the same to the command as a plugin written at home.

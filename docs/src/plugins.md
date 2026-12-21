@@ -5,7 +5,7 @@ Links to a directory elsewhere work too.
 A harness is a plugin that runs an agent.
 A credential plugin gives `oshbx setup` the key of a provider.
 `oshbx plugins credential default NAME` says which one `oshbx setup` asks.
-A plugin is on only when `plugins=` in `config` names it, bundled or your own.
+A plugin is on when `plugins=` in `config` names it, whether bundled or your own.
 Each bundled one has a page of its own:
 
 | Kind | Name | What it adds | Key |

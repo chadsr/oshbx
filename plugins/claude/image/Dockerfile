@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 ARG BASE
-# npm installs all four binaries here, so only the one that runs on the base goes into the image.
+# npm installs all four packages here, so only the one that runs on the base goes into the image.
 FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS package
 WORKDIR /package
 COPY package.json package-lock.json .npmrc ./

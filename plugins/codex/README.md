@@ -14,7 +14,7 @@ A harness is the plugin that runs the agent.
   The layer follows links.
   A push then adds a line to `config.toml` that marks the checkout as trusted, when the file doesn't have its path yet.
   Without the line, Codex asks at each session about trusting the folder.
-- **Removes** what the agent may have planted in their place, before the copy and on every push.
+- **Removes** what the agent may have planted in their place before the copy of every push.
   That's those three entries in that directory, and four more that Codex reads there.
   `AGENTS.override.md` takes the place of `AGENTS.md`.
   `hooks.json` and `agents` hold hooks and instructions, and `rules` holds what Codex may run without asking.
@@ -62,7 +62,8 @@ A plugin of yours copies them there in its `image/Dockerfile`. oshbx puts nothin
 
 **A layer overrides by** replacing `/etc/codex/managed_config.toml` or `/etc/codex/requirements.toml` with a file
 that keeps the keys of oshbx and adds its own.
-It runs the script of the fixed list after that, `sh /usr/local/lib/oshbx/mcp-list-codex`, or the list is lost.
+It runs the script of the fixed list after that, `sh /usr/local/lib/oshbx/mcp-list-codex`,
+or the new file lacks the list.
 The build reads both files back and fails on a key or a rule that Codex can't read.
 
 **An MCP server goes through a plugin.**
@@ -80,7 +81,7 @@ RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue
 ```
 
 The `RUN` line runs the script that writes the list.
-A plugin that sorts later by name replaces a server of the same file name.
+A plugin that sorts later by name replaces a server of the same filename.
 `docker-mcp` adds `MCP_GATEWAY` to the list when it's on.
 
 **A rule that asks goes through a plugin.**

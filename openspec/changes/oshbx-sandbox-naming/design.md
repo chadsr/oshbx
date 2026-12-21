@@ -17,8 +17,8 @@
 - **What the gateway refuses.**
   `validate_dns1123_label` takes lower-case letters, digits and `-` alone.
   It refuses a `-` at either end and `--` in a row.
-  The cleaning gives one `-` to a run of characters that aren't a letter or a digit,
-  a dash the directory itself has next to them included, because `tr -s` squeezes the dashes: `a-_b` is `a-b`.
+  The cleaning gives one `-` to a run of characters that aren't a letter or a digit.
+  A dash that the directory has next to them counts in the run, since `tr -s` squeezes the dashes: `a-_b` is `a-b`.
   The part of the directory starts with a letter or a digit, and the `sed` after the cut removes the dashes at its end,
   so the name has neither.
 - **What has the name.**
@@ -160,5 +160,5 @@ The state files of the old name don't match the pattern, so `prune` doesn't sele
 ## Migration Plan
 
 None.
-What the old name made doesn't move to the new name.
-A user removes it by hand: `openshell sandbox delete` for each sandbox and `rm` for the files in `oshbx-sync/`.
+A user removes what the old name made by hand:
+`openshell sandbox delete` for each sandbox and `rm` for the files in `oshbx-sync/`.

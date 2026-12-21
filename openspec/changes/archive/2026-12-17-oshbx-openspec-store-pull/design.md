@@ -23,8 +23,6 @@ The change builds on:
   Without metadata it needs a confirmation, and fails where there is no terminal.
 - **`oshbx-macos` is in progress** and edits other parts of `oshbx` and of `lib/oshbx/sync.sh`.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -56,7 +54,7 @@ With the plugin off, the state files of extra checkouts don't exist, and the fun
 
 A state file `<sandbox>.<plugin>-<id>.env` whose `dir=` is the directory belongs to a sandbox that syncs it.
 The state file of the checkout of a project never matches, because its name has no second dot.
-On top of that, a regular expression on the name checks it, as `prune` does.
+A regular expression on the name checks that too, as `prune` does.
 `pull` doesn't run the `checkouts` hooks, as the specification of `extra-checkouts` says,
 and the host doesn't need a tool.
 

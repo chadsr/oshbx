@@ -55,7 +55,7 @@ oshbx calls the hooks of every plugin in name order.
 | --- | --- |
 | `setup_pre` | In `oshbx setup`, before the profiles |
 | `setup_post` | In `oshbx setup`, after the profiles and before the stamp that marks them as set up |
-| `credential` | For each credential of a profile. Only the default credential plugin is asked |
+| `credential` | For each credential of a profile, by the default credential plugin |
 | `diagnose` | In `oshbx diagnose`, after the checks of the core |
 | `session_pre` | At the start of a session, before any build or push. The harness of the session comes first. |
 | `push_clean` | For every plugin after the upload of the project, and before any `push_post` |
@@ -146,7 +146,7 @@ ARG BASE
 FROM ${BASE}
 ```
 
-Then it adds only the tool.
+Then it adds the tool and nothing else.
 
 - Pin every image by its digest, in `FROM` and in `COPY --from=`.
   The lint of the repository refuses one without.

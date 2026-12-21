@@ -7,7 +7,7 @@ and whenever `oshbx-sandbox` moves to a new build, the image before it stays wit
 `oshbx prune` removes sandboxes and volumes, never images, so `docker images` gathers rows of oshbx that nothing uses,
 one more with each upgrade that touches the base.
 The README's uninstall step says to remove them by hand. oshbx knows which ones it still needs
-and can remove the others itself. oshbx knows which ones it still needs and can remove the others itself.
+and can remove the others itself.
 
 ## What changes
 
@@ -33,9 +33,7 @@ None.
 
 - `sandbox-image`: new requirements for the removal of the images of former chains at the end of a command
   and in `oshbx prune`.
-  An image that a sandbox still runs from stays,
-  and with a prebuilt source oshbx leaves every image alone. at the end of a command and in `oshbx prune`,
-  keeps the image a sandbox still runs from, and removes none with a prebuilt source.
+  An image that a sandbox still runs from stays, and with a prebuilt source oshbx leaves every image alone.
 
 ## Impact
 
@@ -53,6 +51,5 @@ None.
 - **What it doesn't free:** little disk.
   Old and new images share layers, and Docker also keeps its build cache.
 - **Risk:** the refusal of Docker alone guards a sandbox that still runs from the old image and may hold unsynced work.
-  and may hold unsynced work.
   The OpenShell Docker driver isn't verified to keep a container for a stopped sandbox. design.md says how to check
-  and what to fall back to. design.md says how to check and what to fall back to.
+  and what to fall back to.

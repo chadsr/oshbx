@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-# Print the plugins on that belong to the group $1. plugin.sh is read at each completion.
+# Print the plugins on that belong to the group $1. oshbx reads plugin.sh at each completion.
 _oshbx_group() {
   local d name root
   root="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"

@@ -53,9 +53,10 @@ The label of the gateway stands for one arrow that isn't drawn, in which OpenShe
 - **The agent doesn't ask before it acts.** Read the diff before you commit.
 - **Agents on one repository share a sandbox** and aren't isolated from each other.
   See [Sessions](sessions.md).
-- **Plugins run on your machine as you.** Turn on only the ones you trust.
+- **Plugins run on your machine as you.**
+  Turn on the ones you trust and leave the rest off.
 - **A plugin gives the agent its host.**
-  With `github` on, the agent can change things on GitHub as you.
+  With `github` on, the agent can act on GitHub as you.
 - **The saved state is as untrusted as what the agent prints.** oshbx saves it
   as plain files under `~/.local/state/oshbx-sync/`, readable by you alone.
   The logins of the agents are in there in plain form, and what the agent reads can leave the sandbox with its state.

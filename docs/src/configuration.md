@@ -13,14 +13,14 @@
 Harnesses and credential plugins are plugins too.
 `oshbx plugins` lists them all with their group.
 
-A plugin is on only when `plugins=` in `config` names it.
+A plugin is on when `plugins=` in `config` names it.
 A directory in `plugins/` alone is off.
 The name of the directory is the word that chooses a harness: `oshbx <harness>`.
 A directory there may be a link to one elsewhere.
 
-`oshbx plugins enable NAME...` and `oshbx plugins disable NAME...` edit `plugins=`,
-for bundled plugins and for your own alike.
-They never touch the directory of a plugin.
+`oshbx plugins enable NAME...` and `oshbx plugins disable NAME...` edit `plugins=`, for bundled plugins,
+and for your own alike.
+They never change the directory of a plugin.
 Bundled plugins are off until you enable them.
 `oshbx plugins harness` and `oshbx plugins credential` list one group.
 `oshbx plugins GROUP default NAME` sets the default of that group by writing `GROUP=NAME` in `config`.
@@ -69,15 +69,15 @@ The pull before a push skips it, as does a pull beside a session that still runs
 A sandbox oshbx creates gets its saved state back before its first session starts.
 
 The copy is plain data.
-Every file is `0600` and every directory `0700`, whatever the sandbox had. oshbx drops links and says how many,
-and drops sockets, FIFOs and devices without a word.
+Every file is `0600` and every directory `0700`, whatever the sandbox had. oshbx drops links and prints their count,
+and drops sockets, FIFOs, and devices without a word.
 When the agent emptied a persisted directory, or put a link in its place,
 oshbx keeps the copy it has and names `oshbx rebuild <dir>` as the way to put it back.
-When a save fails, the last copy stays as it was, and oshbx says so.
+When a save fails, oshbx keeps the last copy and says so.
 
 To remove the saved state, run `oshbx prune --state`.
 It removes the saved state of every sandbox it deletes, and of every sandbox of oshbx that OpenShell no longer lists.
-`oshbx prune` without the flag keeps the saved state and names where it is.
+`oshbx prune` without the flag keeps the saved state and names its folder.
 `oshbx discard` keeps it too.
 
 ## Volumes
@@ -85,14 +85,14 @@ It removes the saved state of every sandbox it deletes, and of every sandbox of 
 A plugin can mount a named volume of the host with `oshbx_mount VOLUME DIR [ro]`,
 and the `docker-mcp` plugin needs that. oshbx passes the volumes to OpenShell in the configuration of its compute
 driver, so a driver plugin has to be on, such as `docker` or `podman`.
-It passes that configuration only when a plugin mounts a volume.
+It passes that configuration when a plugin mounts a volume.
 Without one, the gateway can keep its default.
 A changed set of volumes replaces the sandbox at its next start, after its pull, like a changed image or policy.
 
 OpenShell refuses the configuration of a driver from a caller by default.
 The one who runs the gateway allows it with `allow_driver_config = true` in `gateway.toml`.
 That switch lets a client of the gateway pass settings to its driver.
-On a gateway that only its owner uses, that client is oshbx, which asks for volumes alone and never for a host path.
+On a gateway with one user, that client is oshbx, which asks for volumes alone and never for a host path.
 With a plugin that mounts a volume and the switch off, the first command that makes a sandbox fails.
 It prints what OpenShell said and the two ways out: allow the configuration, or turn the plugin that mounts off.
 

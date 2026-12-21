@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 ARG BASE
-# npm installs both platform packages here, so only the matching one goes into the image.
+# npm installs the platform package of the build here. The final stage copies its tree alone.
 FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS package
 WORKDIR /package
 COPY package.json package-lock.json ./

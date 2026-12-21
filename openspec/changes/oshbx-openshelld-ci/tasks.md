@@ -119,8 +119,8 @@ One is complete when its run on GitHub shows it.
   It stays on every pull request and runs `make test-image`.
   Verify: `hk check --all` passes.
 - [ ] 2.5 `test-image` passes in CI on each driver.
-  A pull request shows both legs green,
-  and the leg on `podman` shows that every layer builds and that `image rm` without `-f` refuses.
+  A pull request shows both legs green, and the leg on `podman` shows that every layer builds.
+  The test of `image rm` without `-f` is skipped there, since Podman doesn't refuse.
 
 ## 3. Renovate
 

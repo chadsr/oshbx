@@ -20,15 +20,14 @@ The docs have no site to search, and the README of each plugin
   `docs/reference.md` goes away.
 - **A page for each plugin, in the docs.**
   Every bundled plugin and agent has a page under `docs/src/plugins/`, written in full and listed in the sidebar.
-  The README in the directory of the plugin is short.
-  It says what the plugin adds, needs and declares.
-  It also says how to turn the plugin on, and it links to the page on the site.
+  The README in the directory of the plugin is short: what the plugin adds and declares,
+  how to turn it on and a link to its page on the site.
   It reads the same where oshbx is installed, which has no `docs/` to link to.
 - **A documentation site on GitHub Pages**, built with mdBook (MPL-2.0) from the markdown of `docs/`, with a sidebar,
   search and GitHub-style alerts, and published by a workflow.
-- **One lint step builds the site, and none checks its links or its prose.**
-  One lint command builds the site, and fails for a page of the sidebar that has no file. rumdl
-  and vale check the prose.
+- **One lint step builds the site.**
+  It fails for a page of the sidebar that has no file. rumdl and vale check the prose,
+  and nothing checks the links of the built site.
   The tests cover scripts alone, and the change adds none.
 - **The docs pass the lint rules as they are.**
   The README, the docs and the README of each plugin pass the rules of vale and of rumdl that are there.

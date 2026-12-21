@@ -51,8 +51,6 @@ The change builds on:
   `docs/reference.md` has one link back to the README (line 3).
   No README of a plugin links to a file other than the README of another plugin.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -63,7 +61,7 @@ The requirements are in `specs/`, which this document doesn't restate.
 - One command proves that the site builds.
 - No script of our own for the docs: the owner doesn't want to maintain one.
 - The prose is short after the rewrite, and review alone checks its length.
-- The prose lint accepts plain English, and the voice holds after the rewrite without a fight against the rules.
+- The prose lint accepts plain English, and the voice is kept after the rewrite without a fight against the rules.
 
 **Non-Goals:**
 
@@ -112,7 +110,7 @@ The requirements are in `specs/`, which this document doesn't restate.
    | `sync.md` | What a push sends, `--with` and `oshbx.with`, what a pull brings back, the limits of both | Pushes, Pulls |
    | `conflicts.md` | How to resolve each kind, when a pull stops, the refs that keep every version | Conflicts, the refs of a pull |
    | `commands.md` | Every command with its options | README, `setup`, `diagnose`, `ls`, `halt`, `prune`, completion |
-   | `configuration.md` | The configuration folder, the keys, where the state and the scratch files live, the image, a base of one's own | The configuration folder, the image |
+   | `configuration.md` | The configuration folder, the keys, where the state and the scratch files are kept, the image, a base of one's own | The configuration folder, the image |
    | `plugins.md` | The bundled plugins in a table that links each page; how to turn one on | README |
    | `writing-a-plugin.md` | Anatomy, rules, hooks and their outputs, declarations, variables, helpers, a layer, network rules, volumes, extra checkouts | Writing a plugin, the policy, volumes, extra checkouts |
    | `troubleshooting.md` | Each problem with its fix | README, the edge cases of a pull |
@@ -120,7 +118,7 @@ The requirements are in `specs/`, which this document doesn't restate.
 
    A limit is stated where it applies.
    There's no separate list of limits.
-   What only a maintainer needs leaves the docs and stays in the specs, as the names of the state and lock files,
+   What only a maintainer needs leaves the docs and is kept in the specs, as the names of the state and lock files,
    the rules of the exit status and the trust logic of an image after an interrupted build.
 
 5. **Each plugin has a page under `docs/src/plugins/`, and its README can be read where oshbx is installed.**
@@ -136,7 +134,7 @@ The requirements are in `specs/`, which this document doesn't restate.
    It was built first, and the owner rejected it as too much custom scripting to maintain.
    *Alternative:* a symlink per plugin, from `docs/src/plugins/<name>/README.md` to the README in its directory.
    With the `index` preprocessor off, the page is `README.html` and every link to it works.
-   The README then stays the only source.
+   The README is then the only source.
    The price is a symlink per plugin and two lines of `book.toml`.
    Without those lines, every link to a plugin page breaks without a word.
    The owner chose to put everything under `docs/`.

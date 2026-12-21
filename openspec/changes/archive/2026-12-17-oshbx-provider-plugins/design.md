@@ -39,7 +39,7 @@ See proposal.md, “Why”.
   The core refers to no tool (`plugin-api`), and its messages don't either.
   The line of usage is asserted word for word.
   The mock of OpenShell accepts any profile, and the CLI 0.1.12 lints one only against an active gateway,
-  which the place of planning has none of.
+  which wasn't at hand here.
 
 ## Goals / Non-Goals
 
@@ -94,10 +94,9 @@ then the `profile.yaml` of each plugin that is on, in the order `load_plugins` s
 The stamp, the layout marker and `create_sandbox()` read `PROFILE_FILES` and don't change.
 
 A plugin's profile is a profile.
-Turning the plugin on changes the stamp.
-The next command then stops with a request to run `oshbx setup`, which creates the provider.
-It also changes the layout marker.
-The next start then replaces the sandbox.
+Turning the plugin on changes the stamp, and the next command then stops with a request to run `oshbx setup`,
+which creates the provider.
+It also changes the layout marker, and the next start then replaces the sandbox.
 That's what adding a file to the folder does today.
 
 *Alternative: a hook that each plugin runs to add its profiles.* One glob doesn't need a protocol.
@@ -151,7 +150,7 @@ the profile fails closed.
 `zai-coding-plan` stays as it is.
 
 **One plugin for the Console.**
-The models of the Console live under `/inference/<family>/` and the plans of Go under `/inference/go/`,
+The models of the Console are under `/inference/<family>/` and the plans of Go under `/inference/go/`,
 so `/inference/**` covers both.
 They read one variable.
 The Console documents one Bearer token in the `Authorization` header for every endpoint of its API,

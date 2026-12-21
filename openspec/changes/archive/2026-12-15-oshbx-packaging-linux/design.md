@@ -28,8 +28,6 @@ The change builds on:
   A checkout has the user source or link them.
   A package can put them at the paths the shells search.
 
-The requirements are in `specs/`, and this document doesn't restate them.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -95,8 +93,9 @@ Renovate reads `uses:` lines and not scripts, and the tags would then move by ha
 The packages would move between jobs as workflow artifacts, and YAML logic escapes the shell lint steps.
 
 Each image step runs as root, since neither image names a user.
-The workflow creates `dist/` before them, and the steps after them read from that folder,
-or write a file into it and nowhere else, so what they write as root is in the way of nothing.
+The workflow creates `dist/` before them.
+The steps after them only read from that folder or write a file into it,
+so what they write as root is in the way of nothing.
 
 ### 5. A package is tested by installing it
 
@@ -182,8 +181,7 @@ The packages do not depend on the shells or on bash-completion: where a shell is
 - [Renovate proposes no bump for one of the images,
   or moves its tag without its digest] → Its first run after the change shows whether it follows both, digest included.
   An image it leaves alone is updated by hand and named here.
-- [The image steps run as root and own what they write] → `dist/` is made before them by the workflow,
-  and the steps after them read from it, or write a file into it and nowhere else.
+- [The image steps run as root and own what they write] → What they write goes into `dist/` alone, as decision 4 says.
 - [The deb is installed on an Ubuntu runner alone] → Every Debian derivative shares apt,
   and the dependency metadata is the same everywhere.
 - [A shell on a distribution does not search the directory of its link] → The pull request job runs the shells of Ubuntu

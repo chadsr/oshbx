@@ -9,7 +9,7 @@ oshbx claude    # a harness named
 ```
 
 `dir` is a directory of a project and defaults to the current one.
-Each repository has one sandbox: the command acts on its top level and starts the harness in `dir`.
+Each repository has one sandbox, and the command works on its top level and starts the harness in `dir`.
 A session ends with the exit status of the harness.
 
 ## The steps of a session

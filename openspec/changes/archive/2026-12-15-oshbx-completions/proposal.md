@@ -24,7 +24,7 @@ The command line has a fixed form and a small vocabulary, so three short scripts
   It runs the bash script on made-up command lines, and reads the other two as text, since CI lacks both zsh and fish.
 
 Nothing is **BREAKING**.
-The change leaves every command, option and name alone, and a script runs when the user loads it and at no other time.
+The change leaves every command, option and name alone, and a script runs only when the user loads it.
 
 ## Capabilities
 

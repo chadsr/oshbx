@@ -1,6 +1,6 @@
 # Introduction
 
-**An opinionated CLI wrapper for agents in OpenShell, with plugins and automatic git sync.**
+**An opinionated command-line wrapper for agents in OpenShell that adds plugins and automatic git sync.**
 
 oshbx wraps the `openshell` command.
 It pushes your git working tree into a sandbox and starts one or more agents there.

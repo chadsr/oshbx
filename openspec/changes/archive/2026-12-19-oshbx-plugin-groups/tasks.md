@@ -6,7 +6,7 @@ Each specification has a test file under `tests/`, named after it, and each of i
 and `use_bundled agent NAME` is called from most test files.
 The tasks edit `README.md`, the pages under `docs/src/`, the tests and the README of each plugin.
 The docs are pages: `plugins.md` holds the table of what's bundled, `writing-a-plugin.md` the anatomy and the hooks,
-`commands.md`, `configuration.md` and `quick-start.md` the rest, and a page stands for each plugin.
+`commands.md`, `configuration.md` and `quick-start.md` the rest, and each plugin has its own page.
 The suite is red from task 1.1 until 1.6 has run.
 Each group after that starts with its tests and ends green.
 The message and the columns a test asserts are in the scenarios of the delta of its specification.
@@ -147,8 +147,8 @@ The message and the columns a test asserts are in the scenarios of the delta of 
 - [x] 6.2 In `.styles/config/vocabularies/oshbx/accept.txt`, drop `agent_binary` and `oshbx_agent`,
       and add each identifier that `typos` or `vale` flags, `oshbx_harness` and `stub_harness` for two.
       Search the tree outside `openspec/changes` for `agents/`, `oshbx_agent`, `_secret`, `agent=` and `AGENT`.
-      Only the AI at work keeps the word, for one in `lib/oshbx/sandbox.AGENTS.md`.
-      The instructions a harness copies in and the commits of an agent keep it too.
+      The AI at work keeps the word: in `lib/oshbx/sandbox.AGENTS.md`,
+      in the instructions a harness copies in and in the commits of an agent.
       Verify that `bats --print-output-on-failure tests`, `hk check --all` and `tests/image.sh` pass.
 
 ## Workflow follow-up

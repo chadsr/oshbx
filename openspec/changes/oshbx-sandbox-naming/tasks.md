@@ -4,8 +4,6 @@ The name runs through `oshbx`, one library, one file of `integration/` and four 
 Each group brings its tests with its code.
 A case is in the file of the capability it stands for, and it's named after the requirement and its scenario.
 Apply the change after `oshbx-openshelld-ci` and `oshbx-local-state` are archived.
-The first brings `integration/`.
-After the second, oshbx doesn't make a volume of a sandbox.
 
 ## 1. The name
 

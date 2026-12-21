@@ -6,7 +6,7 @@ A review of the release workflow against ten projects that publish Linux package
 where it departs from their practice.
 A re-run overwrites a published release, the packages differ from one build to the next,
 and nothing checks that a user can verify what the workflow published.
-The `.sigstore.json` files are copies of an attestation: no project read publishes them,
+The `.sigstore.json` files are copies of an attestation: none of the ten projects publishes them,
 and no tool documents how to check one without the API of GitHub.
 
 ## What Changes

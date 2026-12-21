@@ -24,12 +24,12 @@ When the session ends, it merges the changes of an agent back into your working 
   Alpine, bash and git, one user, and nothing an agent doesn't need.
 - **The network starts closed.**
   A plugin opens a host, for one program.
-- **The agent writes in two places,** its copy of your tree and its home directory.
-  The system files are read-only.
+- **The agent writes in its copy of your tree and in its home directory.**
+  The agent can't change the system files.
 - **Keys stay with OpenShell.**
   The sandbox works with a placeholder for each key.
 - **The agent doesn't ask before it acts,** because the sandbox is the guard.
-- **Telemetry and auto-updates are off,** and the logins of an agent are kept from one session to the next.
+- **Telemetry and auto-updates are off,** and an agent keeps its logins from one session to the next.
 
 ## Requirements
 
@@ -162,9 +162,10 @@ It doesn't protect you from what you allow:
 
 - **The agent doesn't ask before it acts.** Read the diff before you commit.
 - **Agents on one repository share a sandbox** and aren't isolated from each other.
-- **Plugins run on your machine as you.** Turn on only the ones you trust.
+- **Plugins run on your machine as you.**
+  Turn on the ones you trust and leave the rest off.
 - **A plugin gives the agent its host.**
-  With `github` on, the agent can change things on GitHub as you.
+  With `github` on, the agent can act on GitHub as you.
 
 The [Security](docs/src/security.md) page of the docs shows the boundaries in one picture.
 
@@ -177,7 +178,7 @@ The [Sessions](docs/src/sessions.md) page of the docs says what sharing costs.
 
 A plugin is a directory under `~/.config/oshbx/plugins/`.
 Links to a directory elsewhere work too.
-It's on only when `plugins=` in `config` names it.
+It's on when `plugins=` in `config` names it.
 It needs one of `plugin.sh`, `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml`.
 A harness is a plugin whose `plugin.sh` calls `oshbx_harness`.
 A credential plugin defines `<name>_credential` in its `plugin.sh`.

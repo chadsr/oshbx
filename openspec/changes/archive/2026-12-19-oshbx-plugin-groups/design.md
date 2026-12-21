@@ -26,11 +26,9 @@ The approach depends on these facts:
 - Profiles are additive: each becomes a provider that a sandbox is created with.
   At most one driver may be on, and profiles and drivers don't form a group.
 - The docs are pages under `docs/src/`, and the README links to them.
-  A page stands for each plugin under `docs/src/plugins/`.
+  Each plugin has a page under `docs/src/plugins/`.
 - The changes `oshbx-harness-freedom` and `oshbx-codex-plugin` are planned, and they name `agents/`.
   This change edits the files as they are.
-
-The requirements live in `specs/`, which this document doesn't restate.
 
 ## Goals / Non-Goals
 
@@ -78,7 +76,7 @@ It costs a process a plugin for a listing, and `oshbx plugins` has to work while
 
 A directory needs one of the five files, whatever its group.
 A harness's `plugin.sh` is where it calls `oshbx_harness`.
-The rule that an agent needs the file goes with the folder.
+The rule that an agent needs the file goes as well.
 
 ### 2. The groups are words of `oshbx plugins`
 

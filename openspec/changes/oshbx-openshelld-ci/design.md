@@ -32,8 +32,6 @@ The change builds on:
   The unit of the package runs
   `openshelld --config /etc/openshell/gateway.toml --config-dir ~/.config/openshell/gateway.d`.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -115,9 +113,7 @@ From then on each new tag is a pull request.
 if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'openshell-package')
 ```
 
-with `needs: lint` alone.
-It never waits for `test-macos`, which is skipped on every pull request.
-The one job has nothing to do with the other.
+with `needs: lint` alone: it never waits for `test-macos`, which is skipped on every pull request.
 
 The label is the one difference from macOS.
 A pull request that bumps the package is the one where the real gateway can refuse what oshbx sends.
@@ -203,8 +199,7 @@ and its first `rebuild` builds the image from the bundled base alone.
 - [A script] → One run where a failure reports a line number instead of a scenario,
   with each check written by hand and a trap that can only swallow what fails.
 - [One file for every area] → A failure in one area stops or muddles the rest, and the file grows with each area.
-- [A file of bats under `tests/`] → The suite runs it.
-  Without a gateway it fails there, or it skips, and a file that skips itself is a test that passes without running.
+- [A file of bats under `tests/`] → The suite runs it, and without a gateway it fails there or skips.
 - [One directory for both runs] → `bats --recursive integration` builds the images in `test-gateway` too, on each leg,
   and the guard of the gateway would apply to files that don't need a gateway.
 
@@ -311,8 +306,11 @@ and its tests check the image.
   and no run has built them with Podman
   or run the image on rootless Podman of the runner] → The leg on `podman` of `test-image` shows it.
   A red leg is a finding about the layers, as a red run after a new prerelease is one about oshbx.
-- [Each leg of `test-image` has a runner of its own, on every pull request] → The legs run together.
-  The wall time stays.
+- [Podman removes without `-f` the image of a container that never ran,
+  and the prune of oshbx relies on that refusal] → The test of the refusal runs on Docker alone and says why.
+  The prune of oshbx needs another way to keep that image on Podman.
+- [Each leg of `test-image` has a runner of its own, on every pull request] → The legs run together,
+  and the wall time is the same.
 - [A call that hangs waits for the 15 minutes of the job,
   and no teardown runs] → Read the timings of the first run and set `BATS_TEST_TIMEOUT`.
 - [Renovate waits seven days for a new tag, by `minimumReleaseAge`] → The same as for each other dependency.
@@ -343,6 +341,3 @@ the manager and the rule of renovate, and put `tests/image.sh` back.
 - Does renovate list the dependency while the pin is `pre`, or report a value it can't read?
   → Either is fine until the pin is a version.
   The first run of renovate shows.
-- Does Podman 4.9.3 refuse `image rm` for an image with a stopped container, as oshbx relies on?
-  → The leg on `podman` of `test-image` shows.
-  A no is a finding about the plugin `podman`.

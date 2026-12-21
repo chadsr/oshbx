@@ -27,7 +27,6 @@ and eight hex digits are more than a small fleet needs to tell two directories w
   The code, the tests, the documentation, the specs and the archived changes say the new name alone.
 - **BREAKING:** an installation that has sandboxes loses track of them. oshbx makes a new sandbox for each repository.
   The old sandboxes, state files and refs remain until a user removes them by hand.
-  They don't carry over.
 
 ## Capabilities
 

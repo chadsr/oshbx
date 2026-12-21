@@ -87,7 +87,7 @@ Save the files that an MCP tool gives you under /mnt/mcp-downloads.
 ## An allowlist of your own
 
 The profile lets every tool of the gateway through.
-To let a few tools through alone, copy its directory to `~/.config/oshbx/plugins/docker-mcp/`
+To let some tools through alone, copy its directory to `~/.config/oshbx/plugins/docker-mcp/`
 and add a `rules` entry to the endpoint in `profile.yaml` of the copy.
 The copy takes the place of the bundled plugin, so there is nothing to turn off:
 

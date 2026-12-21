@@ -4,7 +4,7 @@ Apply after `oshbx-openshelld-ci` and `oshbx-plugins-config-list`.
 The first brings `integration/` and the job of CI, the second the line `plugins=` that its configuration uses.
 The tree contains the work of `oshbx-volumes-optional`, which this change replaces.
 Groups 1 to 3 rework it.
-A case in `tests/` stands in the file of its requirement, and is named after the requirement and its scenario.
+A case in `tests/` is in the file of its requirement and is named after the requirement and its scenario.
 
 ## 1. The declarations
 
@@ -159,11 +159,9 @@ A case in `tests/` stands in the file of its requirement, and is named after the
 - [x] 6.3 The checks pass: `hk check --all`,
   `bats --print-output-on-failure tests` and `openspec validate oshbx-local-state --strict`.
   Verify: each command exits with status 0.
-  `bats --print-output-on-failure tests` passes: 698 cases, none red.
-  `hk check --all` passes.
-  It still reported errors of vale, shellcheck and editorconfig-checker on lines that other changes wrote,
-  and they are fixed in their files: comments alone, one directive of `tests/shell-completion.bats`,
-  and one message of `lib/oshbx/state.sh` split over two lines.
+  Result: 698 cases, none red, and `hk check --all` passes
+  once the errors it found in lines of other changes are fixed in their files: comments,
+  a directive of `tests/shell-completion.bats`, and a message of `lib/oshbx/state.sh` split over two lines.
 
 ## Workflow follow-up
 

@@ -36,7 +36,7 @@ The facts behind the approach:
 
 - One set of functions, in the core, for what Docker and Podman do the same way, in the words OpenShell uses.
 - A plugin holds what's its compute driver's alone.
-- With `plugins/docker` on, every call, message and exit is what it's today.
+- With `plugins/docker` on, every call, message and exit is what it is today.
 
 **Non-goals:**
 
@@ -77,7 +77,7 @@ Called with a name, `oshbx_driver`:
 - defines `<plugin>_driver_<hook>` for every one of the 13 hooks the plugin hasn't defined,
   each calling `compute_driver_<hook>`.
 
-`driver_has` and `driver_call` stay as they're.
+`driver_has` and `driver_call` stay as they are.
 A hook that `plugin.sh` defines after the declaration replaces the one bound.
 `diagnose` isn't a driver hook: the plugin defines it and calls `compute_driver_diagnose QUESTION`,
 so `plugins/docker` keeps `FAIL  docker: is Docker running?`.
@@ -141,7 +141,7 @@ Alternatives:
 
 `tests/bin/openshell` answers with `compute_drivers: [{name: MOCK_GATEWAY_DRIVER}]`,
 `docker` when the variable is unset, and fails on `MOCK_GATEWAY_INFO_FAIL`.
-The cases of today stay as they're.
+The cases of today stay as they are.
 The cases that turn `plugins/podman` on, or a plugin that declares `podman`, set `MOCK_GATEWAY_DRIVER=podman`.
 
 ## Risks / trade-offs

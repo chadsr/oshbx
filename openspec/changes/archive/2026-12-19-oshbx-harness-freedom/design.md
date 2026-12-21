@@ -62,7 +62,7 @@ It added an `mcp.use` allow for its server to the `policies` block, and its buil
 With nothing denied, an allow lifts nothing.
 The step goes with the block, and the `opencode.json` of `docker-mcp` stays as it is.
 
-### 3. The `rm` prompt of Claude Code stays
+### 3. The `rm` prompt of Claude Code remains
 
 Claude Code asks before `rm` or `rmdir` on the checkout, on HOME or on a directory at the root,
 even in `bypassPermissions`.
@@ -73,7 +73,7 @@ An emptied checkout would return through the merge as deletions, and HOME holds 
 `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` removes it. oshbx leaves that variable to the user:
 what a harness keeps belongs to the harness.
 
-### 4. `update` leaves `opencode.jsonc`
+### 4. `opencode.jsonc` loses its `update` key
 
 OpenCode 2.5.1 reads `update` from `~/.config/opencode` alone, so the key in `/etc/opencode` doesn't apply.
 `OPENCODE_DISABLE_AUTOUPDATE=1` turns the updater off before any file is read.

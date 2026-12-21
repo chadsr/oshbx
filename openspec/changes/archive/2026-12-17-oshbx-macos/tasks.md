@@ -5,7 +5,7 @@ as `Tested on busybox` isn't.
 The job `test-macos` of CI checks `Tested on macOS` alone: its runner has no engine for containers.
 `tests/image.sh` on a Mac checks `A build on aarch64` and `Alpine on aarch64`,
 and on any host it fails on an image pinned by digest that has no aarch64 (task 4.2).
-`tests/portability.bats` stays away: it was removed on purpose,
+`tests/portability.bats` was removed on purpose,
 so the test of the entry point goes into `tests/command-interface.bats`.
 
 ## 1. The host side on macOS

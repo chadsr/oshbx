@@ -16,8 +16,7 @@ The runtime side turned out to be ten lines in four files.
 - **The tests no longer use Python or `find -printf`**, so that they run on that host.
 - **The README** gives the tools of GNU or of busybox as what oshbx needs.
 
-The commands remain as they are.
-Nothing is **BREAKING**. macOS stays out of scope.
+The commands remain as they are, and nothing is **BREAKING**. macOS is out of scope.
 
 ## Capabilities
 

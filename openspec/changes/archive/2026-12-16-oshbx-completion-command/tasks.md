@@ -22,10 +22,10 @@
 
 ## 3. Staging and CI
 
-- [x] 3.1 Rename `packaging/stage.sh` to `packaging/stage.sh` with `git mv`, keep the staging alone,
+- [x] 3.1 Rename the script to `packaging/stage.sh` with `git mv`, keep the staging alone,
       and point both workflows at the new path.
-      Verify that `packaging/stage.sh` runs from the checkout and
-      that `grep -rn 'stage.sh' .github packaging` doesn't find a line.
+      Verify that `packaging/stage.sh` runs from the checkout and that the old name is gone from `.github`
+      and `packaging`.
 - [x] 3.2 In both workflows, replace each `packaging/stage.sh check` with `oshbx --version`,
       and drop `bash-completion zsh fish` from the install steps.
       Verify that `hk check .github/workflows packaging/stage.sh` passes,

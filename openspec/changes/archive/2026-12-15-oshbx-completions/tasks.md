@@ -38,7 +38,7 @@ Task 4.2 loads those two in their shells by hand.
       (design 7):
       `source "$src/completions/oshbx.bash"` for bash, `fpath=("$src/completions" $fpath)` before `compinit` for zsh,
       and a link to `oshbx.fish` in `$cfg/fish/completions/` for fish.
-      Verify that `hk check --all` passes, and that each line is one task 4.2 loads.
+      Verify that `hk check --all` passes and that task 4.2 loads each line.
 
 ## 4. Checks before the archiving of the change
 

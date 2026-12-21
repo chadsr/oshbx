@@ -26,9 +26,9 @@
   The place where each harness keeps a rule that asks is the place a plugin adds one:
   - Claude Code merges `managed-settings.json`, then every `*.json` of `/etc/claude-code/managed-settings.d/`.
     Lists combine.
-    A rule under `permissions.ask` asks in `bypassPermissions`, and an `allow` doesn't lift it:
+    A rule under `permissions.ask` asks in `bypassPermissions`:
     its documentation lists the tools matched by an explicit ask rule among the actions no mode auto-approves.
-    An `allow` doesn't win over a rule that asks, and a rule has no pattern of exception: a lookahead never matches.
+    An `allow` doesn't lift it, and a rule has no pattern of exception: a lookahead never matches.
   - Codex reads `requirements.toml` of `/etc/codex` as its managed requirements,
     and a rule of another layer doesn't override what it demands (`codex-rs/core/src/exec_policy.rs`).
     A `[[rules.prefix_rules]]` there takes a `pattern` of tokens, each a table with one `token`, and `prompt-user`,
@@ -62,8 +62,6 @@
   The facts of this design come from the source and the documentation at those releases.
   The files it reads in OpenCode are the same at 2.5.1 and 2.6.4.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -76,7 +74,7 @@ The requirements are in `specs/`, which this document doesn't restate.
 
 **Non-Goals:**
 
-- A rule that an agent set on getting past can't pass.
+- Protection against an agent that means to get around the rule.
   See Risks.
 - A change to the fixed list of MCP servers.
 - Every command of `gh` that writes on GitHub.

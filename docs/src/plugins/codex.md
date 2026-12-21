@@ -13,7 +13,7 @@ A harness is the plugin that runs the agent.
   The layer follows links.
   A push then adds a line to `config.toml` that marks the checkout as trusted, when the file doesn't have its path yet.
   Without the line, Codex asks at each session about trusting the folder.
-- **Removes** what the agent may have planted in their place, before the copy and on every push.
+- **Removes** what the agent may have planted in their place before the copy of every push.
   That's those three entries in that directory, and four more that Codex reads there.
   `AGENTS.override.md` takes the place of `AGENTS.md`.
   `hooks.json` and `agents` hold hooks and instructions, and `rules` holds what Codex may run without asking.
@@ -38,7 +38,7 @@ Codex sends the key as a Bearer token in the `authorization` header.
 Codex has no official image.
 It's published on npm as a shim of Node with a platform package per target.
 For Linux it publishes a static binary per architecture, built for musl.
-The layer installs the two packages of Linux and keeps the one that runs on the base.
+The layer lists the two packages of Linux and keeps the one that runs on the base.
 It takes the architecture of the build alone, since a static binary doesn't need the libc of the base.
 When none runs, the build stops and names the base.
 
@@ -103,7 +103,8 @@ A plugin of yours copies them there in its `image/Dockerfile`. oshbx puts nothin
 
 A layer overrides the bundled configuration by replacing `/etc/codex/managed_config.toml`
 or `/etc/codex/requirements.toml` with a file that keeps the keys of oshbx and adds its own.
-The layer runs the script of the fixed list after that, `sh /usr/local/lib/oshbx/mcp-list-codex`, or the list is lost.
+The layer runs the script of the fixed list after that, `sh /usr/local/lib/oshbx/mcp-list-codex`,
+or the new file lacks the list.
 The build reads both files back and fails on a key or a rule that Codex can't read.
 A plugin that replaces one of the two files must sort after `codex` by name,
 since a later layer replaces the file of an earlier one.
@@ -121,7 +122,7 @@ COPY my-server.toml /etc/codex/mcp/my-server.toml
 RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue; sh "$s"; done
 ```
 
-A plugin that sorts later by name replaces a server of the same file name.
+A plugin that sorts later by name replaces a server with the same filename.
 `docker-mcp` adds `MCP_GATEWAY` to the list when it's on.
 
 **A rule that asks goes through a plugin.**
@@ -136,8 +137,8 @@ A plugin that sorts later by name replaces a file of the same name.
 
 ## Notes for maintainers
 
-The version is in `image/package.json`, and `image/package-lock.json` pins the integrity of each package,
-for both architectures in one file.
+The version is in `image/package.json`, and `image/package-lock.json` pins the integrity of each package.
+`npm ci` installs the one that matches the build and skips the other.
 `codex --version`, `codex doctor` and `codex app-server --print-startup-config --strict-config` ran on 0.179.0
 for x86_64, on Alpine 3.25 and outside a sandbox.
 The build runs the last one in the image.

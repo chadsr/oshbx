@@ -3,7 +3,6 @@
 ## Context
 
 Motivation is in proposal.md.
-Requirements are in `specs/bundled-plugins/spec.md`, `specs/bundled-harnesses/spec.md` and `specs/setup/spec.md`.
 
 Constraints on the approach:
 
@@ -242,15 +241,14 @@ bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"
   The list has to be TOML, since Codex reads its configuration from three TOML files.
   The fragment is what a plugin would paste into `managed_config.toml`,
   which keeps every key that Codex knows for a server, such as `startup_timeout_sec` or `enabled_tools`.
-  That choice also spares the image a parser of JSON, which is a reason of tooling and the second one.
+  It also spares the image a parser of JSON.
 - **A fragment of JSON for Codex, translated by the script,** was the other option.
   It needs `jq` in the layer of Codex and a translation for each key,
   and the keys of Codex alone have no place in a file of JSON.
-  The plugin mechanism of Codex brings a server in a `.mcp.json`, but its plugins are stored under `CODEX_HOME`,
-  the directory of the agent.
   `requirements.toml` would still need its script.
-- **Why two files for Codex:** Codex takes the definition of a server from its configuration,
-  and allows it by name and by URL or command in `requirements.toml`, which a user can't override.
+- **Why two files for Codex.**
+  The configuration of Codex defines a server.
+  `requirements.toml`, which a user can't override, allows it by name and by URL or command.
   `managed_config.toml` stands above the layers of a project and of a user.
 - **The script of Codex drops its part first.**
   The `RUN` of `docker-mcp` runs the script again, and a second run must not double a table.
@@ -276,9 +274,7 @@ bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"
 - **A plugin of the user adds a server** with the `COPY` and `RUN` lines above and a fragment of its own.
   A plugin that sorts later replaces a server of the same file name.
 - **Claude Code with an empty list** reads `{"mcpServers": {}}` and doesn't load a server.
-  That is from its documentation alone, until the image test runs.
-- **Codex with an empty list, and its `identity` entries,** are from its documentation alone too,
-  until CI runs the image test.
+  That and the `identity` entries of Codex are from their documentation alone, until CI runs the image test.
 
 ### 2. No instruction line in the image
 
@@ -343,9 +339,8 @@ and adds to the endpoint:
 
 With tool-specific allow rules, OpenShell limits `tools/call` to those names.
 A user who wants the old behaviour copies the old endpoint block as it is.
-The endpoint with every tool allowed and the endpoint with an allowlist each passed `openshell policy lint` offline,
-as policy endpoints.
-The profile itself lints only on a machine with a gateway.
+The endpoint with every tool allowed and the one with an allowlist each passed `openshell policy lint` offline,
+and the profile itself lints only on a machine with a gateway.
 
 ### 4. The token comes from the credential store, and the plugin has no credential hook
 
@@ -382,9 +377,10 @@ The awk reads `env_vars` as `profile_vars` does, inline and block, and follows `
   An unauthenticated gateway ignores the header, because its auth middleware isn't installed.
 - **The stand-in** is the fixed word `oshbx-none`, which no gateway takes for a token.
 - **Why whatever made the hook stop:** `pass` returns 2 for a missing entry,
-  `keychain-macos` returns 1 without its tool and 2 otherwise.
-  The status of the hook doesn't say whether the entry is missing or the store failed.
-  The stand-in is harmless either way, and every credential that isn't optional stops the setup as before.
+  and `keychain-macos` returns 1 without its tool and 2 otherwise.
+  Since the status of the hook doesn't say whether the entry is missing or the store failed,
+  the stand-in is harmless either way.
+  Every credential that isn't optional stops the setup as before.
 - **The message of the hook still prints.** With `pass` and no entry:
   `ERROR: missing pass entry openshell/MCP_GATEWAY_AUTH_TOKEN (profile mcp-gateway); add it with: …`, then
   `==> no MCP_GATEWAY_AUTH_TOKEN for profile mcp-gateway: the credential is optional`.
@@ -493,13 +489,11 @@ In each final image, and for each row, the test checks that:
 Until then the test calls it again, after a pause.
 For the empty list the test reads the file, since an empty output says nothing about the policy.
 
-**Why three chains:** the first proves the list of the bundled plugins, the second the lock without any,
-and the third the composition.
+**Why three chains:** the first proves the list of the bundled plugins and the second the lock without any.
+The third proves that plugins compose the list.
 The layers of the harnesses are the same in the three, and the cache of Docker builds them once.
 
 **CI runs the test**, in the job Test (sandbox images), on each pull request.
-A checkout without Docker lints the test and can't run it.
-The signal to fix the test or a script is a red job in CI.
 
 ### 9. The changes it builds on
 
@@ -571,7 +565,6 @@ For the machine that runs the local plugin today:
 3. Run `oshbx setup`.
 
 Rollback of the gateway: `oshbx plugins disable docker-mcp`, then `oshbx setup`.
-The list stays, empty.
-The list itself goes with the layers of `plugins/opencode`,
+The list stays, empty: it goes only with the layers of `plugins/opencode`,
 `plugins/claude` and `plugins/codex` of the commit before this change.
 The optional credential in `setup.sh` does nothing for a profile with `required: true`.

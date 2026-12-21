@@ -61,8 +61,7 @@ It sets `CODEX_MANAGED_PACKAGE_ROOT` as the shim of npm does, it maps the key
 
 Codex looks for `rg`, `bwrap` and `codex-code-mode-host` in its package.
 The binary alone would lose them, and the base has no `rg`.
-The binary is static.
-The layer runs on any base, and libc doesn't matter to it.
+Since the binary is static, the layer runs on any base, whatever its libc.
 
 With the tree as `npm ci` lays it out, `codex doctor` on 0.179.0 for x86_64 reports the search command as bundled:
 it finds `codex-path` next to the binary.

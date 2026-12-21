@@ -32,7 +32,7 @@ A word after one of these commands prints the usage.
 | `oshbx prune [--state]` | Delete stopped sandboxes without unsynced work |
 | `oshbx halt` | Stop every sandbox without a session |
 | `oshbx diagnose` | Check the host, the gateway, the profiles, and the configuration |
-| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder, with their group and default |
+| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder with their group and default |
 | `oshbx plugins enable NAME...` | Turn plugins on by adding them to `plugins=` in `config` |
 | `oshbx plugins disable NAME...` | Turn plugins off by removing them from `plugins=`. The directory of the plugin and its provider in OpenShell stay |
 | `oshbx plugins harness` | List the harnesses alone |

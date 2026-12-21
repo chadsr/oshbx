@@ -100,13 +100,12 @@ Group 1 changes the loader, the commands and the fixtures in one commit.
 ## 3. The whole
 
 - [x] 3.1 `make test` passes with nothing red, and `hk check --all`, the check of CI, passes.
-  `make test` passes: 708 cases, none red.
-  `hk check --all` fails outside this change, on work that is in flight: arbitre and zizmor on `.github/workflows/`,
-  rumdl on `docs/src/plugins/{claude,codex,opencode}.md` and on `plugins/{claude,codex,opencode}/README.md`, shellcheck,
-  shfmt and editorconfig in `integration/image/`, and the errors of vale in `oshbx`, `lib/oshbx/sync.sh`,
+  Result: 708 cases, none red.
+  `hk check --all` failed only on work in flight elsewhere, where its lint errors are fixed:
+  arbitre and zizmor on `.github/workflows/`, rumdl on the pages and READMEs of `claude`, `codex` and `opencode`,
+  shellcheck, shfmt and editorconfig in `integration/image/`, and vale in `oshbx`, `lib/oshbx/sync.sh`,
   `integration/image/`, `plugins/codex/plugin.sh` and `tests/configuration.bats:926`.
-  That work is in flight elsewhere, and its lint errors are fixed there.
-  `hk check` passes on the folder of this change.
+  It passed on the folder of this change.
 
 ## Workflow follow-up
 
