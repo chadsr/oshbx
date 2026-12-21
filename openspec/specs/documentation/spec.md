@@ -10,7 +10,7 @@ so that a user reads one short page and finds the rest on GitHub or on the docum
 ### Requirement: The docs stand on their own
 
 `docs/` SHALL hold a complete guide: an introduction, installation, a quick start, how sessions and the sync work,
-troubleshooting and how to uninstall.
+what the sandbox protects, troubleshooting and how to uninstall.
 No page under `docs/` SHALL link to the README at the root.
 
 #### Scenario: A reader never needs the README
@@ -48,8 +48,9 @@ Code blocks and tables are excluded.
 
 ### Requirement: A page for each plugin
 
-Every bundled plugin and agent SHALL have one page under `docs/src/plugins/`, listed in the sidebar,
+Every bundled plugin SHALL have one page under `docs/src/plugins/`, listed in the sidebar,
 that holds its documentation in full.
+A harness is a plugin, so its page is there with the others.
 The `README.md` in its directory SHALL be readable where oshbx is installed, without `docs/`:
 it SHALL say what the plugin adds and how to turn it on, and it SHALL NOT hold a relative link to `docs/`.
 
@@ -92,4 +93,68 @@ A push to the main branch that changes `docs/` SHALL publish the site on GitHub 
 #### Scenario: A page that has no file
 
 - **WHEN** the sidebar lists a page whose file doesn't exist
+- **THEN** `hk check --all` fails
+
+### Requirement: The README says what oshbx decides
+
+The README SHALL have a section right after the features that lists, in plain words for someone new to OpenShell,
+what oshbx decides, from the sandbox and the network to where the agent writes, the keys, the telemetry,
+and whether the agent asks before it acts.
+Each item SHALL be one line.
+
+#### Scenario: A new user reads the list
+
+- **WHEN** someone new to OpenShell reads the README
+- **THEN** the list comes right after the features, with one line for each of the six choices
+
+### Requirement: The README says what the sandbox protects
+
+The README SHALL have a section on security of a few lines.
+It SHALL say what the sandbox protects the machine from and what it doesn't,
+and it SHALL link to the page of the docs on security.
+
+#### Scenario: The section stays short
+
+- **WHEN** someone reads the section on security of the README
+- **THEN** it says that the agent doesn't ask before it acts, that agents on one repository share a sandbox,
+  that plugins run on the machine and that a host opened is open to the agent,
+  and it links to the page of the docs on security
+
+### Requirement: The page on security
+
+`docs/` SHALL have a page on security, listed in the sidebar.
+It SHALL hold an overview diagram of the boundaries, with your machine, the sandbox and what lies outside them,
+and it SHALL say what protects the machine, what it doesn't, and where to report a vulnerability.
+
+#### Scenario: One picture of the boundaries
+
+- **WHEN** a reader opens the page on the site
+- **THEN** the diagram is drawn, with the box of the sandbox as the boundary and the arrows that cross it
+
+### Requirement: A vulnerability is reported in an issue
+
+The root of the repository SHALL have a `SECURITY.md` of a few lines.
+It SHALL say to report a vulnerability in an issue of the repository,
+and it SHALL link to the page of the docs on security.
+It SHALL NOT give an email address.
+
+#### Scenario: Someone finds a flaw
+
+- **WHEN** someone opens `SECURITY.md`
+- **THEN** it gives the link to open an issue and the link to the page on security, and none of its lines has an `@`
+
+### Requirement: Diagrams draw on the site
+
+A page under `docs/` SHALL be able to hold a Mermaid diagram.
+The site SHALL include the script that renders it, and SHALL load it from its own folder alone.
+`hk check --all` SHALL fail when the markup of a diagram isn't in the built site, or when the script isn't.
+
+#### Scenario: A page with a diagram
+
+- **WHEN** the site is built
+- **THEN** the HTML of the page has the markup of its diagram, and the folder of the site has the script that renders it
+
+#### Scenario: A diagram missing from the site
+
+- **WHEN** the HTML of a page that has a diagram doesn't have its markup
 - **THEN** `hk check --all` fails

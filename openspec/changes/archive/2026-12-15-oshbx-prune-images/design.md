@@ -55,7 +55,7 @@ It says nothing.
   or discards later.
   That command is the one that frees the image.
 - The condition on `CHAIN_HASHES` is one test and holds for each command that knows the chain.
-  The other commands keep their exit as it's.
+  The other commands keep their exit as it is.
 - It's silent because the output of a session shouldn't end with lines about Docker.
   `oshbx prune` reports instead (decision 4).
 

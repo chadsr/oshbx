@@ -367,7 +367,6 @@ interrupted_pull() {
 
 @test "pull-recovery: Signals while the files are written (Handled as found): INT, TERM and HUP are handled as they were before the pull" {
   local d="$BATS_TEST_TMPDIR/proj" probe="$BATS_TEST_TMPDIR/traps" tree="$BATS_TEST_TMPDIR/tree"
-  skip_if_int_ignored
   project proj a
   echo agent >>"$(sb "$d")/a"
   mkdir -p -- "$tree/lib"
@@ -379,8 +378,7 @@ interrupted_pull() {
   } >"$tree/oshbx"
   ln -s "${OSHBX%/*}/lib/oshbx" "$tree/lib/oshbx"
   probe_oc() {
-    # Reset SIGINT to default for non-interactive bash, which would ignore it in the background.
-    (cd -- "$1" && trap - INT && probe="$probe" exec bash "$tree/oshbx" pull)
+    (cd -- "$1" && probe="$probe" exec_int_default bash "$tree/oshbx" pull)
   }
   run probe_oc "$d"
   assert_success
@@ -398,12 +396,12 @@ interrupted_pull() {
   printf 'y\n' >"$d/z/y"
   git -C "$d" add -A
   git -C "$d" commit -qm files
-  agent_binary a 'true'
+  harness_binary a 'true'
   run oshbx "$d"
   assert_success
   rm "$(sb "$d")/x"
   # shellcheck disable=SC2016  # the stub runs this
-  agent_binary a 'echo agent >>"$PWD/a"' 'echo agent >"$PWD/x"' 'echo agent >>"$PWD/z/y"' \
+  harness_binary a 'echo agent >>"$PWD/a"' 'echo agent >"$PWD/x"' 'echo agent >>"$PWD/z/y"' \
     "chmod a-w '$d/z'" 'exit 7'
   run oshbx "$d"
   chmod u+w "$d/z" 2>/dev/null
@@ -644,7 +642,7 @@ interrupted_pull() {
 @test "pull-recovery: Copies that cannot be put back (Not put back): for an extra checkout, the copies are where the message says" {
   local d="$BATS_TEST_TMPDIR/proj" store="$BATS_TEST_TMPDIR/store" copies
   ready proj a
-  agent_binary a 'true'
+  harness_binary a 'true'
   oshbx "$d"
   declared_store
   oshbx "$d" push

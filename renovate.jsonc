@@ -12,6 +12,14 @@
       "matchStrings": [
         "releases/download/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/hk@\\d+\\.\\d+\\.\\d+#/"
       ]
+    },
+    // The package of OpenShell that the job of the real gateway installs, pinned in the workflow of CI.
+    {
+      "customType": "regex",
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "ai-openshell/packages",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/ci\\.yml$/"],
+      "matchStrings": ["OPENSHELL_PACKAGE: (?<currentValue>[^\\s]+)"]
     }
   ],
   "enabledManagers": [
@@ -60,6 +68,11 @@
     {
       "groupName": "claude code",
       "matchDepNames": ["@anthropic-ai/claude-code-*"]
+    },
+    // Both architectures have to be the same release.
+    {
+      "groupName": "codex",
+      "matchDepNames": ["@openai/codex-*"]
     },
     {
       "groupName": "mise tools",

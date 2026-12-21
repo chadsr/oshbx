@@ -57,7 +57,7 @@ Alternatives:
 Alternative:
 
 - Remove `.opencode` too when it's empty, with `rmdir`.
-  It keeps one test assertion as it's and adds a command that fails on the mount of `plan`.
+  It keeps one test assertion as it is and adds a command that fails on the mount of `plan`.
 
 ## Risks / trade-offs
 
@@ -68,7 +68,6 @@ Alternative:
 ## Migration plan
 
 The first start after the change replaces the sandbox, as after any change to its volumes.
-The first push removes the plans from before the change.
-Each push removed them before as well.
+The first push removes the plans from before the change, as each push removed them before.
 Rolling back is a revert. oshbx replaces the sandbox again, and the `-plan` volume remains, as `-data` and `-state` do,
 until `oshbx prune --volumes` removes it with the volumes of a sandbox it deletes.

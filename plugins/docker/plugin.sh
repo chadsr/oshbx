@@ -1,10 +1,9 @@
 # shellcheck shell=bash
-# Docker as the compute driver, covering Docker's part alone. The rest comes from lib/oshbx/compute_driver.sh.
+# Docker as the compute driver. The shared hooks come from lib/oshbx/compute_driver.sh.
 
 oshbx_driver docker
 
-# Layers get BASE from oshbx and from nowhere else,
-# so BuildKit's check on the empty default of ARG BASE gives a false positive.
+# oshbx passes BASE, so BuildKit's check on its empty default is a false positive.
 # shellcheck disable=SC2034  # read by lib/oshbx/compute_driver.sh
 DRIVER_BUILD_ARGS=(--build-arg "BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom")
 

@@ -51,7 +51,7 @@ case "$1 ${2:-}" in
     echo "mock docker: unsupported: $*" >&2
     exit 2
   }
-  # An index with linux/arm64, attestations included, unless MOCK_DOCKER_NO_ARM64 is the digest of the image.
+  # An index with linux/arm64 and an attestation, unless MOCK_DOCKER_NO_ARM64 is the digest of the image.
   if [[ "${!#}" == *"@${MOCK_DOCKER_NO_ARM64:-}" ]]; then
     echo '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{},"layers":[]}'
   else
@@ -75,15 +75,13 @@ case "$1 ${2:-}" in
     sed -n 1p "$images/$image"
   elif [[ "$fmt" == '{{.Id}}' ]]; then
     sed -n 2p "$images/$image"
-  elif [[ "$fmt" == *Config.User* ]]; then
-    printf '%s\n' "${MOCK_IMAGE_USER:-1000}"
   else
     echo "mock docker: unsupported: image inspect -f $fmt" >&2
     exit 2
   fi
   ;;
 "image rm"*)
-  # As Docker refuses an image a container uses, an image without a tag is refused on request.
+  # As Docker refuses an image a container uses, a tag-less image is refused when MOCK_IMAGE_RM_FAIL is set.
   for arg in "${@:3}"; do
     if [[ -n "${MOCK_IMAGE_RM_FAIL:-}" && -e "$images/dangling/$arg" ]]; then
       echo "Error response from daemon: conflict: unable to delete $arg (cannot be forced) - image is in use" >&2
@@ -107,30 +105,8 @@ case "$1 ${2:-}" in
     ;;
   esac
   ;;
-"volume rm"*)
-  for arg in "${@:2}"; do
-    if [[ "${MOCK_VOLUME_RM_FAIL_ONCE:-}" == "$arg" && ! -e "$sbox/.volume-rm-failed" ]]; then
-      : >"$sbox/.volume-rm-failed"
-      echo "Error response from daemon: remove $arg: volume is in use" >&2
-      exit 1
-    fi
-    rm -f -- "$volumes/$arg"
-  done
-  ;;
-"volume ls"*)
-  [[ "${3:-}" == --quiet ]] || {
-    echo "mock docker: unsupported: $*" >&2
-    exit 2
-  }
-  for f in "$volumes"/*; do [[ ! -e "$f" ]] || printf '%s\n' "${f##*/}"; done | LC_ALL=C sort
-  ;;
 "run "*)
-  if [[ " $* " == *" --entrypoint /bin/chown "* ]]; then
-    [[ -z "${MOCK_CHOWN_FAIL:-}" ]] || {
-      echo "mock docker: chown fails" >&2
-      exit 1
-    }
-  elif [[ -n "${MOCK_IMAGE_VERIFY_FAIL:-}" ]]; then
+  if [[ -n "${MOCK_IMAGE_VERIFY_FAIL:-}" ]]; then
     [[ "$MOCK_IMAGE_VERIFY_FAIL" != 1 ]] || exit 1
     for arg in "$@"; do
       [[ "$arg" != "$MOCK_IMAGE_VERIFY_FAIL" ]] || exit 1

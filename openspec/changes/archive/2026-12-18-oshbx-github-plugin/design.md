@@ -38,8 +38,6 @@ The change builds on:
   The base `bases/alpine` is Alpine 3.25, which has the package `github-cli`.
   The layer of `agents/opencode` stops a build on a base that has no binary for it, and prints the base in its message.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**

@@ -25,7 +25,7 @@ Whatever answers the Secret Service behind it, the tool stays the same.
 - **Each plugin handles one tool, as every bundled plugin does.**
   The name of each plugin says its tool and its OS, since each works on one OS where `pass` works on any.
   Neither probes for the OS or for a backend.
-  The core and `plugins/pass` stay as they're, and each plugin declares neither a layer, a volume, or a network rule.
+  The core and `plugins/pass` stay as they are, and each plugin declares neither a layer, a volume, or a network rule.
 - **A user links one plugin that gives credentials.**
   Each one stops the setup on a credential it has no entry for, and `pass` sorts between the two new ones.
   With `pass` and `secret-service-linux` both linked on Linux, `pass` answers first.
@@ -46,13 +46,13 @@ None.
 ## Impact
 
 - **Code:** `plugins/keychain-macos/plugin.sh` and `plugins/secret-service-linux/plugin.sh` are new.
-  The core and `plugins/pass` stay as they're.
+  The core and `plugins/pass` stay as they are.
 - **Tests:** `tests/bundled-plugins.bats`, with the new mocks `tests/bin/security` and `tests/bin/secret-tool`.
 - **Docs:** `plugins/keychain-macos/README.md`, `plugins/secret-service-linux/README.md`,
   `README.md` and `agents/claude/README.md`.
 - **Specs:** `bundled-plugins`.
 - **No new dependency.**
-  The package of oshbx stays as it's: each plugin calls a tool that the host has already,
+  The package of oshbx stays as it is: each plugin calls a tool that the host has already,
   or that the user installs alone.
 - **The tests mock both tools.** This checkout has neither.
   The commands the plugins run come from the source of the tools and from their documentation.

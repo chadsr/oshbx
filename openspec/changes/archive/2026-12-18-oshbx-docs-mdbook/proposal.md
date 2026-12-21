@@ -20,19 +20,17 @@ The docs have no site to search, and the README of each plugin
   `docs/reference.md` goes away.
 - **A page for each plugin, in the docs.**
   Every bundled plugin and agent has a page under `docs/src/plugins/`, written in full and listed in the sidebar.
-  The README in the directory of the plugin is short.
-  It says what the plugin adds, needs and declares.
-  It also says how to turn the plugin on, and it links to the page on the site.
+  The README in the directory of the plugin is short: what the plugin adds and declares,
+  how to turn it on and a link to its page on the site.
   It reads the same where oshbx is installed, which has no `docs/` to link to.
 - **A documentation site on GitHub Pages**, built with mdBook (MPL-2.0) from the markdown of `docs/`, with a sidebar,
   search and GitHub-style alerts, and published by a workflow.
-- **One lint step builds the site, and none checks its links or its prose.**
-  One lint command builds the site, and fails for a page of the sidebar that has no file. rumdl
-  and vale check the prose.
+- **One lint step builds the site.**
+  It fails for a page of the sidebar that has no file. rumdl and vale check the prose,
+  and nothing checks the links of the built site.
   The tests cover scripts alone, and the change adds none.
 - **The docs pass the lint rules as they are.**
-  The README, the docs and the README of each plugin pass the rules of vale that are there,
-  and two options go into `.rumdl.toml`.
+  The README, the docs and the README of each plugin pass the rules of vale and of rumdl that are there.
   `openspec/` is linted apart from this change.
 
 Nothing is **BREAKING**: no command, configuration or plugin changes.
@@ -57,8 +55,7 @@ Nothing is **BREAKING**: no command, configuration or plugin changes.
 - **Tooling:** `mdbook` 0.5.4 pinned in `mise.toml`; `docs/book.toml`; one `docs` step in `hk.pkl`,
   which runs `mdbook build docs`; `/docs/book/` in `.gitignore`, and `.github/workflows/pages.yml`.
   All of it works without a script of our own.
-- **Lint:** two options in `.rumdl.toml`.
-  `.vale.ini` is unchanged, and its rules apply to the docs as they are.
+- **Lint:** the rules stay as they are, in `.vale.ini` and in `.rumdl.toml`.
   `openspec/` keeps the rules it has: its errors are fixed apart from this change.
 - **Tests:** none added.
   The assertions that pinned the text of a README go out of `tests/bundled-plugins.bats`

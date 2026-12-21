@@ -33,8 +33,6 @@ The change builds on:
 - **Git reads a path with `*` matching a slash, unless the path has the `glob` magic.**
   With that magic, `*` and `?` stay in their directory and `**/` reaches below, as in a shell.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -66,7 +64,7 @@ and `in_checkout` empties the paths of `--with` as it sets `SKIP_PUSH_HOOKS`, si
 The entry point resolves the project alone, and the key would have to reach an extra checkout by hand.
 *Alternative: a plugin with a `push_post` hook, as an example in the docs.*
 A plugin is on for every repository, so it would upload `.env` from any repository that has one.
-That is the blanket the key stays away from, and a hook runs after the checkout was made anew.
+That is the blanket the key avoids, and a hook runs after the checkout was made anew.
 
 ### 2. The repository's local git configuration holds the stable subset
 
@@ -165,7 +163,7 @@ Typed in `pkg/`, `--with .env` would point at the `.env` of the top level, and n
 A session that joins doesn't upload, and `oshbx push` is refused while a session runs.
 With `--with` on its command line, it prints one warning before its agent starts.
 *Alternative: sending the paths into the sandbox of the running session.*
-The edits of the running session stay because nothing is uploaded over them.
+The edits of the running session are kept, since nothing is uploaded over them.
 
 ### 8. The completions skip the pairs
 
@@ -184,7 +182,7 @@ and the scripts offer directories alone for `[dir]`.
   A commit of it by the agent, with `git add -f`, arrives as that of any ignored path does.
 - [A path sent once stops being ignored here, and stays uncommitted] → Its line in the sandbox keeps hiding it there,
   so an edit of it wouldn't come back.
-  The push warns that the sandbox doesn't hold it as it's here.
+  The push warns that the sandbox doesn't hold it as it is here.
   It ends when oshbx replaces the sandbox, or with `oshbx rebuild`.
 - [A sent path stays in the sandbox] → A later push
   that doesn't name it leaves the version of the earlier push in the sandbox.

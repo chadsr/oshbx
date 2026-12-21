@@ -11,7 +11,7 @@ Each task group adds the tests and the README sections its own work calls for.
       and the directories `lib/oshbx/`, `agents/`, `plugins/`, `bases/`, `examples/profiles/` and `tests/`.
       Verify `oshbx --force` prints a usage that gives every command of the command set and exits 1.
 - [x] 1.2 Pin the fifteen development tools in `mise.toml` and generate the lock files in this repository.
-      Verify `mise install` succeeds, `mise ls` names biome, editorconfig-checker, hadolint, hk, jactionlint, jq, pkl,
+      Verify `mise install` succeeds, `mise ls` names biome, editorconfig-checker, hadolint, hk, arbitre, jq, pkl,
       rumdl, shellcheck, shellharden, shfmt, taplo, typos, yamlfmt and zizmor alone,
       and the scenario of `verification` “Pinned development tools” named “A lock file” passes.
 - [x] 1.3 Add `mise.ci.toml`, which adds the `openshell` command from `github:ai-openshell/openshell` to the `ci`
@@ -21,7 +21,7 @@ Each task group adds the tests and the README sections its own work calls for.
       `.editorconfig-checker.json`, `.yamlfmt.yaml`, `biome.json`, `_typos.toml` and `.gitignore`.
       Verify `hk check --all` passes on the tree,
       and the scenarios of `portability` “The host side is bash” and “Every executable says its interpreter” pass.
-- [x] 1.5 Add the policy lint step to `hk.pkl`: each `bases/*/policy.yaml` as it's,
+- [x] 1.5 Add the policy lint step to `hk.pkl`: each `bases/*/policy.yaml` as it is,
       and each `network.yaml` wrapped in `version: 1` and `network_policies:`, through `openshell policy lint`.
       Verify the scenario of `verification` “Linting of the policy files” named “A fragment that is not valid”:
       it passes on a valid file and fails on a throwaway invalid one.
@@ -218,9 +218,7 @@ Each task group adds the tests and the README sections its own work calls for.
       troubleshooting section names.
 - [x] 5.11 Make a repository in git's SHA-256 object format work like any other.
       The checkout oshbx makes takes the object format of the repository, and oshbx reads ids of both lengths,
-      the null id of the index and the empty tree follow the form,
-      and a pull refuses a checkout in another form. the null id of the index and the empty tree follow the form,
-      and a pull refuses a checkout in another form.
+      the null id of the index and the empty tree follow the form, and a pull refuses a checkout in another form.
       Verify the scenarios of `push` “A new checkout” named “A repository in the SHA-256 object format”
       and “A checkout in another object format”;
       of `pull` “A three-way merge in git's own way” named “A repository in the SHA-256 object format,”

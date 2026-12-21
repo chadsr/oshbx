@@ -20,8 +20,6 @@ It builds on:
 - **Keyless signing with cosign reads the token of the job from the environment of a step.**
   Whether a step that runs a container receives those variables is not established.
 
-The requirements are in `specs/`, and this document doesn't restate them.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -107,7 +105,8 @@ With `environment: release` and a required reviewer, the job waits until someone
 With one maintainer, that someone is the person who pushed the tag.
 It is one line in the workflow whenever a second person can push tags.
 
-GoReleaser drives nFPM in the eight projects read, because they are Go projects that already use it for their binaries.
+GoReleaser drives nFPM in the eight projects reviewed,
+because they are Go projects that already use it for their binaries.
 It doesn't make provenance by itself.
 Its documentation adds `actions/attest` after the run.
 For a repository of bash scripts it would be a second tool to pin for nothing it builds.
@@ -167,7 +166,7 @@ A reader has to pick a way through it, where a subheading can be found at a glan
   A bad release is deleted and the tag is released again.
 - [The checksums file is signed too, which the agreed list left out] → One more command in the same step
   and one more file on the release.
-  The projects read that sign with cosign also sign their checksums file.
+  The reviewed projects that sign with cosign also sign their checksums file.
 - [The release page lists two tarballs,
   the signed one and the source archive of GitHub] → The README downloads the assets by pattern with
   `gh release download --pattern`, which leaves the archive of GitHub out.

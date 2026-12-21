@@ -1,0 +1,6 @@
+{
+  "headers": { "Authorization": "Bearer ${MCP_GATEWAY_AUTH_TOKEN}" },
+  "timeout": 300000,
+  "type": "http",
+  "url": "http://host.openshell.internal:8811/mcp"
+}

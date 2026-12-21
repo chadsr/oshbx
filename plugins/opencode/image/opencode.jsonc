@@ -1,0 +1,20 @@
+// Sandbox-wide OpenCode config (root-owned). A layer puts provider and MCP config in /etc/opencode/opencode.json.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["/etc/opencode/sandbox.AGENTS.md"],
+  "permissions": [
+    // A file sent in with --with is there to be read. Without these, OpenCode asks first.
+    {
+      "action": "read",
+      "effect": "allow",
+      "resource": "*.env"
+    },
+    {
+      "action": "read",
+      "effect": "allow",
+      "resource": "*.env.*"
+    }
+  ]
+  // "provider": { "name": { "env": ["KEY"], "settings": { "apiKey": "{env:KEY}" } } }
+  // "mcp": { "servers": { "name": { "type": "remote", "url": "https://mcp.example.com/mcp", "oauth": false } } }
+}

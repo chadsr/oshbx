@@ -1,7 +1,7 @@
   mise_tools:
     name: The hosts mise downloads tools from
     endpoints:
-      # Scoped release tags (e.g. @biomejs/biome) use %2F in URLs.
+      # Scoped release tags like @biomejs/biome use %2F in the URL.
       - host: mise-versions.jdx.dev
         port: 443
         protocol: rest
@@ -18,7 +18,7 @@
         protocol: rest
         access: read-only
         enforcement: enforce
-      # Every policy referencing github.com must agree on allow_encoded_slash.
+      # Every policy that names github.com must agree on allow_encoded_slash.
       - host: github.com
         port: 443
         protocol: rest

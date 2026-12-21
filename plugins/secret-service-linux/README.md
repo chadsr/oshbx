@@ -1,4 +1,4 @@
-# secret-service-linux
+# `secret-service-linux` plugin
 
 The credentials of the provider profiles, from the Secret Service of Linux.
 
@@ -7,7 +7,7 @@ The credentials of the provider profiles, from the Secret Service of Linux.
   Each credential is an entry of service `openshell` and username `NAME`.
 - **Needs in the sandbox** nothing.
   It has no layer, and it declares neither a volume nor a mount nor a network rule.
-- **Declares** the `secret` hook.
+- **Declares** the `credential` hook.
 
 Add a credential with `secret-tool store --label="openshell NAME" service openshell username NAME`.
 `NAME` is the variable, as `ANTHROPIC_API_KEY`.

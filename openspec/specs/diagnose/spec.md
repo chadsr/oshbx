@@ -12,7 +12,7 @@ so that nobody has to guess which piece is missing.
 `oshbx diagnose` SHALL check each link a session needs and print one line per check.
 The lines cover the `openshell` command, the gateway, and the profiles.
 For each profile they give its provider.
-They also cover whether an agent is on, and whether the sandbox source
+They also cover whether a harness is on, and whether the sandbox source
 (`from=` or `template=`) or an active driver plugin exists.
 
 #### Scenario: All in place
@@ -98,14 +98,14 @@ since the next session builds it.
 - **WHEN** `oshbx diagnose` runs and no image exists yet
 - **THEN** the image line says it's pending, and that line is no failure
 
-### Requirement: No agent on
+### Requirement: No harness on
 
-With no agent on, `oshbx diagnose` SHALL report a failure and say to run `oshbx plugins enable <agent>`.
+With no harness on, `oshbx diagnose` SHALL report a failure and say to run `oshbx plugins enable <harness>`.
 
 #### Scenario: None on
 
-- **WHEN** `oshbx diagnose` runs and no agent is on
-- **THEN** its output has the failure and the command `oshbx plugins enable <agent>`, and its exit status is 1
+- **WHEN** `oshbx diagnose` runs and no harness is on
+- **THEN** its output has the failure and the command `oshbx plugins enable <harness>`, and its exit status is 1
 
 ### Requirement: No credential in the output
 
@@ -116,9 +116,9 @@ With no agent on, `oshbx diagnose` SHALL report a failure and say to run `oshbx 
 - **WHEN** `oshbx diagnose` runs on a machine where a plugin has a credential
 - **THEN** the output doesn't contain that value
 
-### Requirement: The checks of agents and plugins
+### Requirement: The checks of plugins
 
-After the checks of the core, the `diagnose` hook of every agent and plugin that is on SHALL run,
+After the checks of the core, the `diagnose` hook of every plugin that is on SHALL run,
 and each of its failures SHALL count.
 
 #### Scenario: A plugin's link

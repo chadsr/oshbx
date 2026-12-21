@@ -20,8 +20,6 @@ The change builds on:
   The codebase doesn't run `uname`.
 - **This checkout has neither `security` nor `secret-tool`.**
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**

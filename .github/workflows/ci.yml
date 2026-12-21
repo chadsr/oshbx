@@ -38,11 +38,9 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fish zsh
-      - uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
-        id: bats
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          bats-version: 1.14.0
-          detik-install: false
+          install_args: bats jq http:bats-support http:bats-assert http:bats-file
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: kcov-cache
         with:
@@ -54,20 +52,10 @@ jobs:
           key: kcov-${{ runner.os }}-${{ runner.arch }}-v1
       - if: steps.kcov-cache.outputs.cache-hit != 'true'
         run: /home/linuxbrew/.linuxbrew/bin/brew install kcov
-      - run: |
-          set -o pipefail
-          mkdir -p coverage
-          # Passing lines are dropped; a skipped test stays visible through its `# skip`.
-          find tests -name '*.bats' -printf '%s\t%p\n' | sort -rn | cut -f2- |
-            parallel --will-cite --tagstring '{/.}' -j "$(nproc)" \
-              /home/linuxbrew/.linuxbrew/bin/kcov --include-path=oshbx,lib/oshbx \
-              "$PWD/coverage/{#}" bats --print-output-on-failure {} |
-            grep -vE '^[^[:space:]]+[[:space:]]ok [0-9]+ [^#]*( in [0-9]+ms)?$'
-        env:
-          BATS_LIB_PATH: ${{ steps.bats.outputs.lib-path }}
+      - run: PATH="/home/linuxbrew/.linuxbrew/bin:$PATH" mise exec -- make test-cov
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: coverage/*/bats.*/cobertura.xml
+          files: coverage/bats.*/cobertura.xml
           disable_search: true
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -76,11 +64,23 @@ jobs:
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [docker, podman]
+    env:
+      OPENSHELL_COMPUTE_DRIVER: ${{ matrix.driver }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: tests/image.sh
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: bats jq http:bats-support http:bats-assert http:bats-file
+      - name: The API of Podman
+        if: matrix.driver == 'podman'
+        run: .github/scripts/podman-service.sh
+      - run: make test-image
   test-busybox:
     name: Test (busybox)
     needs: lint
@@ -91,28 +91,95 @@ jobs:
       # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
       - run: |
           echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
-          apk add --no-cache gcompat libstdc++ bash git mise parallel zsh fish
+          apk add --no-cache gcompat libstdc++ bash git make mise zsh fish parallel
           adduser -D runner
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: chown -R runner "$GITHUB_WORKSPACE"
-      - run: su runner -c "set -o pipefail; mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- bats --jobs $(nproc) --print-output-on-failure tests | grep -vE '^ok [0-9]+ [^#]*( in [0-9]+ms)?$'"
+      - run: su runner -c "mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- make test"
         env:
           OSHBX_TEST_BUSYBOX: 1
   test-macos:
     name: Test (macOS)
     needs: lint
-    if: github.event_name != 'pull_request'
+    # A pull request waits for the approval of a reviewer of the environment. An empty name runs the job at once.
+    environment: ${{ github.event_name == 'pull_request' && 'heavy-tests' || '' }}
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - run: brew install bash flock parallel mise fish
+      - run: brew install bash flock mise fish parallel
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
-      - shell: bash
+      - run: mise exec -- make test
+  test-gateway:
+    name: Test (gateway)
+    needs: lint
+    environment: ${{ github.event_name == 'pull_request' && 'heavy-tests' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [docker, podman]
+    env:
+      OPENSHELL_COMPUTE_DRIVER: ${{ matrix.driver }}
+      # TODO: set OPENSHELL_PACKAGE to the first tagged release by hand
+      OPENSHELL_PACKAGE: pre
+      OPENSHELL_GATEWAY: openshell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: bats jq http:bats-support http:bats-assert http:bats-file
+      - name: Install the package of OpenShell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mise exec -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests |
-            grep -vE '^ok [0-9]+ [^#]*( in [0-9]+ms)?$'
+          # shortcut: pre is the channel until ai-openshell/packages tags a release, then pin the tag
+          release="v$OPENSHELL_PACKAGE"
+          [[ "$OPENSHELL_PACKAGE" != pre ]] || release=prereleases
+          pkg=/tmp/openshell_amd64.deb
+          curl -fsSL "https://github.com/ai-openshell/packages/releases/download/$release/openshell_amd64.deb" -o "$pkg"
+          digest="$(gh api "repos/ai-openshell/packages/releases/tags/$release" --jq '.assets[] | select(.name == "openshell_amd64.deb") | .digest')"
+          printf '%s  %s\n' "${digest#sha256:}" "$pkg" | sha256sum --check -
+          sudo apt-get install -y "$pkg"
+      - name: Write the drop-in of the gateway
+        run: |
+          mkdir -p ~/.config/openshell/gateway.d
+          cat >~/.config/openshell/gateway.d/90-ci.toml <<TOML
+          [openshell]
+          version = 2
+
+          [openshell.gateway]
+          compute_driver = "$OPENSHELL_COMPUTE_DRIVER"
+          TOML
+      - name: The API of Podman
+        if: matrix.driver == 'podman'
+        run: .github/scripts/podman-service.sh
+      - name: Start the gateway
+        run: |
+          OPENSHELL_SERVER_PORT=17670 OPENSHELL_LOCAL_TLS_DIR="$HOME/.local/state/openshell/tls" \
+            nohup openshelld --config /etc/openshell/gateway.toml --config-dir ~/.config/openshell/gateway.d >/tmp/openshelld.log 2>&1 &
+          for _ in $(seq 60); do
+            (exec 3<>/dev/tcp/127.0.0.1/17670) 2>/dev/null && exit 0
+            sleep 1
+          done
+          echo "openshelld doesn't listen on 127.0.0.1:17670" >&2
+          exit 1
+      - name: Register the gateway
+        run: |
+          openshell gateway add https://127.0.0.1:17670 --local --name openshell
+          openshell status
+      - name: The integration tests
+        run: make test-integration
+      - name: The log of the gateway
+        if: failure()
+        run: cat /tmp/openshelld.log
+      - name: Stop the gateway
+        if: always()
+        run: pkill -x openshelld || true

@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+ARG BASE
+# npm installs all four packages here, so only the one that runs on the base goes into the image.
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS package
+WORKDIR /package
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --ignore-scripts
+
+FROM ${BASE}
+USER root
+# hadolint ignore=DL3018
+RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
+# Root-owned under /etc so the sandbox user cannot modify it.
+COPY managed-settings.json CLAUDE.md /etc/claude-code/
+# The script writes the fixed list of MCP servers from the files of /etc/claude-code/mcp.
+COPY mcp-list /usr/local/lib/oshbx/mcp-list-claude
+RUN sh /usr/local/lib/oshbx/mcp-list-claude
+COPY install.sh /tmp/install-claude.sh
+# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+RUN --mount=type=bind,from=package,source=/package/node_modules/@anthropic-ai,target=/usr/local/src/claude-packages \
+    sh /tmp/install-claude.sh && rm /tmp/install-claude.sh
+ENV CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude
+COPY profile.sh /etc/profile.d/claude.sh
+USER 1000

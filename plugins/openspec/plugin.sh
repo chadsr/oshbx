@@ -16,7 +16,7 @@ openspec_checkouts() {
     echo "WARNING: openspec is not installed on the host; store ${id} (${cfg}) is not synced" >&2
     return 0
   fi
-  # Keep output on failure because unknown stores still return structured JSON with a fix hint.
+  # An unknown store makes openspec fail, but it still prints JSON with a fix hint.
   json="$(cd -- "$d" && openspec context --json 2>"$WORK/stderr" 7>&- 9>&-)" || true
   if [[ -z "$json" ]]; then
     echo "WARNING: openspec printed nothing for ${cfg}; store ${id} is not synced:" \

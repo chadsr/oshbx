@@ -1,0 +1,10 @@
+  codex_api:
+    name: The API of OpenAI
+    endpoints:
+      - host: api.openai.com
+        port: 443
+        protocol: rest
+        access: read-write
+        enforcement: enforce
+    binaries:
+      - path: /usr/local/lib/codex/bin/codex

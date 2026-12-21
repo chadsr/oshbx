@@ -6,7 +6,7 @@ release: '1'
 license: MIT
 homepage: https://github.com/chadsr/oshbx
 maintainer: git@ross.ch
-description: A helper for the OpenShell command line, with full isolation, and plugin support.
+description: An opinionated CLI wrapper for agents in OpenShell, with plugins and automatic git sync.
 contents:
   - src: packaging/stage
     dst: /usr/share/oshbx

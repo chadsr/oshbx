@@ -1,4 +1,4 @@
-# openspec
+# `openspec` plugin
 
 The OpenSpec store a repository declares, and the OpenSpec configuration of the host.
 
@@ -12,7 +12,8 @@ The OpenSpec store a repository declares, and the OpenSpec configuration of the 
 A repository whose `openspec/config.yaml` or `config.yml` holds `store: ID` declares a store.
 The checkout of that store on the host is at the path that `openspec context --json` prints.
 In the sandbox, the store is at `/sandbox/openspec-store-ID`, directly below `/sandbox/`.
-That path is the mount point of a volume, which the agent can neither move nor remove.
+It's a plain directory of the sandbox, which the agent can move or remove.
+The next pull then reports it as gone, and the next push puts the tree there again.
 It's pushed and pulled like the project, with its own state file, `<sandbox>.openspec-<id>.env`.
 When repositories share a store, `oshbx pull` in
 that store's directory on the host brings back the edits made in the sandboxes that sync it.
@@ -24,7 +25,6 @@ Without a store, you don't get an extra checkout.
 The edits of the agent to that store come back into your checkout of it.
 **Open a repository with oshbx when you trust it with that, and not before.**
 
-Nothing here is fatal.
 When oshbx can't find a store, it warns and skips the sync.
 
 ## The configuration of the host

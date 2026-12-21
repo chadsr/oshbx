@@ -14,8 +14,8 @@ git checkout --theirs -- <file> && git add -- <file>       # take the sandbox's
 
 | The conflict | The fix |
 | --- | --- |
-| You edited the file, and the sandbox deleted it | Keep yours: `git rm -- <file>` |
-| You deleted the file, and the sandbox edited it | Take the sandbox's: `git rm -- <file>` |
+| You edited the file, and the sandbox deleted it | Take the sandbox's: `git rm -- <file>` |
+| You deleted the file, and the sandbox edited it | Keep yours: `git rm -- <file>` |
 | A file inside a submodule | Edit the file, or run `git show <ref>:<file> > <file>` for a side |
 | A conflict that couldn't go into the index | Edit the file, or take a side as [below](#conflicts-outside-the-index) |
 

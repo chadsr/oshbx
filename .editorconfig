@@ -11,6 +11,9 @@ trim_trailing_whitespace = true
 insert_final_newline = true
 max_line_length = 120
 
+[Makefile]
+indent_style = tab
+
 # Formatters cannot wrap long strings in these files.
 [*.{json,jsonc,yaml,yml,toml}]
 max_line_length = off

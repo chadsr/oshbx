@@ -1,16 +1,17 @@
-# Claude
+# `claude` plugin
 
-Claude Code as an agent of oshbx, run with `oshbx claude`.
+Claude Code as a harness of oshbx, with `oshbx claude`.
+A harness is the plugin that runs the agent.
 
 - **Registers** the command `claude`, which a session runs in the sandbox.
-- **Persists** `<sandbox>-claude` at `/sandbox/.local/share/claude`.
-  It holds the sessions and the history of Claude Code, which a replacement sandbox keeps.
-  The layer points `CLAUDE_CONFIG_DIR` there.
-- **Copies in** at every push, into that same directory,
-  each of these entries of the host's `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` that exists.
-  The entries are `CLAUDE.md`, `rules`, `settings.json`, `agents`, `commands`, `skills`, and `hooks`.
+- **Persists** `/sandbox/.local/share/claude` with `oshbx_persist`.
+  It holds the sessions and the history of Claude Code,
+  and the layer points `CLAUDE_CONFIG_DIR` there. oshbx saves it on the machine
+  as [saved state](../configuration.md#saved-state).
+- **Copies in** at every push, into that same directory, each of `CLAUDE.md`, `rules`, `settings.json`, `agents`,
+  `commands`, `skills`, and `hooks` of the host's `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` that exists.
   The layer follows links.
-- **Removes** what the agent may have planted in their place, before the copy and on every push.
+- **Removes** what the agent may have planted in their place before the copy of every push.
   That's those entries and `plugins` in that directory, plus `.claude`, `.claude.json`,
   and `CLAUDE.md` in the home directory.
 
@@ -47,8 +48,7 @@ When none runs, the build stops and names the base.
 - `/etc/claude-code/managed-settings.json` holds the managed settings, which no user can override.
   `/etc/claude-code/CLAUDE.md` holds the managed instructions, which every session on the machine reads.
 
-That volume is at `CLAUDE_CONFIG_DIR`, and the sessions in it last longer than the sandbox.
-They don't go into the checkout.
+The sessions last longer than the sandbox and don't go into the checkout.
 
 ## The endpoints it needs
 
@@ -60,29 +60,70 @@ Add `/usr/local/bin/claude` to the `binaries` of your profile.
 
 ## The configuration of the sandbox
 
-Both files under `/etc/claude-code` belong to root.
-The agent can write anywhere in its home directory, so none of the files of the sandbox belong there.
+Both files under `/etc/claude-code` belong to root: the agent can write anywhere in its home directory.
+The configuration of the host adds to it. oshbx sets these, and the file leaves every other setting alone.
 
-- `managed-settings.json` turns off the auto-updater, the telemetry, and the error reporting.
+- **Freedom of the agent.**
+  `permissions.defaultMode` is `bypassPermissions`, which skips every question of permission,
+  and `skipDangerousModePermissionPrompt` answers the warning of that mode.
+  Without them, Claude Code asks before each edit and command, and its first session stops on the warning.
+  `sandbox.enabled` is `false`.
+  Without it, a `settings.json` of the host that turns the sandbox of Claude Code on would stop each command,
+  because that sandbox can't start in this one.
+- **What the sandbox needs to work.**
+  `CLAUDE_CONFIG_DIR` is `readonly` in `/etc/profile.d/claude.sh` and points at the directory that holds the sessions.
+  Without it, the sessions would stay in the sandbox.
+  `CLAUDE.md` holds `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent,
+  which tell it what it works in and what it can't do.
+  The file under `image/` links to it, and the build follows links.
+  Without them, the agent wouldn't know how its work returns.
+- **The pair for a pinned image.**
+  `env` turns off the auto-updater, the telemetry, and the error reporting.
   An update belongs in a new layer.
-- `CLAUDE.md` is the managed instructions.
-  It holds `lib/oshbx/sandbox.AGENTS.md`, the instructions of oshbx for every agent.
-  The file under `image/` links to it, and the build follows links,
-  as the `sandbox.AGENTS.md` of the opencode agent does.
-  They tell the agent what it works in, which is a snapshot whose work returns through a git merge.
-  They also say what it can't do.
+  Without them, Claude Code would try to replace a binary that the image pins, or to reach hosts that the policy blocks.
+
+No setting of oshbx removes what Claude Code asks by itself.
+That's the dialog on trusting the folder, the `AskUserQuestion` tool when Claude puts a question to you,
+and the MCP tools marked `requiresUserInteraction`.
+It's also the prompt before `rm` or `rmdir` on the checkout, on the home directory, or on a directory at the root.
+Without an answer for two minutes, that prompt denies the command and tells Claude what to do instead,
+and a session that nobody attends goes on.
+
+A layer extends the bundled configuration with a file in `/etc/claude-code/managed-settings.d/`.
+A plugin of yours copies it there in its `image/Dockerfile`.
+Claude Code merges the files of that directory after `managed-settings.json`. oshbx puts nothing in this place.
+A layer overrides the bundled configuration by the same file, in which a value replaces the one of oshbx.
+Lists combine, and `env` merges variable by variable.
+A plugin that replaces `managed-settings.json` itself must sort after `claude` by name,
+since a later layer replaces the file of an earlier one.
+
+`/etc/claude-code/managed-mcp.json` is the fixed list of MCP servers.
+Claude Code takes its MCP servers from that file alone.
+A server in a `.mcp.json`, in `~/.claude.json` or in `--mcp-config` doesn't load.
+A plugin adds one with a file in `/etc/claude-code/mcp/`, named after the server,
+and a `RUN` line in its `image/Dockerfile`:
+
+```dockerfile
+COPY my-server.json /etc/claude-code/mcp/my-server.json
+RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue; sh "$s"; done
+```
+
+A plugin that sorts later by name replaces a server with the same filename.
+`docker-mcp` adds `MCP_GATEWAY` to the list when it's on.
+
+**A rule that asks goes through a plugin.**
+The plugin puts a file in `/etc/claude-code/managed-settings.d/`, named after it, with the rule under `permissions.ask`.
+Claude Code merges the file itself, and no script of oshbx applies it.
+The rule asks in `bypassPermissions`, and an `allow` in the settings of the host or of a project doesn't lift it.
+A plugin that sorts later by name replaces a file of the same name.
+`github` adds its rules when it's on.
 
 ## Notes for maintainers
 
-The documentation of Claude Code is the source of three details of this agent.
-The version is in `image/package.json`.
-The layer installs `@anthropic-ai/claude-code-` with `linux-x64`, `linux-x64-musl`, `linux-arm64`,
-and `linux-arm64-musl`, each pinned by the integrity in `image/package-lock.json`.
-The documentation also gives apt and apk repositories for `claude-code`.
-The layer uses npm instead, which gives one way for every base.
+The version is in `image/package.json`, and `image/package-lock.json` pins the integrity of each package.
+The layer installs the packages from npm, which gives one way for every base.
 The documentation names four hosts, `api.anthropic.com`, `claude.ai`, `platform.claude.com`, and `downloads.claude.ai`.
-A check of the network ran on 2.1.340.
-With the three other hosts unreachable, a session against a stand-in for the API made one request.
+A check of the network ran on 2.1.340: with the three other hosts unreachable, a session made one request.
 
 The sources are the pages on [setup](https://code.claude.com/docs/en/setup),
 [the .claude directory](https://code.claude.com/docs/en/claude-directory),

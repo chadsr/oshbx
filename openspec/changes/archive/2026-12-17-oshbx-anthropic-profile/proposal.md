@@ -41,7 +41,7 @@ None.
 - **Examples:** `examples/profiles/anthropic.yaml` is new, with the fields of `zai-coding-plan.yaml`.
 - **Code:** one message.
   With no profile, `lib/oshbx/setup.sh` says the repository “has examples to start from”.
-  `plugins/pass`, `lib/oshbx/lifecycle.sh` and `lib/oshbx/diagnose.sh` are as they're.
+  `plugins/pass`, `lib/oshbx/lifecycle.sh` and `lib/oshbx/diagnose.sh` are as they are.
 - **Tests:** `tests/setup.bats` runs “An example to copy” on every example.
   `tests/bundled-agents.bats` gains the two cases of the new requirement.
 - **Documentation:** `agents/claude/README.md`, `README.md`.

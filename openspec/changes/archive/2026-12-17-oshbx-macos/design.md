@@ -34,8 +34,6 @@ The change builds on:
 - **`oshbx-host-busybox` is in the archive.**
   The requirements of `portability` that this change modifies have its wording.
 
-The requirements are in `specs/`, which this document doesn't restate.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -85,8 +83,7 @@ The name of an OS in the code, for one call.
 ### 4. An old bash is refused on the second line
 
 Right after `set -euo pipefail`, the entry point reads `BASH_VERSINFO` and stops with a message.
-Bash reads a script command by command.
-An old bash meets the check before a construct it can't run.
+Bash reads a script command by command, and an old bash meets the check before a construct it can't run.
 The test runs the entry point under `/bin/bash` where that is old, and skips elsewhere.
 *Alternative: a shebang with a fixed path.*
 `portability` requires `env bash`, and no path is right on every host.
@@ -109,7 +106,6 @@ And each layer has an upstream of arm64 anyway.
 
 ### 7. The `claude` layer installs four packages and keeps the binary that runs
 
-The one for the architecture of the build is tried first.
 `package.json` gains `@anthropic-ai/claude-code-linux-arm64` and `-linux-arm64-musl`.
 The `force=true` of `.npmrc` makes npm install the four on any platform, whatever their libc or architecture.
 The `RUN` mounts the folder with the packages and tries them in order.
@@ -121,22 +117,20 @@ that fail its platform check, so a base of the user's own with the other libc wo
 *Alternative: the package `@anthropic-ai/claude-code` itself.*
 It brings a launcher and an install script along with the binary, and the layer installs the binary alone.
 
-### 8. The other layers don't change. `tests/image.sh` checks that their images have aarch64
+### 8. The other layers don't change, and `tests/image.sh` checks that their images have aarch64
 
 Each upstream has to publish arm64 for the chain to build on a Mac, and the digest has to be the one of the index.
 A digest of one architecture would put a binary of x86_64 in an image of arm64.
 With Rosetta on, the check of the layer would pass on it.
 Before it builds, `tests/image.sh` runs `docker buildx imagetools inspect` on each image pinned by digest in the
 Dockerfiles of the layers, and fails naming the one that has no `linux/arm64`.
-That reads the manifests alone.
-Docker on x86_64 is enough.
+That reads the manifests alone, where Docker on x86_64 is enough.
 It runs in `test-image` on every change, where a look by hand is stale at the next digest that Renovate pins.
 The `claude` layer is covered without a check: its lock file lists the four packages on every architecture,
 and `npm ci` fails wherever one is missing.
 *Alternative: a job that builds the chain on a runner of arm64.*
 It would see inside the images too, for a runner and minutes on every change.
-The host side is bash and reads the same on both architectures.
-The suite gains nothing from one.
+The host side is bash and reads the same on both architectures, and the suite gains nothing from a runner of arm64.
 
 ### 9. CI mirrors `test-busybox`
 
@@ -168,7 +162,7 @@ The mock logs a leak of standard input through `/proc/self/fd/0`, so it looks on
 - [A pinned digest may be of one architecture] → `tests/image.sh` fails on it in `test-image`
   (decision 8), not left to the build.
 - [`TMPDIR` can be behind a link] → `work_dir` resolves it with `cd` and `pwd`,
-  and the work folder lives for one command.
+  and the work folder lasts for one command.
   The state is under `~/.local/state`.
 - [APFS ignores case by default] → A checkout can't contain two names that differ in case alone.
   The checks of a pull fail safe, as on a filesystem of Linux that ignores case.

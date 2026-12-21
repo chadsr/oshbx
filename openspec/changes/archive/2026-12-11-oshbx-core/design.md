@@ -33,9 +33,6 @@ What oshbx sits on, and what that imposes:
 - **Two shells.** The host has bash and GNU tools.
   The sandbox has `/bin/sh`: busybox ash on Alpine, the base oshbx bundles.
 
-The requirements live in `specs/`.
-This document describes the build instead.
-
 ## Goals / non-goals
 
 **Goals:**
@@ -158,7 +155,6 @@ Each sandbox has its lock files in the state folder, and oshbx takes each with `
 | session | `<sandbox>.<agent>.lock` | a session | its whole life. Taken under the sync lock |
 | checkout | `<plugin>-<id>.lock` | the sync of an extra checkout | that sync |
 
-The lock files are in the state folder.
 A lock that a crash leaves behind is harmless, because the kernel drops a `flock` lock when the process ends.
 A lock in `$XDG_RUNTIME_DIR` would need that variable, which isn't always set.
 
@@ -411,7 +407,7 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
 
 ### 12. Tooling and tests
 
-- **Tools.** mise pins the development tools: biome, editorconfig-checker, hadolint, hk, jactionlint, jq, pkl, rumdl,
+- **Tools.** mise pins the development tools: biome, editorconfig-checker, hadolint, hk, arbitre, jq, pkl, rumdl,
   shellcheck, shellharden, shfmt, taplo, typos, yamlfmt, zizmor.
   A second configuration adds the `openshell` command
   for the policy lint alone. mise generates the lock files in this repository.
@@ -462,10 +458,9 @@ and gives a way to put a bundled agent, a plugin or a base into the test's confi
 
 ## Open questions
 
-- Claude Code: how to install its binary on each base (musl before the others).
-  The open questions are where it keeps its configuration and its state, and which endpoints it needs.
-  The details come from its documentation when oshbx builds the agent.
-  The spec fixes the form and leaves these details open.
+- Claude Code: how to install its binary on each base, musl before the others.
+  Where it keeps its configuration and its state, and which endpoints it needs,
+  come from its documentation when oshbx builds the agent.
 - Whether OpenCode reads `/etc/opencode/opencode.jsonc` when a `.json` file is missing beside it.
   Its `image_built` check answers it on the first build.
 - `openshell policy lint` on a fully assembled policy, with every fragment of the bundled agents and plugins.

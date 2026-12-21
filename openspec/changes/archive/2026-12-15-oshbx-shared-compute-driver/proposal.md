@@ -56,7 +56,7 @@ None.
   `gateway_driver` in `lib/oshbx/diagnose.sh` queries the gateway about the compute driver it runs,
   for `oshbx diagnose` and for the preflight of a session.
 - **Tests:** the 43 cases of `sandbox-image` and `sandbox-volumes` that record the calls of the Docker mock stay
-  as they're and keep passing unchanged.
+  as they are and keep passing unchanged.
   New cases go into `plugin-api`, `bundled-plugins`, `diagnose` and `sessions`,
   among them “Another compute driver on the gateway” and “The gateway doesn't say” in `diagnose` and in `sessions`.
 - **Documentation:** the `oshbx_driver` row,

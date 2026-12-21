@@ -10,7 +10,7 @@ The change builds on:
   then the state files `<sandbox>.<plugin>-<id>.env` of that sandbox, each through `in_checkout`,
   which takes the lock `<plugin>-<id>.lock`: one sync per checkout, whatever the sandbox.
   The `checkouts` hooks run in `push`, in `rebuild` and in a session alone.
-- **The name of a sandbox comes from the path of its repository**, `osb-<name>-<hash of the top level>`.
+- **The name of a sandbox comes from the path of its repository**, `<name of the directory>-<hash of the top level>`.
   A checkout that other sandboxes sync has no sandbox with that name.
 - **Each command takes the sync lock of its sandbox, `<sandbox>.sync.lock`, on descriptor 7, for its whole run**,
   and a session releases it while the agent runs.
@@ -22,8 +22,6 @@ The change builds on:
   takes the id from the metadata of the store, `.openspec-store/store.yaml`, or else from the name of its folder.
   Without metadata it needs a confirmation, and fails where there is no terminal.
 - **`oshbx-macos` is in progress** and edits other parts of `oshbx` and of `lib/oshbx/sync.sh`.
-
-The requirements are in `specs/`, which this document doesn't restate.
 
 ## Goals / Non-Goals
 
@@ -56,7 +54,7 @@ With the plugin off, the state files of extra checkouts don't exist, and the fun
 
 A state file `<sandbox>.<plugin>-<id>.env` whose `dir=` is the directory belongs to a sandbox that syncs it.
 The state file of the checkout of a project never matches, because its name has no second dot.
-On top of that, a regular expression on the name checks it, as `prune` does.
+A regular expression on the name checks that too, as `prune` does.
 `pull` doesn't run the `checkouts` hooks, as the specification of `extra-checkouts` says,
 and the host doesn't need a tool.
 

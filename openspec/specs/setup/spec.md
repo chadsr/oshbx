@@ -28,12 +28,12 @@ as a block list, which `openshell profile export` writes.
 #### Scenario: A block list
 
 - **WHEN** a profile writes its variables as a block list
-- **THEN** `oshbx setup` asks for each of them and stores the provider with its credentials, as with an inline list
+- **THEN** `oshbx setup` asks for each of them and stores the provider with its credentials, as with an inline list`
 
 #### Scenario: An example to copy
 
 - **WHEN** someone reads the `profile.yaml` of each bundled provider plugin
-- **THEN** each is a provider profile for a bundled agent, which `oshbx setup` imports once its plugin is on
+- **THEN** each is a provider profile for a bundled harness, which `oshbx setup` imports once its plugin is on
 - **AND** a user may copy one into a profile of their own and change its `id`, host and variables
 
 #### Scenario: A profile of a plugin
@@ -65,44 +65,6 @@ as a block list, which `openshell profile export` writes.
 
 - **WHEN** a profile is already imported
 - **THEN** `oshbx setup` updates it with the resource version OpenShell stored
-
-### Requirement: The credential protocol
-
-For each credential a profile's `env_vars` names, oshbx SHALL ask the `secret` hook of every plugin in name order.
-Exit 0 prints the value, 1 means “not this plugin,” 2 means “this plugin” after the hook printed the remedy.
-Any other status stops the setup.
-The first plugin that gives the credential provides the value.
-The value is one line that isn't empty.
-
-#### Scenario: A plugin gives the credential
-
-- **WHEN** the plugins `aaa` and `pass` are on and the `secret` hook of `aaa` gives the credential
-- **THEN** the value comes from `aaa`, and `pass` isn't asked
-
-#### Scenario: No plugin gives it
-
-- **WHEN** no plugin gives a credential
-- **THEN** the setup stops and gives the credential and the profile, and it says which plugin to turn on
-
-#### Scenario: A hook stops on it
-
-- **WHEN** the `secret` hook of a plugin exits with 3
-- **THEN** the setup stops and names the plugin and the credential
-
-#### Scenario: A hook gives an empty value or more than one line
-
-- **WHEN** the `secret` hook of a plugin exits with 0 and gives an empty value, or one with more than one line
-- **THEN** the setup stops and names the plugin and the credential
-
-### Requirement: A plugin that declares a credential comes first
-
-A plugin that declares its credentials SHALL sort before any plugin that answers for any credential,
-so that its answer comes first.
-
-#### Scenario: The order
-
-- **WHEN** the plugins `aaa` and `zzz` are on and `aaa` names the credential
-- **THEN** oshbx asks `aaa` before `zzz`
 
 ### Requirement: No credential on a command line
 
@@ -196,3 +158,62 @@ and say how to keep one.
 
 - **WHEN** the copy is gone and the plugin `anthropic` is on
 - **THEN** `oshbx setup` imports the profile `anthropic`
+
+### Requirement: The credential hook
+
+For each credential a profile's `env_vars` names,
+oshbx SHALL ask the `credential` hook of the default credential plugin alone.
+Exit 0 prints the value, 1 means the plugin gives none, 2 means “this plugin” after the hook printed the remedy.
+Any other status stops the setup.
+The value is one line that isn't empty.
+
+#### Scenario: The default plugin gives the credential
+
+- **WHEN** the credential plugins `pass` and `keychain-macos` are on, `credential=pass`, and a profile has a credential
+- **THEN** the value comes from `pass`, and `keychain-macos` isn't asked
+
+#### Scenario: No plugin gives it
+
+- **WHEN** the `credential` hook of the default plugin exits with 1
+- **THEN** the setup stops and gives the credential, the profile and the plugin, and says to set another default
+
+#### Scenario: A hook stops on it
+
+- **WHEN** the `credential` hook of the default plugin exits with 3
+- **THEN** the setup stops and names the plugin and the credential
+
+#### Scenario: A hook gives an empty value or more than one line
+
+- **WHEN** the `credential` hook of the default plugin exits with 0 and gives an empty value,
+  or one with more than one line
+- **THEN** the setup stops and names the plugin and the credential
+
+### Requirement: An optional credential
+
+A credential with `required: false` is the exception to `The credential hook`: when the hook gives none,
+`oshbx setup` SHALL go on, give the provider a value in its place and say that the credential is optional.
+
+#### Scenario: An optional credential without a value
+
+- **WHEN** a profile has a credential with `required: false`
+  and the `credential` hook of the default plugin stops without a value
+- **THEN** the setup goes on and the provider gets that credential with a value that isn't empty
+- **AND** the output says that the credential is optional
+
+#### Scenario: An optional credential with a value
+
+- **WHEN** the hook gives the value of a credential with `required: false`
+- **THEN** the provider gets that value, as for any credential
+
+### Requirement: Credential plugins without a default
+
+When two or more credential plugins are on and `credential=` names none,
+`oshbx setup` SHALL stop at the first credential it needs.
+It SHALL name them and say to set a default or turn one off, and ask none of them.
+
+#### Scenario: The Keychain and pass
+
+- **WHEN** the credential plugins `keychain-macos` and `pass` are on, `config` names neither,
+  and `oshbx setup` reaches the first credential a profile names
+- **THEN** the setup stops before it asks any plugin, names `keychain-macos` and `pass`,
+  and says to run `oshbx plugins credential default NAME` or `oshbx plugins disable NAME`

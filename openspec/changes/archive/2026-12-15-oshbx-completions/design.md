@@ -25,8 +25,6 @@ The approach depends on these facts:
 - The lint tools shellcheck, shfmt and shellharden read the `.bash` and `.sh` files,
   and `portability` asks a shebang of every executable file.
 
-The requirements live in `specs/`, which this document doesn't restate.
-
 ## Goals / non-goals
 
 **Goals:**
@@ -53,7 +51,7 @@ and the table of decision 2.
 A new command changes the command set and the usage line of `command-interface`. oshbx would run, with its libraries,
 each time a shell starts.
 A script for each shell has to exist either way.
-Those command lists cost effort once, in decision 5.
+The tests of decision 5 keep the command lists of the three from drifting.
 
 ### 2. One table, read from the first word and the number of words after it
 
@@ -106,7 +104,7 @@ and the options in the completion” reads `COMMANDS` from the entry point and a
 that each script contains every command and every option.
 *Alternative: adding zsh and fish to the mise configuration, for `zsh -n` and `fish -n`.*
 Two more pinned tools and a lock file to refresh, for a syntax check that says nothing about the words offered.
-Task 3.2 loads the two scripts in their shells by hand instead.
+Task 4.2 loads the two scripts in their shells by hand instead.
 
 ### 6. The scripts have no executable bit, and the bash one declares its shell
 
@@ -142,7 +140,7 @@ and a dotfiles repository loads them where it keeps its shell configuration.
 ## Migration plan
 
 None.
-A script does nothing until the user loads it, and the change leaves everything existing alone.
+A script runs only when the user loads it.
 
 ## Open questions
 

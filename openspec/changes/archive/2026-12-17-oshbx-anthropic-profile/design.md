@@ -87,7 +87,7 @@ A new example would run in no case until someone adds one.
 
 With no profile, `oshbx setup` says the repository “has one to start from”.
 With two examples that's wrong, so it says “has examples to start from”, and a third example doesn't touch it.
-The case “No profile” asserts the message only up to “copy a provider profile there”, so it stays as it's.
+The case “No profile” asserts the message only up to “copy a provider profile there”, so it stays as it is.
 
 ## Risks / Trade-offs
 

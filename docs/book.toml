@@ -1,5 +1,6 @@
 [book]
 title = "oshbx"
+description = "An opinionated CLI wrapper for agents in OpenShell, with plugins and automatic git sync."
 src = "src"
 
 [build]
@@ -9,8 +10,14 @@ create-missing = false
 [output.html]
 site-url = "https://chadsr.github.io/oshbx/"
 git-repository-url = "https://github.com/chadsr/oshbx"
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
 
 # The pages of the plugins are many, so the sidebar folds them.
 [output.html.fold]
 enable = true
 level = 1
+
+[preprocessor]
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"

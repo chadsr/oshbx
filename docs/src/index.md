@@ -1,11 +1,13 @@
 # Introduction
 
+**An opinionated command-line wrapper for agents in OpenShell that adds plugins and automatic git sync.**
+
 oshbx wraps the `openshell` command.
 It pushes your git working tree into a sandbox and starts one or more agents there.
 When the session ends, it merges the changes of the agents back into your working tree.
 
-- **One sandbox per repository**, shared by the agents you enable.
-- **Agents and plugins are directories** that bring their own hooks, image layer, and network rules.
+- **One sandbox per repository**, shared by the harnesses you enable.
+- **Harnesses and plugins are directories** that bring their own hooks, image layer, and network rules.
 - **Changes come back as a three-way merge**, uncommitted, on top of your own uncommitted work.
 
 ## A session in five steps

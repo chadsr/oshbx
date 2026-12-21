@@ -4,16 +4,14 @@
 > Deleting a sandbox discards its unpulled changes.
 > Run `oshbx pull <dir>` first on every repository with unsynced work.
 
-1. Delete the sandboxes and their volumes:
+1. Delete the sandboxes and their saved state:
 
    ```sh
    for name in $(oshbx ls | cut -f1); do openshell sandbox delete "$name"; done
-   oshbx prune --volumes
-   docker volume ls -q | grep '^osb-' | xargs -r docker volume rm
+   oshbx prune --state
    ```
 
    The first line also deletes a sandbox that holds unsynced work.
-   Run the last line again if a volume is still in use.
 
 2. Remove the package or the tarball:
 
@@ -45,6 +43,6 @@
 
 - The entries of `openshell` in the keychain and in the Secret Service.
 
-- `allow_driver_config = true` in `gateway.toml`.
+- `allow_driver_config = true` in `gateway.toml`, if you set it for a plugin that mounts a volume.
 
 - Any boot hook that runs `oshbx halt`.

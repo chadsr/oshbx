@@ -12,7 +12,7 @@ A user of the tarball or of a checkout has no command for a completion script.
 
 - **`oshbx completion bash|zsh|fish` prints a completion script.**
   `gh`, `kubectl` and `docker` name their command the same way.
-- **`packaging/stage.sh` becomes `packaging/stage.sh`.**
+- **`packaging/stage.sh` loses its `check` half.**
   It stages the tree for nFPM and does nothing else.
 - **CI runs `oshbx --version` after each install.**
   The links of the package and the words the shells offer are no longer checked there, and `bash-completion`,

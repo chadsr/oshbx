@@ -21,6 +21,7 @@ gateway_driver() {
 # Why the gateway and the plugin that is on do not go together, with the fix.
 gateway_driver_mismatch() {
   local dir="${OSHBX_DIR[$OSHBX_DRIVER]#"$OSHBX_CFG/"}"
+  dir="${dir#"$OSHBX_ROOT/"}"
   echo "the gateway runs $1, and ${dir} is for ${COMPUTE_DRIVER}:" \
     "set compute_driver = \"${COMPUTE_DRIVER}\" in gateway.toml, or switch plugins" \
     "(run 'oshbx plugins disable ${OSHBX_DRIVER}', then 'oshbx plugins enable <plugin>')"
@@ -49,11 +50,13 @@ diagnose() {
     id="$(profile_id "$profile")"
     link "provider ${id}" "run 'oshbx setup'" osx provider get "$id" || DIAG_FAILED=1
   done
-  if ((${#OSHBX_AGENTS[@]} == 0)); then
-    echo "FAIL  agent: none is on; run 'oshbx plugins enable <agent>'"
+  local -a harnesses=()
+  mapfile -t harnesses < <(plugins_of harness)
+  if ((${#harnesses[@]} == 0)); then
+    echo "FAIL  harness: none is on; run 'oshbx plugins enable <harness>'"
     DIAG_FAILED=1
   else
-    echo "ok    agents: ${OSHBX_AGENTS[*]}"
+    echo "ok    harnesses: ${harnesses[*]}"
   fi
   if [[ -n "$CFG_FROM" ]]; then
     echo "ok    sandbox source: from ${CFG_FROM}"

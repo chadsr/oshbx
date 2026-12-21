@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # shellcheck shell=bats
 load 'test_helper'
+# shellcheck disable=SC2153  # ROOT comes from test_helper.bash, which bats loads
+
 # shellcheck source=../completions/oshbx.bash
 source "$ROOT/completions/oshbx.bash"
-setup() { common_setup; }
+# The completions find the bundled plugins beside oshbx on PATH. The helper's oshbx function would hide it.
+setup() {
+  common_setup
+  unset -f oshbx
+  export PATH="$ROOT:$PATH"
+}
 
 commands() { sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX"; }
-# The word and its help text go on a line each under the names that the script of zsh or of fish uses.
+# The word and its help text go on a line each, under the names the zsh or fish script uses.
 zsh_texts() { sed -n "s/^    '\([a-z-]*\):\(.*\)'$/\1\t\2/p" "$ROOT/completions/_oshbx"; }
 fish_texts() { sed -n "/^function __fish_oshbx_[a-z]*\$/,/^end/{s/^    \([a-z-]*\) '\([^']*\)'.*/\1\t\2/p;}" "$ROOT/completions/oshbx.fish"; }
 
@@ -64,7 +71,7 @@ fish_completed() {
 # The same without the options, which depend on the version of fish.
 fish_words() { fish_completed "$1" | grep -v -- '^-' || true; }
 
-# The word and its help text a line, as fish shows them for oshbx $1. Needs fish.
+# The word and its help text on a line each, as fish shows them for oshbx $1. Needs fish.
 fish_shows_texts() {
   fish -c "source '$ROOT/completions/oshbx.fish'; complete -C 'oshbx $1'" </dev/null 2>/dev/null |
     awk -F '\t' 'NF == 2 && $2 != "Directory"' | LC_ALL=C sort
@@ -86,15 +93,39 @@ assert_directories() {
   assert_offers "$1 ~/" '~/one' '~/two'
 }
 
-@test "shell-completion: The words offered (The first word): every command, the agents, -v, --version, --with, -w and the directories, and nothing else" {
+@test "shell-completion: The words offered (The first word): every command, the harnesses, -v, --version, --with, -w and the directories, and nothing else" {
   local -a cmds
   workdir
-  stub_agent claude
-  stub_agent opencode
+  stub_harness claude
+  stub_harness opencode
   read -r -a cmds <<<"$(commands)"
   assert_offers "" "${cmds[@]}" claude opencode -v --version -w --with three
   assert_offers o opencode
   assert_offers - -v --version -w --with
+}
+
+@test "shell-completion: Completion scripts (A harness the user wrote): a plugin written in the plugins folder is offered as the first word once it's turned on" {
+  local -a cmds
+  workdir
+  read -r -a cmds <<<"$(commands)"
+  mkdir -p -- "$OSHBX_CFG/plugins/codex"
+  cat >"$OSHBX_CFG/plugins/codex/plugin.sh" <<'PLUGIN'
+codex_session_pre() { :; }
+oshbx_harness codex --sandbox
+PLUGIN
+  assert_offers "" "${cmds[@]}" -v --version -w --with three
+  plugins_on codex
+  assert_offers "" "${cmds[@]}" codex -v --version -w --with three
+}
+
+@test "shell-completion: Completion scripts (A bundled harness): the bundled claude is offered when it's on and the folder has no entry called claude" {
+  local -a cmds
+  workdir
+  read -r -a cmds <<<"$(commands)"
+  plugins_on claude
+  assert_not_exists "$OSHBX_CFG/plugins"
+  assert_offers "" "${cmds[@]}" claude -v --version -w --with three
+  assert_directories claude
 }
 
 @test "shell-completion: The words offered (The word after pull): --force and the directories, and nothing else" {
@@ -141,39 +172,39 @@ assert_directories() {
   assert_output 1
 }
 
-@test "shell-completion: The words offered (After a value of with): --with, -w and the directories again, and, at the start of a session, the agents" {
+@test "shell-completion: The words offered (After a value of with): --with, -w and the directories again, and, at the start of a session, the harnesses" {
   workdir
-  stub_agent claude
+  stub_harness claude
   assert_offers "--with .env " --with -w claude three
   assert_offers "-w a --with b " --with -w claude three
   assert_offers "push --with .env " --with -w three
   assert_offers "push -w a -w b " --with -w three
-  # A pair changes nothing about the position. The word after it completes as if nobody had typed the pair.
+  # A pair doesn't change the position: the word after it completes as if the pair weren't typed.
   assert_offers "--with .env claude " three
   assert_offers "push --with .env three "
   assert_offers "push --with .env ../" ../in ../one ../two
 }
 
-@test "shell-completion: The words offered (A directory word): after stop, rebuild, discard, an agent or pull --force, the directories alone" {
+@test "shell-completion: The words offered (A directory word): after stop, rebuild, discard, a harness or pull --force, the directories alone" {
   workdir
-  stub_agent claude
+  stub_harness claude
   local cmd
   for cmd in stop rebuild discard claude 'pull --force'; do assert_directories "$cmd"; done
 }
 
-@test "shell-completion: The words offered (The word after prune): --volumes alone" {
+@test "shell-completion: The words offered (The word after prune): --state alone" {
   workdir
-  assert_offers "prune " --volumes
-  assert_offers "prune --" --volumes
+  assert_offers "prune " --state
+  assert_offers "prune --" --state
 }
 
-@test "shell-completion: The words offered (A word that takes none): nothing after setup, ls, halt, diagnose, -v, --version or prune --volumes, or once a command has its directory" {
+@test "shell-completion: The words offered (A word that takes none): nothing after setup, ls, halt, diagnose, -v, --version or prune --state, or once a command has its directory" {
   workdir
-  stub_agent claude
+  stub_harness claude
   local line
-  for line in 'setup ' 'ls ' 'halt ' 'diagnose ' '-v ' '--version ' 'prune --volumes ' \
-    'plugins enable docker ' 'plugins disable docker ' \
-    'push three ' 'pull --force three ' 'claude three ' 'three '; do
+  for line in 'setup ' 'ls ' 'halt ' 'diagnose ' '-v ' '--version ' 'prune --state ' \
+    'plugins enable docker ' 'plugins disable docker ' 'plugins harness default opencode ' \
+    'plugins credential default pass ' 'push three ' 'pull --force three ' 'claude three ' 'three '; do
     assert_offers "$line"
   done
 }
@@ -189,9 +220,11 @@ assert_directories() {
   done
 }
 
-@test "shell-completion: The words offered (The word after plugins): enable and disable, and nothing else" {
-  assert_offers "plugins " disable enable
+@test "shell-completion: The words offered (The word after plugins): enable, disable, harness and credential, and nothing else" {
+  assert_offers "plugins " credential disable enable harness
   assert_offers "plugins e" enable
+  assert_offers "plugins h" harness
+  assert_offers "plugins c" credential
   assert_offers "plugins enable "
   assert_offers "plugins disable "
   # The same as text with no zsh or fish on the host.
@@ -201,6 +234,40 @@ assert_directories() {
   run grep -c -F -- "-n '__fish_oshbx_before plugins' -a '(__fish_oshbx_plugins)'" "$ROOT/completions/oshbx.fish"
   assert_success
   assert_output 1
+}
+
+@test "shell-completion: The words offered (The word after a group): default alone, and nothing else" {
+  assert_offers "plugins harness " default
+  assert_offers "plugins credential " default
+  assert_offers "plugins harness d" default
+}
+
+@test "shell-completion: The words offered (The harnesses that are on): after plugins harness default, the harnesses that are on, and nothing else" {
+  stub_harness claude
+  stub_harness opencode
+  write_plugin pass <<'PLUGIN'
+pass_credential() { :; }
+PLUGIN
+  write_plugin docker <<'PLUGIN'
+docker_image_built() { :; }
+PLUGIN
+  assert_offers "plugins harness default " claude opencode
+  assert_offers "plugins harness default c" claude
+}
+
+@test "shell-completion: The words offered (The credential plugins that are on): after plugins credential default, the credential plugins that are on, and nothing else" {
+  stub_harness claude
+  write_plugin pass <<'PLUGIN'
+pass_credential() { :; }
+PLUGIN
+  write_plugin keychain-macos <<'PLUGIN'
+keychain_macos_credential() { :; }
+PLUGIN
+  write_plugin docker <<'PLUGIN'
+docker_image_built() { :; }
+PLUGIN
+  assert_offers "plugins credential default " keychain-macos pass
+  assert_offers "plugins credential default p" pass
 }
 
 @test "shell-completion: The help text of the commands (The same texts): each word has the same text in the script of zsh and in that of fish, and the script of bash holds none" {
@@ -218,21 +285,34 @@ assert_directories() {
   assert_equal '' "$(zsh_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
   assert_equal '' "$(fish_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
   run zsh_texts
-  assert_line $'plugins\tlist, enable or disable the bundled agents and plugins'
+  assert_line $'plugins\tlist, enable or disable the bundled plugins'
   run fish_texts
-  assert_line $'plugins\tlist, enable or disable the bundled agents and plugins'
+  assert_line $'plugins\tlist, enable or disable the bundled plugins'
 }
 
-@test "shell-completion: The help text of the commands (The word after plugins in zsh and fish): enable says it turns agents or plugins on, and disable off" {
+@test "shell-completion: The help text of the commands (The word after plugins in zsh and fish): enable says it turns plugins on, disable off, and harness and credential list the group" {
   run zsh_texts
-  assert_line $'enable\tturn agents or plugins on'
-  assert_line $'disable\tturn agents or plugins off'
+  assert_line $'enable\tturn plugins on'
+  assert_line $'disable\tturn plugins off'
+  assert_line $'harness\tlist the harnesses'
+  assert_line $'credential\tlist the credential plugins'
   run fish_texts
-  assert_line $'enable\tturn agents or plugins on'
-  assert_line $'disable\tturn agents or plugins off'
+  assert_line $'enable\tturn plugins on'
+  assert_line $'disable\tturn plugins off'
+  assert_line $'harness\tlist the harnesses'
+  assert_line $'credential\tlist the credential plugins'
 }
 
-@test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --volumes, --with, -w, -v and --version" {
+@test "shell-completion: The help text of the commands (The word after a group in zsh and fish): default says which default it sets" {
+  run zsh_texts
+  assert_line $'default\tset the default harness'
+  assert_line $'default\tset the default credential plugin'
+  run fish_texts
+  assert_line $'default\tset the default harness'
+  assert_line $'default\tset the default credential plugin'
+}
+
+@test "shell-completion: Completion scripts (Every command and option is named): each of the three scripts names every command, --force, --state, --with, -w, -v and --version" {
   local file word got
   local -a cmds opts
   read -r -a cmds <<<"$(commands)"
@@ -245,11 +325,11 @@ assert_directories() {
     oshbx.fish) got="$(fish_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
     esac
     assert_equal "${cmds[*]}" "$got"
-    # How each script offers its force, volumes, with and version flags, and -v.
+    # How each script offers its force, state, with and version flags, and -v.
     case $file in
-    oshbx.bash) opts=('--force)' '--volumes)' '-v --version' '--with -w') ;;
-    _oshbx) opts=('-- --force' '-- --volumes' '-v --version' '-- --with') ;;
-    oshbx.fish) opts=('-l force' '-l volumes' '-s v -l version' '-s w -l with') ;;
+    oshbx.bash) opts=('--force)' '--state)' '-v --version' '--with -w') ;;
+    _oshbx) opts=('-- --force' '-- --state' '-v --version' '-- --with') ;;
+    oshbx.fish) opts=('-l force' '-l state' '-s v -l version' '-s w -l with') ;;
     esac
     for word in "${opts[@]}"; do
       run grep -cF -- "$word" "$ROOT/completions/$file"
@@ -258,22 +338,93 @@ assert_directories() {
   done
 }
 
-@test "shell-completion: Completion scripts (An agent linked later): an agent linked into the agents folder after the script was loaded is offered" {
+@test "shell-completion: Completion scripts (A harness turned on later): a harness turned on after the shell has loaded the script is offered" {
   local -a cmds
   workdir
-  stub_agent claude
+  stub_harness claude
   read -r -a cmds <<<"$(commands)"
   assert_offers "" "${cmds[@]}" claude -v --version -w --with three
-  mkdir -p -- "$BATS_TEST_TMPDIR/codex"
-  ln -s "$BATS_TEST_TMPDIR/codex" "$OSHBX_CFG/agents/codex"
+  stub_harness codex
   assert_offers "" "${cmds[@]}" claude codex -v --version -w --with three
   assert_directories codex
 }
 
-@test "shell-completion: The words offered (The first word), in zsh: every command, the agents, the options and the directories" {
+@test "shell-completion: Completion scripts (A harness the user wrote), in zsh: a plugin written in the plugins folder is offered as the first word once it's turned on" {
   command -v zsh >/dev/null || skip "zsh is not installed"
   local -a cmds
-  stub_agent claude
+  read -r -a cmds <<<"$(commands)"
+  mkdir -p -- "$OSHBX_CFG/plugins/codex"
+  cat >"$OSHBX_CFG/plugins/codex/plugin.sh" <<'PLUGIN'
+codex_session_pre() { :; }
+oshbx_harness codex --sandbox
+PLUGIN
+  assert_offers_by zsh_completed "" "${cmds[@]}" -v --version --with -w directories
+  plugins_on codex
+  assert_offers_by zsh_completed "" "${cmds[@]}" codex -v --version --with -w directories
+}
+
+@test "shell-completion: Completion scripts (A harness turned on later), in zsh: a harness turned on after the shell has loaded the script is offered" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  local -a cmds
+  stub_harness claude
+  read -r -a cmds <<<"$(commands)"
+  assert_offers_by zsh_completed "" "${cmds[@]}" claude -v --version --with -w directories
+  stub_harness codex
+  assert_offers_by zsh_completed "" "${cmds[@]}" claude codex -v --version --with -w directories
+  assert_offers_by zsh_completed "codex " directories
+}
+
+@test "shell-completion: Completion scripts (A bundled harness), in zsh: the bundled claude is offered when it's on and the folder has no entry called claude" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  local -a cmds
+  read -r -a cmds <<<"$(commands)"
+  plugins_on claude
+  assert_not_exists "$OSHBX_CFG/plugins"
+  assert_offers_by zsh_completed "" "${cmds[@]}" claude -v --version --with -w directories
+}
+
+@test "shell-completion: Completion scripts (A harness the user wrote), in fish: a plugin written in the plugins folder is offered as the first word once it's turned on" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  local -a cmds
+  workdir
+  read -r -a cmds <<<"$(commands)"
+  mkdir -p -- "$OSHBX_CFG/plugins/codex"
+  cat >"$OSHBX_CFG/plugins/codex/plugin.sh" <<'PLUGIN'
+codex_session_pre() { :; }
+oshbx_harness codex --sandbox
+PLUGIN
+  assert_offers_by fish_words "" "${cmds[@]}" three/
+  plugins_on codex
+  assert_offers_by fish_words "" "${cmds[@]}" codex three/
+}
+
+@test "shell-completion: Completion scripts (A harness turned on later), in fish: a harness turned on after the shell has loaded the script is offered" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  local -a cmds
+  workdir
+  stub_harness claude
+  read -r -a cmds <<<"$(commands)"
+  assert_offers_by fish_words "" "${cmds[@]}" claude three/
+  stub_harness codex
+  assert_offers_by fish_words "" "${cmds[@]}" claude codex three/
+  assert_offers_by fish_words "codex " three/
+}
+
+@test "shell-completion: Completion scripts (A bundled harness), in fish: the bundled claude is offered when it's on and the folder has no entry called claude" {
+  command -v fish >/dev/null || skip "fish is not installed"
+  local -a cmds
+  workdir
+  read -r -a cmds <<<"$(commands)"
+  plugins_on claude
+  assert_not_exists "$OSHBX_CFG/plugins"
+  assert_offers_by fish_words "" "${cmds[@]}" claude three/
+  assert_offers_by fish_words "claude " three/
+}
+
+@test "shell-completion: The words offered (The first word), in zsh: every command, the harnesses, the options and the directories" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  local -a cmds
+  stub_harness claude
   read -r -a cmds <<<"$(commands)"
   assert_offers_by zsh_completed "" "${cmds[@]}" claude -v --version --with -w directories
 }
@@ -281,18 +432,20 @@ assert_directories() {
 @test "shell-completion: The words offered (The word after each command), in zsh: the words of bash, and nothing after a name" {
   command -v zsh >/dev/null || skip "zsh is not installed"
   local line
-  stub_agent claude
-  assert_offers_by zsh_completed "plugins " disable enable
+  stub_harness claude
+  assert_offers_by zsh_completed "plugins " credential disable enable harness
+  assert_offers_by zsh_completed "plugins harness " default
+  assert_offers_by zsh_completed "plugins credential default "
   assert_offers_by zsh_completed "plugins enable "
   assert_offers_by zsh_completed "plugins enable docker "
   assert_offers_by zsh_completed "completion " bash fish zsh
   assert_offers_by zsh_completed "pull " --force directories
   assert_offers_by zsh_completed "pull --force " directories
-  assert_offers_by zsh_completed "prune " --volumes
+  assert_offers_by zsh_completed "prune " --state
   assert_offers_by zsh_completed "push " --with -w directories
   assert_offers_by zsh_completed "stop " directories
   assert_offers_by zsh_completed "claude " directories
-  for line in 'prune --volumes ' setup ls halt diagnose --version; do assert_offers_by zsh_completed "$line "; done
+  for line in 'prune --state ' setup ls halt diagnose --version; do assert_offers_by zsh_completed "$line "; done
 }
 
 @test "shell-completion: The words offered (The value of with), in zsh: the shell completes the value" {
@@ -301,9 +454,9 @@ assert_directories() {
   assert_offers_by zsh_completed "-w e" files
 }
 
-@test "shell-completion: The words offered (After a value of with), in zsh: the pairs go, and the agents and the options come back" {
+@test "shell-completion: The words offered (After a value of with), in zsh: the pairs go, and the harnesses and the options come back" {
   command -v zsh >/dev/null || skip "zsh is not installed"
-  stub_agent claude
+  stub_harness claude
   assert_offers_by zsh_completed "--with .env " claude --with -w directories
   assert_offers_by zsh_completed "-w a --with b " claude --with -w directories
   assert_offers_by zsh_completed "push --with .env " --with -w directories
@@ -311,12 +464,12 @@ assert_directories() {
   assert_offers_by zsh_completed "--with .env claude " directories
 }
 
-@test "shell-completion: The words offered (The first word), in fish: every command and the agents, and the commands that match a prefix" {
+@test "shell-completion: The words offered (The first word), in fish: every command and the harnesses, and the commands that match a prefix" {
   command -v fish >/dev/null || skip "fish is not installed"
   local -a cmds
   workdir
-  stub_agent claude
-  stub_agent opencode
+  stub_harness claude
+  stub_harness opencode
   read -r -a cmds <<<"$(commands)"
   assert_offers_by fish_words "" "${cmds[@]}" claude opencode three/
   assert_offers_by fish_words p plugins prune pull push
@@ -326,9 +479,11 @@ assert_directories() {
   command -v fish >/dev/null || skip "fish is not installed"
   local line
   workdir
-  stub_agent claude
-  assert_offers_by fish_words "plugins " disable enable
+  stub_harness claude
+  assert_offers_by fish_words "plugins " credential disable enable harness
   assert_offers_by fish_words "plugins e" enable
+  assert_offers_by fish_words "plugins harness " default
+  assert_offers_by fish_words "plugins credential default "
   assert_offers_by fish_words "plugins enable "
   assert_offers_by fish_words "plugins enable docker "
   assert_offers_by fish_words "completion " bash fish zsh
@@ -345,7 +500,7 @@ assert_directories() {
   workdir
   assert_offers_by fish_completed "-" -v --version --with -w
   assert_offers_by fish_completed "pull -" --force
-  assert_offers_by fish_completed "prune -" --volumes
+  assert_offers_by fish_completed "prune -" --state
   assert_offers_by fish_completed "push -" --with -w
 }
 
@@ -355,10 +510,10 @@ assert_directories() {
   assert_offers_by fish_completed "--with " plain three/
 }
 
-@test "shell-completion: The words offered (After a value of with), in fish: the pairs go, and the agents and the directories come back" {
+@test "shell-completion: The words offered (After a value of with), in fish: the pairs go, and the harnesses and the directories come back" {
   command -v fish >/dev/null || skip "fish is not installed"
   workdir
-  stub_agent claude
+  stub_harness claude
   assert_offers_by fish_words "--with .env " claude three/
   assert_offers_by fish_words "-w a --with b " claude three/
   assert_offers_by fish_words "push --with .env " three/
@@ -371,5 +526,5 @@ assert_directories() {
   local -a cmds
   read -r -a cmds <<<"$(commands)"
   assert_equal "$(zsh_texts | head -n "${#cmds[@]}" | LC_ALL=C sort)" "$(fish_shows_texts "")"
-  assert_equal "$(zsh_texts | tail -n 2 | LC_ALL=C sort)" "$(fish_shows_texts "plugins ")"
+  assert_equal "$(zsh_texts | tail -n 6 | head -n 4 | LC_ALL=C sort)" "$(fish_shows_texts "plugins ")"
 }

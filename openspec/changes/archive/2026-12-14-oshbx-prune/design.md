@@ -18,8 +18,6 @@ The change starts from these facts:
   A volume oshbx makes has OpenShell's labels and no label that gives its sandbox.
   The name of the volume, `<sandbox>-<volume>`, includes the name of the sandbox.
 
-The requirements live in `specs/`, which this document doesn't restate.
-
 ## Goals / non-goals
 
 **Goals:**
@@ -39,7 +37,7 @@ The requirements live in `specs/`, which this document doesn't restate.
 
 As `docker system prune` does, `oshbx prune` deletes what has no content and leaves the volumes of agents alone
 until `--volumes` appears on the command line.
-Noun subcommands would duplicate the command.
+Separate commands for sandboxes and for volumes would duplicate it.
 
 ### 2. A sandbox whose checkouts match the last sync has no work
 
@@ -60,9 +58,8 @@ The user set the alternative aside, because prune skips a sandbox that differs a
 Because the sandbox alone can read the checkouts,
 prune starts the sandbox to run the check of `unsynced` in the project checkout
 and in every extra checkout (`holds_work`).
-It stops the sandbox again afterwards.
-An EXIT trap stops the sandbox, and it runs when a check fails too. prune deletes a sandbox
-that never got a push without starting it.
+An EXIT trap stops it again, even when a check fails.
+A sandbox that never got a push is deleted without starting it.
 
 ### 4. The sync lock is what makes “in use” safe
 
@@ -76,9 +73,9 @@ as after any delete.
 
 prune reads every page before it touches anything,
 so a gateway that doesn't answer makes it stop before it changes anything.
-The command visits the sandboxes with the `oshbx-repo` annotation alone. prune removes the state of a sandbox missing
-from the list afterwards, under its sync lock and after OpenShell confirms that the sandbox no longer exists, so a
-sandbox made meanwhile keeps the state its command writes.
+The command visits the sandboxes with the `oshbx-repo` annotation alone. prune then removes the state of a sandbox
+missing from the list, under its sync lock and after OpenShell confirms that the sandbox is gone.
+A sandbox made meanwhile keeps the state its command writes.
 
 ### 6. Detection of orphan volumes by name
 
@@ -98,8 +95,8 @@ and then names `docker volume rm` as the way to remove it.
 
 ## Risks / trade-offs
 
-- [A volume of another tool has a name in the oshbx pattern] → Its name must match `osb-<project>-<8 hex digits>`,
-  the first eight of the SHA-1 of a repository path.
+- [A volume of another tool has a name in the oshbx pattern] → Its name must match `<project>-<6 hex digits>`,
+  the first six of the SHA-1 of a repository path.
   Label volumes if oshbx ever shares a Docker with a tool that uses such names.
 - [Something kills prune after it starts a sandbox and before it deletes it] → The sandbox keeps its work,
   and `oshbx halt` stops the sandbox at the next boot.

@@ -16,7 +16,7 @@ A session pushes before the agent starts.
    It leaves gitignored files out, and doesn't send an empty checkout.
    A submodule arrives as a plain directory without its `.git`.
 
-5. It runs `push_clean` of every agent and plugin, then every `push_post`.
+5. It runs `push_clean` of every plugin, then every `push_post`.
    What they add goes in through them.
 
 6. It records the tree of the sandbox.
@@ -97,6 +97,10 @@ Yours comes from the working tree, theirs from the tree of the sandbox, and the 
 
 When a pull brings back a conflict, see [Conflicts](conflicts.md).
 
+A pull that started the sandbox saves too what the plugins persist, as plain files on the machine,
+after the pull of the tree.
+See [Saved state](configuration.md#saved-state).
+
 A pull never does the following:
 
 - Undo work that has no commit here.
@@ -128,7 +132,8 @@ A pull never does the following:
 
 - A command waits for the sync lock of a repository for up to a minute, then gives up.
 
-- The agent can delete the files of a synced directory, though it can't move the directory.
+- The agent can move or delete the checkout in the sandbox, and an extra checkout.
+  The next pull reports it as gone, and the next push puts the tree there again.
 
 - A pull can't read a checkout in another object format than the repository here.
   It then pulls nothing and says so, and `oshbx discard` forgets the sandbox.

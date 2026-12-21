@@ -7,8 +7,8 @@ The plugin of the test derives the directory from the project.
 ## 1. The pull from the directory of a checkout
 
 - [x] 1.1 In `lib/oshbx/sync.sh`, add two functions after `pull_all` (decisions 2 to 6).
-      `checkout_holders` prints each state file `osb-*.env` whose `dir=` is `$1`
-      and whose name is `osb-<name>-<hash>.<plugin>-<id>.env`.
+      `checkout_holders` prints each state file `*.env` whose `dir=` is `$1`
+      and whose name is `<sandbox>.<plugin>-<id>.env`, with the pattern of a sandbox's name.
       `pull_holder` is a subshell that takes one of them.
       It returns 0 before it takes a lock when `base_tree` is empty in that file,
       because `pull` would only say then that nothing was pushed into the sandbox.

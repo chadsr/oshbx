@@ -1,21 +1,27 @@
 # Bundled plugins
 
-An agent or a plugin is a directory under `~/.config/oshbx/agents/` or `~/.config/oshbx/plugins/`, or a link to one.
-Each directory there counts as enabled.
+A plugin is a directory under `~/.config/oshbx/plugins/`.
+Links to a directory elsewhere work too.
+A harness is a plugin that runs an agent.
+A credential plugin gives `oshbx setup` the key of a provider.
+`oshbx plugins credential default NAME` says which one `oshbx setup` asks.
+A plugin is on when `plugins=` in `config` names it, whether bundled or your own.
 Each bundled one has a page of its own:
 
 | Kind | Name | What it adds | Key |
 | --- | --- | --- | --- |
-| Agent | [opencode](plugins/opencode.md) | The OpenCode agent | one of the keys of the providers below |
-| Agent | [claude](plugins/claude.md) | The Claude Code agent | `ANTHROPIC_API_KEY` |
-| Plugin | [docker](plugins/docker.md) | Builds the sandbox image and manages volumes with Docker | |
-| Plugin | [podman](plugins/podman.md) | Builds the sandbox image and manages volumes with Podman | |
+| Harness | [opencode](plugins/opencode.md) | OpenCode, which runs an agent | one of the keys of the providers below |
+| Harness | [claude](plugins/claude.md) | Claude Code, which runs an agent | `ANTHROPIC_API_KEY` |
+| Harness | [codex](plugins/codex.md) | Codex, which runs an agent | `OPENAI_API_KEY` |
+| Plugin | [docker](plugins/docker.md) | Builds the sandbox image and the volumes a plugin mounts, with Docker | |
+| Plugin | [podman](plugins/podman.md) | Builds the sandbox image and the volumes a plugin mounts, with Podman | |
 | Plugin | [mise](plugins/mise.md) | The tools of a repository, installed by mise | |
 | Plugin | [openspec](plugins/openspec.md) | The OpenSpec store a repository declares | |
-| Plugin | [pass](plugins/pass.md) | Provider credentials from `pass` | |
-| Plugin | [keychain-macos](plugins/keychain-macos.md) | Provider credentials from the keychain of macOS | |
-| Plugin | [secret-service-linux](plugins/secret-service-linux.md) | Provider credentials from the Secret Service of Linux | |
-| Plugin | [github](plugins/github.md) | `gh` and `git` on GitHub as the user, with the token kept by OpenShell | `GH_TOKEN` |
+| Credential plugin | [pass](plugins/pass.md) | Provider credentials from `pass` | |
+| Credential plugin | [keychain-macos](plugins/keychain-macos.md) | Provider credentials from the keychain of macOS | |
+| Credential plugin | [secret-service-linux](plugins/secret-service-linux.md) | Provider credentials from the Secret Service of Linux | |
+| Plugin | [github](plugins/github.md) | `gh` and `git` on GitHub as the user, with the token kept by OpenShell, and a rule that asks before a write on GitHub | `GH_TOKEN` |
+| Plugin | [docker-mcp](plugins/docker-mcp.md) | The tools of a Docker MCP Gateway on the host | `MCP_GATEWAY_AUTH_TOKEN` |
 | Plugin | [skills](plugins/skills.md) | The skills of `~/.agents/skills` | |
 | Plugin | [anthropic](plugins/anthropic.md) | The profile of the Anthropic API | `ANTHROPIC_API_KEY` |
 | Plugin | [zai-coding-plan](plugins/zai-coding-plan.md) | The profile of the Z.ai coding plan | `ZAI_CODING_PLAN_API_KEY` |
@@ -26,15 +32,18 @@ Each bundled one has a page of its own:
 
 ## Turn one on
 
-`oshbx plugins enable NAME...` links a bundled agent or plugin into your configuration folder.
-`oshbx plugins disable NAME...` removes that link alone.
+`oshbx plugins enable NAME...` turns plugins on, bundled or your own, by adding them to `plugins=` in `config`.
+`oshbx plugins disable NAME...` turns them off by removing them from that line.
+The directory of the plugin stays.
+A provider of the plugin stays in OpenShell, and `disable` prints how to delete it.
 
-Turn on the agent you want, a driver such as `docker` or `podman`, and the plugins that bring the keys your agent needs:
+Turn on the harness you want, a driver such as `docker` or `podman`,
+and the plugins that bring the keys your agent needs:
 
 ```sh
 oshbx plugins enable claude docker pass anthropic
 ```
 
-`oshbx plugins` lists every bundled agent and plugin with `on` or `off`.
+`oshbx plugins` lists every bundled plugin with `on` or `off`.
 
 To write your own, see [Writing a plugin](writing-a-plugin.md).

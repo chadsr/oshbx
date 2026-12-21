@@ -34,9 +34,8 @@ and the sandbox image comes in layers.
 - **The image's numeric user** replaces a hard-coded uid for the volumes oshbx creates.
 - **Bundled:** the OpenCode and Claude Code agents, and the mise, openspec, pass, and skills plugins.
   The first two plugins bring a layer of their own.
-- **Either object format of git.**
-  - **Either object format of git.** oshbx treats a repository in the SHA-1 object format
-    and one in the SHA-256 object format alike: the checkout of the sandbox takes the form of the repository.
+- **Either object format of git.** oshbx treats a repository in the SHA-1 object format
+  and one in the SHA-256 object format alike: the checkout of the sandbox takes the form of the repository.
 - **Repository tooling:** lint and a test suite.
 
 Every capability is new, so nothing is **BREAKING**.
@@ -45,41 +44,35 @@ Every capability is new, so nothing is **BREAKING**.
 
 ### New capabilities
 
-- `command-interface`: the words on the command line.
-  The specification covers the command a session runs and tells the name of an agent from the name of a directory.
-- `configuration`: the one folder oshbx reads and what it validates there.
-  The specification also covers how oshbx chooses the default agent
-  and how each location resolves through the XDG variables.
-- `plugin-api`: how an agent or a plugin extends oshbx.
-  The specification covers the directory of an extension and its declarations,
-  as well as its hooks and the helpers it may call.
+- `command-interface`: the words on the command line and the command a session runs.
+  It also tells the name of an agent from the name of a directory.
+- `configuration`: the one folder oshbx reads and what it validates there, including the default agent.
+  Each location resolves through the XDG variables.
+- `plugin-api`: how an agent or a plugin extends oshbx, from its directory and declarations to its hooks and helpers.
 - `sandbox-calls`: how oshbx talks to a sandbox, and the care it takes with everything that comes back from it.
-- `sandbox-lifecycle`: the sandbox oshbx keeps for a repository: its name, when it's created, started, replaced,
+- `sandbox-lifecycle`: the sandbox oshbx keeps for a repository: its name, and when it's created, started, replaced,
   stopped, discarded, and listed.
 - `sandbox-volumes`: the volumes that remain when a sandbox ends.
   An agent or plugin persists some of them, and the sandbox mounts existing ones.
 - `sandbox-image`: the image a sandbox runs from.
-  The chain has a base and one layer per agent and per plugin with a tool,
-  and the specification says when oshbx builds the chain again.
-- `sandbox-policy`: the policy that oshbx assembles from the base and from every agent and plugin. oshbx checks it
-  before it creates a sandbox.
+  Its chain has a base and one layer per agent and per plugin with a tool,
+  and oshbx builds it again when its inputs change.
+- `sandbox-policy`: the policy oshbx assembles from the base and from every agent and plugin,
+  checked before it creates a sandbox.
 - `push`: what goes into the sandbox: the host's branch and working tree, uncommitted edits included.
 - `pull`: what comes back: the sandbox's commits and edits as a three-way merge in git's own way.
-- `pull-conflicts`: the edits a pull refuses to decide.
-  The specification covers the record oshbx keeps of them and the way oshbx waits for the user.
-- `pull-recovery`: a pull that didn't finish.
-  A write may have stopped or the sandbox may no longer exist.
-  The specification also covers how oshbx offers the work again.
-- `sessions`: one run of an agent.
-  The specification covers the locks that keep commands and sessions apart.
-  It also covers agents that share a working tree.
-- `extra-checkouts`: checkouts besides the project that a plugin declares. oshbx syncs them in and out like the project.
+- `pull-conflicts`: the edits a pull refuses to decide,
+  with the record oshbx keeps of them and how it waits for the user.
+- `pull-recovery`: a pull that didn't finish,
+  and how oshbx offers the work again when a write stopped or the sandbox no longer exists.
+- `sessions`: one run of an agent, with the locks between commands and sessions and with agents
+  that share a working tree.
+- `extra-checkouts`: checkouts besides the project that a plugin declares, synced in and out like the project.
 - `setup`: the profiles oshbx imports or updates, and the credentials of providers.
 - `diagnose`: one command that checks every link a session needs and names the fix of each one that fails.
 - `bundled-agents`: the OpenCode and Claude Code agents that come with oshbx.
 - `bundled-plugins`: the mise, openspec, pass and skills plugins that come with oshbx.
-- `portability`: which interpreter each part needs.
-  `bash` runs on the host, and POSIX `sh` runs in the sandbox and in the image.
+- `portability`: which interpreter each part needs: `bash` on the host, POSIX `sh` in the sandbox and in the image.
 - `verification`: how the repository checks itself, from lint and the test suite to a run against a real gateway.
 
 ### Modified capabilities

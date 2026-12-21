@@ -1,0 +1,24 @@
+id: mcp-gateway
+display_name: 'Docker MCP Gateway'
+description: 'Tools of a Docker MCP Gateway on the host'
+category: other
+credentials:
+  - name: token
+    description: 'Token for a gateway that runs with auth'
+    env_vars: [MCP_GATEWAY_AUTH_TOKEN]
+    required: false
+    auth_style: bearer
+    header_name: authorization
+    stable_placeholder: true
+endpoints:
+  - host: host.openshell.internal
+    port: 8811
+    path: /mcp
+    protocol: mcp
+    enforcement: enforce
+    allowed_ips: [172.17.0.1/32]
+    mcp:
+      allow_all_known_mcp_methods: true
+      # Every revision OpenShell knows. A request with another revision gets 403 until it is listed.
+      versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
+binaries: [/usr/local/bin/claude, /usr/local/bin/codex, /usr/local/bin/opencode]
