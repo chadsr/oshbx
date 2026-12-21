@@ -185,7 +185,8 @@ persisted)
     else
       k="gone"
     fi
-    echo "$k $(find "$d" -type f 2>/dev/null | wc -l)"
+    # The host compares the count as text, and BSD wc pads it.
+    echo "$k $(find "$d" -type f 2>/dev/null | wc -l | tr -d ' ')"
   done
   ;;
 *)

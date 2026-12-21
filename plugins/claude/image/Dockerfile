@@ -16,7 +16,8 @@ COPY managed-settings.json CLAUDE.md /etc/claude-code/
 COPY mcp-list /usr/local/lib/oshbx/mcp-list-claude
 RUN sh /usr/local/lib/oshbx/mcp-list-claude
 COPY install.sh /tmp/install-claude.sh
-RUN --mount=type=bind,from=package,source=/package/node_modules/@anthropic-ai,target=/tmp/claude-packages \
+# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+RUN --mount=type=bind,from=package,source=/package/node_modules/@anthropic-ai,target=/usr/local/src/claude-packages \
     sh /tmp/install-claude.sh && rm /tmp/install-claude.sh
 ENV CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude
 COPY profile.sh /etc/profile.d/claude.sh

@@ -44,6 +44,9 @@ One is complete when its run on GitHub shows it.
     a file that git ignores stays on the host, `openshell sandbox download` fetches a file of the checkout,
     and a sandbox created again after a `discard` brings back the directory the agent persisted.
   - `sessions.bats`: two sessions share one sandbox, and the last exit stops it.
+  - `state.bats`: in a persisted directory, a link is dropped with a warning.
+    A FIFO comes back as a plain file, and the modes are those of a copy.
+    `stop`, then a session, saves the state, and `prune --state` removes it.
     Verify: `hk check --all` passes on the directory, and `grep -rnw docker integration` prints the mocks,
     the defaults of `DRIVER`, the `case` of 1.5 and the plugin `docker-mcp` alone.
 - [x] 1.2 Check the step of the package against the release `prereleases`, with the package unpacked and not run.

@@ -276,7 +276,7 @@ PLUGIN
   assert_success
   assert_output --partial "sandbox create: $n"
   assert_file_contains "$OSHBX_TEST_ROOT/.local/share/mine/notes" 'a session'
-  awk '/^openshell sandbox upload \S+ \S+ \/sandbox\/\.local\/share /{p = 1} / oshbx marker /{exit !p}' "$MOCK_LOG"
+  awk '/^openshell sandbox upload [^[:space:]]+ [^[:space:]]+ \/sandbox\/\.local\/share /{p = 1} / oshbx marker /{exit !p}' "$MOCK_LOG"
 }
 
 @test "sandbox-lifecycle: A failed creation leaves nothing to stop (Creation fails): oshbx stops with the error and makes no call to stop the sandbox" {

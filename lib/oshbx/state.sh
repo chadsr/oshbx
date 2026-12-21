@@ -39,9 +39,10 @@ state_copy() (
   local dir=$1 copy=$2 new="$2.new" old="$2.old" links=0 rc=0
   rm -rf -- "$new" "$old"
   umask 077
+  # BSD wc pads its counts with blanks.
   {
     mkdir -p -- "${new%/*}" && down "$dir" "$new" &&
-      links="$(find "$new" -type l | wc -l)" &&
+      links="$(find "$new" -type l | wc -l | tr -d ' ')" &&
       find "$new" ! -type f ! -type d -delete 2>/dev/null &&
       find "$new" -type d -exec chmod 700 {} + &&
       find "$new" -type f -exec chmod 600 {} + &&
@@ -69,7 +70,7 @@ state_restore() {
     [[ -d "$copy" ]] || continue
     here=""
     sx -- mkdir -p -- "${dir%/*}" && up "$copy" "${dir%/*}" --no-git-ignore && here="$(rsh persisted "$dir")"
-    if [[ "$here" != "dir $(find "$copy" -type f | wc -l)" ]]; then
+    if [[ "$here" != "dir $(find "$copy" -type f | wc -l | tr -d ' ')" ]]; then
       create_cut
       # shellcheck disable=SC2034  # read by the EXIT trap of the command
       GONE=sandbox

@@ -17,9 +17,10 @@ COPY --from=package /package/node_modules /usr/local/lib/node_modules
 COPY --chmod=755 openspec.sh /usr/local/bin/openspec
 ENV OPENSPEC_TELEMETRY=0
 COPY profile.sh /etc/profile.d/openspec.sh
-RUN --mount=type=bind,from=package,source=/usr/local/bin/node,target=/tmp/node-musl \
-    --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/tmp/node-glibc \
-    for candidate in /tmp/node-musl /tmp/node-glibc; do \
+# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+RUN --mount=type=bind,from=package,source=/usr/local/bin/node,target=/usr/local/src/node-musl \
+    --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/usr/local/src/node-glibc \
+    for candidate in /usr/local/src/node-musl /usr/local/src/node-glibc; do \
       cp "$candidate" /usr/local/bin/node && /usr/local/bin/node --version && break; \
     done || { echo "ERROR: the layer of the openspec plugin has no node for this base: $(. /etc/os-release && echo "$ID $VERSION_ID"). Node.js is built for x86_64 and aarch64 Linux with glibc or musl" >&2; exit 1; }
 USER 1000

@@ -2,7 +2,7 @@
 # shellcheck shell=bats
 load 'test_helper'
 
-@test "state: a link, a FIFO and an executable in a persisted directory come back as plain files, with the modes of a copy" {
+@test "state: a link in a persisted directory is dropped with a warning, a FIFO comes back as a plain file, and the modes are those of a copy" {
   local copy="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep"
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep/sub && echo notes >/sandbox/first-keep/notes
     printf "#!/bin/sh\necho run\n" >/sandbox/first-keep/sub/run && chmod 755 /sandbox/first-keep/sub/run
@@ -10,10 +10,11 @@ load 'test_helper'
   run oshbx "$REPO" pull
   assert_success
   assert_output --partial 'nothing to pull'
+  assert_output --partial '1 link is not saved'
   assert_file_contains "$copy/notes" '^notes$'
   assert_file_contains "$copy/sub/run" '^echo run$'
-  assert_not_exists "$copy/fifo"
-  run find "$copy" -type l
+  # The gateway brings a FIFO back as a plain file, where the mocks of the unit tests drop it.
+  run find "$copy" '!' -type d '!' -type f
   assert_output ''
   assert_equal 600 "$(file_mode "$copy/notes")"
   assert_equal 700 "$(file_mode "$copy/sub")"

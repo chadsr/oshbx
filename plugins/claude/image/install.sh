@@ -6,7 +6,7 @@ aarch64 | arm64) set -- arm64 x64 ;;
 esac
 for arch; do
   for suffix in "" -musl; do
-    bin="/tmp/claude-packages/claude-code-linux-$arch$suffix/claude"
+    bin="/usr/local/src/claude-packages/claude-code-linux-$arch$suffix/claude"
     if "$bin" --version >/dev/null 2>&1; then
       exec install -m 755 "$bin" /usr/local/bin/claude
     fi

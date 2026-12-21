@@ -13,7 +13,8 @@ ENV CODEX_HOME=/sandbox/.local/share/codex
 RUN mkdir -p "$CODEX_HOME" && chown 1000:1000 "$CODEX_HOME"
 # Codex looks for rg and other tools next to its binary, so the whole package tree is copied.
 COPY install.sh /tmp/install-codex.sh
-RUN --mount=type=bind,from=package,source=/package/node_modules/@openai,target=/tmp/codex-packages \
+# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+RUN --mount=type=bind,from=package,source=/package/node_modules/@openai,target=/usr/local/src/codex-packages \
     sh /tmp/install-codex.sh && rm /tmp/install-codex.sh
 # Run on tmpfs, since Codex writes helper files at each start and would leave them root-owned.
 RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check /usr/local/lib/codex/bin/codex --version

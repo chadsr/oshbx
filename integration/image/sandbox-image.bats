@@ -35,11 +35,12 @@ setup_file() {
   done
 }
 
-@test "sandbox-image: the home of the user of the image is writable" {
+@test "sandbox-image: the home of the user of the image and /tmp are writable" {
   run "$DRIVER" run --rm --network none "$TAG" sh -c '
     for d in . .config .cache .local .local/share .local/state; do
       [ -w "$HOME/$d" ] || { echo "ERROR: not writable by the user of the image: $HOME/$d" >&2; exit 1; }
-    done'
+    done
+    [ -w /tmp ] || { echo "ERROR: /tmp is not writable by the user of the image, and the agents write their temporary files there" >&2; exit 1; }'
   assert_success
 }
 
