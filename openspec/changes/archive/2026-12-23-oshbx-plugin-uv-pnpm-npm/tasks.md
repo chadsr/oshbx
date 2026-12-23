@@ -29,16 +29,16 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       In `tests/bundled-plugins.bats`, add `The network rules of uv (The hosts)`: with the plugin alone on,
       the policy lists each host of the file, its keys start with `uv_` and its `binaries` names `/usr/local/bin/uv`.
       Verify: `hk check plugins/uv/network.yaml` passes, and the test passes.
-- [ ] 1.3 `plugins/uv/image/Dockerfile`: `ARG BASE` and `FROM ${BASE}`,
-      the images of uv for its musl build and its glibc build, each pinned by the digest of its index,
+- [x] 1.3 `plugins/uv/image/Dockerfile`: `ARG BASE` and `FROM ${BASE}`,
+      the images of uv for its musl build and its glibc build, each named by its version tag,
       the executable that runs copied to `/usr/local/bin/uv`, and a failure whose message gives the base.
-      If uv has no image for a libc, the layer takes the release archive with its `.sha256`.
+      Renovate pins the digest of the index of each (`docker:pinDigests`).
       The rest of the image is unchanged.
       In `tests/bundled-plugins.bats`, add `The uv layer (The check)`, on the test of mise:
       `docker run --rm --network none oshbx-sandbox uv --version` comes after the build of `oshbx-sandbox`.
       Verify: `hk check plugins/uv/image` passes, and the test passes.
       CI builds the layer on both bases in 4.1.
-- [ ] 1.4 `plugins/uv/README.md` by `The README of a bundled plugin`:
+- [x] 1.4 `plugins/uv/README.md` by `The README of a bundled plugin`:
       what it needs on the host (nothing) and in the sandbox
       (its layer, or `uv` in the image with `from=` or `template=`).
       It says what it declares, where the install goes, that the session opens where the `uv.lock` is,
@@ -118,7 +118,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
 
 ## 4. CI and the spec
 
-- [ ] 4.1 `integration/image/sandbox-image.bats`: `uv`,
+- [x] 4.1 `integration/image/sandbox-image.bats`: `uv`,
       `pnpm` and `npm` join the tools of `A layer builds on every base: the binary of each tool runs in the image`.
       Add `A base with glibc: the layers of uv, pnpm and npm build on an image with glibc`:
       each layer built with `BASE` set to the `trixie-slim` image of `openspec`,
@@ -127,7 +127,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       `pnpm store path` and `npm config get cache` print a path below a directory the conf caches.
       Verify: the file passes where the driver builds, and fails before its first test where it can't.
       CI runs it in Test (sandbox images).
-- [ ] 4.2 `integration/gateway/test_helper.bash`: `uv`,
+- [x] 4.2 `integration/gateway/test_helper.bash`: `uv`,
       `pnpm` and `npm` join the mocks that `real_tools` refuses first on PATH.
       `integration/gateway/state.bats` gets `The cache of uv (A replacement sandbox)`,
       and the same for pnpm and for npm, on the tests of the cache of mise,
@@ -160,7 +160,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
 
 ## 5. The whole
 
-- [ ] 5.1 The lint passes: `hk check --all`, with shellcheck on both sides,
+- [x] 5.1 The lint passes: `hk check --all`, with shellcheck on both sides,
       hadolint on the three Dockerfiles and `openshell policy lint` on the three fragments.
 - [x] 5.2 The suite passes: `bats --recursive --print-output-on-failure tests`.
 - [x] 5.3 The change validates: `openspec validate oshbx-plugin-uv-pnpm-npm --strict`.

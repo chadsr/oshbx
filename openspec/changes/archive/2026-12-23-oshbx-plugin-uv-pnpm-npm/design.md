@@ -180,11 +180,11 @@ The line is the directory of what npm downloads, and the logs remain beside it, 
 
 ### 7. The layers: one binary a libc, and Node.js for the two of JavaScript
 
-- **uv** copies `uv` from an image of uv for the libc of the base, pinned by the digest of its index.
+- **uv** copies `uv` from an image of uv for the libc of the base, named by its version tag.
   It tries the musl image and then the glibc one, as the layer of `openspec` tries node.
   It fails with the base in the message.
-  The image suite builds the layer on both and refuses a digest whose index has no `linux/arm64`,
-  and if the images of uv don't suit, the layer takes the release archives with their `.sha256`.
+  Renovate pins the digest of the index of each, so no task writes one by hand.
+  The image suite builds the layer on both and refuses a digest whose index has no `linux/arm64`.
 - **pnpm** is the way `codex` is: `package.json` names the four executables of pnpm, exactly,
   and `npm ci --ignore-scripts` runs in the alpine image of node and in the glibc one.
   The final stage copies the executable that runs to `/usr/local/bin/pnpm`, and `node` to `/usr/local/bin/node`.

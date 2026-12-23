@@ -100,6 +100,51 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   refute_output --partial '==> saved'
 }
 
+@test "state: the cache of uv (A replacement sandbox): the push installs, the pull saves each cache once, a push with nothing to install saves nothing, and a sandbox that replaces the first installs from the caches" {
+  local first second hash
+  uv_project
+  git -C "$REPO" add -A
+  git -C "$REPO" commit -qm uv
+  # The push of the sandbox that exists makes uv manage a Python into the two directories the uv plugin caches.
+  run oshbx "$REPO" push
+  assert_success
+  openshell sandbox start "$NAME"
+  read_target
+  run in_sandbox sh -c "cd '$TARGET' && .venv/bin/python --version"
+  assert_success
+  run oshbx "$REPO" pull
+  assert_success
+  first="$(cache_of /sandbox/.cache/uv)"
+  second="$(cache_of /sandbox/.local/share/uv)"
+  assert_output --partial "==> saved $NAME:/sandbox/.cache/uv to $first"
+  assert_output --partial "==> saved $NAME:/sandbox/.local/share/uv to $second"
+  assert_equal 2 "$(grep -c -F '==> saved' <<<"$output")"
+  # A second install may add to the caches. A third has nothing to do and leaves them as they were.
+  run oshbx "$REPO" push
+  assert_success
+  run oshbx "$REPO" pull
+  assert_success
+  hash="$(cat -- "$first.hash" "$second.hash")"
+  run oshbx "$REPO" push
+  assert_success
+  run oshbx "$REPO" pull
+  assert_success
+  refute_output --partial '==> saved'
+  assert_equal "$hash" "$(cat -- "$first.hash" "$second.hash")"
+  # A sandbox that oshbx creates again starts from the archives. With its hosts denied, its install runs from the caches.
+  printf 'network\n' | write_drop_in uv 10-no-network.conf
+  oshbx "$REPO" discard
+  sandbox_up
+  run oshbx "$REPO" push
+  assert_success
+  openshell sandbox start "$NAME"
+  run in_sandbox sh -c "cd '$TARGET' && .venv/bin/python --version"
+  assert_success
+  run oshbx "$REPO" pull
+  assert_success
+  refute_output --partial '==> saved'
+}
+
 @test "state: the cache of pnpm (A replacement sandbox): the push installs, the pull saves the store once, a push with nothing to install saves nothing, and a sandbox that replaces the first installs from the cache" {
   local cache hash
   pnpm_project

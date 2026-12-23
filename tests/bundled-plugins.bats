@@ -395,6 +395,19 @@ after_upload() {
   assert_file_matches "$(assembled_policy)" '/usr/local/bin/pnpm$'
 }
 
+@test "bundled-plugins: The uv layer (The check): uv --version ran in the final image, with no network" {
+  local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/uv/image/Dockerfile"
+  bundled_plugins uv
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  checked_after_build uv
+  # One image for each libc, and the one for the libc of the base gives the executable.
+  assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+-alpine AS uv-musl$'
+  assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+ AS uv-glibc$'
+  assert_file_matches "$layer" '^      cp "/usr/local/src/uv-[$]libc" /usr/local/bin/uv && /usr/local/bin/uv --version && break; \\$'
+}
+
 @test "bundled-plugins: The pnpm layer (The check): pnpm --version ran in the final image, with no network" {
   local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/pnpm/image/Dockerfile"
   bundled_plugins pnpm

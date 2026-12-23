@@ -92,7 +92,7 @@ Copy what you want to keep.
 
 ## The layer
 
-The binary comes from the images of uv on `ghcr.io`, each pinned by the digest of its index.
-One is built for musl and one for glibc, and the layer takes the one for the base,
-so it runs on the alpine base and on a base with glibc of your own.
+The binary comes from the images of uv on `ghcr.io`, one built for musl and one for glibc,
+and the layer takes the one for the base, so it runs on the alpine base and on a base with glibc of your own.
+Renovate pins the digest of the index of each image.
 After the build of the image, `uv --version` runs in it without a network.

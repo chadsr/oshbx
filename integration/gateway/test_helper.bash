@@ -92,8 +92,8 @@ stub_checkouts() { printf 'stub\t%s\t/sandbox/stub-store\n' '$STORE'; }
 PLUGIN
   local profile="$OSHBX_CFG/plugins/stub/profile.yaml"
   printf 'id: %s\ndisplay_name: oshbx real\ncredentials: []\nendpoints: []\n' "$PROVIDER" >"$profile"
-  # The plugins mise, pnpm and npm are on in every world, so one image serves the files that check their caches.
-  printf 'plugins=%s first second once stub mise pnpm npm\nharness=first\n' "$DRIVER" >"$OSHBX_CFG/config"
+  # The plugins mise, uv, pnpm and npm are on in every world, so one image serves the files that check their caches.
+  printf 'plugins=%s first second once stub mise uv pnpm npm\nharness=first\n' "$DRIVER" >"$OSHBX_CFG/config"
   local name
   for name in first second once stub; do trust "$name"; done
 
@@ -185,6 +185,28 @@ snapshots:
 
   ms@2.1.3: {}
 YAML
+}
+
+# The repository gets a pyproject.toml with the lockfile of uv, for a project without dependencies.
+# Its install makes uv manage a Python, which is a build for musl.
+uv_project() {
+  cat >"$REPO/pyproject.toml" <<'TOML'
+[project]
+name = "proj"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+TOML
+  cat >"$REPO/uv.lock" <<'TOML'
+version = 1
+revision = 5
+requires-python = ">=3.12"
+
+[[package]]
+name = "proj"
+version = "0.1.0"
+source = { virtual = "." }
+TOML
 }
 
 # The directory of the checkout in the sandbox, as oshbx wrote it down.
