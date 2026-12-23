@@ -17,7 +17,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
 
 ## 1. `uv`
 
-- [ ] 1.1 `plugins/uv/plugin.conf` as decision 1 lists and `plugins/uv/sandbox.sh` with `oshbx_uv` of decision 2.
+- [x] 1.1 `plugins/uv/plugin.conf` as decision 1 lists and `plugins/uv/sandbox.sh` with `oshbx_uv` of decision 2.
       `tests/bin/uv` is a copy of `tests/bin/mise` that logs each argument after `uv` and fails
       when `MOCK_UV_FAIL` is set.
       In `tests/bundled-plugins.bats`, add the tests of the four scenarios of `The environment of a uv project`,
@@ -25,7 +25,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       `The sandbox has no uv` uses `without_tool uv` and asserts that `uv` wasn't called.
       Verify: `hk check plugins/uv tests/bin/uv` passes,
       and `bats --print-output-on-failure tests/bundled-plugins.bats` passes.
-- [ ] 1.2 `plugins/uv/network.yaml` with the entry of decision 8, under the key `uv_packages`.
+- [x] 1.2 `plugins/uv/network.yaml` with the entry of decision 8, under the key `uv_packages`.
       In `tests/bundled-plugins.bats`, add `The network rules of uv (The hosts)`: with the plugin alone on,
       the policy lists each host of the file, its keys start with `uv_` and its `binaries` names `/usr/local/bin/uv`.
       Verify: `hk check plugins/uv/network.yaml` passes, and the test passes.
@@ -57,17 +57,17 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
 
 ## 2. `pnpm`
 
-- [ ] 2.1 `plugins/pnpm/plugin.conf` and `plugins/pnpm/sandbox.sh` with `oshbx_pnpm`, which looks for `pnpm-lock.yaml`,
+- [x] 2.1 `plugins/pnpm/plugin.conf` and `plugins/pnpm/sandbox.sh` with `oshbx_pnpm`, which looks for `pnpm-lock.yaml`,
       ignores `node_modules` and runs `pnpm install --frozen-lockfile`.
       `tests/bin/pnpm` with `MOCK_PNPM_FAIL`.
       In `tests/bundled-plugins.bats`, add the tests of the four scenarios of `The environment of a pnpm project`.
       Verify: `hk check plugins/pnpm tests/bin/pnpm` passes,
       and `bats --print-output-on-failure tests/bundled-plugins.bats` passes.
-- [ ] 2.2 `plugins/pnpm/network.yaml`: the npm registry with `allow_encoded_slash` and `nodejs.org` without it,
+- [x] 2.2 `plugins/pnpm/network.yaml`: the npm registry with `allow_encoded_slash` and `nodejs.org` without it,
       as the file of mise has both, under the key `pnpm_packages`, bound to `/usr/local/bin/pnpm`.
       In `tests/bundled-plugins.bats`, add `The network rules of pnpm (The hosts)`.
       Verify: `hk check plugins/pnpm/network.yaml` passes, and the test passes.
-- [ ] 2.3 `plugins/pnpm/image/`: a `package.json` that names `@pnpm/exe.linux-x64`, `-x64-musl`,
+- [x] 2.3 `plugins/pnpm/image/`: a `package.json` that names `@pnpm/exe.linux-x64`, `-x64-musl`,
       `-arm64` and `-arm64-musl` at `12.30.1`, with its `package-lock.json`,
       and a `Dockerfile` that runs `npm ci --ignore-scripts` in the alpine image of node and in the trixie one,
       then copies the executable that runs to `/usr/local/bin/pnpm` and `node` to `/usr/local/bin/node`,
@@ -75,7 +75,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       `renovate.jsonc` moves the four `@pnpm/exe.*` as one release.
       In `tests/bundled-plugins.bats`, add `The pnpm layer (The check)`.
       Verify: `hk check plugins/pnpm/image renovate.jsonc` passes, and the test passes.
-- [ ] 2.4 `plugins/pnpm/README.md` and `docs/src/plugins/pnpm.md`, with the row and the line, as 1.4 does for uv.
+- [x] 2.4 `plugins/pnpm/README.md` and `docs/src/plugins/pnpm.md`, with the row and the line, as 1.4 does for uv.
       The README says that pnpm 10 and later blocks the scripts of dependencies unless the repository allowlists them,
       that the layer brings Node.js at one version, `26.15.0`, and that `.nvmrc`,
       `.node-version` and `engines` are not read.
@@ -87,21 +87,21 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
 
 ## 3. `npm`
 
-- [ ] 3.1 `plugins/npm/plugin.conf` and `plugins/npm/sandbox.sh` with `oshbx_npm`, which looks for `package-lock.json`,
+- [x] 3.1 `plugins/npm/plugin.conf` and `plugins/npm/sandbox.sh` with `oshbx_npm`, which looks for `package-lock.json`,
       ignores `node_modules` and runs `npm ci`.
       `tests/bin/npm` with `MOCK_NPM_FAIL`.
       In `tests/bundled-plugins.bats`, add the tests of the four scenarios of `The environment of an npm project`.
       Verify: `hk check plugins/npm tests/bin/npm` passes,
       and `bats --print-output-on-failure tests/bundled-plugins.bats` passes.
-- [ ] 3.2 `plugins/npm/network.yaml`: the npm registry with `allow_encoded_slash`, under the key `npm_packages`,
+- [x] 3.2 `plugins/npm/network.yaml`: the npm registry with `allow_encoded_slash`, under the key `npm_packages`,
       bound to `/usr/local/bin/node`.
       In `tests/bundled-plugins.bats`, add `The network rules of npm (The hosts)`.
       Verify: `hk check plugins/npm/network.yaml` passes, and the test passes.
-- [ ] 3.3 `plugins/npm/image/Dockerfile`: `node`, `npm` and `npx` from the two images of node that `openspec` pins,
+- [x] 3.3 `plugins/npm/image/Dockerfile`: `node`, `npm` and `npx` from the two images of node that `openspec` pins,
       `node` for the libc of the base and the files of npm from one stage.
       In `tests/bundled-plugins.bats`, add `The npm layer (The check)`.
       Verify: `hk check plugins/npm/image` passes, and the test passes.
-- [ ] 3.4 `plugins/npm/README.md` and `docs/src/plugins/npm.md`, with the row and the line, as 1.4 does for uv.
+- [x] 3.4 `plugins/npm/README.md` and `docs/src/plugins/npm.md`, with the row and the line, as 1.4 does for uv.
       The README says that `npm ci` writes `node_modules` again at each push, from the cache,
       that every `node` process may reach the registry, that the layer brings Node.js at one version, `26.15.0`,
       that `.nvmrc`, `.node-version` and `engines` are not read,
@@ -109,7 +109,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       In `tests/bundled-plugins.bats`, add `The cache of npm (A replacement sandbox)`.
       Verify: `vale plugins/npm docs/src/plugins/npm.md docs/src/plugins.md docs/src/SUMMARY.md` passes,
       `mdbook build docs` passes, and the test passes.
-- [ ] 3.5 In `tests/bundled-plugins.bats`, add `The install stays in the sandbox (A repository that doesn't ignore it)`,
+- [x] 3.5 In `tests/bundled-plugins.bats`, add `The install stays in the sandbox (A repository that doesn't ignore it)`,
       over the three plugins: a repository with its lockfile and no ignore for the directory of the install,
       and a harness that writes a file under that directory in the sandbox.
       After the push, `.git/info/exclude` of the sandbox's checkout lists the directory, the pull leaves the file out,
@@ -141,7 +141,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       Verify: the file passes where a gateway is registered and the driver runs,
       and fails before its first test where neither does.
       CI runs it in Test (gateway).
-- [ ] 4.3 `integration/gateway/push.bats`: `push: a use-node-version of pnpm fetches a Node that runs on the sandbox`.
+- [x] 4.3 `integration/gateway/push.bats`: `push: a use-node-version of pnpm fetches a Node that runs on the sandbox`.
       A repository whose `pnpm-workspace.yaml` holds `use-node-version` at a Node other than `26.15.0`
       and whose `pnpm-lock.yaml` names a package.
       After the push, `pnpm run` in the sandbox reports that Node and a bare `node` reports `v26.15.0`,
@@ -151,7 +151,7 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       Verify: the file passes where a gateway is registered and the driver runs,
       and fails before its first test where neither does.
       CI runs it in Test (gateway).
-- [ ] 4.4 In `openspec/specs/bundled-plugins/spec.md`, extend the Purpose by hand: `uv`,
+- [x] 4.4 In `openspec/specs/bundled-plugins/spec.md`, extend the Purpose by hand: `uv`,
       `pnpm` and `npm` install what a lockfile of a repository names.
       A delta ignores the Purpose of a capability that exists.
       Add to `.styles/config/vocabularies/oshbx/accept.txt` the words of the new pages that `vale` asks for.
@@ -162,8 +162,8 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
 
 - [ ] 5.1 The lint passes: `hk check --all`, with shellcheck on both sides,
       hadolint on the three Dockerfiles and `openshell policy lint` on the three fragments.
-- [ ] 5.2 The suite passes: `bats --recursive --print-output-on-failure tests`.
-- [ ] 5.3 The change validates: `openspec validate oshbx-plugin-uv-pnpm-npm --strict`.
+- [x] 5.2 The suite passes: `bats --recursive --print-output-on-failure tests`.
+- [x] 5.3 The change validates: `openspec validate oshbx-plugin-uv-pnpm-npm --strict`.
 
 ## Workflow follow-up
 
