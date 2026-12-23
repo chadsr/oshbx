@@ -5,7 +5,7 @@ A harness is the plugin that runs the agent.
 
 - **Registers** the command `opencode`, which a session runs in the sandbox.
 - **Persists** `/sandbox/.local/share/opencode`,
-  `/sandbox/.local/state/opencode` and `/sandbox/.opencode/plan` with `oshbx_persist`.
+  `/sandbox/.local/state/opencode` and `/sandbox/.opencode/plan` with a `persist` line of its `plugin.conf`.
   They hold the sessions and the prompt history of OpenCode,
   along with its plans. oshbx saves them on the machine as [saved state](../configuration.md#saved-state).
 - **Copies in** at every push, into `/sandbox/.config/opencode`, each of `AGENTS.md`, `agents`, `cli.json`, `commands`,
@@ -36,6 +36,9 @@ The configuration of the host adds to it. oshbx sets these, and the file leaves 
 - **Freedom of the agent.**
   The permissions allow reading `*.env` and `*.env.*`.
   Without them, OpenCode asks before a `.env` file that `--with` sends in.
+  One allows `external_directory` on every path: the policy of the sandbox alone limits where the agent works.
+  Without it, a rule of the host that asks outside the project asks before `/tmp` and the home directory.
+  It asks the same before every other path outside the checkout.
 - **What the sandbox needs to work.**
   `instructions` names `/etc/opencode/sandbox.AGENTS.md`.
   Without it, the agent wouldn't know how its work returns.
@@ -76,12 +79,15 @@ as the `profile.yaml` of a bundled provider plugin shows.
 A layer extends the bundled configuration with `agents/`, `commands`, `skills/` and `plugins/` under `/etc/opencode`.
 A layer overrides the bundled configuration by replacing `/etc/opencode/opencode.jsonc`.
 
-Keep your personal tools, appends to `sandbox.AGENTS.md` and extra `network.yaml` hosts in a separate plugin too.
-Name it `~/.config/oshbx/plugins/personal/`, with no `plugin.sh`.
-It copies each file where it belongs in its `image/Dockerfile`.
-Its name must sort after `opencode`, since a later layer replaces the file of an earlier one.
-Then `plugins/opencode` can stay a link to upstream.
-Put `opencode` and `personal` both in `plugins=` in `config`.
+Keep your personal tools, appends to `sandbox.AGENTS.md`
+and extra `network.yaml` hosts out of the directory of the plugin.
+An instruction line of yours is an `instruct` line in a conf drop-in, `~/.config/oshbx/plugins/opencode.d/10-mine.conf`.
+The layer of `opencode` delivers it to the agent after the text of oshbx.
+A network rule goes into a `*.yaml` drop-in of the same directory.
+For a tool of yours, write a plugin of your own beside `opencode`,
+whose `image/Dockerfile` copies each file where it belongs.
+Then `plugins/opencode` can stay a link to upstream, or a copy that follows it.
+Put `opencode` and your plugin both in `plugins=` in `config`.
 
 `/etc/opencode/opencode.json` is the fixed list of MCP servers.
 OpenCode loads its MCP servers from that list alone.

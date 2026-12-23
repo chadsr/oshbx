@@ -28,10 +28,11 @@ two_agents() {
   assert_success
   assert_output 1
   local c
-  for c in 'oshbx \[--with PATH\]\.\.\. \[dir\]' '\[--with PATH\]\.\.\. <harness> \[dir\]' \
-    'oshbx push \[--with PATH\]\.\.\. \[dir\]' 'pull|stop|rebuild|discard \[dir\]' 'pull --force \[dir\]' 'oshbx setup' \
-    'oshbx ls' 'oshbx prune \[--state\]' 'oshbx halt' 'oshbx diagnose' 'oshbx completion bash|zsh|fish' \
-    'oshbx plugins \[enable|disable NAME\.\.\. | GROUP \[default NAME\]\]'; do
+  for c in 'oshbx \[--with PATH\]\.\.\. \[dir\]' 'oshbx \[--with PATH\]\.\.\. <harness> \[dir\]' 'oshbx -v \| oshbx --version' \
+    'oshbx push \[--with PATH\]\.\.\. \[dir\]' 'oshbx pull \[--force\] \[dir\]' 'oshbx stop \[dir\]' \
+    'oshbx rebuild \[dir\]' 'oshbx discard \[--state\] \[dir\]' 'oshbx setup' \
+    'oshbx ls' 'oshbx prune \[--state\]' 'oshbx halt' 'oshbx diagnose' 'oshbx help' 'oshbx completion bash|zsh|fish' \
+    'plugins \[enable \[--yes\] NAME\.\.\. \| disable NAME\.\.\. \| wants NAME\.\.\. \| GROUP \[default NAME\]\]'; do
     run grep -q -- "$c" "$err"
     assert_success
   done
@@ -45,10 +46,54 @@ two_agents() {
   run "$bin/oshbx" --force
   assert_failure
   assert_equal 1 "$status"
-  assert_output 'usage: oshbx [--with PATH]... [dir] | oshbx [--with PATH]... <harness> [dir] | oshbx push [--with PATH]... [dir] | oshbx pull|stop|rebuild|discard [dir] | oshbx pull --force [dir] | oshbx setup | oshbx ls | oshbx prune [--state] | oshbx halt | oshbx diagnose | oshbx completion bash|zsh|fish | oshbx plugins [enable|disable NAME... | GROUP [default NAME]]'
+  local want line
+  want='usage: oshbx [--with PATH]... [dir] | oshbx -v | oshbx --version'
+  while IFS= read -r line; do want+=$'\n'"       ${line}"; done <<'LINES'
+oshbx [--with PATH]... <harness> [dir]
+oshbx push [--with PATH]... [dir]
+oshbx pull [--force] [dir]
+oshbx stop [dir]
+oshbx rebuild [dir]
+oshbx discard [--state] [dir]
+oshbx prune [--state]
+oshbx setup
+oshbx ls
+oshbx halt
+oshbx diagnose
+oshbx help
+oshbx completion bash|zsh|fish
+oshbx plugins [enable [--yes] NAME... | disable NAME... | wants NAME... | GROUP [default NAME]]
+LINES
+  assert_output "$want"
 }
 
-# oshbx $1 prints the usage on standard error.
+@test "command-interface: The usage of one command (help): oshbx help prints the usage to stdout with status 0, beside a directory named help, and starts no session" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$d/help"
+  forget_calls
+  run oshbx "$d" help
+  assert_success
+  assert_line -n 0 'usage: oshbx [--with PATH]... [dir] | oshbx -v | oshbx --version'
+  assert_line --partial 'oshbx plugins [enable [--yes] NAME... | disable NAME... | wants NAME... | GROUP [default NAME]]'
+  run bash -c 'cd -- "$1" && bash "$2" help extra' _ "$d" "$OSHBX"
+  assert_failure
+  assert_output --partial 'usage: oshbx'
+  run bash -c 'cd -- "$1" && bash "$2" help 2>/dev/null' _ "$BATS_TEST_TMPDIR" "$OSHBX"
+  assert_success
+  assert_line -n 0 --partial 'usage: oshbx [--with PATH]... [dir]'
+  assert_not_called 'openshell sandbox exec'
+}
+
+@test "command-interface: The usage of one command (The line of a command): oshbx plugins enable without a name prints its usage line first" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable
+  assert_failure
+  assert_equal 1 "$status"
+  assert_line -n 0 --partial 'usage: oshbx plugins enable [--yes] NAME...'
+  assert_line --partial 'oshbx plugins [enable [--yes] NAME... | disable NAME... | wants NAME... | GROUP [default NAME]]'
+}
+
+# oshbx $1 prints the usage on standard error. With $2, that line of the command comes first.
 usage_on_stderr() {
   local -a words
   read -r -a words <<<"$1"
@@ -57,9 +102,11 @@ usage_on_stderr() {
   assert_failure
   assert_equal 1 "$status"
   assert_output ''
-  run grep -c 'usage: oshbx' "$BATS_TEST_TMPDIR/err"
+  run cat "$BATS_TEST_TMPDIR/err"
   assert_success
-  assert_output 1
+  assert_line --partial 'usage: oshbx [--with PATH]... [dir] | oshbx -v | oshbx --version'
+  assert_line --partial 'oshbx plugins [enable [--yes] NAME... | disable NAME... | wants NAME... | GROUP [default NAME]]'
+  [[ -z "${2:-}" ]] || assert_line -n 0 --partial "$2"
 }
 
 @test "command-interface: The words of the plugins command (A word that is no subcommand): oshbx plugins list and oshbx plugins some-directory are the usage, to stderr, with status 1" {
@@ -68,18 +115,45 @@ usage_on_stderr() {
   assert_not_called 'openshell'
 }
 
-@test "command-interface: The words of the plugins command (No name): oshbx plugins enable or disable without a name, or with an option, is the usage, to stderr, with status 1" {
-  local words
-  for words in 'plugins enable' 'plugins disable' 'plugins enable --force' 'plugins disable docker --force' \
-    'plugins harness default' 'plugins harness default --force'; do
-    usage_on_stderr "$words"
-  done
+@test "command-interface: The words of the plugins command (No name): oshbx plugins enable, disable or wants without a name, or with an option, is the usage, to stderr, with status 1" {
+  local enable='usage: oshbx plugins enable [--yes] NAME...' disable='usage: oshbx plugins disable NAME...'
+  local wants='usage: oshbx plugins wants NAME...' group='usage: oshbx plugins harness [default NAME]'
+  usage_on_stderr 'plugins enable' "$enable"
+  usage_on_stderr 'plugins disable' "$disable"
+  usage_on_stderr 'plugins wants' "$wants"
+  usage_on_stderr 'plugins enable --force' "$enable"
+  usage_on_stderr 'plugins disable docker --force' "$disable"
+  usage_on_stderr 'plugins disable --yes docker' "$disable"
+  usage_on_stderr 'plugins enable docker --yes' "$enable"
+  usage_on_stderr 'plugins harness default' "$group"
+  usage_on_stderr 'plugins harness default --force' "$group"
+  usage_on_stderr 'plugins credential default' 'usage: oshbx plugins credential [default NAME]'
   assert_not_called 'openshell'
 }
 
 @test "command-interface: The words of the plugins command (A third word): oshbx plugins harness default claude extra is the usage, to stderr, with status 1" {
   usage_on_stderr 'plugins harness default claude extra'
   assert_not_called 'openshell'
+}
+
+@test "command-interface: The words of the plugins command (The option of enable): oshbx plugins enable --yes mise turns mise on and asks nothing" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable --yes mise
+  assert_success
+  assert_output --partial 'enabled mise'
+  run cat "$OSHBX_CFG/config"
+  assert_output --partial 'plugins=mise'
+  assert_not_called 'openshell'
+}
+
+@test "command-interface: The words of the plugins command (The wants of plugins): oshbx plugins wants mise docker-mcp prints what each asks for, with status 0" {
+  run oshbx "$BATS_TEST_TMPDIR" plugins wants mise docker-mcp
+  assert_success
+  assert_line --partial 'mise: The tools of a repository'
+  # shellcheck disable=SC2016  # a conf line keeps its dollar
+  assert_output --partial 'after_push mise $TARGET'
+  assert_output --partial 'profile mcp-gateway'
+  assert_output --partial 'mcp: every tool'
+  assert_output --partial 'instruct Save the files that an MCP tool gives you under /mnt/mcp-downloads.'
 }
 
 @test "command-interface: Command set (A repository command without a directory): oshbx push acts on the repository of the current directory" {
@@ -162,6 +236,50 @@ usage_on_stderr() {
   assert_not_called 'openshell'
 }
 
+@test "command-interface: Where each option goes (The option where it goes): --force after pull, --state after prune and after discard, -v alone and --with after push print no usage" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  printf 'x\n' >"$d/.env"
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  run oshbx "$d" pull --force
+  assert_success
+  refute_output --partial 'usage: oshbx'
+  run oshbx "$BATS_TEST_TMPDIR" prune --state
+  assert_success
+  refute_output --partial 'usage: oshbx'
+  run oshbx "$d" discard --state
+  assert_success
+  refute_output --partial 'usage: oshbx'
+  run oshbx "$BATS_TEST_TMPDIR" -v
+  assert_success
+  refute_output --partial 'usage: oshbx'
+  assert_output --regexp '^oshbx '
+  run oshbx "$d" push --with .env
+  assert_success
+  refute_output --partial 'usage: oshbx'
+  assert_success
+}
+
+@test "command-interface: Usage (The option somewhere else): plugins disable --yes, a name before --yes, and a directory before the state flag are the usage" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable --yes docker
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'usage: oshbx plugins disable NAME...'
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker --yes
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'usage: oshbx plugins enable [--yes] NAME...'
+  run oshbx "$d" discard ../other --state
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'usage: oshbx'
+  assert_not_called 'openshell sandbox'
+  run grep docker "$OSHBX_CFG/config"
+  assert_failure
+}
 @test "command-interface: The with option (Repeatable): oshbx push --with .env --with secrets sends both paths" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
@@ -251,7 +369,7 @@ usage_on_stderr() {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/plugins/pull"
-  printf '# shellcheck shell=bash\noshbx_harness whatever\n' >"$OSHBX_CFG/plugins/pull/plugin.sh"
+  printf 'harness whatever\n' >"$OSHBX_CFG/plugins/pull/plugin.conf"
   plugins_on pull
   forget_calls
   run oshbx "$d" pull
@@ -266,7 +384,7 @@ usage_on_stderr() {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/plugins/sync"
-  printf '# shellcheck shell=bash\noshbx_harness whatever\n' >"$OSHBX_CFG/plugins/sync/plugin.sh"
+  printf 'harness whatever\n' >"$OSHBX_CFG/plugins/sync/plugin.conf"
   plugins_on sync
   forget_calls
   run oshbx "$d" sync
@@ -281,7 +399,7 @@ usage_on_stderr() {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   mkdir -p -- "$OSHBX_CFG/plugins/harness"
-  printf '# shellcheck shell=bash\noshbx_harness whatever\n' >"$OSHBX_CFG/plugins/harness/plugin.sh"
+  printf 'harness whatever\n' >"$OSHBX_CFG/plugins/harness/plugin.conf"
   plugins_on harness
   forget_calls
   run oshbx "$d" harness
@@ -350,11 +468,11 @@ usage_on_stderr() {
   assert_file_contains "$d/a" agent
 }
 
-@test "command-interface: Usage (A word too many): a word after ls, halt, prune, setup or diagnose is the usage, and so is a second directory" {
+@test "command-interface: Usage (An extra word): a word after ls, help, halt, prune, setup or diagnose is the usage, and so is a second directory" {
   local c
   local -a words=()
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
-  for c in 'ls some-directory' 'halt some-directory' 'prune some-directory' 'prune --state extra' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
+  for c in 'ls some-directory' 'help some-directory' 'halt some-directory' 'prune some-directory' 'prune --state extra' 'setup some-directory' 'diagnose some-directory' 'pull a b'; do
     read -r -a words <<<"$c"
     run oshbx "$BATS_TEST_TMPDIR" "${words[@]}"
     assert_failure
@@ -479,4 +597,70 @@ usage_on_stderr() {
   assert_equal 1 "$status"
   assert_output "ERROR: oshbx needs bash ${min} or newer, and this is bash $(/bin/bash -c 'echo "$BASH_VERSION"')"
   assert_not_called 'openshell'
+}
+
+@test "command-interface: Command set (help beside a directory of that name): oshbx help prints the usage and doesn't take help as the directory" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$d/help"
+  forget_calls
+  run oshbx "$d" help
+  assert_success
+  assert_line -n 0 --partial 'usage: oshbx [--with PATH]... [dir]'
+  assert_not_called 'openshell sandbox exec'
+  assert_not_called 'openshell sandbox create'
+}
+
+@test "command-interface: A harness that is off (A harness that is off): oshbx codex with codex off says so, names oshbx plugins enable codex, prints the usage and exits with 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj >/dev/null
+  printf 'harness=opencode\n' >>"$OSHBX_CFG/config"
+  stub_harness codex codex
+  plugins_off codex
+  forget_calls
+  run oshbx "$d" codex
+  assert_failure
+  assert_equal 1 "$status"
+  assert_line "ERROR: codex is a harness that is off: run 'oshbx plugins enable codex'"
+  assert_output --partial 'usage: oshbx'
+  assert_not_called 'openshell sandbox exec'
+}
+
+@test "command-interface: A harness that is off (A plugin that is no harness): oshbx mise with mise on and no directory of that name says that it starts no session" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  two_agents proj >/dev/null
+  plugins_on mise
+  forget_calls
+  run oshbx "$d" mise
+  assert_failure
+  assert_equal 1 "$status"
+  assert_line 'ERROR: mise is on and starts no session: a session starts with a harness'
+  assert_output --partial 'usage: oshbx'
+  assert_not_called 'openshell sandbox exec'
+}
+
+@test "command-interface: A word that isn't a command or a harness is a directory (A word that is no command): oshbx pul says that pul is no command of oshbx, prints the usage and exits with 1" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  harness_binary a 'true'
+  forget_calls
+  run oshbx "$d" pul
+  assert_failure
+  assert_equal 1 "$status"
+  assert_line 'ERROR: pul is no command of oshbx'
+  assert_output --partial 'usage: oshbx'
+  assert_not_called 'openshell sandbox exec'
+}
+
+@test "command-interface: Usage (The option of discard): oshbx discard --state forgets the sandbox with its saved state, and prints no usage" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  use_bundled plugin docker
+  saved_state proj
+  forget_calls
+  run oshbx "$d" discard --state
+  assert_success
+  refute_output --partial 'usage:'
+  assert_not_exists "$OSHBX_STATE_DIR/$(sb_name "$d").state"
+  assert_line --partial '==> discarded: the next oshbx starts'
 }

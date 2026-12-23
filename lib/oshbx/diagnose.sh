@@ -24,11 +24,22 @@ gateway_driver_mismatch() {
   dir="${dir#"$OSHBX_ROOT/"}"
   echo "the gateway runs $1, and ${dir} is for ${COMPUTE_DRIVER}:" \
     "set compute_driver = \"${COMPUTE_DRIVER}\" in gateway.toml, or switch plugins" \
-    "(run 'oshbx plugins disable ${OSHBX_DRIVER}', then 'oshbx plugins enable <plugin>')"
+    "(run 'oshbx plugins disable ${OSHBX_DRIVER}', then 'oshbx plugins enable $(driver_hint)')"
+}
+
+# True when a profile that is on has a credential that isn't optional.
+credential_needed() {
+  local profile var
+  for profile in "${PROFILE_FILES[@]}"; do
+    while IFS= read -r var; do
+      [[ -n "$var" ]] && ! profile_optional "$profile" "$var" && return 0
+    done < <(profile_vars "$profile")
+  done
+  return 1
 }
 
 diagnose() {
-  local profile id got
+  local profile id got e plugin src var
   DIAG_FAILED=0
   # Bypass profiles() so diagnose keeps reporting all failures.
   profile_files
@@ -37,13 +48,12 @@ diagnose() {
   local gateway="is the gateway running? systemctl --user status openshell-gateway, or brew services list on macOS"
   link "the OpenShell gateway" "$gateway" osx sandbox list -o json || DIAG_FAILED=1
   if ((${#PROFILE_FILES[@]} == 0)); then
-    echo "FAIL  profiles: none in ${PROFILES_DIR}; turn on a plugin that brings one with" \
-      "'oshbx plugins enable <provider>' or copy a profile there, and run 'oshbx setup'"
+    echo "FAIL  profiles: none in ${PROFILES_DIR} and no plugin that is on brings one: $(profile_hint)"
     DIAG_FAILED=1
   elif profiles_current; then
     echo "ok    profiles, as last set up"
   else
-    echo "FAIL  profiles: run 'oshbx setup'"
+    echo "FAIL  profiles: changed or new since the last setup ($(profiles_stale | paste -sd' ' -)): run 'oshbx setup'"
     DIAG_FAILED=1
   fi
   for profile in "${PROFILE_FILES[@]}"; do
@@ -53,10 +63,22 @@ diagnose() {
   local -a harnesses=()
   mapfile -t harnesses < <(plugins_of harness)
   if ((${#harnesses[@]} == 0)); then
-    echo "FAIL  harness: none is on; run 'oshbx plugins enable <harness>'"
+    echo "FAIL  harness: $(none_on harness)"
+    DIAG_FAILED=1
+  elif got="$(pick harness 2>&1)"; then
+    echo "ok    harness: ${got}"
+  else
+    echo "FAIL  harness: ${got#ERROR: }"
+    DIAG_FAILED=1
+  fi
+  # The picks of a session, as a session makes them.
+  if got="$(pick credential 2>&1)"; then
+    echo "ok    credential plugin: ${got}"
+  elif credential_needed; then
+    echo "FAIL  credential: ${got#ERROR: }"
     DIAG_FAILED=1
   else
-    echo "ok    harnesses: ${harnesses[*]}"
+    echo "ok    credential: none is on, and no profile that is on needs one"
   fi
   if [[ -n "$CFG_FROM" ]]; then
     echo "ok    sandbox source: from ${CFG_FROM}"
@@ -64,9 +86,14 @@ diagnose() {
     echo "ok    sandbox source: template ${CFG_TEMPLATE}"
   elif ! driver_has driver_image_build; then
     echo "FAIL  driver: no compute driver plugin is on and config sets neither from= nor template=;" \
-      "run 'oshbx plugins enable <plugin>', or set from= or template= in ${OSHBX_CFG}/config"
+      "run 'oshbx plugins enable docker', or set from= or template= in ${OSHBX_CFG}/config"
     DIAG_FAILED=1
   fi
+  # A copy line whose source isn't on the machine: the agent runs without it, which is no failure.
+  for e in "${OSHBX_COPY[@]}"; do
+    IFS=$'\t' read -r plugin src _ <<<"$e"
+    [[ -d "$src" ]] || echo "note  ${plugin}: no ${src/#$HOME/\~} on this machine, the agent runs without it"
+  done
   if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
     got="$(gateway_driver)"
     if [[ -z "$got" ]]; then
@@ -79,5 +106,13 @@ diagnose() {
     fi
   fi
   run_hook diagnose
-  ((DIAG_FAILED == 0)) || echo "a link failed: fix it, then run oshbx diagnose again"
+  plugin_phase - OSHBX_DIAGNOSE:diagnose_url
+  ((DIAG_FAILED == 0)) || echo "a check failed: fix it, then run oshbx diagnose again"
+}
+
+# A diagnose URL line of a conf: the URL must answer an HTTP request.
+diagnose_url() {
+  local url=${1%%$'\t'*} text=${1#*$'\t'}
+  link "$OSHBX_PLUGIN" "${text}; or run 'oshbx plugins disable ${OSHBX_PLUGIN}' to turn the plugin off" \
+    curl -fsS -o /dev/null --max-time 5 "$url" || DIAG_FAILED=1
 }

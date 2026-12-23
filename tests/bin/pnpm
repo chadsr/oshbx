@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+for arg in "$@"; do printf 'pnpm %s\n' "$arg" >>"$MOCK_LOG"; done
+[[ -z "${MOCK_PNPM_FAIL:-}" ]] || exit 1

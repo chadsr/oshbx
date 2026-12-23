@@ -1,0 +1,26 @@
+  uv_packages:
+    name: The hosts uv downloads packages and Pythons from
+    endpoints:
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: files.pythonhosted.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      # The Pythons uv manages come from the releases of python-build-standalone.
+      - host: github.com
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+      - host: '*.githubusercontent.com'
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /usr/local/bin/uv

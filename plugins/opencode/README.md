@@ -5,7 +5,7 @@ A harness is the plugin that runs the agent.
 
 - **Registers** the command `opencode`, which a session runs in the sandbox.
 - **Persists** `/sandbox/.local/share/opencode`,
-  `/sandbox/.local/state/opencode` and `/sandbox/.opencode/plan` with `oshbx_persist`.
+  `/sandbox/.local/state/opencode` and `/sandbox/.opencode/plan` with a `persist` line of its `plugin.conf`.
   They hold the sessions, the prompt history
   and the plans of OpenCode. oshbx saves them on the machine at the end of a pull,
   under `<sandbox>.state/` in `~/.local/state/oshbx-sync/`, and a replacement sandbox gets them back.
@@ -29,6 +29,9 @@ The configuration of the host adds to it. oshbx sets these, and the file leaves 
 - **Freedom of the agent.**
   The permissions allow reading `*.env` and `*.env.*`.
   Without them, OpenCode asks before a `.env` file that `--with` sends in.
+  One allows `external_directory` on every path: the policy of the sandbox alone limits where the agent works.
+  Without it, a rule of the host that asks outside the project asks before `/tmp` and the home directory.
+  It asks the same before every other path outside the checkout.
 - **What the sandbox needs to work.**
   `instructions` names `/etc/opencode/sandbox.AGENTS.md`.
   Without it, the agent wouldn't know how its work returns.

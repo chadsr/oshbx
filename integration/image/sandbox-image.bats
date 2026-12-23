@@ -130,10 +130,38 @@ setup_file() {
 
 @test "sandbox-image: A layer builds on every base: the binary of each tool runs in the image" {
   local tool
-  for tool in git opencode claude codex mise openspec; do
+  for tool in git opencode claude codex mise openspec pnpm npm; do
     run "$DRIVER" run --rm --network none "$TAG" "$tool" --version
     [[ "$status" == 0 ]] || fail "$tool --version fails in the image"
   done
+}
+
+@test "sandbox-image: A base with glibc: the layers of pnpm and npm build on an image with glibc, and their tools run there" {
+  local glibc p tool
+  # The image with glibc that the layer of openspec pins, by the digest of its index.
+  glibc="$(grep -ohE 'node:[0-9.]+-trixie-slim@sha256:[0-9a-f]{64}' "$ROOT/plugins/openspec/image/Dockerfile" | sort -u)"
+  [[ "$(grep -c . <<<"$glibc")" == 1 ]] || fail "the layer of openspec names no trixie-slim image, or more than one"
+  for p in pnpm npm; do
+    # teardown_file removes the image with the others of this file.
+    build "$ROOT/plugins/$p/image" "$glibc" "$PREFIX-glibc-$p" || fail "the layer of $p doesn't build on trixie-slim"
+    for tool in "$p" node; do
+      run "$DRIVER" run --rm --network none "$PREFIX-glibc-$p" "$tool" --version
+      [[ "$status" == 0 ]] || fail "$tool --version fails in the layer of $p on trixie-slim"
+    done
+  done
+}
+
+@test "sandbox-image: the tools keep to the directories the conf caches: pnpm store path and npm config get cache print a path under the home of the sandbox" {
+  local out cache
+  # HOME is /sandbox in a sandbox, as the pinned variables of the image say. The image has no such directory, so root makes it.
+  where() { "$DRIVER" run --rm --network none --user 0 -e HOME=/sandbox "$TAG" sh -c 'mkdir -p "$HOME" && exec "$@"' oshbx "$@"; }
+  cache="$(sed -n 's/^cache //p' "$ROOT/plugins/pnpm/plugin.conf")"
+  out="$(where pnpm store path)" || fail "pnpm store path fails in the image"
+  [[ "$out" == "$cache"/* ]] || fail "pnpm store path prints $out, and the conf caches $cache"
+  cache="$(sed -n 's/^cache //p' "$ROOT/plugins/npm/plugin.conf")"
+  out="$(where npm config get cache)" || fail "npm config get cache fails in the image"
+  # npm names the directory its cache is in.
+  [[ "$cache" == "$out"/* ]] || fail "npm config get cache prints $out, and the conf caches $cache"
 }
 
 @test "sandbox-image: every plugin that runs an agent has a row for its fixed list of MCP servers" {
@@ -206,4 +234,22 @@ setup_file() {
       return 1
     }
   done
+}
+
+@test "sandbox-image: Instruction lines (A plugin with a line): with docker-mcp on, the instruction file of each harness holds its heading and its lines" {
+  local file
+  for file in /etc/opencode/oshbx-instructions.md /etc/claude-code/CLAUDE.md /etc/codex/requirements.toml; do
+    run "$DRIVER" run --rm --network none "$TAG" sh -c 'f=$1; grep -qF "## docker-mcp" "$f" &&
+      grep -qF "Save the files that an MCP tool gives you under /mnt/mcp-downloads." "$f" &&
+      grep -qF "copy it into the checkout" "$f"' sh "$file"
+    assert_success
+  done
+}
+
+@test "sandbox-image: Instruction lines (No line): with docker-mcp off, no instruction file of a harness holds a line of it" {
+  run "$DRIVER" run --rm --network none "$ALONE" sh -c '
+    for f in /etc/opencode/oshbx-instructions.md /etc/claude-code/CLAUDE.md /etc/codex/requirements.toml; do
+      [ ! -e "$f" ] || ! grep -qF "docker-mcp" "$f" || { echo "ERROR: $f names docker-mcp" >&2; exit 1; }
+    done'
+  assert_success
 }

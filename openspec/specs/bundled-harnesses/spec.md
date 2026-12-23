@@ -12,8 +12,9 @@ before the agent runs a command.
 
 ### Requirement: Layout of a bundled harness
 
-Each bundled harness SHALL be a directory of `plugins/` with `plugin.sh`, `image/`, `network.yaml` and a `README.md`.
-Its `plugin.sh` SHALL call `oshbx_harness` to register its command.
+Each bundled harness SHALL be a directory of `plugins/` with `plugin.conf`, `sandbox.sh`, `image/`,
+`network.yaml` and a `README.md`.
+Its `plugin.conf` SHALL hold a `harness` line to register its command, and it SHALL have no `plugin.sh`.
 
 #### Scenario: Both on
 
@@ -92,7 +93,8 @@ They hold the sessions and the prompt history of OpenCode, along with its plans.
 
 ### Requirement: What OpenCode removes
 
-In `push_clean` the OpenCode harness SHALL remove what the agent may have planted in the sandbox,
+The `plugin.conf` of the OpenCode harness SHALL hold `clean opencode_clean`.
+With it, in the place of `push_clean`, the OpenCode harness SHALL remove what the agent may have planted in the sandbox,
 `/sandbox/.opencode/plan` excepted: plugins and configurations under `/sandbox/.config/opencode`
 and `/sandbox/.opencode`, an `opencode.json` or `opencode.jsonc` in its HOME,
 `AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
@@ -109,9 +111,11 @@ and `/sandbox/.opencode`, an `opencode.json` or `opencode.jsonc` in its HOME,
 
 ### Requirement: What OpenCode copies in
 
-In `push_post` the OpenCode harness SHALL copy into `/sandbox/.config/opencode` each of these entries of the host's
-`${XDG_CONFIG_HOME:-$HOME/.config}/opencode` that exists, following links: `AGENTS.md`, `agents`, `cli.json`,
-`commands`, `dcp.jsonc` and `opencode.jsonc`.
+The `plugin.conf` of the OpenCode harness SHALL hold a `copy` line of the host's
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode` for `/sandbox/.config/opencode` with these entries: `AGENTS.md`, `agents`,
+`cli.json`, `commands`, `dcp.jsonc` and `opencode.jsonc`.
+In the place of `push_post`, oshbx SHALL copy each of them that exists into `/sandbox/.config/opencode`,
+following links.
 
 #### Scenario: The host's configuration
 
@@ -120,7 +124,8 @@ In `push_post` the OpenCode harness SHALL copy into `/sandbox/.config/opencode` 
 
 ### Requirement: OpenCode checks its image
 
-In `image_built` the OpenCode harness SHALL run `opencode --version` in the final image with no network.
+The `plugin.conf` of the OpenCode harness SHALL hold `check_image opencode`,
+which makes oshbx run `opencode --version` in the final image with no network.
 
 #### Scenario: The check
 
@@ -175,12 +180,12 @@ and that API keys are placeholders, never printed, and never asked for.
 
 ### Requirement: The Claude Code harness
 
-The Claude Code harness SHALL follow the same layout: the `claude` binary and its configuration under `/etc`,
-owned by root, with `/etc/profile.d/claude.sh` holding `CLAUDE_CONFIG_DIR` `readonly`.
-Its state SHALL be in directories that oshbx saves, and that a replacement sandbox gets back,
+The Claude Code harness SHALL follow the same layout.
+The `claude` binary and its configuration are under `/etc`, owned by root,
+and `/etc/profile.d/claude.sh` holds `CLAUDE_CONFIG_DIR` `readonly`.
+The state of that harness SHALL be in directories that oshbx saves, and that a replacement sandbox gets back,
 and its endpoints in `network.yaml`.
-A `push_clean` SHALL remove what it may have planted, a `push_post` SHALL copy the configuration of the host in,
-and an `image_built` SHALL run `claude --version`.
+Its `plugin.conf` SHALL declare what a push does for it, as "What a bundled harness declares" says.
 
 #### Scenario: The binary runs
 
@@ -204,12 +209,12 @@ and the endpoints it needs SHALL follow the documentation of Claude Code.
 
 ### Requirement: The Codex harness
 
-The Codex harness SHALL follow the same layout: the `codex` command and its configuration under `/etc/codex`,
-owned by root, with `/etc/profile.d/codex.sh` holding `CODEX_HOME` `readonly`.
-Its state SHALL be in a directory that oshbx saves for the next sandbox, and its endpoints in `network.yaml`.
-A `push_clean` SHALL remove what it may have planted.
-A `push_post` SHALL copy the configuration of the host in and mark the checkout trusted,
-and an `image_built` SHALL run `codex --version`.
+The Codex harness SHALL follow the same layout.
+The `codex` command and its configuration are under `/etc/codex`, owned by root,
+and `/etc/profile.d/codex.sh` holds `CODEX_HOME` `readonly`.
+The state of that harness SHALL be in a directory that oshbx saves for the next sandbox,
+and its endpoints in `network.yaml`.
+Its `plugin.conf` SHALL declare what a push does for it, as "What a bundled harness declares" says.
 
 #### Scenario: The binary runs
 
@@ -323,6 +328,21 @@ Each README SHALL list what its harness still asks, which no setting removes.
 
 - **WHEN** someone reads the README of a harness
 - **THEN** it lists each question the harness puts to the user, whatever oshbx configures
+
+### Requirement: The temporary directory and the home directory are open in every harness
+
+The agent SHALL edit, run and read under `/tmp` and under each other place the policy of the sandbox lets it write,
+and SHALL read the files of its home directory, in every bundled harness, without a question of permission.
+
+#### Scenario: What the sandbox lets it write is open
+
+- **WHEN** the agent edits, runs or reads under `/tmp`, or under another place the policy of the sandbox lets it write
+- **THEN** no bundled harness asks and none denies
+
+#### Scenario: The home directory is readable
+
+- **WHEN** the agent reads a file in its home directory, outside the checkout
+- **THEN** no bundled harness asks and none denies
 
 ### Requirement: Files a push sends in are readable
 
@@ -594,3 +614,75 @@ the directory of that harness, and the form of the rule in it.
 
 - **WHEN** someone reads the README of a harness
 - **THEN** it says how a plugin adds a rule that asks, and names the directory and the form of the rule for that harness
+
+### Requirement: What a bundled harness declares
+
+The `plugin.conf` of `claude` SHALL hold `clean claude_clean`,
+a `copy` line that brings the configuration of the host in, and `check_image claude`.
+The `plugin.conf` of `codex` SHALL hold `clean codex_clean`, such a `copy` line, `after_push codex_trust $TARGET`,
+which marks the checkout trusted and, when it can't,
+says that Codex will ask at each session whether to trust the directory and how to trust it by hand,
+and `check_image codex`.
+
+#### Scenario: The lines of claude
+
+- **WHEN** someone reads `plugins/claude/plugin.conf`
+- **THEN** it holds `clean claude_clean`, a `copy` line and `check_image claude`
+
+#### Scenario: The lines of codex
+
+- **WHEN** someone reads `plugins/codex/plugin.conf`
+- **THEN** it holds `clean codex_clean`, a `copy` line, `after_push codex_trust $TARGET` and `check_image codex`
+
+#### Scenario: A checkout it can't trust
+
+- **WHEN** `oshbx_codex_trust` fails in the sandbox
+- **THEN** the warning of the failed `after_push` includes what the sandbox said:
+  that Codex will ask at each session whether to trust the directory, and how to trust it by hand
+
+### Requirement: The instructions reach the agent
+
+The layer of each bundled harness SHALL deliver `oshbx-instructions.md` to its agent, after the text of oshbx.
+OpenCode SHALL list `/etc/opencode/oshbx-instructions.md` in the `instructions` of its configuration,
+Claude Code SHALL have it at the end of `/etc/claude-code/CLAUDE.md`,
+and Codex at the end of the text of `/etc/codex/requirements.toml`.
+
+#### Scenario: A line in the image of OpenCode
+
+- **WHEN** `docker-mcp` and `opencode` are on and oshbx builds the final image
+- **THEN** `/etc/opencode/oshbx-instructions.md` holds the heading `docker-mcp` and its lines,
+  and `opencode.jsonc` lists the file after `sandbox.AGENTS.md`
+
+#### Scenario: A line in the image of Claude Code
+
+- **WHEN** `docker-mcp` and `claude` are on and oshbx builds the final image
+- **THEN** `/etc/claude-code/CLAUDE.md` holds the text of oshbx, then the heading `docker-mcp` and its lines
+
+#### Scenario: A line in the image of Codex
+
+- **WHEN** `docker-mcp` and `codex` are on and oshbx builds the final image
+- **THEN** `/etc/codex/requirements.toml` holds the text of oshbx, then the heading `docker-mcp` and its lines
+
+#### Scenario: No line
+
+- **WHEN** no plugin that is on has an `instruct` line and oshbx builds the final image of a harness
+- **THEN** what the agent gets is the text of oshbx alone
+
+### Requirement: Instructions on what the user sees
+
+`/etc/opencode/sandbox.AGENTS.md` SHALL say that the user is on the host and that the checkout is all they read,
+so that the agent points them at the checkout alone when it wants a file seen,
+and that a file to show goes into the checkout, at a path git doesn't ignore.
+It SHALL leave the directory of a plugin to the `instruct` lines of that plugin,
+because the directory of a plugin that is off isn't there.
+
+#### Scenario: The user is on the host
+
+- **WHEN** someone reads `/etc/opencode/sandbox.AGENTS.md` in the image
+- **THEN** it says that the user is on the host and that the checkout is all they read,
+  and that a file to show goes into the checkout at a path git doesn't ignore
+
+#### Scenario: The directory of a plugin
+
+- **WHEN** someone reads `/etc/opencode/sandbox.AGENTS.md` in the image
+- **THEN** `/mnt/mcp-downloads` isn't in it

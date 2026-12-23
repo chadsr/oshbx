@@ -1,27 +1,85 @@
 # shellcheck shell=bash
 
-# Print the plugins on that belong to the group $1. oshbx reads plugin.sh at each completion.
+# The configuration folder of oshbx and the directory of the entry point, which holds the bundled plugins.
+# Both are read at each completion, so a plugin turned on later is offered.
+_oshbx_places() {
+  _OSHBX_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
+  _OSHBX_ROOT="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
+}
+
+# The directory that loads for plugin $1: the copy of the configuration folder, or else the bundled one.
+_oshbx_plugin_dir() {
+  local d="$_OSHBX_CFG/plugins/$1"
+  [[ -d "$d" ]] || d="$_OSHBX_ROOT/plugins/$1"
+  printf '%s\n' "$d"
+}
+
+# Every plugin, bundled or of the configuration folder, a name a line, in name order.
+_oshbx_plugins() {
+  local d
+  for d in "$_OSHBX_CFG/plugins"/* "$_OSHBX_ROOT/plugins"/*; do
+    [[ -d "$d" && "${d##*/}" =~ ^[a-z][a-z0-9-]*$ ]] || continue
+    printf '%s\n' "${d##*/}"
+  done | LC_ALL=C sort -u
+}
+
+# The plugins that are on, a name a line, as the plugins= line of config names them.
+_oshbx_on() {
+  sed -n 's/^plugins=//p' "$_OSHBX_CFG/config" 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//' |
+    tr -s '[:space:]' '\n' | grep -E '^[a-z][a-z0-9-]*$' || true
+}
+
+# The plugins that are on in the group $1, a name a line.
+_oshbx_on_in_group() {
+  local name
+  while IFS= read -r name; do _oshbx_is_on "$name" && printf '%s\n' "$name"; done < <(_oshbx_group "$1")
+  return 0
+}
+
+# True when plugin $1 is on.
+_oshbx_is_on() {
+  local name
+  while IFS= read -r name; do [[ "$name" != "$1" ]] || return 0; done < <(_oshbx_on)
+  return 1
+}
+
+# The plugins of the group $1, read with grep alone. A plugin that starts sessions says so in its plugin.conf,
+# and a credential plugin defines the credential hook of its name in its plugin.sh.
 _oshbx_group() {
-  local d name root
-  root="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
+  local name d
   while IFS= read -r name; do
-    [[ -n "$name" ]] || continue
-    d="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/plugins/$name"
-    [[ -d "$d" ]] || d="$root/plugins/$name"
-    [[ -f "$d/plugin.sh" ]] || continue
+    d="$(_oshbx_plugin_dir "$name")"
     if [[ "$1" == harness ]]; then
-      grep -qE '^[[:space:]]*oshbx_harness([^[:alnum:]_]|$)' "$d/plugin.sh" && printf '%s\n' "$name"
-    else
-      grep -qE "^[[:space:]]*${name//-/_}_credential[[:space:]]*\(\)" "$d/plugin.sh" && printf '%s\n' "$name"
+      if [[ -f "$d/plugin.conf" ]] && grep -qE '^[[:space:]]*harness([^[:alnum:]_-]|$)' "$d/plugin.conf"; then
+        printf '%s\n' "$name"
+      fi
+    elif [[ -f "$d/plugin.sh" ]] &&
+      grep -qE "^[[:space:]]*(function[[:space:]]+)?${name//-/_}_credential[[:space:]]*\(\)" "$d/plugin.sh"; then
+      printf '%s\n' "$name"
     fi
-  done < <(sed -n 's/^plugins=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/config" 2>/dev/null |
-    sed -E 's/[[:space:]]+(#.*)?$//' | tr -s '[:space:]' '\n')
+  done < <(_oshbx_plugins)
+  return 0
 }
 
 _oshbx_is_harness() {
   local w
-  while IFS= read -r w; do [[ "$w" != "$1" ]] || return 0; done < <(_oshbx_group harness)
+  while IFS= read -r w; do [[ "$w" != "$1" ]] || return 0; done < <(_oshbx_on_in_group harness)
   return 1
+}
+
+# The names to offer after plugins $1 (enable, disable or wants), minus those typed in ${@:2}.
+# enable takes the plugins that are off, disable those that are on, wants every plugin.
+_oshbx_plugins_after() {
+  local name typed=" ${*:2} "
+  while IFS= read -r name; do
+    [[ "$typed" != *" $name "* ]] || continue
+    case "$1" in
+    enable) _oshbx_is_on "$name" && continue ;;
+    disable) _oshbx_is_on "$name" || continue ;;
+    esac
+    printf '%s\n' "$name"
+  done < <(_oshbx_plugins)
+  return 0
 }
 
 _oshbx_dirs() {
@@ -34,11 +92,12 @@ _oshbx_dirs() {
 }
 
 _oshbx() {
-  local cur="${COMP_WORDS[COMP_CWORD]}" first w i
-  local cmds="push pull stop rebuild discard prune setup ls halt diagnose completion plugins"
+  local cur="${COMP_WORDS[COMP_CWORD]}" first sub w i name
+  local cmds="push pull stop rebuild discard prune setup ls halt diagnose help completion plugins"
   local -a words=() before=()
   COMPREPLY=()
   compopt -o filenames
+  _oshbx_places
   # The value of the with option or of -w gives a path, which the shell completes.
   case "${COMP_WORDS[COMP_CWORD - 1]:-}" in --with | -w)
     compopt -o default; return
@@ -52,14 +111,15 @@ _oshbx() {
     esac
   done
   first="${before[0]:-}"
+  sub="${before[1]:-}"
   if ((COMP_CWORD == 1)); then
     read -r -a words <<<"$cmds -v --version --with -w"
-    while IFS= read -r w; do words+=("$w"); done < <(_oshbx_group harness)
+    while IFS= read -r w; do words+=("$w"); done < <(_oshbx_on_in_group harness)
     _oshbx_dirs "$cur"
   elif ((${#before[@]} == 0)); then
-    # After the pairs, a session starts with another pair or the plugin that runs an agent.
+    # After the pairs, a session starts with another pair or a plugin that runs an agent.
     read -r -a words <<<"--with -w"
-    while IFS= read -r w; do words+=("$w"); done < <(_oshbx_group harness)
+    while IFS= read -r w; do words+=("$w"); done < <(_oshbx_on_in_group harness)
     _oshbx_dirs "$cur"
   elif ((${#before[@]} == 1)); then
     case "$first" in
@@ -73,18 +133,43 @@ _oshbx() {
       words=(--with -w)
       _oshbx_dirs "$cur"
       ;;
-    stop | rebuild | discard) _oshbx_dirs "$cur" ;;
-    setup | ls | halt | diagnose) ;;
-    plugins) words=(enable disable harness credential) ;;
+    stop | rebuild) _oshbx_dirs "$cur" ;;
+    discard)
+      words=(--state)
+      _oshbx_dirs "$cur"
+      ;;
+    setup | ls | halt | diagnose | help) ;;
+    plugins) words=(enable disable wants harness credential) ;;
     *) _oshbx_is_harness "$first" && _oshbx_dirs "$cur" ;;
     esac
-  elif ((${#before[@]} == 2)) && [[ "$first" == pull && "${before[1]}" == --force ]]; then
-    _oshbx_dirs "$cur"
-  elif ((${#before[@]} == 2)) && [[ "$first" == plugins ]]; then
-    case "${before[1]}" in harness | credential) words=(default) ;; esac
-  elif ((${#before[@]} == 3)) && [[ "$first" == plugins && "${before[2]}" == default ]]; then
-    case "${before[1]}" in
-    harness | credential) while IFS= read -r w; do words+=("$w"); done < <(_oshbx_group "${before[1]}") ;;
+  elif ((${#before[@]} == 2)); then
+    case "$first $sub" in
+    "pull --force" | "discard --state") _oshbx_dirs "$cur" ;;
+    "plugins harness" | "plugins credential") words=(default) ;;
+    "plugins enable")
+      # The yes option goes before the names, at the first place alone.
+      words=(--yes)
+      while IFS= read -r name; do words+=("$name"); done < <(_oshbx_plugins_after enable)
+      ;;
+    "plugins disable" | "plugins wants")
+      while IFS= read -r name; do words+=("$name"); done < <(_oshbx_plugins_after "$sub")
+      ;;
+    esac
+  elif [[ "$first" == plugins ]]; then
+    case "$sub" in
+    # After a name, the plugins still to name. The yes option, typed first, doesn't count as one.
+    enable | disable | wants)
+      local -a typed=()
+      for name in "${before[@]:2}"; do
+        [[ "$name" != --yes ]] || continue
+        typed+=("$name")
+      done
+      while IFS= read -r name; do words+=("$name"); done < <(_oshbx_plugins_after "$sub" "${typed[@]}")
+      ;;
+    harness | credential)
+      [[ "${before[2]:-}" == default && ${#before[@]} == 3 ]] &&
+        while IFS= read -r name; do words+=("$name"); done < <(_oshbx_group "$sub")
+      ;;
     esac
   fi
   for w in "${words[@]}"; do [[ "$w" == "$cur"* ]] && COMPREPLY+=("$w"); done

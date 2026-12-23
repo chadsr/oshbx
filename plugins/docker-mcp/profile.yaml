@@ -16,7 +16,6 @@ endpoints:
     path: /mcp
     protocol: mcp
     enforcement: enforce
-    allowed_ips: [172.17.0.1/32]
     mcp:
       allow_all_known_mcp_methods: true
       # Every revision OpenShell knows. A request with another revision gets 403 until it is listed.

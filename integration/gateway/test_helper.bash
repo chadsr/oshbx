@@ -10,7 +10,7 @@ export OPEN_CFG="${OPEN_CFG:-${XDG_CONFIG_HOME:-$HOME/.config}/openshell}"
 # A file that skipped would pass without running.
 real_tools() {
   local mock
-  for mock in openshell docker podman pass openspec mise; do
+  for mock in openshell docker podman pass openspec mise uv pnpm npm; do
     [[ "$(command -v "$mock")" != "$TESTS_DIR/bin/$mock" ]] || fail "the mock $mock is first on PATH"
   done
   openshell sandbox list -o json >/dev/null 2>&1 || fail "no gateway is registered, or it doesn't answer"
@@ -83,10 +83,7 @@ SH
   git -C "$STORE" add -A
   git -C "$STORE" commit -qm files
 
-  write_plugin first <<'PLUGIN'
-oshbx_harness sh first.sh
-oshbx_persist /sandbox/first-keep
-PLUGIN
+  printf 'harness sh first.sh\npersist /sandbox/first-keep\n' | write_conf first
   stub_harness second sh second.sh
   stub_harness once true
   # shellcheck disable=SC2016  # the plugin reads the path when it loads
@@ -95,7 +92,10 @@ stub_checkouts() { printf 'stub\t%s\t/sandbox/stub-store\n' '$STORE'; }
 PLUGIN
   local profile="$OSHBX_CFG/plugins/stub/profile.yaml"
   printf 'id: %s\ndisplay_name: oshbx real\ncredentials: []\nendpoints: []\n' "$PROVIDER" >"$profile"
-  printf 'plugins=%s first second once stub\nharness=first\n' "$DRIVER" >"$OSHBX_CFG/config"
+  # The plugins mise, pnpm and npm are on in every world, so one image serves the files that check their caches.
+  printf 'plugins=%s first second once stub mise pnpm npm\nharness=first\n' "$DRIVER" >"$OSHBX_CFG/config"
+  local name
+  for name in first second once stub; do trust "$name"; done
 
   TOP="$(git -C "$REPO" rev-parse --show-toplevel)"
   NAME="$(sb_name "$TOP")"
@@ -107,6 +107,84 @@ PLUGIN
     bash -c '[[ -e "$3" ]] && exit 0; cd -- "$2" && bash "$1" rebuild && touch "$3"' oshbx "$OSHBX" "$REPO" \
     "${BATS_RUN_TMPDIR:?}/image" ||
     fail "the image doesn't build, or the first sandbox isn't created"
+}
+
+# The repository gets a package.json with the lockfile of npm, for one package of the registry.
+npm_project() {
+  cat >"$REPO/package.json" <<'JSON'
+{
+  "name": "proj",
+  "version": "1.0.0",
+  "dependencies": {
+    "ms": "2.1.3"
+  }
+}
+JSON
+  cat >"$REPO/package-lock.json" <<'JSON'
+{
+  "name": "proj",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "proj",
+      "version": "1.0.0",
+      "dependencies": {
+        "ms": "2.1.3"
+      }
+    },
+    "node_modules/ms": {
+      "version": "2.1.3",
+      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+      "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
+      "license": "MIT"
+    }
+  }
+}
+JSON
+}
+
+# The repository gets a package.json with the lockfile of pnpm, for the same package.
+# Its script prints the version of the Node that pnpm run uses.
+pnpm_project() {
+  cat >"$REPO/package.json" <<'JSON'
+{
+  "name": "proj",
+  "version": "1.0.0",
+  "scripts": {
+    "version": "node --version"
+  },
+  "dependencies": {
+    "ms": "2.1.3"
+  }
+}
+JSON
+  cat >"$REPO/pnpm-lock.yaml" <<'YAML'
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      ms:
+        specifier: 2.1.3
+        version: 2.1.3
+
+packages:
+
+  ms@2.1.3:
+    resolution:
+      integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==
+
+snapshots:
+
+  ms@2.1.3: {}
+YAML
 }
 
 # The directory of the checkout in the sandbox, as oshbx wrote it down.
@@ -172,7 +250,8 @@ leftovers() {
   return 0
 }
 
-teardown() {
+# The world goes. A file that starts something of its own overrides teardown and calls this last.
+teardown_world() {
   local left="" del="" containers="" i
   [[ -n "${SCRATCH:-}" ]] || return 0
   # A session still running would write under the scratch folder at its exit.

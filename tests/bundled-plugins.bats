@@ -191,7 +191,8 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   export MOCK_MISE_FAIL=1
   run oshbx "$d" push
   assert_success
-  assert_output --partial "WARNING: could not install the tools of the repository with mise; run 'mise install' inside the sandbox"
+  assert_output --partial "could not install the tools of the repository with mise; run 'mise install' inside the sandbox"
+  assert_output --partial 'WARNING: the after_push line mise of mise failed in the sandbox; the push goes on'
   assert_output --partial 'pushed: main at '
 }
 
@@ -210,9 +211,311 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   bundled_plugins mise
   harness_binary a 'true'
   printf '  mise_tools:\n    name: a mirror of our own\n    endpoints:\n      - host: packages.example.org\n' >"$mine"
+  trust mise
   run oshbx "$d"
   assert_success
   assert_equal 'packages.example.org' "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //')"
+}
+
+# The plugin $1 on, and a session of proj whose command writes a file into each directory of the sandbox that follows,
+# as an install would. The sandbox reports x86_64 on the libc of the machine.
+cached_session() {
+  local dir body=''
+  ready proj a
+  export MOCK_PLATFORM=x86_64
+  use_bundled plugin "$1"
+  shift
+  for dir; do body+="mkdir -p \"\$OSHBX_TEST_ROOT/$dir\"; echo kept >\"\$OSHBX_TEST_ROOT/$dir/notes\"; "; done
+  # shellcheck disable=SC2016  # the stub runs this
+  harness_binary a "$body"
+  oshbx "$BATS_TEST_TMPDIR/proj" push
+  run oshbx "$BATS_TEST_TMPDIR/proj"
+}
+# A replacement of the sandbox of proj starts with each directory $2.. that the plugin $1 caches.
+cache_comes_back() {
+  local d="$BATS_TEST_TMPDIR/proj" dir
+  local -a archives
+  cached_session "$@"
+  assert_success
+  for dir in "${@:2}"; do
+    archives=("$OSHBX_STATE_DIR/$(sb_name "$d").state/sandbox/$dir."*.tgz)
+    # One archive, for the platform of the sandbox.
+    assert_equal 1 "${#archives[@]}"
+    assert_equal kept "$(saved "${archives[0]}" notes)"
+    rm -rf -- "${OSHBX_TEST_ROOT:?}/$dir"
+  done
+  # Without its marker the sandbox is laid out again at its next start, and the caches go in first.
+  rm -- "$OSHBX_TEST_ROOT/.oshbx-layout"
+  forget_calls
+  run oshbx "$d" rebuild
+  assert_success
+  for dir in "${@:2}"; do assert_file_contains "$OSHBX_TEST_ROOT/$dir/notes" kept; done
+  # The session wrote the files the cache brought back, so there was nothing to save.
+  assert_not_called 'oshbx pack'
+}
+# The check_image of $1 ran in the final image, with no network, after its build.
+checked_after_build() {
+  assert_file_contains "$MOCK_LOG" "^docker run --rm --network none oshbx-sandbox $1 --version\$"
+  awk -v tool="$1" '/^docker build .* -t oshbx-sandbox /{b = 1}
+    $0 == "docker run --rm --network none oshbx-sandbox " tool " --version"{ok = b}
+    END{exit !ok}' "$MOCK_LOG"
+}
+# The upload of the checkout comes in the log before the after_push call of the plugin $1.
+after_upload() {
+  local n upload_at
+  n="$(sb_name "$BATS_TEST_TMPDIR/proj")"
+  run grep -n "^openshell sandbox upload $n .*upload/proj /sandbox " "$MOCK_LOG"
+  assert_success
+  upload_at=${output%%:*}
+  run grep -n "^openshell sandbox exec --no-login-shell $n -- sh -c <text> oshbx $1 " "$MOCK_LOG"
+  assert_success
+  ((upload_at < ${output%%:*}))
+}
+
+@test "bundled-plugins: The environment of a uv project (A repository with a lock): uv sync --locked ran in the sandbox, after the upload" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a uv.lock
+  use_bundled plugin uv
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^uv sync$'
+  assert_file_contains "$MOCK_LOG" '^uv --locked$'
+  after_upload uv
+}
+
+@test "bundled-plugins: The environment of a uv project (No lock): nothing of the kind runs" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  bundled_plugins uv
+  run oshbx "$d" push
+  assert_success
+  assert_not_called '^uv '
+}
+
+@test "bundled-plugins: The environment of a uv project (It fails): oshbx warns, says to run uv sync inside the sandbox, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a uv.lock
+  use_bundled plugin uv
+  export MOCK_UV_FAIL=1
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial "could not install the dependencies of the repository with uv; run 'uv sync' inside the sandbox"
+  assert_output --partial 'WARNING: the after_push line uv of uv failed in the sandbox; the push goes on'
+  assert_output --partial 'pushed: main at '
+}
+
+@test "bundled-plugins: The environment of a uv project (The sandbox has no uv): oshbx warns that the sandbox has no uv, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a uv.lock
+  use_bundled plugin uv
+  without_tool uv
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial 'the sandbox has no uv, so the dependencies of the repository are not installed'
+  assert_output --partial 'WARNING: the after_push line uv of uv failed in the sandbox; the push goes on'
+  assert_output --partial 'pushed: main at '
+  assert_not_called '^uv '
+}
+
+@test "bundled-plugins: The network rules of uv (The hosts): every host of the plugin's network.yaml is in the policy of the sandbox, under the keys of uv and bound to /usr/local/bin/uv" {
+  local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/uv/network.yaml" hosts keys
+  bundled_plugins uv
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  hosts="$(grep -E '^ *- host: ' "$f" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
+  assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
+  keys="$(grep -c '^  [^ ]' "$f")"
+  ((keys > 0))
+  assert_equal "$keys" "$(grep -c '^  uv_' "$f")"
+  assert_file_matches "$f" '^      - path: /usr/local/bin/uv$'
+  assert_file_matches "$(assembled_policy)" '/usr/local/bin/uv$'
+}
+
+@test "bundled-plugins: The cache of uv (A replacement sandbox): a replacement sandbox on the same platform starts with what the caches hold" {
+  assert_equal $'/sandbox/.cache/uv\n/sandbox/.local/share/uv' "$(sed -n 's/^cache //p' "$ROOT/plugins/uv/plugin.conf")"
+  cache_comes_back uv .cache/uv .local/share/uv
+}
+
+@test "bundled-plugins: The environment of a pnpm project (A repository with a lock): pnpm install --frozen-lockfile ran in the sandbox, after the upload" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a pnpm-lock.yaml
+  use_bundled plugin pnpm
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^pnpm install$'
+  assert_file_contains "$MOCK_LOG" '^pnpm --frozen-lockfile$'
+  after_upload pnpm
+}
+
+@test "bundled-plugins: The environment of a pnpm project (No lock): nothing of the kind runs" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  bundled_plugins pnpm
+  run oshbx "$d" push
+  assert_success
+  assert_not_called '^pnpm '
+}
+
+@test "bundled-plugins: The environment of a pnpm project (It fails): oshbx warns, says to run pnpm install inside the sandbox, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a pnpm-lock.yaml
+  use_bundled plugin pnpm
+  export MOCK_PNPM_FAIL=1
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial "could not install the dependencies of the repository with pnpm; run 'pnpm install' inside the sandbox"
+  assert_output --partial 'WARNING: the after_push line pnpm of pnpm failed in the sandbox; the push goes on'
+  assert_output --partial 'pushed: main at '
+}
+
+@test "bundled-plugins: The environment of a pnpm project (The sandbox has no pnpm): oshbx warns that the sandbox has no pnpm, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a pnpm-lock.yaml
+  use_bundled plugin pnpm
+  without_tool pnpm
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial 'the sandbox has no pnpm, so the dependencies of the repository are not installed'
+  assert_output --partial 'WARNING: the after_push line pnpm of pnpm failed in the sandbox; the push goes on'
+  assert_output --partial 'pushed: main at '
+  assert_not_called '^pnpm '
+}
+
+@test "bundled-plugins: The network rules of pnpm (The hosts): every host of the plugin's network.yaml is in the policy of the sandbox, under the keys of pnpm and bound to /usr/local/bin/pnpm" {
+  local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/pnpm/network.yaml" hosts keys
+  bundled_plugins pnpm
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  hosts="$(grep -E '^ *- host: ' "$f" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
+  assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
+  keys="$(grep -c '^  [^ ]' "$f")"
+  ((keys > 0))
+  assert_equal "$keys" "$(grep -c '^  pnpm_' "$f")"
+  assert_file_matches "$f" '^      - path: /usr/local/bin/pnpm$'
+  assert_file_matches "$(assembled_policy)" '/usr/local/bin/pnpm$'
+}
+
+@test "bundled-plugins: The pnpm layer (The check): pnpm --version ran in the final image, with no network" {
+  local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/pnpm/image/Dockerfile"
+  bundled_plugins pnpm
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  checked_after_build pnpm
+  # One install for each libc, and the stage whose node runs on the base gives the executable.
+  assert_equal 2 "$(grep -c '^COPY package.json package-lock.json \./$' "$layer")"
+  assert_equal 2 "$(grep -c '^RUN npm ci --ignore-scripts$' "$layer")"
+  # The stage whose node runs on the base gives the executable.
+  assert_file_matches "$layer" '^      cp "/usr/local/src/node-[$]libc" /usr/local/bin/node && /usr/local/bin/node --version \\$'
+  assert_file_matches "$layer" '^      && cp "/usr/local/src/pnpm-[$]libc".*/pnpm /usr/local/bin/pnpm && break; \\$'
+}
+
+@test "bundled-plugins: The cache of pnpm (A replacement sandbox): a replacement sandbox on the same platform starts with what the cache holds" {
+  assert_equal /sandbox/.local/share/pnpm "$(sed -n 's/^cache //p' "$ROOT/plugins/pnpm/plugin.conf")"
+  cache_comes_back pnpm .local/share/pnpm
+}
+
+@test "bundled-plugins: The environment of an npm project (A repository with a lock): npm ci ran in the sandbox, after the upload" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a package-lock.json
+  use_bundled plugin npm
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^npm ci$'
+  after_upload npm
+}
+
+@test "bundled-plugins: The environment of an npm project (No lock): nothing of the kind runs" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  bundled_plugins npm
+  run oshbx "$d" push
+  assert_success
+  assert_not_called '^npm '
+}
+
+@test "bundled-plugins: The environment of an npm project (It fails): oshbx warns, says to run npm ci inside the sandbox, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a package-lock.json
+  use_bundled plugin npm
+  export MOCK_NPM_FAIL=1
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial "could not install the dependencies of the repository with npm; run 'npm ci' inside the sandbox"
+  assert_output --partial 'WARNING: the after_push line npm of npm failed in the sandbox; the push goes on'
+  assert_output --partial 'pushed: main at '
+}
+
+@test "bundled-plugins: The environment of an npm project (The sandbox has no npm): oshbx warns that the sandbox has no npm, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a package-lock.json
+  use_bundled plugin npm
+  without_tool npm
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial 'the sandbox has no npm, so the dependencies of the repository are not installed'
+  assert_output --partial 'WARNING: the after_push line npm of npm failed in the sandbox; the push goes on'
+  assert_output --partial 'pushed: main at '
+  assert_not_called '^npm '
+}
+
+@test "bundled-plugins: The network rules of npm (The hosts): every host of the plugin's network.yaml is in the policy of the sandbox, under the keys of npm and bound to /usr/local/bin/node" {
+  local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/npm/network.yaml" hosts keys
+  bundled_plugins npm
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  hosts="$(grep -E '^ *- host: ' "$f" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
+  assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
+  keys="$(grep -c '^  [^ ]' "$f")"
+  ((keys > 0))
+  assert_equal "$keys" "$(grep -c '^  npm_' "$f")"
+  assert_file_matches "$f" '^      - path: /usr/local/bin/node$'
+  assert_file_matches "$(assembled_policy)" '/usr/local/bin/node$'
+}
+
+@test "bundled-plugins: The npm layer (The check): npm --version ran in the final image, with no network" {
+  local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/npm/image/Dockerfile"
+  bundled_plugins npm
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  checked_after_build npm
+  # The files of npm come from one stage, and node from the one that runs on the base.
+  assert_file_matches "$layer" '^COPY --from=npm /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm$'
+  assert_file_matches "$layer" '^RUN ln -s \.\./lib/node_modules/npm/bin/npm-cli\.js /usr/local/bin/npm \\$'
+  assert_file_matches "$layer" '^    --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/usr/local/src/node-glibc \\$'
+}
+
+@test "bundled-plugins: The cache of npm (A replacement sandbox): a replacement sandbox on the same platform starts with what the cache holds" {
+  assert_equal /sandbox/.npm/_cacache "$(sed -n 's/^cache //p' "$ROOT/plugins/npm/plugin.conf")"
+  cache_comes_back npm .npm/_cacache
+}
+
+@test "bundled-plugins: The install stays in the sandbox (A repository that doesn't ignore it): git in the sandbox ignores the directory of the install, a pull leaves it out and the next push keeps it" {
+  local row plugin lock dir d s
+  for row in 'uv|uv.lock|.venv' 'pnpm|pnpm-lock.yaml|node_modules' 'npm|package-lock.json|node_modules'; do
+    IFS='|' read -r plugin lock dir <<<"$row"
+    echo "plugin: $plugin"
+    d="$BATS_TEST_TMPDIR/$plugin"
+    ready "$plugin" a "$lock"
+    use_bundled plugin "$plugin"
+    s="$(sb "$d")"
+    run oshbx "$d" push
+    assert_success
+    assert_file_matches "$s/.git/info/exclude" "^/$dir\$"
+    # The command of the session writes a file under the directory, as an install does.
+    harness_binary a "mkdir -p '$s/$dir' && echo kept >'$s/$dir/installed'"
+    run oshbx "$d"
+    assert_success
+    run git -C "$s" status --porcelain
+    assert_output ''
+    run oshbx "$d" pull
+    assert_success
+    assert_not_exists "$d/$dir"
+    run oshbx "$d" push
+    assert_success
+    assert_file_contains "$s/$dir/installed" kept
+  done
 }
 
 @test "bundled-plugins: The openspec layer (The binary runs): openspec --version ran in the final image, with no network, and with telemetry off" {
@@ -338,8 +641,8 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   without_tool security
   run oshbx "$d" setup
   assert_equal 1 "$status"
-  assert_output --partial 'ERROR: the keychain-macos plugin gives no ZAI_CODING_PLAN_API_KEY'
-  assert_output --partial 'oshbx plugins credential default NAME'
+  assert_output --partial 'ERROR: the plugin keychain-macos gives no ZAI_CODING_PLAN_API_KEY for profile two: store it where'
+  assert_output --partial "make it the default: 'oshbx plugins enable pass', then 'oshbx plugins credential default pass'"
   assert_not_called '^security '
   assert_not_called 'provider create --name two'
 }
@@ -408,10 +711,11 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   assert_file_contains "$sb_skills/x/SKILL.md" '# x'
   assert_not_exists "$sb_skills/planted"
   rm -rf -- "$skills" "$OSHBX_TEST_ROOT/.agents"
-  mkdir -p -- "$BATS_TEST_TMPDIR/my-skills/y"
-  skill_md="$BATS_TEST_TMPDIR/my-skills/y/SKILL.md"
+  # A link to a directory of the home directory: oshbx follows it and copies what it names.
+  mkdir -p -- "$HOME/my-skills/y"
+  skill_md="$HOME/my-skills/y/SKILL.md"
   printf '# y\n' >"$skill_md"
-  ln -s "$BATS_TEST_TMPDIR/my-skills" "$skills"
+  ln -s "$HOME/my-skills" "$skills"
   run oshbx "$d" push
   assert_success
   assert_file_contains "$sb_skills/y/SKILL.md" '# y'
@@ -423,7 +727,7 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   bundled_plugins skills
   run oshbx "$d" push
   assert_success
-  assert_output --partial "WARNING: no skills directory at $HOME/.agents/skills; the sandbox runs without skills"
+  assert_output --partial "WARNING: no $HOME/.agents/skills on the host, so the sandbox runs without it"
   assert_not_exists "$OSHBX_TEST_ROOT/.agents"
 }
 
@@ -443,9 +747,7 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
-  write_plugin tools <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools
-PLUGIN
+  printf 'persist /sandbox/.local/share/tools\n' | conf_plugin tools
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
@@ -460,9 +762,7 @@ PLUGIN
   plugins_off docker
   use_bundled plugin podman
   export MOCK_GATEWAY_DRIVER=podman
-  write_plugin tools <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/tools
-PLUGIN
+  printf 'persist /sandbox/.local/share/tools\n' | conf_plugin tools
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
@@ -478,9 +778,7 @@ PLUGIN
   plugins_off docker
   use_bundled plugin podman
   export MOCK_GATEWAY_DRIVER=podman
-  write_plugin mine <<'PLUGIN'
-oshbx_mount shared-tools /mnt/tools
-PLUGIN
+  printf 'mount shared-tools /mnt/tools\n' | conf_plugin mine
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
@@ -490,13 +788,13 @@ PLUGIN
   assert_not_called '^docker '
 }
 
-@test "bundled-plugins: The Podman driver plugin (Two driver plugins on): oshbx stops and names the two" {
+@test "bundled-plugins: The Podman driver plugin (Docker and Podman on): oshbx stops and names the two" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   use_bundled plugin podman
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial 'two driver plugins are on: docker and podman both call oshbx_driver'
+  assert_output --partial 'two driver plugins are on: docker and podman both hold a driver line'
 }
 
 @test "bundled-plugins: The GitHub layer (The check): gh --version ran in the final image, with no network, and the update notifier is off" {
@@ -523,9 +821,7 @@ PLUGIN
   run oshbx "$d" push
   assert_success
   refute_output --partial WARNING
-  assert_file_matches "$MOCK_LOG" "${exec}gh auth setup-git\$"
-  assert_file_matches "$MOCK_LOG" "${exec}git config --global --replace-all url\\.https://github\\.com/\\.insteadOf git@github\\.com:\$"
-  assert_file_matches "$MOCK_LOG" "${exec}git config --global --add url\\.https://github\\.com/\\.insteadOf ssh://git@github\\.com/\$"
+  assert_file_matches "$MOCK_LOG" "${exec}sh -c <text> oshbx github_git\$"
   assert_equal $'git@github.com:\nssh://git@github.com/' "$(git config --global --get-all url.https://github.com/.insteadOf)"
 }
 
@@ -546,7 +842,8 @@ PLUGIN
   export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig"
   run oshbx "$d" push
   assert_success
-  assert_output --partial "WARNING: could not set git up for GitHub; run 'gh auth setup-git' in the sandbox"
+  assert_output --partial "could not set git up for GitHub; run 'gh auth setup-git' in the sandbox"
+  assert_output --partial 'WARNING: the after_push line github_git of github failed in the sandbox; the push goes on'
   assert_output --partial 'pushed: main at '
   run grep 'git config --global' "$MOCK_LOG"
   assert_failure
@@ -633,8 +930,8 @@ PLUGIN
   assert_equal 1 "$(grep -v '^#' "$f" | grep -c GH_TOKEN)"
 }
 
-@test "bundled-plugins: The profile of GitHub comes with the plugin (Nothing else): the plugin has its layer with the three files of its ask rules, profile.yaml, plugin.sh and README.md alone" {
-  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/github.claude.json\nimage/github.codex.toml\nimage/github.opencode.json\nimage/profile.sh\nplugin.sh\nprofile.yaml' \
+@test "bundled-plugins: The profile of GitHub comes with the plugin (Nothing else): the plugin has its layer with the three files of its ask rules, profile.yaml, plugin.conf, sandbox.sh and README.md alone" {
+  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/github.claude.json\nimage/github.codex.toml\nimage/github.opencode.json\nimage/profile.sh\nplugin.conf\nprofile.yaml\nsandbox.sh' \
     "$(find "$ROOT/plugins/github" -mindepth 1 | sed 's|.*/github/||' | LC_ALL=C sort)"
 }
 
@@ -788,8 +1085,8 @@ RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f "$s" ] || continue
   assert_equal 1 "$(grep -v '^#' "$f" | grep -c MCP_GATEWAY_AUTH_TOKEN)"
 }
 
-@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (Nothing else): the plugin has its layer, profile.yaml, plugin.sh and README.md alone" {
-  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/MCP_GATEWAY.claude.json\nimage/MCP_GATEWAY.codex.toml\nimage/MCP_GATEWAY.opencode.json\nplugin.sh\nprofile.yaml' \
+@test "bundled-plugins: The profile of the Docker MCP Gateway comes with the plugin (Nothing else): the plugin has its layer, profile.yaml, plugin.conf and README.md alone" {
+  assert_equal $'README.md\nimage\nimage/Dockerfile\nimage/MCP_GATEWAY.claude.json\nimage/MCP_GATEWAY.codex.toml\nimage/MCP_GATEWAY.opencode.json\nplugin.conf\nprofile.yaml' \
     "$(find "$ROOT/plugins/docker-mcp" -mindepth 1 | sed 's|.*/docker-mcp/||' | LC_ALL=C sort)"
 }
 
@@ -857,5 +1154,41 @@ tool_timeout_sec = 300'
 
 @test "bundled-plugins: The gateway allows every tool (No rule): the profile has no rules and no deny_rules" {
   run grep -E '^[[:space:]]*(rules|deny_rules):' "$ROOT/plugins/docker-mcp/profile.yaml"
+  assert_failure
+}
+
+@test "bundled-plugins: The instruction of docker-mcp (The lines): the plugin.conf holds both instruct lines" {
+  local conf="$ROOT/plugins/docker-mcp/plugin.conf"
+  assert_file_contains "$conf" '^instruct Save the files that an MCP tool gives you under /mnt/mcp-downloads\.$'
+  assert_file_contains "$conf" "^instruct The user can't open /mnt/mcp-downloads: to show them a file, copy it into the checkout\.$"
+}
+
+@test "bundled-plugins: The endpoint of the gateway (The endpoint): the profile names host.openshell.internal on 8811 at /mcp with protocol mcp, and sets no allowed_ips" {
+  local profile="$ROOT/plugins/docker-mcp/profile.yaml"
+  assert_file_contains "$profile" '^  - host: host.openshell.internal$'
+  assert_file_contains "$profile" '^    port: 8811$'
+  assert_file_contains "$profile" '^    path: /mcp$'
+  assert_file_contains "$profile" '^    protocol: mcp$'
+  run grep 'allowed_ips' "$profile"
+  assert_failure
+}
+
+@test "bundled-plugins: A token the gateway doesn't require (The credential of the profile): the credential of the profile has required: false" {
+  assert_file_contains "$ROOT/plugins/docker-mcp/profile.yaml" '^    required: false$'
+}
+
+@test "bundled-plugins: The Docker driver plugin (Optional Docker driver): with the plugin off and from= set, oshbx creates a sandbox without docker and without a driver configuration" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj
+  plugins_off docker
+  printf 'from=ghcr.io/example/sandbox:latest\n' >>"$OSHBX_CFG/config"
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  forget_calls
+  run oshbx "$d" rebuild
+  assert_success
+  name="$(sb_name "$d")"
+  assert_file_matches "$MOCK_LOG" "^openshell sandbox create .*--name $name "
+  assert_not_called '^docker '
+  run grep -- '--driver-config-json' "$MOCK_LOG"
   assert_failure
 }

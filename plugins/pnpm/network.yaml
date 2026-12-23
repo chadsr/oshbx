@@ -1,0 +1,17 @@
+  pnpm_packages:
+    name: The hosts pnpm downloads packages and Node.js from
+    endpoints:
+      # A scoped package reaches the registry as /@scope%2Fname.
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+        allow_encoded_slash: true
+      - host: nodejs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+    binaries:
+      - path: /usr/local/bin/pnpm

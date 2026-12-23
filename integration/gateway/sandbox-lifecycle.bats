@@ -25,10 +25,10 @@ setup() {
 }
 
 @test "sandbox-lifecycle: discard keeps the saved state" {
-  local copy="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep"
+  local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tgz"
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep && echo kept >/sandbox/first-keep/notes'
   oshbx "$REPO" pull
-  assert_file_contains "$copy/notes" '^kept$'
+  assert_equal kept "$(saved "$archive" first-keep/notes)"
   oshbx "$REPO" discard
-  assert_file_contains "$copy/notes" '^kept$'
+  assert_equal kept "$(saved "$archive" first-keep/notes)"
 }

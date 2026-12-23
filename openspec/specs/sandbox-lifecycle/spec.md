@@ -346,6 +346,7 @@ as the work of that pull is already in the working tree, and oshbx SHALL say so.
 `oshbx discard` SHALL keep what the sandbox still contains under `refs/oshbx-sync/<sandbox>.discarded-<timestamp>` in
 each of its repositories, and then forget the sandbox with everything oshbx recorded for it, the saved state of the
 plugins alone excepted.
+With `--state` it SHALL remove every saved directory of the sandbox too, and say so.
 The next `oshbx` starts it from the working tree.
 
 #### Scenario: What's kept
@@ -357,6 +358,11 @@ The next `oshbx` starts it from the working tree.
 
 - **WHEN** `oshbx discard` runs for a sandbox with saved state
 - **THEN** the saved state stays
+
+#### Scenario: Discard with the state flag
+
+- **WHEN** `oshbx discard --state` runs for a sandbox with saved state
+- **THEN** the sandbox is forgotten as `oshbx discard` forgets it, its saved state is gone, and oshbx says so
 
 #### Scenario: No push
 
@@ -372,12 +378,18 @@ The next `oshbx` starts it from the working tree.
 
 When the sandbox no longer exists, `oshbx discard` SHALL say there was nothing left to keep and remove its state file.
 The state oshbx saved for the plugins SHALL stay, and oshbx SHALL name it.
+With `--state` it SHALL remove every saved directory of the sandbox too, and say so.
 
 #### Scenario: Gone
 
 - **WHEN** `oshbx discard` runs and OpenShell has no such sandbox
 - **THEN** oshbx says so.
   It removes the state file, and gives the saved state of the sandbox
+
+#### Scenario: Gone, with the state flag
+
+- **WHEN** `oshbx discard --state` runs and OpenShell has no such sandbox
+- **THEN** oshbx removes the state file and every saved directory of the sandbox, and says so
 
 ### Requirement: Discard saves the whole tree of an unknown sandbox
 
@@ -607,3 +619,15 @@ The image of the sandbox contains every harness that is on, and `push`, `pull`, 
 
 - **WHEN** two harnesses are on and `oshbx push` runs for a repository
 - **THEN** one sandbox receives the push, and its image contains both harnesses
+
+### Requirement: Discard saves first
+
+`oshbx discard` SHALL save each directory the plugins persist or cache before it forgets the sandbox.
+When such a save fails there, oshbx SHALL print one line and go on.
+The line says the last copy remains and doesn't give a command: the user gives the sandbox up.
+`oshbx discard --state` SHALL run without a save.
+
+#### Scenario: A save that fails
+
+- **WHEN** a save fails while `oshbx discard` runs
+- **THEN** oshbx prints one line that says the last copy remains, without a command, and forgets the sandbox

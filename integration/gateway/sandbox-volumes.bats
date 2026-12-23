@@ -35,10 +35,11 @@ load 'test_helper'
 
 @test "sandbox-volumes: A sandbox created again, after a discard, brings back the directory the agent persisted, from its copy on the machine" {
   # No test rebuilds the image: that changes it under the sandboxes of the other tests.
-  local copy="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep"
+  local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tgz"
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep && echo kept >/sandbox/first-keep/notes'
   oshbx "$REPO" pull
-  assert_file_contains "$copy/notes" '^kept$'
+  assert_file_exists "$archive"
+  assert_equal kept "$(saved "$archive" first-keep/notes)"
   oshbx "$REPO" discard
   sandbox_up
   run in_sandbox cat /sandbox/first-keep/notes

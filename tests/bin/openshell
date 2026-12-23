@@ -107,12 +107,11 @@ case "$cmd $sub" in
     exit 1
   }
   ;;
-"profile lint" | "profile import" | "profile update" | "profile describe" | "profile export")
+"profile lint" | "profile import" | "profile update" | "profile export")
   [[ -n "${MOCK_PROFILES:-}" ]] || {
     echo "mock openshell: unsupported: $cmd $sub $*" >&2
     exit 2
   }
-  [[ "$sub" != describe || "${MOCK_PROFILES:-}" != import ]] || exit 1
   [[ "$sub" != export ]] || printf 'resource_version: 1\n'
   if [[ "$sub" == import || "$sub" == update ]]; then
     while ((${#})); do
@@ -120,6 +119,21 @@ case "$cmd $sub" in
       shift
     done
   fi
+  ;;
+"profile describe")
+  # With MOCK_PROFILES=import, OpenShell knows no profile: the setup imports each one.
+  [[ "${MOCK_PROFILES:-}" != import ]] || exit 1
+  [[ -e "$sbox/profile-import-$1.yaml" || -e "$sbox/profile-update-$1.yaml" ||
+    -e "${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/$1.yaml" ]]
+  ;;
+"profile delete")
+  rm -f -- "$sbox/profile-import-$1.yaml" "$sbox/profile-update-$1.yaml" \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/$1.yaml"
+  [[ -z "${MOCK_PROFILE_DELETE_FAIL:-}" ]]
+  ;;
+"provider delete")
+  [[ -z "${MOCK_PROVIDER_DELETE_FAIL:-}" ]] || exit 1
+  rm -f -- "$sbox/provider-$1"
   ;;
 "provider update" | "provider create")
   prov=$1

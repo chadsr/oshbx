@@ -20,7 +20,7 @@ through_replacement() {
   name="$(sb_name "$d")"
   run oshbx "$d" "$1"
   assert_success
-  for dir in "${@:2}"; do assert_file_contains "$OSHBX_STATE_DIR/$name.state$dir/session" 'a session'; done
+  for dir in "${@:2}"; do assert_equal 'a session' "$(saved "$OSHBX_STATE_DIR/$name.state$dir.tgz" session)"; done
   rm -- "$OSHBX_TEST_ROOT/.oshbx-layout"
   run oshbx "$d" rebuild
   assert_success
@@ -134,11 +134,39 @@ in_app_updates = false'
   assert_file_matches "$MOCK_LOG" "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj -- claude\$"
   assert_file_matches "$MOCK_LOG" "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj -- codex\$"
   for a in opencode claude codex; do
-    for f in plugin.sh image/Dockerfile network.yaml README.md; do
+    for f in plugin.conf sandbox.sh image/Dockerfile network.yaml README.md; do
       assert_file_exists "$ROOT/plugins/$a/$f"
     done
-    assert_file_matches "$ROOT/plugins/$a/plugin.sh" "^oshbx_harness $a\$"
+    assert_file_matches "$ROOT/plugins/$a/plugin.conf" "^harness $a\$"
+    assert_not_exists "$ROOT/plugins/$a/plugin.sh"
   done
+}
+
+@test "bundled-harnesses: The instructions reach the agent (A line in the image of OpenCode): the layer copies oshbx-instructions.md to /etc/opencode, which opencode.jsonc lists after sandbox.AGENTS.md" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  assert_file_contains "$ROOT/plugins/opencode/image/Dockerfile" 'COPY opencode.jsonc sandbox.AGENTS.md oshbx-instructions.md /etc/opencode/'
+  ready proj
+  use_bundled plugin docker-mcp
+  use_bundled plugin opencode
+  oshbx "$BATS_TEST_TMPDIR" plugins harness default opencode
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  run oshbx "$d" rebuild
+  assert_success
+  run grep '^docker build instructions: ' "$MOCK_LOG"
+  assert_line 'docker build instructions: ## docker-mcp'
+  assert_line 'docker build instructions: Save the files that an MCP tool gives you under /mnt/mcp-downloads.'
+}
+
+@test "bundled-harnesses: The instructions reach the agent (A line in the image of Claude Code): the build writes the text of oshbx and then oshbx-instructions.md into /etc/claude-code/CLAUDE.md" {
+  local f="$ROOT/plugins/claude/image/Dockerfile"
+  assert_file_contains "$f" 'COPY CLAUDE.md oshbx-instructions.md /tmp/'
+  assert_file_matches "$f" "^RUN \\{ cat /tmp/CLAUDE.md; printf '\\\\n'; cat /tmp/oshbx-instructions.md; \\} >/etc/claude-code/CLAUDE.md"
+}
+
+@test "bundled-harnesses: The instructions reach the agent (A line in the image of Codex): the text embedded in /etc/codex/requirements.toml is sandbox.AGENTS.md and then oshbx-instructions.md" {
+  local f="$ROOT/plugins/codex/image/Dockerfile"
+  assert_file_contains "$f" 'COPY requirements.toml sandbox.AGENTS.md oshbx-instructions.md /tmp/'
+  assert_file_matches "$f" '^RUN \{ .*cat /tmp/sandbox.AGENTS.md; printf .\\n.; cat /tmp/oshbx-instructions.md; .*\} >/etc/codex/requirements.toml'
 }
 
 @test "bundled-harnesses: The OpenCode layer (The binary runs): the layer checks opencode --version as it builds" {
@@ -147,7 +175,7 @@ in_app_updates = false'
 
 @test "bundled-harnesses: The OpenCode layer (Root-owned configuration): /etc/opencode is written by the build, for root, and the image ends as the user of the sandbox" {
   local f="$ROOT/plugins/opencode/image/Dockerfile"
-  assert_file_matches "$f" '^COPY opencode.jsonc sandbox.AGENTS.md /etc/opencode/$'
+  assert_file_matches "$f" '^COPY opencode.jsonc sandbox.AGENTS.md oshbx-instructions.md /etc/opencode/$'
   run grep -- '--chown' "$f"
   assert_failure
   run tail -n 1 "$f"
@@ -160,7 +188,7 @@ in_app_updates = false'
   run jq -e 'has("provider") or has("mcp") | not' <<<"$json"
   assert_success
   run jq -r '.instructions[]' <<<"$json"
-  assert_output '/etc/opencode/sandbox.AGENTS.md'
+  assert_output $'/etc/opencode/sandbox.AGENTS.md\n/etc/opencode/oshbx-instructions.md'
   run jq -e '(.permissions | length > 0) and (has("policies") | not)' <<<"$json"
   assert_success
   assert_file_contains "$f" '// "provider": {'
@@ -488,6 +516,26 @@ bundled_holds() {
   assert_equal "$CODEX_SETTINGS" "$(bundled_codex)"
 }
 
+@test "bundled-harnesses: The temporary directory and the home directory are open in every harness (What the sandbox lets it write is open): the agent edits, runs and reads under /tmp in each harness" {
+  # OpenCode asks before a path outside the checkout unless a rule allows it: `*` covers /tmp and each mount too.
+  bundled_holds opencode '[.permissions[] | select(.action == "external_directory")] | map(.effect + " " + .resource) == ["allow *"]'
+  assert_success
+  bundled_holds claude '.permissions.defaultMode == "bypassPermissions"'
+  assert_success
+  run bundled_codex
+  assert_line 'sandbox_mode = "danger-full-access"'
+}
+
+@test "bundled-harnesses: The temporary directory and the home directory are open in every harness (The home directory is readable): the agent reads its home directory in each harness" {
+  # The same rule covers /sandbox, and Claude Code doesn't let the agent read outside the checkout unless a setting oshbx leaves out says so.
+  bundled_holds opencode '[.permissions[] | select(.action == "external_directory")] | map(.effect + " " + .resource) == ["allow *"]'
+  assert_success
+  bundled_holds claude '.permissions | keys | map(select(startswith("block"))) | length == 0'
+  assert_success
+  run bundled_codex
+  assert_line 'sandbox_mode = "danger-full-access"'
+}
+
 @test "bundled-harnesses: Files a push sends in are readable (A file sent with the with flag): a .env file that --with sends in is read without a question" {
   bundled_holds opencode '[.permissions[] | select(.action == "read" and .effect == "allow")] | map(.resource) == ["*.env", "*.env.*"]'
   assert_success
@@ -509,9 +557,9 @@ bundled_holds() {
 }
 
 @test "bundled-harnesses: The bundled configuration stands over the configuration of the user (The place a harness reads over the configuration of a user): each file goes where its harness reads it over the configuration of a user" {
-  run grep -E '^COPY opencode\.jsonc sandbox\.AGENTS\.md /etc/opencode/$' "$ROOT/plugins/opencode/image/Dockerfile"
+  run grep -E '^COPY opencode\.jsonc sandbox\.AGENTS\.md oshbx-instructions\.md /etc/opencode/$' "$ROOT/plugins/opencode/image/Dockerfile"
   assert_success
-  run grep -E '^COPY managed-settings\.json CLAUDE\.md /etc/claude-code/$' "$ROOT/plugins/claude/image/Dockerfile"
+  run grep -E '^RUN \{ cat /tmp/CLAUDE\.md; .* >/etc/claude-code/CLAUDE\.md' "$ROOT/plugins/claude/image/Dockerfile"
   assert_success
   run grep -E '^COPY managed_config\.toml /etc/codex/$' "$ROOT/plugins/codex/image/Dockerfile"
   assert_success
@@ -885,4 +933,47 @@ $(cat "$ASK_DIR/mine.toml")" "$(sed -n '/^# The fixed list of MCP servers$/,$p' 
   run grep -x -A 1 -E '^\[(analytics|feedback)\]$' "$ROOT/plugins/codex/image/managed_config.toml"
   assert_output --partial $'[analytics]\nenabled = false'
   assert_output --partial $'[feedback]\nenabled = false'
+}
+
+@test "bundled-harnesses: What a bundled harness declares (The lines of claude): its plugin.conf holds clean claude_clean, a copy line and check_image claude" {
+  local conf="$ROOT/plugins/claude/plugin.conf"
+  assert_file_contains "$conf" '^clean claude_clean$'
+  # shellcheck disable=SC2016  # a conf line keeps its $
+  assert_file_contains "$conf" '^copy ${CLAUDE_CONFIG_DIR:-$HOME/.claude} /sandbox/.local/share/claude CLAUDE.md '
+}
+
+@test "bundled-harnesses: What a bundled harness declares (The lines of codex): its plugin.conf holds clean codex_clean, a copy line, after_push codex_trust \$TARGET and check_image codex" {
+  local conf="$ROOT/plugins/codex/plugin.conf"
+  assert_file_contains "$conf" '^clean codex_clean$'
+  # shellcheck disable=SC2016  # a conf line keeps its $
+  assert_file_contains "$conf" '^copy ${CODEX_HOME:-$HOME/.codex} /sandbox/.local/share/codex config.toml '
+  # shellcheck disable=SC2016  # a conf line keeps its $
+  assert_file_contains "$conf" '^after_push codex_trust \$TARGET$'
+  assert_file_contains "$conf" '^check_image codex$'
+}
+
+@test "bundled-harnesses: What a bundled harness declares (A checkout it can't trust): when oshbx_codex_trust fails, the warning of the push says that Codex will ask at each session, and how to trust by hand" {
+  local d="$BATS_TEST_TMPDIR/proj" cfg="$HOME/.codex"
+  bundled_harnesses codex
+  # A directory where Codex keeps config.toml: the line of the checkout can't be written there.
+  mkdir -p -- "$cfg/config.toml"
+  printf 'planted\n' >"$cfg/config.toml/x"
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial "WARNING: the after_push line codex_trust of codex failed in the sandbox; the push goes on"
+  assert_output --partial "Codex will ask at each session whether to trust $OSHBX_TEST_ROOT/proj. To trust it by hand, add to config.toml:"
+  assert_output --partial '[projects."'"$OSHBX_TEST_ROOT/proj"'"] with trust_level = "trusted"'
+}
+
+@test "bundled-harnesses: Instructions on what the user sees (The user is on the host): sandbox.AGENTS.md says that the user is on the host, that the checkout is all they read, and where a file to show goes" {
+  local f="$ROOT/lib/oshbx/sandbox.AGENTS.md"
+  assert_file_contains "$f" 'The user is on the host'
+  assert_file_contains "$f" 'sees only the checkout'
+  assert_file_contains "$f" "To show a file, copy it into the checkout at a path git doesn't ignore"
+}
+
+@test "bundled-harnesses: Instructions on what the user sees (The directory of a plugin): sandbox.AGENTS.md leaves the directory of a plugin to its instruct lines" {
+  run grep 'mcp-downloads' "$ROOT/lib/oshbx/sandbox.AGENTS.md"
+  assert_failure
+  assert_file_contains "$ROOT/plugins/docker-mcp/plugin.conf" '^instruct Save the files that an MCP tool gives you under /mnt/mcp-downloads\.$'
 }

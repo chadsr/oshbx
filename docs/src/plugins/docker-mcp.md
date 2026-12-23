@@ -5,7 +5,8 @@ Brings the tools of a Docker MCP Gateway on the host to the agent, with the toke
 - **Needs on the host** a Docker MCP Gateway that listens on port 8811, with a token or with `--allow-unauthenticated`,
   and `curl` for `oshbx diagnose`.
 - **Needs in the sandbox** the harness alone, which connects to `host.openshell.internal` on port 8811.
-- **Declares** the profile `mcp-gateway`, a layer, and the `diagnose` hook.
+- **Declares** in `plugin.conf` a mount, two instruction lines and a check of `oshbx diagnose`,
+  and brings the profile `mcp-gateway` and a layer.
   It mounts the volume `docker-mcp-downloads` at `/mnt/mcp-downloads`, read-only.
   A mount needs `allow_driver_config = true` in `gateway.toml`, which [Volumes](../configuration.md#volumes) explains.
   What the agent reads there can leave the sandbox with its [saved state](../configuration.md#saved-state),
@@ -77,19 +78,65 @@ copy its directory to `~/.config/oshbx/plugins/docker-mcp/`, and change the numb
 
 ## The instruction line
 
-Add this line to the instruction file of your harness.
-The agent then finds the files that a tool of the gateway saves:
+`plugin.conf` holds two `instruct` lines,
+and the image of each harness delivers them to the agent in `oshbx-instructions.md`:
 
 ```text
 Save the files that an MCP tool gives you under /mnt/mcp-downloads.
+The user can't open /mnt/mcp-downloads: to show them a file, copy it into the checkout.
 ```
+
+The agent then finds the files that a tool of the gateway saves, and knows that you can't read them there.
+The lines go with the plugin: they come when it is turned on and go when it is turned off.
+To end them, write a drop-in, `docker-mcp.d/10-no-instruct.conf`, with the line `instruct` alone.
+To add one of your own, write `docker-mcp.d/20-mine.conf` with an `instruct` line.
+[Drop-ins](../writing-a-plugin.md#drop-ins) says more.
+
+## The tools of the gateway itself
+
+The gateway adds tools to itself, and the profile has no rule against them:
+`oshbx plugins wants docker-mcp` says `mcp: every tool` under `profile mcp-gateway`.
+The tools are `mcp-find`, `mcp-add`, `mcp-remove`, `code-mode`, `mcp-exec`, `mcp-config-set`, `mcp-create-profile`,
+`mcp-activate-profile` and `find-tools`.
+With them the agent starts containers, since a tool such as `mcp-add` runs a container image.
+The gateway has a switch of its own for most of them:
+start it with `docker mcp feature disable dynamic-tools` and the gateway lists none of them.
+
+To deny the nine tools whatever the gateway lists,
+write `docker-mcp.d/gateway-tools.yaml` in the `plugins` directory of the oshbx config.
+A `*.yaml` file there joins the network rules of the sandbox after the ones of the plugin,
+and OpenShell refuses a call that a deny rule matches, whatever the profile allows:
+
+```yaml
+network_policies:
+  docker_mcp_gateway_tools:
+    name: The tools the gateway adds to itself
+    binaries: [/usr/local/bin/claude, /usr/local/bin/codex, /usr/local/bin/opencode]
+    endpoints:
+      - host: host.openshell.internal
+        port: 8811
+        path: /mcp
+        protocol: mcp
+        enforcement: enforce
+        mcp:
+          allow_all_known_mcp_methods: true
+        deny_rules:
+          - method: tools/call
+            tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
+```
+
+The entry gives the endpoint as `profile.yaml` does, with the same host and port, the same path, the same protocol,
+enforcement and three binaries, and no `allowed_ips`.
+OpenShell applies a deny rule to the endpoint it matches, and a change of the profile needs a change of the entry.
+After you copy the entry, compare it with the profile when a new oshbx changes the profile.
+
+The drop-in turns on with the plugin and goes off with it, and you don't need a plugin of your own.
 
 ## An allowlist of your own
 
 The profile lets every tool of the gateway through.
-To let some tools through alone, copy its directory to `~/.config/oshbx/plugins/docker-mcp/`
-and add a `rules` entry to the endpoint in `profile.yaml` of the copy.
-The copy takes the place of the bundled plugin, so there is nothing to turn off:
+To let some tools through alone, copy the directory of the plugin to `~/.config/oshbx/plugins/docker-mcp/`
+and add a `rules` entry to the endpoint in `profile.yaml` of the copy:
 
 ```yaml
     rules:
@@ -97,31 +144,44 @@ The copy takes the place of the bundled plugin, so there is nothing to turn off:
 ```
 
 Then OpenShell lets the calls of those tools through alone.
+The copy takes the place of the bundled plugin, so there is nothing to turn off,
+and `oshbx plugins enable docker-mcp` asks for your trust in the copy.
+The copy no longer follows the bundled plugin: a new oshbx can update the bundled one, and yours stays as it is.
 
 > [!CAUTION]
 > With the profile as it comes, the agent can call the management tools of the gateway, which start containers.
-> Add an allowlist when that's too much.
+> Deny them with the drop-in above, or add an allowlist.
 
 ## Turn it off
 
-Run these two commands:
-
 ```sh
 oshbx plugins disable docker-mcp
-oshbx setup
 ```
 
+That removes the provider `mcp-gateway` and its profile from OpenShell, with the token the provider kept.
+The mount and the instruction lines go with the plugin.
 The next session replaces the sandbox without the provider, and `oshbx rebuild` does at once.
 From then on a sandbox can't connect to the gateway.
-The fixed list stays in the image without `MCP_GATEWAY`, since it belongs to the harness plugins.
-OpenShell keeps the provider `mcp-gateway` and its token.
-Removing the provider in OpenShell drops the token too.
+The fixed list remains in the image without `MCP_GATEWAY`, since it belongs to the harness plugins.
 
 ## The gateway is down
 
 `oshbx diagnose` asks `http://127.0.0.1:8811/health`.
 When that line says `FAIL`, the gateway is down.
-Run it with `--transport streaming --port 8811`, and with `--allow-unauthenticated` when no token is in the store.
+Run it with `--transport streaming --port 8811`, the port its profile names,
+and with `--allow-unauthenticated` when no token is in the store.
+
+Read these two facts of the gateway before you run it:
+
+- It listens on every interface of the host unless `--host` says otherwise.
+  A machine on the same network can call it.
+  The token matters: run it with one.
+- When `MCP_GATEWAY_AUTH_TOKEN` isn't set, it makes a token and logs it.
+  Read it in the log of the gateway and store it for the plugin:
+
+```sh
+pass insert openshell/MCP_GATEWAY_AUTH_TOKEN
+```
 
 When the line says `ok` and a session reports the server as unavailable,
 the token in the store is probably the wrong one for the gateway: the gateway answers `401` to it.

@@ -532,6 +532,7 @@ git() {
   command git "$@"
 }
 SH
+  trust decoy
 }
 
 @test "pull: A bundle that lists another head before its HEAD: the pull goes by the HEAD that was fetched" {

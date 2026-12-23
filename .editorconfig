@@ -24,3 +24,7 @@ max_line_length = off
 # Digests, URLs, and spec-derived test names cannot be wrapped.
 [{Dockerfile,*.bats}]
 max_line_length = off
+
+# A line of a plugin.conf is one declaration.
+[plugins/*/plugin.conf]
+max_line_length = off

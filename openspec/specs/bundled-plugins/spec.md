@@ -11,6 +11,7 @@ and the access to GitHub.
 `anthropic`, `zai-coding-plan`, `openai`, `opencode-console`,
 `ollama-cloud` and `zai` bring a provider profile of OpenShell, one API each.
 `docker-mcp` brings the tools of a Docker MCP Gateway on the host through a provider profile.
+`uv`, `pnpm` and `npm` install what a lockfile of a repository names, in the sandbox after each push.
 
 ## Requirements
 
@@ -26,7 +27,7 @@ and what it declares.
 
 ### Requirement: The Docker driver plugin
 
-The `docker` plugin SHALL call `oshbx_driver docker` and define what's Docker's alone:
+The `docker` plugin SHALL hold `driver docker` in its `plugin.conf` and define in its `plugin.sh` what's Docker's alone:
 the build arguments of BuildKit and the question of its `diagnose` hook.
 Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker,
 manage the volumes a plugin mounts and their `--driver-config-json` mounts,
@@ -46,7 +47,7 @@ and check the Docker daemon and sandbox image in `oshbx diagnose`.
 ### Requirement: The mise layer
 
 The mise plugin SHALL bring a layer with `mise` and `/etc/profile.d/mise.sh`,
-and an `image_built` check that runs `mise --version` in the final image.
+and hold `check_image mise` in its `plugin.conf`, which runs `mise --version` in the final image.
 
 #### Scenario: The check
 
@@ -55,9 +56,10 @@ and an `image_built` check that runs `mise --version` in the final image.
 
 ### Requirement: The tools of a repository
 
+The mise plugin SHALL hold `after_push mise $TARGET` in its `plugin.conf`.
 When the repository has a mise config
 (`mise.toml`, `.mise.toml`, `.mise/config.toml` or `.config/mise.toml`),
-each push SHALL run `mise trust && mise install` in the sandbox.
+each push SHALL run `mise trust && mise install` in the sandbox, and nothing of the kind without one.
 A failure SHALL be a warning: the session starts without the tools.
 
 #### Scenario: A repository with a config
@@ -245,7 +247,7 @@ With a plugin off, its part doesn't go in.
 
 ### Requirement: The Podman driver plugin
 
-The `podman` plugin SHALL call `oshbx_driver podman` and define what's Podman's alone:
+The `podman` plugin SHALL hold `driver podman` in its `plugin.conf` and define in its `plugin.sh` what's Podman's alone:
 the question of its `diagnose` hook.
 Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman,
 manage the volumes a plugin mounts and their `--driver-config-json` mounts keyed `podman`,
@@ -255,7 +257,7 @@ and check Podman and the sandbox image in `oshbx diagnose`.
 
 - **WHEN** `plugins/podman` is on, `plugins/docker` isn't, and a session starts
 - **THEN** oshbx builds the image chain and creates the sandbox through `podman`,
-  and passes no driver configuration when no plugin mounts a volume
+  and it passes no driver configuration when no plugin mounts a volume
 
 #### Scenario: A plugin that mounts
 
@@ -265,7 +267,7 @@ and check Podman and the sandbox image in `oshbx diagnose`.
 #### Scenario: Docker and Podman on
 
 - **WHEN** `plugins/docker` and `plugins/podman` are both on
-- **THEN** oshbx stops and names the two
+- **THEN** oshbx stops before anything runs, names the two and says to run `oshbx plugins disable NAME`
 
 ### Requirement: The profile of the Anthropic API
 
@@ -442,7 +444,8 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of GitHub.
 
 #### Scenario: The plugin turned off after a setup
 
-- **WHEN** the plugin was on at the last `oshbx setup`, is off now and another profile is on, and `oshbx` runs
+- **WHEN** the plugin was on at the last `oshbx setup`, is off now because `config` was edited by hand,
+  another profile is on, and `oshbx` runs
 - **THEN** the session stops and says to run `oshbx setup`,
   and the sandbox oshbx makes after that doesn't get a provider of GitHub
 
@@ -455,8 +458,8 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of GitHub.
 #### Scenario: Nothing else
 
 - **WHEN** someone reads `plugins/github`
-- **THEN** it has `image/Dockerfile`, `image/profile.sh`, `profile.yaml`, `plugin.sh` and `README.md` alone,
-  and under `image/` the three files of its ask rules
+- **THEN** it has `image/Dockerfile`, `image/profile.sh`, `profile.yaml`, `plugin.conf`,
+  `sandbox.sh` and `README.md` alone, and under `image/` the three files of its ask rules
 
 ### Requirement: Git takes its token from `gh`
 
@@ -542,7 +545,9 @@ and read the configuration of Codex back when the layer of Codex is before it.
 
 ### Requirement: The mount of docker-mcp
 
-The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only.
+The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only,
+and hold the instruction lines that tell the agent to save the files an MCP tool gives it under that directory,
+and that the user can't open it.
 
 #### Scenario: The mount
 
@@ -552,23 +557,23 @@ The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/m
 #### Scenario: The instruction line
 
 - **WHEN** someone reads the README of the plugin
-- **THEN** it gives a line for the instruction file of the harness
-  that says to save the files of an MCP tool under `/mnt/mcp-downloads`
+- **THEN** it says that the plugin brings the lines, and hands none over
 
 ### Requirement: The gateway check of docker-mcp
 
-The `diagnose` hook of the `docker-mcp` plugin SHALL check that the Docker MCP Gateway answers on port 8811 of the host,
-print `ok` for it or `FAIL` with a remedy, and mark the failure.
+The `plugin.conf` of the `docker-mcp` plugin SHALL hold a `diagnose` line for `http://127.0.0.1:8811/health`,
+whose text names a gateway bound to another address.
+`oshbx diagnose` SHALL print `ok` for the link or `FAIL` with that text, and mark the failure.
 
 #### Scenario: The gateway is down
 
 - **WHEN** `oshbx diagnose` runs and nothing answers at `http://127.0.0.1:8811/health`
-- **THEN** its output has `FAIL  Docker MCP gateway:` and a remedy, and its exit status is 1
+- **THEN** its output has `FAIL  docker-mcp:` and a text that names `docker0`, and its exit status is 1
 
 #### Scenario: The gateway is up
 
 - **WHEN** `oshbx diagnose` runs and the gateway answers there
-- **THEN** its output has `ok    Docker MCP gateway`, and this check isn't what makes it fail
+- **THEN** its output has `ok    docker-mcp`, and this check isn't what makes it fail
 
 ### Requirement: The layer of docker-mcp
 
@@ -644,8 +649,7 @@ The README SHALL say the limit, and how a user sets another in a copy of the plu
 The `docker-mcp` plugin SHALL hold a `profile.yaml` with the id `mcp-gateway` that gives `/usr/local/bin/claude`,
 `/usr/local/bin/opencode` and `/usr/local/bin/codex` the variable `MCP_GATEWAY_AUTH_TOKEN` as `auth_style: bearer`
 for the `authorization` header, at `host.openshell.internal` on port 8811.
-The credential SHALL be `required: false`.
-It SHALL list the variable in `env_vars` and SHALL NOT contain its value.
+It SHALL list the variable in its `env_vars` and SHALL NOT contain its value.
 With the plugin off, oshbx SHALL NOT give a sandbox a provider of the gateway.
 
 #### Scenario: The plugin is on
@@ -661,7 +665,8 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of the gateway.
 
 #### Scenario: The plugin turned off after a setup
 
-- **WHEN** the plugin was on at the last `oshbx setup`, is off now and another profile is on, and `oshbx` runs
+- **WHEN** the plugin was on at the last `oshbx setup`, is off now because `config` was edited by hand,
+  another profile is on, and `oshbx` runs
 - **THEN** the session stops and says to run `oshbx setup`,
   and the sandbox oshbx makes after that doesn't get a provider of the gateway
 
@@ -669,7 +674,7 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of the gateway.
 
 - **WHEN** someone reads `plugins/docker-mcp/profile.yaml`
 - **THEN** it declares `MCP_GATEWAY_AUTH_TOKEN` as `auth_style: bearer` for the `authorization` header,
-  with `required: false`, `host.openshell.internal` on port 8811 for `/usr/local/bin/claude`,
+  `host.openshell.internal` on port 8811 for `/usr/local/bin/claude`,
   `/usr/local/bin/opencode` and `/usr/local/bin/codex`, and the file has no value of the token
 
 #### Scenario: With and without a token
@@ -682,7 +687,7 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of the gateway.
 
 - **WHEN** someone reads `plugins/docker-mcp`
 - **THEN** it has `image/Dockerfile`, `image/MCP_GATEWAY.claude.json`, `image/MCP_GATEWAY.codex.toml`,
-  `image/MCP_GATEWAY.opencode.json`, `profile.yaml`, `plugin.sh` and `README.md` alone
+  `image/MCP_GATEWAY.opencode.json`, `profile.yaml`, `plugin.conf` and `README.md` alone
 
 ### Requirement: The gateway allows every tool
 
@@ -710,3 +715,104 @@ The profile SHALL have no `rules` and no `deny_rules`.
 - **WHEN** someone reads the README of the plugin
 - **THEN** it shows how to copy the plugin into the plugins directory of the oshbx config
   and add a `rules` entry with `tool: any`, which lets the calls of those tools through alone
+
+### Requirement: The tools of a repository are a cache
+
+The mise plugin SHALL hold `cache /sandbox/.local/share/mise/installs` in its `plugin.conf`,
+which is where mise puts the tools it installs.
+A sandbox it replaces SHALL start with the tools in the cache when the platform is the same,
+and install them again otherwise.
+Its README SHALL say so, and say where the archive is, how big it gets and which file to remove to drop it.
+
+#### Scenario: A replacement sandbox
+
+- **WHEN** a session installed the tools of a repository and oshbx replaces the sandbox on the same platform
+- **THEN** the new sandbox starts with the tools, and the push runs `mise install` to add what's missing
+
+#### Scenario: The README
+
+- **WHEN** someone reads the README of the mise plugin
+- **THEN** it says that the tools come back on the same platform, are installed again on another one,
+  and where the archive is, how big it gets and which file to remove
+
+### Requirement: The network rules of mise
+
+The README of `mise` SHALL say that a `*.yaml` file of `mise.d/` adds rules after those of its own `network.yaml`,
+as `sandbox-policy` says, and that the line `network` alone in a `*.conf` drop-in of
+that directory drops the rules of its own file.
+It SHALL show how to change one: `mise.d/10-reset.conf` with `network` alone,
+and `mise.d/20-mine.yaml` holding the entries of the plugin's own file, which start with `mise_`.
+
+#### Scenario: The page says so
+
+- **WHEN** someone reads the README of the mise plugin
+- **THEN** it names `mise.d/`, says that a `*.yaml` file there adds rules and
+  that `network` alone drops the rules of its own file,
+  and shows `10-reset.conf` with `20-mine.yaml` holding the entries that start with `mise_`
+
+### Requirement: The instruction of docker-mcp
+
+The `plugin.conf` of the `docker-mcp` plugin SHALL hold two `instruct` lines:
+`Save the files that an MCP tool gives you under /mnt/mcp-downloads.`
+and `The user can't open /mnt/mcp-downloads: to show them a file, copy it into the checkout.`,
+so that the lines come from the plugin and go when the plugin is turned off.
+
+#### Scenario: The lines
+
+- **WHEN** someone reads `plugins/docker-mcp/plugin.conf`
+- **THEN** it holds both `instruct` lines
+
+### Requirement: The tools of the gateway itself
+
+The README of `docker-mcp` SHALL name the tools the gateway adds to itself
+(`mcp-find`, `mcp-add`, `mcp-remove`, `code-mode`, `mcp-exec`, `mcp-config-set`, `mcp-create-profile`,
+`mcp-activate-profile` and `find-tools`), say that its profile has no rule against them,
+and show `docker-mcp.d/gateway-tools.yaml`, a drop-in of the user's that denies them.
+It SHALL say that the entry gives the endpoint as the profile does,
+so that a change of the profile needs a change of the entry.
+
+#### Scenario: The entry of the README
+
+- **WHEN** someone reads that drop-in
+- **THEN** it gives the endpoint as the profile does
+  (host, port, path, protocol, enforcement and the three binaries),
+  without `allowed_ips`, and lists the nine tools under `deny_rules`
+
+#### Scenario: A profile that changes
+
+- **WHEN** someone reads the page of `docker-mcp` after copying the entry
+- **THEN** it says that the entry has to follow a change of the profile
+
+### Requirement: The gateway facts on the page
+
+The README of `docker-mcp` SHALL say that the gateway listens on every interface of the host
+unless it is told otherwise, so that the token matters,
+and that it makes a token and logs it when `MCP_GATEWAY_AUTH_TOKEN` isn't set.
+It SHALL say to run the gateway with `--transport streaming --port 8811`, the port its profile names.
+
+#### Scenario: The two facts
+
+- **WHEN** someone reads the README of the docker-mcp plugin
+- **THEN** it says that the gateway listens on every interface by default,
+  and that it makes a token and logs it when none is given
+
+### Requirement: The endpoint of the gateway
+
+The profile of `docker-mcp` SHALL name `host.openshell.internal` on port 8811 at the path `/mcp`, with protocol `mcp`,
+and SHALL NOT set `allowed_ips`: OpenShell lets an endpoint named by an exact host connect to private addresses and pins
+that host alias itself, whatever address the gateway has.
+
+#### Scenario: The endpoint
+
+- **WHEN** someone reads `plugins/docker-mcp/profile.yaml`
+- **THEN** it names that host, that port, `/mcp` and `mcp`, and has no `allowed_ips`
+
+### Requirement: A token the gateway doesn't require
+
+The credential of the profile of `docker-mcp` SHALL be `required: false`:
+the gateway runs without auth when no plugin has the value.
+
+#### Scenario: The credential of the profile
+
+- **WHEN** someone reads `plugins/docker-mcp/profile.yaml`
+- **THEN** its credential has `required: false`

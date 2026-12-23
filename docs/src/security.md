@@ -57,8 +57,9 @@ The label of the gateway stands for one arrow that isn't drawn, in which OpenShe
   Turn on the ones you trust and leave the rest off.
 - **A plugin gives the agent its host.**
   With `github` on, the agent can act on GitHub as you.
-- **The saved state is as untrusted as what the agent prints.** oshbx saves it
-  as plain files under `~/.local/state/oshbx-sync/`, readable by you alone.
+- **The saved state is as untrusted as what the agent prints.** oshbx saves each directory the plugins persist or cache
+  as one archive under `~/.local/state/oshbx-sync/`, readable by you alone.
+  An archive keeps the links and the file modes of the sandbox, and a tool that extracts it by hand gets both.
   The logins of the agents are in there in plain form, and what the agent reads can leave the sandbox with its state.
   Remove it with `oshbx prune --state` when you no longer need it.
 

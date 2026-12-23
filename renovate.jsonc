@@ -74,6 +74,11 @@
       "groupName": "codex",
       "matchDepNames": ["@openai/codex-*"]
     },
+    // The four executables of pnpm are one release: both architectures and both libc.
+    {
+      "groupName": "pnpm",
+      "matchDepNames": ["@pnpm/exe.*"]
+    },
     {
       "groupName": "mise tools",
       "matchManagers": ["mise"]

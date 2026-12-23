@@ -20,6 +20,15 @@ own_repos() { git -C "$1" ls-files --cached --others --exclude-standard | dirs_a
 
 gitlinks() { git -C "$1" -c core.quotePath=false ls-files --stage | grep "^160000" | cut -f2-; }
 
+# A save needs tar and gzip. The host reads the missing one in what the sandbox said.
+need_tar_gzip() {
+  for c in tar gzip; do
+    command -v "$c" >/dev/null 2>&1 || {
+      echo "oshbx: the sandbox has no $c, so nothing is saved from it" >&2; exit 1
+    }
+  done
+}
+
 # Snapshot nested repo $1 via a temp git dir $2 and pack its objects into $3 as pull.sh does.
 own_tree() (
   dir=$1 gitdir=$2 parent=$3 n=0 p="" t=""
@@ -175,8 +184,11 @@ has-checkout)
     echo yes
   else echo no; fi
   ;;
-# For each directory given, print "<dir|link|gone> <file count>," one line each, in order.
-persisted)
+# For each directory given, "<kind> <entries> <sockets> <hash>," one line each, in order: kind is dir, empty,
+# link or gone, entries counts everything under it with find, itself included, and sockets what tar leaves out.
+# shortcut: a change of mode alone is not a change, add the mode to the listing when a plugin needs it.
+# cksum and readlink alone feed the hash, so an install that makes every alias link again saves nothing.
+probe)
   for d; do
     if [ -L "$d" ]; then
       k="link"
@@ -185,9 +197,48 @@ persisted)
     else
       k="gone"
     fi
-    # The host compares the count as text, and BSD wc pads it.
-    echo "$k $(find "$d" -type f 2>/dev/null | wc -l | tr -d ' ')"
+    # The host compares the counts as text, and BSD wc pads them.
+    n=$(find "$d" 2>/dev/null | wc -l | tr -d '[:space:]')
+    s=$(find "$d" -type s 2>/dev/null | wc -l | tr -d '[:space:]')
+    if [ "$k" = dir ] && [ "$(find "$d" \( -type f -o -type l \) 2>/dev/null | wc -l)" = 0 ]; then k=empty; fi
+    h=$({
+      find "$d" -type f -exec cksum {} + 2>/dev/null
+      find "$d" -type l 2>/dev/null | while IFS= read -r l; do echo "$l -> $(readlink "$l")"; done
+    } | LC_ALL=C sort | cksum | cut -d' ' -f1,2)
+    echo "$k $n $s $h"
   done
+  ;;
+# The directory as one archive on stdout, its members relative to the parent of the directory.
+pack)
+  need_tar_gzip pack
+  (set -o pipefail) 2>/dev/null && set -o pipefail
+  # shellcheck disable=SC2086  # the parent and the name are words of their own
+  tar -C "${1%/*}" -cf - -- "${1##*/}" | gzip -1
+  ;;
+# Extract the archive $1 into $2 with the modes the archive stored. tar would apply the umask of this
+# user, and umask 0 undoes that.
+unpack)
+  need_tar_gzip unpack
+  mkdir -p -- "${2%/*}"
+  umask 0
+  # shellcheck disable=SC2086  # the parent and the name are words of their own
+  tar -C "${2%/*}" -xzf "$1" -p 2>/dev/null || tar -C "${2%/*}" -xzf "$1"
+  rm -f -- "$1"
+  ;;
+# The platform of the sandbox, as x86_64-musl: what a cache is saved for.
+platform)
+  case "$(uname -m)" in
+  x86_64 | aarch64) arch=$(uname -m) ;;
+  *) arch=other ;;
+  esac
+  if ls /lib/ld-musl-*.so.1 >/dev/null 2>&1; then
+    libc=musl
+  elif ls /lib/ld-linux-* /lib/*/ld-linux-* /lib64/ld-linux-* >/dev/null 2>&1; then
+    libc=glibc
+  else
+    libc=other
+  fi
+  echo "$arch-$libc"
   ;;
 *)
   # Dispatch plugin commands defined in sandbox.sh fragments as oshbx_<cmd>.

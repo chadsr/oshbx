@@ -46,6 +46,11 @@ When the session ends, it merges the changes of an agent back into your working 
 - **Docker or Podman**, to use the `docker` or `podman` plugin.
   The gateway must use it as its `compute_driver`.
 
+- **`tar` and `gzip` in the sandbox**, for a plugin that persists or caches a directory.
+  The alpine base brings them through busybox.
+  A sandbox of your own that lacks one saves nothing of these directories and says so.
+  Add it to the image of the sandbox, as a layer of a plugin of your own does with `apk add`.
+
 - **`allow_driver_config = true` in `gateway.toml`**, for a plugin that mounts a volume, such as `docker-mcp`.
   That switch lets oshbx pass the settings of the compute driver to the gateway.
   [Volumes](https://chadsr.github.io/oshbx/configuration.html#volumes) explains.
@@ -116,7 +121,7 @@ To remove it, run `rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx ~/.config/fish
 A package puts the tree under `/usr/share/oshbx` and completes `oshbx` in bash, zsh, and fish.
 A tarball puts it under `~/.local/share/oshbx`.
 For a tarball, load the completions as the [docs describe](docs/src/install.md#completions).
-Turn the bundled plugins on with `oshbx plugins enable`.
+Turn the bundled plugins on with `oshbx plugins enable NAME...`.
 
 ## Quick start
 
@@ -163,6 +168,10 @@ It doesn't protect you from what you allow:
 - **The agent doesn't ask before it acts.** Read the diff before you commit.
 - **Agents on one repository share a sandbox** and aren't isolated from each other.
 - **Plugins run on your machine as you.**
+  A bundled plugin is trusted with oshbx.
+  A plugin of your own asks for your trust once, at `oshbx plugins enable NAME`,
+  and again when one of its files changes.
+  `oshbx plugins wants NAME` shows the wants of a plugin before you turn it on.
   Turn on the ones you trust and leave the rest off.
 - **A plugin gives the agent its host.**
   With `github` on, the agent can act on GitHub as you.
@@ -178,12 +187,20 @@ The [Sessions](docs/src/sessions.md) page of the docs says what sharing costs.
 
 A plugin is a directory under `~/.config/oshbx/plugins/`.
 Links to a directory elsewhere work too.
-It's on when `plugins=` in `config` names it.
-It needs one of `plugin.sh`, `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml`.
-A harness is a plugin whose `plugin.sh` calls `oshbx_harness`.
+It's on when `plugins=` in `config` names it, which `oshbx plugins enable NAME` writes.
+It needs one of `plugin.conf`, `plugin.sh`, `image/`, `network.yaml`, `sandbox.sh`, or `profile.yaml`.
+`plugin.conf` holds the declarations as data: what a session of the plugin runs, what it mounts, keeps,
+copies and checks.
+A harness is a plugin whose `plugin.conf` holds a `harness` line.
 A credential plugin defines `<name>_credential` in its `plugin.sh`.
-Plugins share one shell with the core and with each other, with no isolation.
-Prefix every function and global with `<name>_`.
+To change a plugin, write a drop-in in `plugins/<name>.d/`.
+The files of the plugin stay as they are.
+
+A plugin with a `plugin.sh` shares one shell with the core and with each other.
+Plugins are not isolated: prefix every function and global with `<name>_`.
+A plugin without one doesn't run code of its own on your machine.
+Of the bundled plugins, `docker`, `podman`, `pass`, `keychain-macos`,
+`secret-service-linux` and `openspec` have a `plugin.sh`.
 For examples, see `plugins/skills`, `plugins/pass`, and `plugins/claude`.
 The docs cover [writing a plugin](docs/src/writing-a-plugin.md) in full.
 
