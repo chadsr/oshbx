@@ -25,7 +25,8 @@ setup() {
 @test "push: a use-node-version of pnpm fetches a Node that runs on the sandbox" {
   local node=22.20.0
   pnpm_project
-  printf 'use-node-version: %s\n' "$node" >"$REPO/pnpm-workspace.yaml"
+  # pnpm 12 reads the camelCase name alone: the kebab-case one is ignored with a warning.
+  printf 'nodeVersion: %s\n' "$node" >"$REPO/pnpm-workspace.yaml"
   git -C "$REPO" add -A
   git -C "$REPO" commit -qm node
   run oshbx "$REPO" push

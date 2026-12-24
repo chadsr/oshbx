@@ -46,7 +46,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   assert_success
   refute_output --partial '==> saved'
   assert_equal "$before" "$(cat -- "$archive.hash")"
-  assert_equal kept "$(saved "$archive" first-keep/notes)"
+  assert_equal kept "$(saved "$archive" notes)"
 }
 
 @test "state: the cache of mise is saved once, and a mise install that had nothing to install changes nothing" {
@@ -244,7 +244,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
     fail "the first session didn't end"
   fi
   FIRST_PID=""
-  assert_equal kept "$(saved "$state/sandbox/first-keep.tgz" first-keep/notes)"
+  assert_equal kept "$(saved "$state/sandbox/first-keep.tgz" notes)"
   # The function oshbx takes the directory first, although prune needs none.
   run oshbx "$REPO" prune --state
   assert_success

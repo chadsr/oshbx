@@ -13,15 +13,6 @@ setup() {
 }
 
 commands() { sed -n 's/^COMMANDS="\(.*\)"$/\1/p' "$OSHBX"; }
-# The word and its help text go on a line each, under the names the zsh or fish script uses.
-zsh_texts() { sed -n "s/^    '\([a-z-]*\):\(.*\)'$/\1\t\2/p" "$ROOT/completions/_oshbx"; }
-# A printf format holds a % or a backslash, and no text of a word.
-fish_texts() {
-  sed -n "/^function __fish_oshbx_[a-z_]*\$/,/^end/{
-    s/^[[:space:]]*\([a-z-]*\) '\([^'%\\\\]*\)'.*/\1\t\2/p
-    s/^[[:space:]]*printf '%s\\\\t%s\\\\n' \([a-z-]*\) '\([^'%\\\\]*\)'.*/\1\t\2/p
-  }" "$ROOT/completions/oshbx.fish"
-}
 # Every plugin the scripts can offer: the bundled ones and those of the configuration folder.
 # shellcheck disable=SC2153  # OSHBX_CFG comes from test_helper.bash, which bats loads
 all_plugins() {
@@ -86,7 +77,8 @@ zsh_described() {
   zsh -f -s "$ROOT/completions/_oshbx" "${words[@]}" 2>/dev/null <<'ZSH' | LC_ALL=C sort
     compdef() { :; }
     compadd() { :; }
-    _describe() { local -a d; d=("${(@P)2}"); ((${#d})) && print -l -- $d; }
+    # zsh joins the word and its text with a colon, fish with a tab.
+    _describe() { local -a d; d=("${(@P)2}"); ((${#d})) && print -l -- ${d/:/$'\t'}; }
     _directories() { :; }
     _files() { :; }
     source "$1" >/dev/null
@@ -109,6 +101,21 @@ fish_words() { fish_completed "$1" | grep -v -- '^-' || true; }
 fish_shows_texts() {
   fish -c "source '$ROOT/completions/oshbx.fish'; complete -C 'oshbx $1'" </dev/null 2>/dev/null |
     awk -F '\t' 'NF == 2 && $2 != "Directory"' | LC_ALL=C sort
+}
+
+# zsh and fish both show beside the words after the line $1 the texts WORD<TAB>TEXT… Needs both.
+assert_texts() {
+  local show word
+  for show in zsh_described fish_shows_texts; do
+    run "$show" "$1"
+    for word in "${@:2}"; do assert_line "$word"; done
+  done
+}
+
+# The help texts come from zsh and from fish as they run.
+needs_zsh_fish() {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  command -v fish >/dev/null || skip "fish is not installed"
 }
 
 # The plugins of $2 are offered for the line $1, and none of those in $3 (both blank-separated lists).
@@ -209,17 +216,6 @@ PLUGIN
   assert_success
   assert_line -n 0 '-o filenames'
   assert_line -n 1 '-o default'
-  # The same as text with no zsh or fish on the host.
-  run grep -F -c '{ _files; return }' "$ROOT/completions/_oshbx"
-  assert_success
-  assert_output 1
-  run grep -F -c -- "-n '__fish_oshbx_with_value' -a '(__fish_complete_path (commandline -ct))'" \
-    "$ROOT/completions/oshbx.fish"
-  assert_success
-  assert_output 1
-  run grep -F -c 'function __fish_oshbx_with_value' "$ROOT/completions/oshbx.fish"
-  assert_success
-  assert_output 1
 }
 
 @test "shell-completion: The words offered (After a value of with): --with, -w and the directories again, and, at the start of a session, the harnesses" {
@@ -272,13 +268,8 @@ PLUGIN
 }
 
 @test "shell-completion: The words offered (The word after completion): bash, zsh and fish, and nothing else" {
-  local file
   assert_offers "completion " bash fish zsh
   assert_offers "completion b" bash
-  for file in oshbx.bash _oshbx oshbx.fish; do
-    run grep -c 'bash zsh fish' "$ROOT/completions/$file"
-    assert_success
-  done
 }
 
 @test "shell-completion: The words offered (The word after plugins): enable, disable, wants, harness and credential, and nothing else" {
@@ -287,13 +278,6 @@ PLUGIN
   assert_offers "plugins h" harness
   assert_offers "plugins c" credential
   assert_offers "plugins w" wants
-  # The same as text with no zsh or fish on the host.
-  run grep -c -F "plugins) _describe 'command' subcmds" "$ROOT/completions/_oshbx"
-  assert_success
-  assert_output 1
-  run grep -c -F -- "-n '__fish_oshbx_before plugins' -a '(__fish_oshbx_plugins_words)'" "$ROOT/completions/oshbx.fish"
-  assert_success
-  assert_output 1
 }
 
 @test "shell-completion: The words offered (The word after a group): default alone, and nothing else" {
@@ -363,83 +347,40 @@ PLUGIN
   assert_offers "plugins credential default v" vault
 }
 
-@test "shell-completion: The help text of the commands (The same texts): each word has the same text in the script of zsh and in that of fish, and the script of bash holds none" {
-  local word text
-  assert_equal "$(zsh_texts | LC_ALL=C sort)" "$(fish_texts | LC_ALL=C sort)"
-  while IFS=$'\t' read -r word text; do
-    run grep -cF -- "$text" "$ROOT/completions/oshbx.bash"
-    assert_failure
-  done < <(zsh_texts)
+@test "shell-completion: The help text of the commands (The same texts): zsh and fish show the same text beside each word" {
+  needs_zsh_fish
+  local line
+  for line in '' 'plugins ' 'plugins harness ' 'plugins credential ' 'prune ' 'discard '; do
+    assert_equal "$(zsh_described "$line")" "$(fish_shows_texts "$line")"
+  done
 }
 
 @test "shell-completion: The help text of the commands (The first word in zsh and fish): every command has its help text, the one of plugins and the one of discard say what they do" {
-  local -a cmds
-  read -r -a cmds <<<"$(commands)"
-  assert_equal '' "$(zsh_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
-  assert_equal '' "$(fish_texts | head -n "${#cmds[@]}" | grep -v $'\t.')"
-  run zsh_texts
-  assert_line $'plugins\tlist, enable and disable the plugins'
-  assert_line $'discard\tforget the sandbox, keeping its tree under a git ref'
-  run fish_texts
-  assert_line $'plugins\tlist, enable and disable the plugins'
-  assert_line $'discard\tforget the sandbox, keeping its tree under a git ref'
+  needs_zsh_fish
+  local show
+  for show in zsh_described fish_shows_texts; do
+    # The words that come with a text are the commands.
+    assert_equal "$(commands | tr ' ' '\n' | LC_ALL=C sort)" "$("$show" '' | cut -f1)"
+  done
+  assert_texts '' $'plugins\tlist, enable and disable the plugins' $'discard\tforget the sandbox, keeping its tree under a git ref'
 }
 
 @test "shell-completion: The help text of the commands (The word after plugins in zsh and fish): enable says it turns plugins on, disable off, wants what it shows, and harness and credential list the group" {
-  run zsh_texts
-  assert_line $'enable\tturn plugins on'
-  assert_line $'disable\tturn plugins off'
-  assert_line $'wants\tshow what a plugin asks for'
-  assert_line $'harness\tlist the harnesses'
-  assert_line $'credential\tlist the credential plugins'
-  run fish_texts
-  assert_line $'enable\tturn plugins on'
-  assert_line $'disable\tturn plugins off'
-  assert_line $'wants\tshow what a plugin asks for'
-  assert_line $'harness\tlist the harnesses'
-  assert_line $'credential\tlist the credential plugins'
+  needs_zsh_fish
+  assert_texts 'plugins ' $'enable\tturn plugins on' $'disable\tturn plugins off' $'wants\tshow what a plugin asks for' \
+    $'harness\tlist the harnesses' $'credential\tlist the credential plugins'
 }
 
 @test "shell-completion: The help text of the commands (The word after a group in zsh and fish): default says which default it sets" {
-  run zsh_texts
-  assert_line $'default\tset the default harness'
-  assert_line $'default\tset the default credential plugin'
-  run fish_texts
-  assert_line $'default\tset the default harness'
-  assert_line $'default\tset the default credential plugin'
+  needs_zsh_fish
+  assert_texts 'plugins harness ' $'default\tset the default harness'
+  assert_texts 'plugins credential ' $'default\tset the default credential plugin'
 }
 
 @test "shell-completion: The help text of the commands (The state option in zsh and fish): --state says that what was saved goes too" {
-  run zsh_texts
-  assert_line $'--state\twhat was saved goes too'
-  run fish_texts
-  assert_line $'--state\twhat was saved goes too'
-}
-
-@test "shell-completion: The commands and the options in the completion (The commands and the options in the completion): each of the three scripts names every command, --force, --state, --yes, --with, -w, -v and --version" {
-  local file word got
-  local -a cmds opts
-  read -r -a cmds <<<"$(commands)"
-  ((${#cmds[@]} > 1)) || fail "COMMANDS was not read from the entry point"
-  for file in oshbx.bash _oshbx oshbx.fish; do
-    # A dropped command shows when the order matches the entry point.
-    case $file in
-    oshbx.bash) got="$(sed -n 's/^  local cmds="\(.*\)"$/\1/p' "$ROOT/completions/$file")" ;;
-    _oshbx) got="$(zsh_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
-    oshbx.fish) got="$(fish_texts | head -n "${#cmds[@]}" | cut -f1 | paste -sd' ' -)" ;;
-    esac
-    assert_equal "${cmds[*]}" "$got"
-    # How each script offers its force, state, yes, with and version flags, and -v.
-    case $file in
-    oshbx.bash) opts=('--force)' '--state)' '--yes' '-v --version' '--with -w') ;;
-    _oshbx) opts=('-- --force' '--state:' '-- --yes' '-v --version' '-- --with') ;;
-    oshbx.fish) opts=('-l force' '__fish_oshbx_state)' '-- --yes' '-s v -l version' '-s w -l with') ;;
-    esac
-    for word in "${opts[@]}"; do
-      run grep -cF -- "$word" "$ROOT/completions/$file"
-      assert_success
-    done
-  done
+  needs_zsh_fish
+  assert_texts 'prune ' $'--state\twhat was saved goes too'
+  assert_texts 'discard ' $'--state\twhat was saved goes too'
 }
 
 @test "shell-completion: Completion scripts (A harness turned on later): a harness turned on after the shell has loaded the script is offered" {
@@ -460,8 +401,8 @@ PLUGIN
   trust opencode
   run zsh_described ""
   assert_success
-  assert_line 'opencode:A session of my own agent'
-  assert_line 'push:push the working tree into the sandbox'
+  assert_line $'opencode\tA session of my own agent'
+  assert_line $'push\tpush the working tree into the sandbox'
 }
 
 @test "shell-completion: Completion scripts (A harness the user wrote), in zsh: a plugin written in the plugins folder is offered as the first word once it's turned on" {
@@ -540,6 +481,7 @@ PLUGIN
   assert_output --partial $'opencode\tA session of my own agent'
 }
 
+# Covers "(The commands and the options in the completion)" for zsh. The tests of fish below cover fish.
 @test "shell-completion: The words offered (The first word), in zsh: every command, the harnesses, the options and the directories" {
   command -v zsh >/dev/null || skip "zsh is not installed"
   local -a cmds
@@ -554,6 +496,7 @@ PLUGIN
   stub_harness claude
   assert_offers_by zsh_completed "plugins " credential disable enable harness wants
   assert_offers_by zsh_completed "plugins harness " default
+  assert_offers_by zsh_completed "completion " bash fish zsh
   assert_offers_by zsh_completed "pull " --force directories
   assert_offers_by zsh_completed "pull --force " directories
   assert_offers_by zsh_completed "prune " --state
@@ -661,16 +604,4 @@ PLUGIN
   assert_offers_by fish_words "push --with .env " three/
   assert_offers_by fish_words "push -w a -w b " three/
   assert_offers_by fish_words "--with .env claude " three/
-}
-
-@test "shell-completion: The help text of the commands (The same texts), in fish: fish shows beside each word the text of the script of zsh" {
-  command -v fish >/dev/null || skip "fish is not installed"
-  local -a cmds
-  read -r -a cmds <<<"$(commands)"
-  assert_equal "$(zsh_texts | head -n "${#cmds[@]}" | LC_ALL=C sort)" "$(fish_shows_texts "")"
-  assert_equal "$(zsh_texts | grep -E '^(enable|disable|wants|harness|credential)[[:space:]]' | LC_ALL=C sort)" "$(fish_shows_texts "plugins ")"
-  assert_equal $'--state\twhat was saved goes too' "$(fish_shows_texts "prune ")"
-  assert_equal $'--state\twhat was saved goes too' "$(fish_shows_texts "discard ")"
-  assert_equal $'default\tset the default harness' "$(fish_shows_texts "plugins harness ")"
-  assert_equal $'default\tset the default credential plugin' "$(fish_shows_texts "plugins credential ")"
 }

@@ -52,11 +52,15 @@ setup_file() {
 }
 
 @test "sandbox-image: A layer adds a harness or a tool: the configuration of a harness is under /etc and belongs to root" {
+  # Covers "(Root-owned configuration)" and both scenarios of "The bundled configuration stands over the
+  # configuration of the user": each file is where the agent reads it, and belongs to root.
   run "$DRIVER" run --rm --network none "$TAG" sh -c '
-    for d in /etc/opencode /etc/opencode/mcp /etc/opencode/opencode.json /etc/opencode/ask /etc/claude-code \
-      /etc/claude-code/mcp /etc/claude-code/managed-mcp.json /etc/claude-code/managed-settings.d /etc/codex \
-      /etc/codex/mcp /etc/codex/ask /etc/codex/managed_config.toml \
-      /etc/codex/requirements.toml /etc/profile.d/*.sh \
+    for d in /etc/opencode /etc/opencode/mcp /etc/opencode/opencode.json /etc/opencode/opencode.jsonc \
+      /etc/opencode/sandbox.AGENTS.md /etc/opencode/oshbx-instructions.md /etc/opencode/ask /etc/claude-code \
+      /etc/claude-code/CLAUDE.md /etc/claude-code/mcp /etc/claude-code/managed-mcp.json \
+      /etc/claude-code/managed-settings.json /etc/claude-code/managed-settings.d /etc/codex \
+      /etc/codex/mcp /etc/codex/ask /etc/codex/managed_config.toml /etc/codex/requirements.toml \
+      /etc/profile.d/*.sh \
       /etc/claude-code/managed-settings.d/github.json /etc/codex/ask/github.toml /etc/opencode/ask/github.json; do
       [ -e "$d" ] || { echo "ERROR: missing: $d" >&2; exit 1; }
       [ "$(stat -c %u "$d")" = 0 ] && [ ! -w "$d" ] ||
@@ -184,6 +188,8 @@ setup_file() {
 }
 
 @test "sandbox-image: the fixed list of MCP servers has no server where no plugin adds one" {
+  # A list without a server, as "The fixed list of MCP servers" wants. That each layer ran its list script shows
+  # "the policies of OpenCode end with the rules of github" below.
   # A call of the driver that fails must fail the check too.
   set -o pipefail
   local row
@@ -200,10 +206,14 @@ setup_file() {
   done < <(rows)
 }
 
-@test "sandbox-image: no file of the ask rules of github is in the chain of the plugins that run an agent alone" {
+@test "bundled-harnesses: A layer extends or overrides the bundled configuration (The place is empty): nothing of oshbx is in the place a layer extends with" {
+  # The directories a plugin adds a file to are empty, and the files a later layer overrides with aren't there.
   run "$DRIVER" run --rm --network none "$ALONE" sh -c '
-    for f in /etc/claude-code/managed-settings.d/github.json /etc/codex/ask/github.toml \
-      /etc/opencode/ask/github.json; do
+    for d in /etc/claude-code/managed-settings.d /etc/claude-code/mcp /etc/codex/ask /etc/codex/mcp \
+      /etc/opencode/ask /etc/opencode/mcp; do
+      [ -z "$(ls -A "$d")" ] || { echo "ERROR: $d holds a file" >&2; exit 1; }
+    done
+    for f in /etc/codex/config.toml /etc/codex/rules /etc/codex/hooks.json; do
       [ ! -e "$f" ] || { echo "ERROR: $f is in the image" >&2; exit 1; }
     done'
   assert_success

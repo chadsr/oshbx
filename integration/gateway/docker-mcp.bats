@@ -7,6 +7,9 @@ GATEWAY_IMAGE=docker/mcp-gateway
 GATEWAY_PORT=8811
 TOKEN=tok
 GATEWAY="oshbx-mcp-gateway-$$"
+# The gateway starts the servers of its catalog as containers, through the socket of the driver.
+DRIVER_SOCKET=/var/run/docker.sock
+[[ "$DRIVER" != podman ]] || DRIVER_SOCKET="${XDG_RUNTIME_DIR:-/run/user/$UID}/podman/podman.sock"
 NINE='mcp-find|mcp-add|mcp-remove|code-mode|mcp-exec|mcp-config-set|mcp-create-profile|mcp-activate-profile|find-tools'
 
 # The entry that denies the tools of the gateway itself, as a user writes it in a drop-in.
@@ -42,13 +45,17 @@ setup_file() {
 setup() {
   world gateway
   cp -- "$TESTS_DIR/../integration/gateway/mcp-probe.sh" "$REPO/mcp-probe.sh"
-  printf 'registry:\n  duckduckgo/mcp-server:\n    enabled: true\n' >"$REPO/registry.yaml"
   git -C "$REPO" add -A
   git -C "$REPO" commit -qm probe
+  # A copy of the plugin, with an id of its own as the stub has: the tests run in parallel, on one gateway.
+  cp -R -- "$ROOT/plugins/docker-mcp" "$OSHBX_CFG/plugins/docker-mcp"
+  MCP_PROFILE="${PROVIDER}-gateway"
+  sed_i "s/^id: .*/id: $MCP_PROFILE/" "$OSHBX_CFG/plugins/docker-mcp/profile.yaml"
   plugins_on docker-mcp
   oshbx "$REPO" setup >/dev/null
+  # The command of the image itself ends in run: what follows are the arguments of run.
   "$DRIVER" run -d --name "$GATEWAY" -p "${GATEWAY_PORT}:${GATEWAY_PORT}" -e "MCP_GATEWAY_AUTH_TOKEN=$TOKEN" \
-    -v "$REPO/registry.yaml:/root/.docker/mcp/registry.yaml" "$GATEWAY_IMAGE" run --transport streaming \
+    -v "$DRIVER_SOCKET:/var/run/docker.sock" "$GATEWAY_IMAGE" --servers=duckduckgo --transport streaming \
     --port "$GATEWAY_PORT" >/dev/null
   gateway_ready
 }
@@ -74,6 +81,10 @@ sandbox_anew() {
 
 teardown() {
   [[ -z "${SCRATCH:-}" ]] || "$DRIVER" rm -f "$GATEWAY" >/dev/null 2>&1 || true
+  [[ -z "${MCP_PROFILE:-}" ]] || {
+    openshell provider delete "$MCP_PROFILE" >/dev/null 2>&1 || true
+    openshell profile delete "$MCP_PROFILE" --global >/dev/null 2>&1 || true
+  }
   teardown_world
 }
 

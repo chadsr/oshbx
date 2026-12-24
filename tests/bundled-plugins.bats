@@ -344,6 +344,7 @@ after_upload() {
   assert_success
   assert_file_contains "$MOCK_LOG" '^pnpm install$'
   assert_file_contains "$MOCK_LOG" '^pnpm --frozen-lockfile$'
+  assert_file_contains "$MOCK_LOG" "^pnpm --config[.]cache-dir=$OSHBX_TEST_ROOT/[.]local/share/pnpm/cache$"
   after_upload pnpm
 }
 
