@@ -50,6 +50,9 @@ case "$cmd $sub" in
 "sandbox create" | "sandbox provider" | "sandbox upload" | "sandbox download" | "sandbox list")
   printf 'openshell %s %s %s\n' "$cmd" "$sub" "$*" >>"$MOCK_LOG"
   ;;
+"profile describe" | "profile delete")
+  printf 'openshell %s %s %s\n' "$cmd" "$sub" "$*" >>"$MOCK_LOG"
+  ;;
 *) printf 'openshell %s %s %s\n' "$cmd" "$sub" "${1:-}" >>"$MOCK_LOG" ;;
 esac
 

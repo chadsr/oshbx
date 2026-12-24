@@ -187,6 +187,77 @@ snapshots:
 YAML
 }
 
+# The repository gets a package.json whose devEngines names Node 24, which pnpm fetches and pnpm run uses,
+# and the lockfile pnpm writes for it, with the build of Node for linux-x64-musl alone: the one the sandbox takes.
+node_runtime_project() {
+  cat >"$REPO/package.json" <<'JSON'
+{
+  "name": "proj",
+  "version": "1.0.0",
+  "devEngines": {
+    "runtime": { "name": "node", "version": "24", "onFail": "download" }
+  },
+  "scripts": {
+    "version": "node --version"
+  },
+  "dependencies": {
+    "ms": "2.1.3"
+  }
+}
+JSON
+
+  cat >"$REPO/pnpm-lock.yaml" <<'YAML'
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      ms:
+        specifier: 2.1.3
+        version: 2.1.3
+    devDependencies:
+      node:
+        specifier: runtime:24
+        version: runtime:24.24.0
+
+packages:
+
+  ms@2.1.3:
+    resolution:
+      integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==
+
+  node@runtime:24.24.0:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-0ZJdbmMaIYK0mCsP1pTk6KWu3uPa4myC1fR7E6zGFrY=
+            type: binary
+            url: https://nodejs.org/download/release/v24.24.0/node-v24.24.0-linux-x64-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+              libc: musl
+
+    version: 24.24.0
+    hasBin: true
+
+snapshots:
+
+  ms@2.1.3: {}
+
+  node@runtime:24.24.0: {}
+YAML
+}
+
 # The repository gets a pyproject.toml with the lockfile of uv, for a project without dependencies.
 # Its install makes uv manage a Python, which is a build for musl.
 uv_project() {

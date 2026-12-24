@@ -968,7 +968,8 @@ enable_plugins() {
   ((${#refused[@]} == 0)) || exit 1
 }
 
-# Removes from OpenShell the provider the profile brought, then the profile. Warns with the command to run by hand.
+# Removes from OpenShell the provider the profile brought, then the profile, where the setup imported it.
+# Warns with the command to run by hand.
 provider_remove() {
   local name=$1 file=$2 id held=0 warn=""
   id="$(profile_id "$file")"
@@ -977,13 +978,13 @@ provider_remove() {
       log "removed the provider ${id} and the credential it held, which isn't printed"
     else
       held=1
-      warn="openshell provider delete ${id} openshell profile delete ${id}"
+      warn="openshell provider delete ${id} openshell profile delete ${id} --global"
     fi
   fi
-  if [[ "$held" == 0 ]] && osx profile describe "$id" >/dev/null 2>&1; then
-    if osx profile delete "$id" >/dev/null 2>&1; then
+  if [[ "$held" == 0 ]] && osx profile describe "$id" --global >/dev/null 2>&1; then
+    if osx profile delete "$id" --global >/dev/null 2>&1; then
       log "removed the profile ${id}"
-    else warn="openshell profile delete ${id}"; fi
+    else warn="openshell profile delete ${id} --global"; fi
   fi
   [[ -z "$warn" ]] || echo "WARNING: OpenShell still holds what the plugin ${name} set up, run by hand: ${warn}"
 }

@@ -366,6 +366,9 @@ PLUGIN
   assert_file_contains "$OSHBX_CFG/config" '^plugins=$'
   assert_not_exists "$OSHBX_TEST_SBOX/provider-anthropic"
   assert_not_exists "$XDG_CONFIG_HOME/openshell/profiles/anthropic.yaml"
+  # The profile is the one of the platform, as the setup imported it.
+  assert_file_contains "$MOCK_LOG" '^openshell profile describe anthropic --global$'
+  assert_file_contains "$MOCK_LOG" '^openshell profile delete anthropic --global$'
 }
 
 @test "configuration: What disable removes (No provider to remove): with no provider in OpenShell, the profile goes and oshbx warns nothing" {
@@ -390,7 +393,7 @@ PLUGIN
   assert_success
   assert_line '==> disabled anthropic'
   assert_output --partial 'openshell provider delete anthropic'
-  assert_output --partial 'openshell profile delete anthropic'
+  assert_output --partial 'openshell profile delete anthropic --global'
   assert_file_contains "$OSHBX_CFG/config" '^plugins=$'
   assert_file_exists "$OSHBX_TEST_SBOX/provider-anthropic"
 }

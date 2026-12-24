@@ -28,7 +28,7 @@ setup() {
   local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tgz"
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep && echo kept >/sandbox/first-keep/notes'
   oshbx "$REPO" pull
-  assert_equal kept "$(saved "$archive" first-keep/notes)"
+  assert_equal kept "$(saved "$archive" notes)"
   oshbx "$REPO" discard
-  assert_equal kept "$(saved "$archive" first-keep/notes)"
+  assert_equal kept "$(saved "$archive" notes)"
 }

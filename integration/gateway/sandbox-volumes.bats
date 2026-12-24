@@ -39,7 +39,7 @@ load 'test_helper'
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep && echo kept >/sandbox/first-keep/notes'
   oshbx "$REPO" pull
   assert_file_exists "$archive"
-  assert_equal kept "$(saved "$archive" first-keep/notes)"
+  assert_equal kept "$(saved "$archive" notes)"
   oshbx "$REPO" discard
   sandbox_up
   run in_sandbox cat /sandbox/first-keep/notes

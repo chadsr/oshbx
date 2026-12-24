@@ -157,6 +157,9 @@ jobs:
 
           [openshell.gateway]
           compute_driver = "$OPENSHELL_COMPUTE_DRIVER"
+
+          [openshell.drivers.$OPENSHELL_COMPUTE_DRIVER]
+          allow_driver_config = true
           TOML
       - name: The API of Podman
         if: matrix.driver == 'podman'

@@ -34,7 +34,7 @@ A script that needs a host outside the rules of the plugin fails, and a `*.yaml`
 
 The layer brings Node.js at one version, `26.15.0`.
 The plugin doesn't read `.nvmrc`, `.node-version` or `engines`. pnpm decides what it needs itself.
-`use-node-version` in `pnpm-workspace.yaml` is the way of pnpm. pnpm fetches that Node, and `pnpm run` uses it.
+`devEngines.runtime` in `package.json` is the way of pnpm. pnpm fetches that Node, and `pnpm run` uses it.
 A bare `node` is the one of the layer.
 
 ## The cache
@@ -56,7 +56,7 @@ To drop it, remove those two files, or run `oshbx prune --state` for the sandbox
 
 A sandbox can talk to the hosts that its policy names, and to no others.
 `network.yaml` names the hosts pnpm downloads from: the npm registry, and nodejs.org.
-The second is for the Node.js that a `use-node-version` names.
+The second is for the Node.js that `devEngines.runtime` names.
 The rule is on `pnpm` alone.
 A package on another host, such as a registry of your own, needs a rule of your own.
 

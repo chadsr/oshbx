@@ -212,8 +212,8 @@ PLUGIN
   refute_output --partial 'profile import'
   assert_line '==> profile update: two'
   run calls '^openshell profile '
-  assert_output "$(printf '%s\n' 'openshell profile lint -f' 'openshell profile describe one' 'openshell profile export one' \
-    'openshell profile update -f' 'openshell profile lint -f' 'openshell profile describe two' 'openshell profile export two' \
+  assert_output "$(printf '%s\n' 'openshell profile lint -f' 'openshell profile describe one --global' 'openshell profile export one' \
+    'openshell profile update -f' 'openshell profile lint -f' 'openshell profile describe two --global' 'openshell profile export two' \
     'openshell profile update -f')"
   assert_equal "$(printf 'id: two\nresource_version: 1\n')" "$(cat "$OSHBX_TEST_SBOX/profile-update-two.yaml")"
   assert_equal 'id: two' "$(cat "$XDG_CONFIG_HOME/openshell/profiles/two.yaml")"

@@ -2,7 +2,7 @@
 # shellcheck shell=bats
 load 'test_helper'
 
-# The gateway of Docker MCP runs in a container of its own on port 8811, which its profile names.
+# The gateway of Docker MCP runs in one container for the file, on port 8811, which its profile names.
 GATEWAY_IMAGE=docker/mcp-gateway
 GATEWAY_PORT=8811
 TOKEN=tok
@@ -39,9 +39,26 @@ setup_file() {
   real_tools
   "$DRIVER" image inspect "$GATEWAY_IMAGE" >/dev/null 2>&1 ||
     fail "this file needs the image of the gateway: run '$DRIVER pull $GATEWAY_IMAGE' first"
+  # The tests of the file run in parallel and the profile refers to one port. The file gets one gateway.
+  # The command of the image itself ends in run: what follows are the arguments of run.
+  "$DRIVER" run -d --name "$GATEWAY" -p "${GATEWAY_PORT}:${GATEWAY_PORT}" -e "MCP_GATEWAY_AUTH_TOKEN=$TOKEN" \
+    -v "$DRIVER_SOCKET:/var/run/docker.sock" "$GATEWAY_IMAGE" --servers=duckduckgo --transport streaming \
+    --port "$GATEWAY_PORT" >/dev/null
+  gateway_ready || {
+    gateway_down
+    return 1
+  }
 }
 
-# The world with docker-mcp on, a gateway container, and a sandbox that connects to it.
+teardown_file() { gateway_down; }
+
+# A stop before the removal, so that the gateway shuts the servers it started down itself.
+gateway_down() {
+  "$DRIVER" stop "$GATEWAY" >/dev/null 2>&1 || true
+  "$DRIVER" rm -f "$GATEWAY" >/dev/null 2>&1 || true
+}
+
+# The world with docker-mcp on, and a sandbox that connects to the gateway of the file.
 setup() {
   world gateway
   cp -- "$TESTS_DIR/../integration/gateway/mcp-probe.sh" "$REPO/mcp-probe.sh"
@@ -53,11 +70,6 @@ setup() {
   sed_i "s/^id: .*/id: $MCP_PROFILE/" "$OSHBX_CFG/plugins/docker-mcp/profile.yaml"
   plugins_on docker-mcp
   oshbx "$REPO" setup >/dev/null
-  # The command of the image itself ends in run: what follows are the arguments of run.
-  "$DRIVER" run -d --name "$GATEWAY" -p "${GATEWAY_PORT}:${GATEWAY_PORT}" -e "MCP_GATEWAY_AUTH_TOKEN=$TOKEN" \
-    -v "$DRIVER_SOCKET:/var/run/docker.sock" "$GATEWAY_IMAGE" --servers=duckduckgo --transport streaming \
-    --port "$GATEWAY_PORT" >/dev/null
-  gateway_ready
 }
 
 gateway_ready() {
@@ -80,7 +92,6 @@ sandbox_anew() {
 }
 
 teardown() {
-  [[ -z "${SCRATCH:-}" ]] || "$DRIVER" rm -f "$GATEWAY" >/dev/null 2>&1 || true
   [[ -z "${MCP_PROFILE:-}" ]] || {
     openshell provider delete "$MCP_PROFILE" >/dev/null 2>&1 || true
     openshell profile delete "$MCP_PROFILE" --global >/dev/null 2>&1 || true

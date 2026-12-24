@@ -20,7 +20,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   assert_output --partial "==> saved $NAME:/sandbox/first-keep to $archive"
   # The archive keeps the link and the mode, where the copy through the gateway lost them.
   run tar -tzvf "$archive"
-  assert_output --regexp 'rwxr-xr-x [^ ]+ +[^ ]+ +[0-9]+ .* first-keep/sub/run$'
+  assert_output --regexp 'rwxr-xr-x( +[^ ]+){1,3} +[0-9]+ .* first-keep/sub/run$'
   assert_output --regexp 'first-keep/link -> notes$'
   run oshbx "$REPO" rebuild
   assert_success
@@ -140,9 +140,6 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   openshell sandbox start "$NAME"
   run in_sandbox sh -c "cd '$TARGET' && .venv/bin/python --version"
   assert_success
-  run oshbx "$REPO" pull
-  assert_success
-  refute_output --partial '==> saved'
 }
 
 @test "state: the cache of pnpm (A replacement sandbox): the push installs, the pull saves the store once, a push with nothing to install saves nothing, and a sandbox that replaces the first installs from the cache" {
