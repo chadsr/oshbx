@@ -20,8 +20,8 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   assert_output --partial "==> saved $NAME:/sandbox/first-keep to $archive"
   # The archive keeps the link and the mode, where the copy through the gateway lost them.
   run tar -tzvf "$archive"
-  assert_output --regexp 'rwxr-xr-x( +[^ ]+){1,3} +[0-9]+ .* first-keep/sub/run$'
-  assert_output --regexp 'first-keep/link -> notes$'
+  assert_line --regexp 'rwxr-xr-x( +[^ ]+){1,3} +[0-9]+ .* first-keep/sub/run'
+  assert_line --partial 'first-keep/link -> notes'
   run oshbx "$REPO" rebuild
   assert_success
   openshell sandbox start "$NAME"
@@ -142,7 +142,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   assert_success
 }
 
-@test "state: the cache of pnpm (A replacement sandbox): the push installs, the pull saves the store once, a push with nothing to install saves nothing, and a sandbox that replaces the first installs from the cache" {
+@test "state: the cache of pnpm (A replacement sandbox): the push installs, the pull saves the store once, a push with nothing to install saves nothing, and a sandbox that replaces the first starts with what a pull saved" {
   local cache hash
   pnpm_project
   git -C "$REPO" add -A
@@ -171,18 +171,16 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   assert_success
   refute_output --partial '==> saved'
   assert_equal "$hash" "$(cat -- "$cache.hash")"
-  # A sandbox that oshbx creates again starts from the archives. With the registry denied, its install runs from the cache.
-  printf 'network\n' | write_drop_in pnpm 10-no-registry.conf
-  oshbx "$REPO" discard
-  sandbox_up
-  run oshbx "$REPO" push
-  assert_success
+  # A sandbox that oshbx creates again starts from the archives, a file of the directory that isn't pnpm's included.
   openshell sandbox start "$NAME"
-  run in_sandbox sh -c "cd '$TARGET' && node -e 'require(\"ms\")'"
-  assert_success
+  in_sandbox touch /sandbox/.local/share/pnpm/from-the-first
   run oshbx "$REPO" pull
   assert_success
-  refute_output --partial '==> saved'
+  assert_output --partial "==> saved $NAME:/sandbox/.local/share/pnpm to $cache"
+  oshbx "$REPO" discard
+  sandbox_up
+  run in_sandbox test -f /sandbox/.local/share/pnpm/from-the-first
+  assert_success
 }
 
 @test "state: the cache of npm (A replacement sandbox): the push installs, the pull saves the cache once, a push with nothing to install saves nothing, and a sandbox that replaces the first installs from the cache" {

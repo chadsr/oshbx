@@ -33,7 +33,8 @@ setup() {
   # The script runs with the Node that pnpm fetched, which is another one than the layer brings.
   run in_sandbox sh -c "cd '$TARGET' && pnpm run version"
   assert_success
-  assert_output 'v24.24.0'
+  # pnpm echoes the command before the script prints.
+  assert_output --partial 'v24.24.0'
   refute_output --partial 'v26.15.0'
   # A bare node is the one of the layer.
   run in_sandbox node --version
