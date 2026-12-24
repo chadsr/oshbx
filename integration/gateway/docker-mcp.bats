@@ -3,7 +3,7 @@
 load 'test_helper'
 
 # The gateway of Docker MCP runs in a container of its own on port 8811, which its profile names.
-GATEWAY_IMAGE=docker/mcp-mcp-gateway
+GATEWAY_IMAGE=docker/mcp-gateway
 GATEWAY_PORT=8811
 TOKEN=tok
 GATEWAY="oshbx-mcp-gateway-$$"

@@ -177,7 +177,7 @@ jobs:
           openshell status
       - name: The image of the Docker MCP Gateway
         # The file docker-mcp.bats runs the gateway in a container of its own.
-        run: '"$OPENSHELL_COMPUTE_DRIVER" pull docker/mcp-mcp-gateway'
+        run: '"$OPENSHELL_COMPUTE_DRIVER" pull docker/mcp-gateway'
       - name: The integration tests
         run: make test-integration
       - name: The log of the gateway
