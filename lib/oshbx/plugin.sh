@@ -733,11 +733,11 @@ trust_state() {
 
 # The want lines added (+) and removed (-) since the record of plugin $1, and the files that differ.
 trust_diff() {
-  diff <(trust_record_part "$1" wants) <(plugin_wants "$1" "$OSHBX_CFG/plugins/$1") |
-    sed -n -e 's/^> /+ /p' -e 's/^< /- /p' || true
-  diff <(trust_record_part "$1") <(trust_hashes "$1") | awk '
-    /^</ { old[$3] = 1 }
-    /^>/ { new[$3] = 1 }
+  diff -u <(trust_record_part "$1" wants) <(plugin_wants "$1" "$OSHBX_CFG/plugins/$1") | tail -n +3 |
+    sed -n -e 's/^+/+ /p' -e 's/^-/- /p' || true
+  diff -u <(trust_record_part "$1") <(trust_hashes "$1") | tail -n +3 | awk '
+    /^-/ { old[$2] = 1 }
+    /^\+/ { new[$2] = 1 }
     END {
       for (f in new) print (f in old ? "changed: " : "added: ") f
       for (f in old) if (!(f in new)) print "missing: " f

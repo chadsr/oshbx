@@ -953,7 +953,7 @@ SANDBOX
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "the plugin claude: the drop-in $OSHBX_CFG/plugins/claude.d/20-mine.sh doesn't parse:"
-  assert_output --partial 'syntax error'
+  assert_output --partial "$(sh -n "$OSHBX_CFG/plugins/claude.d/20-mine.sh" 2>&1)"
   assert_output --partial "run 'oshbx plugins disable claude' to turn it off"
   assert_not_called '^openshell sandbox '
 }
@@ -1243,7 +1243,7 @@ PLUGIN
 
 @test "plugin-api: No isolation between plugins (The bundled ones with a plugin.sh): docker, keychain-macos, openspec, pass, podman and secret-service-linux have one, and no other" {
   local code
-  code="$(find "$ROOT/plugins" -mindepth 2 -maxdepth 2 -name plugin.sh -printf '%h\n' | sed "s#.*/##" | LC_ALL=C sort)"
+  code="$(find "$ROOT/plugins" -mindepth 2 -maxdepth 2 -name plugin.sh | sed 's#/[^/]*$##; s#.*/##' | LC_ALL=C sort)"
   assert_equal 'docker
 keychain-macos
 openspec

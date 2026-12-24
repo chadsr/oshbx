@@ -65,7 +65,7 @@ build() {
   mkdir -- "$stage" && cp -RL "$1/." "$stage/"
   [[ -z "${2:-}" ]] || arg=(--build-arg "BASE=$2")
   # The layer of a plugin that starts sessions gets the instruction lines, as compute_driver_stage_build writes them.
-  if grep -qE '^harness[[:space:]]' "$stage/plugin.conf" 2>/dev/null; then
+  if [[ "$(plugin_group "${1%/image}")" == harness ]]; then
     local -a with_lines=()
     read -r -a with_lines <<<"${ON-}"
     instructions_text "${with_lines[@]}" >"$stage/oshbx-instructions.md"
