@@ -33,10 +33,14 @@ setup() {
   # The script runs with the Node that pnpm fetched, which is another one than the layer brings.
   run in_sandbox sh -c "cd '$TARGET' && pnpm run version"
   assert_success
+  # The Node of the layer, from the image its Dockerfile builds on.
+  local dockerfile="$BATS_TEST_DIRNAME/../../plugins/pnpm/image/Dockerfile"
+  local layer
+  layer="v$(sed -n 's/^FROM node:\([0-9.]*\)-alpine.*/\1/p' "$dockerfile")"
   # pnpm echoes the command before the script prints.
   assert_output --partial 'v24.24.0'
-  refute_output --partial 'v26.15.0'
+  refute_output --partial "$layer"
   # A bare node is the one of the layer.
   run in_sandbox node --version
-  assert_output 'v26.15.0'
+  assert_output "$layer"
 }

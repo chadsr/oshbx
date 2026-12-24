@@ -274,10 +274,12 @@ fragment_of() { write_drop_in "$1" "$2"; }
   mkdir -p -- "${entry%/*}"
   # The entry as a user writes it in a drop-in: the endpoint as the profile names it, with a deny list.
   cat >"$entry" <<'YAML'
-network_policies:
   docker_mcp_gateway_tools:
     name: The tools the gateway adds to itself
-    binaries: [/usr/local/bin/claude, /usr/local/bin/codex, /usr/local/bin/opencode]
+    binaries:
+      - path: /usr/local/bin/claude
+      - path: /usr/local/bin/codex
+      - path: /usr/local/bin/opencode
     endpoints:
       - host: host.openshell.internal
         port: 8811
@@ -286,16 +288,17 @@ network_policies:
         enforcement: enforce
         mcp:
           allow_all_known_mcp_methods: true
+          versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
         deny_rules:
           - method: tools/call
             tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
-    rules:
-      - allow: {tool: {any: [web_search_exa, web_fetch_exa]}}
 YAML
   run oshbx "$d" rebuild
   assert_success
   run grep -c 'openshell policy lint' "$MOCK_LOG"
   assert_success
+  assert_output 1
+  run grep -c '^network_policies:' "$(assembled_policy)"
   assert_output 1
   assert_file_matches "$(assembled_policy)" '^  docker_mcp_gateway_tools:'
   assert_file_matches "$(assembled_policy)" 'deny_rules:'

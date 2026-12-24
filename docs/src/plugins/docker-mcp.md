@@ -104,14 +104,17 @@ start it with `docker mcp feature disable dynamic-tools` and the gateway lists n
 
 To deny the nine tools whatever the gateway lists,
 write `docker-mcp.d/gateway-tools.yaml` in the `plugins` directory of the oshbx config.
-A `*.yaml` file there joins the network rules of the sandbox after the ones of the plugin,
+A `*.yaml` file there holds entries that go under `network_policies:`,
+two spaces in. oshbx joins them to the network rules of the sandbox after the ones of the plugin,
 and OpenShell refuses a call that a deny rule matches, whatever the profile allows:
 
 ```yaml
-network_policies:
   docker_mcp_gateway_tools:
     name: The tools the gateway adds to itself
-    binaries: [/usr/local/bin/claude, /usr/local/bin/codex, /usr/local/bin/opencode]
+    binaries:
+      - path: /usr/local/bin/claude
+      - path: /usr/local/bin/codex
+      - path: /usr/local/bin/opencode
     endpoints:
       - host: host.openshell.internal
         port: 8811
@@ -120,14 +123,15 @@ network_policies:
         enforcement: enforce
         mcp:
           allow_all_known_mcp_methods: true
+          versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
         deny_rules:
           - method: tools/call
             tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
 ```
 
 The entry gives the endpoint as `profile.yaml` does, with the same host and port, the same path, the same protocol,
-enforcement and three binaries, and no `allowed_ips`.
-OpenShell applies a deny rule to the endpoint it matches, and a change of the profile needs a change of the entry.
+enforcement and revisions, and the three binaries as `path` lines, and no `allowed_ips`.
+OpenShell applies a deny rule to the binaries the entry lists, and a change of the profile needs a change of the entry.
 After you copy the entry, compare it with the profile when a new oshbx changes the profile.
 
 The drop-in turns on with the plugin and goes off with it, and you don't need a plugin of your own.
