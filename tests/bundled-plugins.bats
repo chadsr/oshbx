@@ -495,7 +495,7 @@ after_upload() {
   checked_after_build npm
   # The files of npm come from one stage, and node from the one that runs on the base.
   assert_file_matches "$layer" '^COPY --from=npm /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm$'
-  assert_file_matches "$layer" '^RUN ln -s \.\./lib/node_modules/npm/bin/npm-cli\.js /usr/local/bin/npm \\$'
+  assert_file_matches "$layer" '^RUN ln -sf \.\./lib/node_modules/npm/bin/npm-cli\.js /usr/local/bin/npm \\$'
   assert_file_matches "$layer" '^    --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/usr/local/src/node-glibc \\$'
 }
 
