@@ -119,7 +119,7 @@ CLOSING='a check failed: fix it, then run oshbx diagnose again'
   assert_line 'ok    compute driver of the gateway: not checked, the gateway does not say which one it runs'
 }
 
-@test "diagnose: It goes on after a failure (The $(OpenShell) command is missing): the other links are still checked and reported" {
+@test "diagnose: It goes on after a failure (The \$(OpenShell) command is missing): the other links are still checked and reported" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   command() {

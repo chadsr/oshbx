@@ -11,8 +11,8 @@ USER root
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc libatomic; fi
 COPY --from=npm /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 # The links of the image, where npm and npx are links into the package.
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 RUN --mount=type=bind,from=npm,source=/usr/local/bin/node,target=/usr/local/src/node-musl \
     --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/usr/local/src/node-glibc \
     for candidate in /usr/local/src/node-musl /usr/local/src/node-glibc; do \

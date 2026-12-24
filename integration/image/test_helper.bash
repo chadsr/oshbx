@@ -91,11 +91,11 @@ instructions_text() {
 # CHAIN_TAG is the tag of the last and CHAIN_TAGS every tag, as one line.
 chain() {
   local dir n=0 prev='' tags=() with_lines=()
+  # Each layer that starts sessions takes the lines of every plugin of the chain, as instructions_file gives them.
+  mapfile -t with_lines < <(stages "$2" "${3:-}" | sed -n 's#/image$##; s#.*/##p')
   while IFS= read -r dir; do
     n=$((n + 1))
     echo "==> ${dir#"$ROOT"/}"
-    # The plugins whose layer is in the chain so far are the ones a later layer takes the lines of.
-    [[ "$(basename -- "$dir")" == image ]] && with_lines+=("$(basename -- "${dir%/*}")")
     ON="${with_lines[*]-}" build "$dir" "$prev" "$1-$n"
     tags+=("$1-$n")
     prev="$1-$n"

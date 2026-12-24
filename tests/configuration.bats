@@ -916,7 +916,7 @@ PLUGIN
   assert_output --partial 'ok    docker'
 }
 
-@test "configuration: $(from=) or $(template=), not both (Both): oshbx stops, names config and says that the two can't be set together" {
+@test "configuration: \$(from=) or \$(template=), not both (Both): oshbx stops, names config and says that the two can't be set together" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a
   printf 'from=ghcr.io/example/sandbox:latest\ntemplate=my-tmpl\n' >>"$OSHBX_CFG/config"

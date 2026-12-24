@@ -163,7 +163,7 @@ SANDBOX
   assert_line 'cache /sandbox/.cache/tools'
 }
 
-@test 'plugin-api: The plugin file holds hooks alone (`ls` and `halt` skip it): no command that lists or turns a plugin on sources plugin.sh' {
+@test "plugin-api: The plugin file holds hooks alone (\`ls\` and \`halt\` skip it): no command that lists or turns a plugin on sources plugin.sh" {
   local marker="$BATS_TEST_TMPDIR/sourced" cmd
   write_plugin mine <<PLUGIN
 touch "$marker"
