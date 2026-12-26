@@ -8,7 +8,7 @@ mise_cache() { ls "$OSHBX_STATE_DIR/$NAME.state/sandbox/.local/share/mise/"insta
 # The cache of the directory $1 for this sandbox, which the conf of a plugin names.
 cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
 
-@test "state: a link and a 0755 file of a persisted directory come back whole after a rebuild, and a save prints the size and the time" {
+@test "state: a link and a 0755 file of a persisted directory come back whole in a sandbox created again, and a save prints the size and the time" {
   local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tgz" t
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep/sub && echo notes >/sandbox/first-keep/notes
     printf "#!/bin/sh\necho run\n" >/sandbox/first-keep/sub/run && chmod 755 /sandbox/first-keep/sub/run
@@ -22,10 +22,10 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   run tar -tzvf "$archive"
   assert_line --regexp 'rwxr-xr-x( +[^ ]+){1,3} +[0-9]+ .* first-keep/sub/run'
   assert_line --partial 'first-keep/link -> notes'
-  run oshbx "$REPO" rebuild
+  # As in sandbox-volumes.bats: no test rebuilds the image, which every test shares.
+  run oshbx "$REPO" discard
   assert_success
-  openshell sandbox start "$NAME"
-  read_target
+  sandbox_up
   run in_sandbox sh -c '[ "$(readlink /sandbox/first-keep/link)" = notes ] && [ -x /sandbox/first-keep/sub/run ] &&
     [ "$(cat /sandbox/first-keep/notes)" = notes ]'
   assert_success

@@ -7,17 +7,17 @@ GATEWAY_IMAGE=docker/mcp-gateway
 GATEWAY_PORT=8811
 TOKEN=tok
 GATEWAY="oshbx-mcp-gateway-$$"
-# The gateway starts the servers of its catalog as containers, through the socket of the driver.
+# The tools of the gateway start the servers of its catalog as containers, through the socket of the driver.
 DRIVER_SOCKET=/var/run/docker.sock
 [[ "$DRIVER" != podman ]] || DRIVER_SOCKET="${XDG_RUNTIME_DIR:-/run/user/$UID}/podman/podman.sock"
 NINE='mcp-find|mcp-add|mcp-remove|code-mode|mcp-exec|mcp-config-set|mcp-create-profile|mcp-activate-profile|find-tools'
 
-# The entry that denies the tools of the gateway itself, as a user writes it in a drop-in.
+# The entry that denies a tool of the gateway itself, as a user writes it in a drop-in.
 # Its binaries are bash, which is the probe: OpenShell applies a deny only to the binaries the entry lists.
 gateway_tools_entry() {
   cat <<'YAML'
   docker_mcp_gateway_tools:
-    name: The tools the gateway adds to itself
+    name: A tool the gateway adds to itself
     binaries:
       - path: /bin/bash
     endpoints:
@@ -31,7 +31,7 @@ gateway_tools_entry() {
           versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
         deny_rules:
           - method: tools/call
-            tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
+            tool: {any: [mcp-add]}
 YAML
 }
 
@@ -41,9 +41,9 @@ setup_file() {
     fail "this file needs the image of the gateway: run '$DRIVER pull $GATEWAY_IMAGE' first"
   # The tests of the file run in parallel and the profile refers to one port. The file gets one gateway.
   # The command of the image itself ends in run: what follows are the arguments of run.
+  # Without a list of servers: a gateway started with one lists none of the tools it adds to itself.
   "$DRIVER" run -d --name "$GATEWAY" -p "${GATEWAY_PORT}:${GATEWAY_PORT}" -e "MCP_GATEWAY_AUTH_TOKEN=$TOKEN" \
-    -v "$DRIVER_SOCKET:/var/run/docker.sock" "$GATEWAY_IMAGE" --servers=duckduckgo --transport streaming \
-    --port "$GATEWAY_PORT" >/dev/null
+    -v "$DRIVER_SOCKET:/var/run/docker.sock" "$GATEWAY_IMAGE" --transport streaming --port "$GATEWAY_PORT" >/dev/null
   gateway_ready || {
     gateway_down
     return 1
@@ -70,6 +70,8 @@ setup() {
   sed_i "s/^id: .*/id: $MCP_PROFILE/" "$OSHBX_CFG/plugins/docker-mcp/profile.yaml"
   # The profile admits the binaries of three agents. The probe is bash.
   sed_i 's|^binaries: .*|binaries: [/bin/bash]|' "$OSHBX_CFG/plugins/docker-mcp/profile.yaml"
+  # from= skips the layer of docker-mcp: built, it would replace the image under the sandboxes of the other tests.
+  echo 'from=oshbx-sandbox' >>"$OSHBX_CFG/config"
   plugins_on docker-mcp
   oshbx "$REPO" setup >/dev/null
 }
@@ -103,7 +105,7 @@ teardown() {
   teardown_world
 }
 
-@test "docker-mcp: The tools of the gateway itself (The tools of the gateway denied): without the drop-in the sandbox lists mcp-add, and with it the call of mcp-add is refused and search passes" {
+@test "docker-mcp: The tools of the gateway itself (The tools of the gateway denied): without the drop-in the sandbox lists mcp-add, and with it the call of mcp-add is refused and mcp-find passes" {
   sandbox_up
   run probe list
   assert_success
@@ -115,7 +117,8 @@ teardown() {
   run probe call mcp-add
   assert_success
   refute_output --partial 'status 200'
-  run probe call search 'query="oshbx"'
+  # A tool of the gateway that the entry doesn't name.
+  run probe call mcp-find 'query="oshbx"'
   assert_success
   assert_output --partial 'status 200'
 }
