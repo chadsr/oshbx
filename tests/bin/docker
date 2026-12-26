@@ -121,6 +121,12 @@ case "$1 ${2:-}" in
 "volume inspect") [[ -e "$volumes/${!#}" ]] || exit 1 ;;
 "volume create")
   mkdir -p -- "$volumes"
+  # As Podman refuses a volume that exists, MOCK_VOLUME_EXISTS names one another oshbx made between inspect and create.
+  if [[ "${!#}" == "${MOCK_VOLUME_EXISTS:-}" ]]; then
+    : >"$volumes/${!#}"
+    echo "Error: volume with name ${!#} already exists" >&2
+    exit 1
+  fi
   : >"$volumes/${!#}"
   ;;
 "info"*) ;;

@@ -136,10 +136,14 @@ compute_driver_volume_create() {
 
 # Create the volumes plugins mount. One that exists is left alone, with the owner it has.
 compute_driver_volumes_prepare() {
-  local m v rest
+  local m v rest err
   for m in "${OSHBX_MOUNTS[@]}"; do
     read -r v rest <<<"$m"
-    "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 || compute_driver_volume_create "$v"
+    "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 && continue
+    # Podman refuses to create a volume that exists: another session may have made it since the inspect.
+    err="$(compute_driver_volume_create "$v" 2>&1)" ||
+      "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 ||
+      die "cannot create the volume ${v} that a plugin mounts: ${err}"
   done
 }
 

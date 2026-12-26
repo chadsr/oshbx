@@ -663,6 +663,16 @@ tar_drops() {
   assert_not_called '^docker run --rm --user 0:0'
 }
 
+@test "sandbox-volumes: Creation of a missing volume (Another session creates it first): the session goes on and mounts the volume" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  no_sandbox proj
+  printf 'mount shared-tools /mnt/tools\n' | conf_plugin mine
+  MOCK_VOLUME_EXISTS=shared-tools run oshbx "$d" rebuild
+  assert_success
+  assert_file_exists "$OSHBX_TEST_SBOX/volumes/shared-tools"
+  assert_equal "$(mount_entry shared-tools /mnt/tools)" "$(mounts)"
+}
+
 @test "sandbox-volumes: Mounts go through the driver's configuration (The created sandbox): the call carries every declared volume with its directory and its read-only flag, and no checkout" {
   local d="$BATS_TEST_TMPDIR/proj" name
   no_sandbox proj
