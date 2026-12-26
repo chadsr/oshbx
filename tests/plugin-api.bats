@@ -189,7 +189,7 @@ PLUGIN
   run oshbx "$d" push
   assert_success
   run oshbx "$BATS_TEST_TMPDIR" plugins
-  assert_line --regexp '^plugin +on +- +mine +\S+ +data +trusted$'
+  assert_line --regexp '^plugin +on +- +mine +[^ ]+ +data +trusted$'
   # The conf alone did the work: the copy came in, and the directory is one oshbx saves.
   run grep -E "^openshell sandbox upload $(sb_name "$d") \S+/copy-in/notes /sandbox/.config --no-git-ignore$" "$MOCK_LOG"
   assert_success

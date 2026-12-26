@@ -1165,8 +1165,8 @@ CONF
   run oshbx "$BATS_TEST_TMPDIR" plugins
   assert_success
   assert_line --regexp '^plugin +on +- +docker +bundled +code +trusted$'
-  assert_line --regexp '^plugin +on +- +mine +\S+ +data +changed$'
-  assert_line --regexp '^plugin +on +- +other +\S+ +data +untrusted$'
+  assert_line --regexp '^plugin +on +- +mine +[^ ]+ +data +changed$'
+  assert_line --regexp '^plugin +on +- +other +[^ ]+ +data +untrusted$'
   assert_line --regexp '^plugin +off +- +podman +bundled +code +-$'
   assert_line --regexp '^GROUP +ON +DEFAULT +NAME +FROM +TIER +TRUST$'
 }
@@ -1256,7 +1256,7 @@ PLUGIN
   assert_success
   run grep -n -E 'copy-in/skills|hook of mine' "$MOCK_LOG"
   assert_success
-  assert_line --index 0 --regexp '^[0-9]+:openshell sandbox upload \S+ \S+/copy-in/skills '
+  assert_line --index 0 --regexp '^[0-9]+:openshell sandbox upload [^ ]+ [^ ]+/copy-in/skills '
   assert_line --index 1 --regexp '^[0-9]+:hook of mine$'
 }
 

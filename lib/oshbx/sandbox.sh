@@ -200,7 +200,8 @@ probe)
     # The host compares the counts as text, and BSD wc pads them.
     n=$(find "$d" 2>/dev/null | wc -l | tr -d '[:space:]')
     s=$(find "$d" -type s 2>/dev/null | wc -l | tr -d '[:space:]')
-    if [ "$k" = dir ] && [ "$(find "$d" \( -type f -o -type l \) 2>/dev/null | wc -l)" = 0 ]; then k=empty; fi
+    f=$(find "$d" \( -type f -o -type l \) 2>/dev/null | wc -l | tr -d '[:space:]')
+    if [ "$k" = dir ] && [ "$f" = 0 ]; then k=empty; fi
     h=$({
       find "$d" -type f -exec cksum {} + 2>/dev/null
       find "$d" -type l 2>/dev/null | while IFS= read -r l; do echo "$l -> $(readlink "$l")"; done

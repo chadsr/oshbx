@@ -30,7 +30,7 @@ state_save() {
   done
   ((${#dirs[@]})) || return 0
   # Only the declarations are trusted, not what the sandbox prints.
-  if ! probed="$(rsh probe "${dirs[@]}")" || [[ "$(wc -l <<<"$probed")" != "${#dirs[@]}" ]]; then
+  if ! probed="$(rsh probe "${dirs[@]}")" || [[ "$(wc -l <<<"$probed" | tr -d '[:space:]')" != "${#dirs[@]}" ]]; then
     state_save_warn "" persist "$mode" "${SANDBOX_NAME} did not answer for every directory the plugins persist"
     return 1
   fi

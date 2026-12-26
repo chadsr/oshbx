@@ -65,6 +65,19 @@ basename_drops_trailing_dot() {
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
+# A wc first on PATH that pads its counts, as BSD wc does.
+wc_pads() {
+  local real
+  real="$(command -v wc)"
+  mkdir -p -- "$BATS_TEST_TMPDIR/bin"
+  {
+    echo '#!/usr/bin/env bash'
+    echo '"'"$real"'" "$@" | sed "s/^/       /"'
+  } >"$BATS_TEST_TMPDIR/bin/wc"
+  chmod +x "$BATS_TEST_TMPDIR/bin/wc"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
 # The basename of $1 cleaned as oshbx does for the checkout, or 'repo' when nothing is left.
 sb_base() {

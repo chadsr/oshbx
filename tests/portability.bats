@@ -24,3 +24,20 @@ setup() { common_setup; }
   assert_output --partial "Run 'oshbx pull $d' to try again, 'oshbx discard $d' to give up what changed since the last copy, or 'oshbx discard --state $d' to drop every saved directory of that sandbox too"
   assert_equal 'a session' "$(saved "$archive" notes)"
 }
+
+@test "portability: The host side runs on macOS (A wc that pads its counts): a pull saves what a plugin persists, and an emptied directory is seen as empty" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
+  oshbx "$d" push
+  wc_pads
+  mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
+  echo 'a session' >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
+  run oshbx "$d" pull
+  assert_success
+  assert_equal 'a session' "$(saved "$(archive_of proj)" notes)"
+  rm -- "$OSHBX_TEST_ROOT/.local/share/mine/notes"
+  run oshbx "$d" pull
+  assert_success
+  assert_line "WARNING: $(sb_name "$d"):/sandbox/.local/share/mine is empty, so its saved copy stays as it is"
+}
