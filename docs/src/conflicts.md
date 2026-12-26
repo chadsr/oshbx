@@ -1,16 +1,24 @@
 # Conflicts
 
-A file that you and the sandbox changed, differently, comes back from a pull as a conflict.
-The stages of the conflict go into the index, so `git status` shows them.
+A conflict comes back from a pull when you and the agent changed the same file differently: you on the host,
+and the agent in the sandbox.
+The file comes back with both versions between conflict markers, and oshbx prints a `CONFLICT` line for each one.
+The stages of the conflict go into the index, so `git status` shows the file as unmerged.
+
+Until you resolve every conflict, oshbx refuses to pull, push, or start.
+`oshbx stop` alone goes ahead.
+It pulls nothing while conflicts remain, and it says so before it stops the sandbox.
 
 ## Resolve a conflict
 
-Keep your version, or take the one of the sandbox:
+Keep your version, or take the version of the sandbox:
 
 ```sh
 git checkout --ours -- <file> && git reset -q -- <file>    # keep yours
 git checkout --theirs -- <file> && git add -- <file>       # take the sandbox's
 ```
+
+You can also edit the file, then run `git add -- <file>`.
 
 | The conflict | The fix |
 | --- | --- |
@@ -23,17 +31,13 @@ The message of a pull prints the commands that apply to its conflicts, each with
 
 ## A pull that stops
 
-Until you resolve every conflict, oshbx refuses to pull, push, or start.
-`oshbx stop` alone goes ahead.
-It pulls nothing while conflicts remain, and it says so before it stops the sandbox.
-
 A pull that stops leaves the work in the sandbox.
 The next `oshbx pull` finishes an interrupted pull, and offers the work again.
 
 ## Conflicts outside the index
 
-A conflict that couldn't go into the index appears as not in the index.
-Its file keeps the content oshbx wrote.
+A conflict that couldn't go into the index doesn't show as one in `git status`.
+Its file keeps the content that oshbx wrote.
 Take a side from one of the refs below, or edit the file:
 
 ```sh
