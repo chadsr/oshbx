@@ -1,7 +1,7 @@
 # Security
 
 The sandbox stands between the agent and your machine.
-It protects the machine from an agent that is buggy, or misled by something it reads.
+It protects the machine from an agent that's buggy, or misled by something it reads.
 
 ```mermaid
 flowchart TB
@@ -37,16 +37,20 @@ flowchart TB
 
 The box of the sandbox is the boundary.
 The thick arrows are everything that goes in or out of it.
-The label of the gateway stands for one arrow that isn't drawn, in which OpenShell asks Docker to start the sandbox.
 
 ## What protects the machine
 
 - **The network starts closed.**
   A plugin opens a host, for one program.
-- **The system files are read-only,** and a sandbox that can't apply its file rules doesn't start.
+- **The agent can't change the system files.**
+  A sandbox that can't apply its file rules doesn't start.
 - **Keys stay with OpenShell.**
   The sandbox works with a placeholder for each key.
 - **The merge never writes under `.git`** of your repository, nor through a link of yours.
+
+OpenShell provides the sandbox itself,
+and its [security best practices](https://docs.nvidia.com/openshell/latest/security/best-practices) say how it isolates
+a sandbox.
 
 ## What it doesn't protect you from
 
@@ -57,11 +61,13 @@ The label of the gateway stands for one arrow that isn't drawn, in which OpenShe
   Turn on the ones you trust and leave the rest off.
 - **A plugin gives the agent its host.**
   With `github` on, the agent can act on GitHub as you.
-- **The saved state is as untrusted as what the agent prints.** oshbx saves each directory the plugins persist or cache
+- **The saved state is as untrusted as what the agent prints.** oshbx saves each persisted or cached directory
   as one archive under `~/.local/state/oshbx-sync/`, readable by you alone.
-  An archive keeps the links and the file modes of the sandbox, and a tool that extracts it by hand gets both.
-  The logins of the agents are in there in plain form, and what the agent reads can leave the sandbox with its state.
-  Remove it with `oshbx prune --state` when you no longer need it.
+  Agent logins are in plain form, and what the agent reads can leave the sandbox with its state.
+  Remove it with `oshbx prune --state`.
+
+An archive keeps the links and the file modes of the sandbox, and a tool that extracts it by hand gets both.
+[Saved state](configuration.md#saved-state) says how oshbx stores them.
 
 ## Report a vulnerability
 

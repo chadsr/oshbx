@@ -775,7 +775,7 @@ so that a change of the profile needs a change of the entry.
 
 - **WHEN** someone reads that drop-in
 - **THEN** it gives the endpoint as the profile does
-  (host, port, path, protocol, enforcement and the three binaries),
+  (host, port, path, protocol, enforcement, revisions and the three binaries),
   without `allowed_ips`, and lists the nine tools under `deny_rules`
 
 #### Scenario: A profile that changes
@@ -924,7 +924,7 @@ The pnpm plugin SHALL bring a layer with `pnpm` at `/usr/local/bin/pnpm` and Nod
 built for the libc of the base, and hold `check_image pnpm` in its `plugin.conf`,
 which runs `pnpm --version` in the final image.
 Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read,
-and name `use-node-version` as the way of pnpm itself.
+and name `devEngines.runtime` in `package.json` as the way of pnpm itself.
 
 #### Scenario: The check
 
@@ -940,7 +940,7 @@ and name `use-node-version` as the way of pnpm itself.
 
 - **WHEN** someone reads the README of the pnpm plugin
 - **THEN** it says which Node the layer brings, that `.nvmrc`, `.node-version` and `engines` are not read,
-  and that a `use-node-version` of the repository makes pnpm fetch a Node
+  and that `devEngines.runtime` in the `package.json` of the repository makes pnpm fetch a Node
 
 ### Requirement: The npm layer
 
@@ -1045,7 +1045,7 @@ Its README SHALL say how to add a host or drop the rules that come with the plug
 ### Requirement: The network rules of pnpm
 
 The `network.yaml` of the pnpm plugin SHALL hold the npm registry and `nodejs.org`,
-for the Node that a `use-node-version` of the repository names,
+for the Node that `devEngines.runtime` of the repository names,
 with keys that start with `pnpm_` and bound to `/usr/local/bin/pnpm`.
 They SHALL join the policy of every sandbox made with the plugin on.
 Its README SHALL say how to add a host or drop the rules that come with the plugin, using a drop-in.
