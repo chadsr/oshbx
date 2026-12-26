@@ -1,0 +1,13 @@
+  npm_packages:
+    name: The registry npm downloads packages from
+    endpoints:
+      # A scoped package reaches the registry as /@scope%2Fname.
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        access: read-only
+        enforcement: enforce
+        allow_encoded_slash: true
+    binaries:
+      # npm downloads in node, so the rule is on the process and reaches every node.
+      - path: /usr/local/bin/node

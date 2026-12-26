@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# uname for a sandbox of the tests: MOCK_PLATFORM names the architecture a sandbox reports, as aarch64.
+[[ -z "${MOCK_PLATFORM:-}" || "${1:-}" != -m ]] || {
+  echo "${MOCK_PLATFORM%%-*}"
+  exit 0
+}
+exec "$(command -v -p uname)" "$@"

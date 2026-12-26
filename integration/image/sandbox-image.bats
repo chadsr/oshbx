@@ -52,11 +52,15 @@ setup_file() {
 }
 
 @test "sandbox-image: A layer adds a harness or a tool: the configuration of a harness is under /etc and belongs to root" {
+  # Covers "(Root-owned configuration)" and both scenarios of "The bundled configuration stands over the
+  # configuration of the user": each file is where the agent reads it, and belongs to root.
   run "$DRIVER" run --rm --network none "$TAG" sh -c '
-    for d in /etc/opencode /etc/opencode/mcp /etc/opencode/opencode.json /etc/opencode/ask /etc/claude-code \
-      /etc/claude-code/mcp /etc/claude-code/managed-mcp.json /etc/claude-code/managed-settings.d /etc/codex \
-      /etc/codex/mcp /etc/codex/ask /etc/codex/managed_config.toml \
-      /etc/codex/requirements.toml /etc/profile.d/*.sh \
+    for d in /etc/opencode /etc/opencode/mcp /etc/opencode/opencode.json /etc/opencode/opencode.jsonc \
+      /etc/opencode/sandbox.AGENTS.md /etc/opencode/oshbx-instructions.md /etc/opencode/ask /etc/claude-code \
+      /etc/claude-code/CLAUDE.md /etc/claude-code/mcp /etc/claude-code/managed-mcp.json \
+      /etc/claude-code/managed-settings.json /etc/claude-code/managed-settings.d /etc/codex \
+      /etc/codex/mcp /etc/codex/ask /etc/codex/managed_config.toml /etc/codex/requirements.toml \
+      /etc/profile.d/*.sh \
       /etc/claude-code/managed-settings.d/github.json /etc/codex/ask/github.toml /etc/opencode/ask/github.json; do
       [ -e "$d" ] || { echo "ERROR: missing: $d" >&2; exit 1; }
       [ "$(stat -c %u "$d")" = 0 ] && [ ! -w "$d" ] ||
@@ -130,10 +134,46 @@ setup_file() {
 
 @test "sandbox-image: A layer builds on every base: the binary of each tool runs in the image" {
   local tool
-  for tool in git opencode claude codex mise openspec; do
+  for tool in git opencode claude codex mise openspec uv pnpm npm; do
     run "$DRIVER" run --rm --network none "$TAG" "$tool" --version
     [[ "$status" == 0 ]] || fail "$tool --version fails in the image"
   done
+}
+
+@test "sandbox-image: A base with glibc: the layers of uv, pnpm and npm build on an image with glibc, and their tools run there" {
+  local glibc p tool tools
+  # The image with glibc that the layer of openspec pins, by the digest of its index.
+  glibc="$(grep -ohE 'node:[0-9.]+-trixie-slim@sha256:[0-9a-f]{64}' "$ROOT/plugins/openspec/image/Dockerfile" | sort -u)"
+  [[ "$(grep -c . <<<"$glibc")" == 1 ]] || fail "the layer of openspec names no trixie-slim image, or more than one"
+  for p in uv pnpm npm; do
+    # The two of JavaScript bring node of their own.
+    case $p in uv) tools=uv ;; *) tools="$p node" ;; esac
+    # teardown_file removes the image with the others of this file.
+    build "$ROOT/plugins/$p/image" "$glibc" "$PREFIX-glibc-$p" || fail "the layer of $p doesn't build on trixie-slim"
+    for tool in $tools; do
+      run "$DRIVER" run --rm --network none "$PREFIX-glibc-$p" "$tool" --version
+      [[ "$status" == 0 ]] || fail "$tool --version fails in the layer of $p on trixie-slim"
+    done
+  done
+}
+
+@test "sandbox-image: the tools keep to the directories the conf caches: uv cache dir, uv python dir, pnpm store path and npm config get cache print a path under the home of the sandbox" {
+  local out cache
+  local -a uv=()
+  # HOME is /sandbox in a sandbox, as the pinned variables of the image say. The image has no such directory, so root makes it.
+  where() { "$DRIVER" run --rm --network none --user 0 -e HOME=/sandbox "$TAG" sh -c 'mkdir -p "$HOME" && exec "$@"' oshbx "$@"; }
+  read -r -a uv <<<"$(sed -n 's/^cache //p' "$ROOT/plugins/uv/plugin.conf")"
+  out="$(where uv cache dir)" || fail "uv cache dir fails in the image"
+  [[ "$out" == "${uv[0]}" ]] || fail "uv cache dir prints $out, and the conf caches ${uv[0]}"
+  out="$(where uv python dir)" || fail "uv python dir fails in the image"
+  [[ "$out" == "${uv[1]}"/* ]] || fail "uv python dir prints $out, and the conf caches ${uv[1]}"
+  cache="$(sed -n 's/^cache //p' "$ROOT/plugins/pnpm/plugin.conf")"
+  out="$(where pnpm store path)" || fail "pnpm store path fails in the image"
+  [[ "$out" == "$cache"/* ]] || fail "pnpm store path prints $out, and the conf caches $cache"
+  cache="$(sed -n 's/^cache //p' "$ROOT/plugins/npm/plugin.conf")"
+  out="$(where npm config get cache)" || fail "npm config get cache fails in the image"
+  # npm names the directory its cache is in.
+  [[ "$cache" == "$out"/* ]] || fail "npm config get cache prints $out, and the conf caches $cache"
 }
 
 @test "sandbox-image: every plugin that runs an agent has a row for its fixed list of MCP servers" {
@@ -148,6 +188,8 @@ setup_file() {
 }
 
 @test "sandbox-image: the fixed list of MCP servers has no server where no plugin adds one" {
+  # A list without a server, as "The fixed list of MCP servers" wants. That each layer ran its list script shows
+  # "the policies of OpenCode end with the rules of github" below.
   # A call of the driver that fails must fail the check too.
   set -o pipefail
   local row
@@ -164,10 +206,14 @@ setup_file() {
   done < <(rows)
 }
 
-@test "sandbox-image: no file of the ask rules of github is in the chain of the plugins that run an agent alone" {
+@test "bundled-harnesses: A layer extends or overrides the bundled configuration (The place is empty): nothing of oshbx is in the place a layer extends with" {
+  # The directories a plugin adds a file to are empty, and the files a later layer overrides with aren't there.
   run "$DRIVER" run --rm --network none "$ALONE" sh -c '
-    for f in /etc/claude-code/managed-settings.d/github.json /etc/codex/ask/github.toml \
-      /etc/opencode/ask/github.json; do
+    for d in /etc/claude-code/managed-settings.d /etc/claude-code/mcp /etc/codex/ask /etc/codex/mcp \
+      /etc/opencode/ask /etc/opencode/mcp; do
+      [ -z "$(ls -A "$d")" ] || { echo "ERROR: $d holds a file" >&2; exit 1; }
+    done
+    for f in /etc/codex/config.toml /etc/codex/rules /etc/codex/hooks.json; do
       [ ! -e "$f" ] || { echo "ERROR: $f is in the image" >&2; exit 1; }
     done'
   assert_success
@@ -206,4 +252,22 @@ setup_file() {
       return 1
     }
   done
+}
+
+@test "sandbox-image: Instruction lines (A plugin with a line): with docker-mcp on, the instruction file of each harness holds its heading and its lines" {
+  local file
+  for file in /etc/opencode/oshbx-instructions.md /etc/claude-code/CLAUDE.md /etc/codex/requirements.toml; do
+    run "$DRIVER" run --rm --network none "$TAG" sh -c 'f=$1; grep -qF "## docker-mcp" "$f" &&
+      grep -qF "Save the files that an MCP tool gives you under /mnt/mcp-downloads." "$f" &&
+      grep -qF "copy it into the checkout" "$f"' sh "$file"
+    assert_success
+  done
+}
+
+@test "sandbox-image: Instruction lines (No line): with docker-mcp off, no instruction file of a harness holds a line of it" {
+  run "$DRIVER" run --rm --network none "$ALONE" sh -c '
+    for f in /etc/opencode/oshbx-instructions.md /etc/claude-code/CLAUDE.md /etc/codex/requirements.toml; do
+      [ ! -e "$f" ] || ! grep -qF "docker-mcp" "$f" || { echo "ERROR: $f names docker-mcp" >&2; exit 1; }
+    done'
+  assert_success
 }

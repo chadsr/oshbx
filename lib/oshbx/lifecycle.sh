@@ -79,6 +79,8 @@ chain_inputs() {
         "make them readable, or remove the layer"
     printf '%s %s\n' "${CHAIN[$i]}" "${CHAIN_HASHES[$i]}" >>"$WORK/inputs"
   done
+  # chain_inputs hashes the instruction lines as well, because a layer writes them. A changed line builds a new image.
+  printf 'instructions %s\n' "$(instructions_file | sha256sum | cut -c1-12)" >>"$WORK/inputs"
   # shellcheck disable=SC2034  # read by driver plugins and image_built hooks
   INPUTS="$(sha256sum <"$WORK/inputs" | cut -c1-12)"
 }
@@ -88,7 +90,11 @@ check_image() {
   driver_call driver_image_run git --version >/dev/null ||
     image_check_failed "git --version does not run in ${IMAGE}, with no network"
   run_hook image_built
+  plugin_phase - OSHBX_CHECK_IMAGE:check_image_line
 }
+
+# A check_image line of a conf runs the command with the version flag in the final image, without a network.
+check_image_line() { oshbx_runs "$1"; }
 
 image_check_failed() {
   die "$*. The tag is removed, and the next oshbx builds the image again"
@@ -295,14 +301,65 @@ start_sandbox() {
   fi
 }
 
+# The network rules of the plugins on, in load order: the network.yaml of a plugin, then its *.yaml drop-ins in
+# name order. A drop-in with the line `network` alone leaves the plugin's own file out.
 network_fragments() {
-  local name
+  local name f
   for name in "${OSHBX_PLUGINS[@]}"; do
-    [[ -f "${OSHBX_DIR[$name]}/network.yaml" ]] || continue
-    printf '%s\n' "${OSHBX_DIR[$name]}/network.yaml"
+    if [[ -z "${OSHBX_NETWORK_RESET[$name]+x}" && -f "${OSHBX_DIR[$name]}/network.yaml" ]]; then
+      printf '%s\n' "${OSHBX_DIR[$name]}/network.yaml"
+    fi
+    while IFS= read -r f; do printf '%s\n' "$OSHBX_CFG/plugins/$name.d/$f"; done < <(plugin_dropins "$name" yaml)
   done
 }
 
+# The instruct lines of every plugin on, each under a heading with its name, or an empty output.
+instructions_file() {
+  local e name text last=""
+  for e in "${OSHBX_INSTRUCT[@]}"; do
+    name=${e%%$'\t'*}
+    text=${e#*$'\t'}
+    if [[ "$name" != "$last" ]]; then
+      [[ -z "$last" ]] || printf '\n'
+      printf '## %s\n\n' "$name"
+      last=$name
+    fi
+    printf '%s\n' "$text"
+  done
+  [[ -z "$last" ]] || printf '\n'
+}
+
+# Only the layer of a plugin that starts sessions writes the instruction lines. Say so when none is built.
+instructions_warn() {
+  local name e layer="" skipped="" harness="" first="" names="" where=""
+  ((${#OSHBX_INSTRUCT[@]})) || return 0
+  for name in "${OSHBX_PLUGINS[@]}"; do
+    if [[ -d "${OSHBX_DIR[$name]}/image" && -n "${OSHBX_HARNESS_CMD[$name]+x}" ]]; then layer=$name; fi
+    for e in "${OSHBX_INSTRUCT[@]}"; do
+      if [[ "${e%%$'\t'*}" == "$name" ]]; then
+        # Once per plugin, whatever the number of its lines.
+        names="${names:+$names, }$name"
+        [[ -n "$first" ]] || first=$name
+        break
+      fi
+    done
+  done
+  [[ -z "$layer" ]] || return 0
+  if [[ -n "$CFG_FROM" ]]; then
+    skipped="from=${CFG_FROM} skips the image chain"
+  elif [[ -n "$CFG_TEMPLATE" ]]; then
+    skipped="template=${CFG_TEMPLATE} skips the image chain"
+  else
+    skipped="no harness that is on brings an image/ directory, so no layer is built"
+  fi
+  harness="$(pick harness 2>/dev/null || true)"
+  where="give a harness an image/ directory"
+  [[ -z "$harness" ]] ||
+    where="put them into the file of ${harness} on the host instead ($(harness_host_file "$harness"))"
+  echo "WARNING: the instruct lines of ${names} reach no agent: ${skipped}." \
+    "To reach the agent, ${where}, or end them with a drop-in of each plugin that holds the lines, with" \
+    "instruct alone (${first}.d/10-no-instruct.conf)" >&2
+}
 assemble_policy() {
   local base_policy="$BASE_DIR/policy.yaml" f line key m t mode any="" add=""
   local -A seen=()
@@ -397,19 +454,21 @@ compute_marker() {
 }
 
 preflight() {
-  local name has_layers="" got
+  local name has_layers="" got stale
+  local -a mounting=()
   resolve_base
+  instructions_warn
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     if ! driver_has driver_image_build; then
       for name in "${OSHBX_PLUGINS[@]}"; do
         [[ ! -d "${OSHBX_DIR[$name]}/image" ]] || has_layers=1
       done
       if [[ -n "$has_layers" ]]; then
-        die "image layers require a driver plugin that builds images: run 'oshbx plugins enable <plugin>'," \
+        die "image layers require a driver plugin that builds images: run 'oshbx plugins enable $(driver_hint)'," \
           "or set from= or template= in ${OSHBX_CFG}/config"
       fi
       die "no compute driver plugin is on and config sets neither from= nor template=;" \
-        "run 'oshbx plugins enable <plugin>', or set from= or template= in ${OSHBX_CFG}/config"
+        "run 'oshbx plugins enable $(driver_hint)', or set from= or template= in ${OSHBX_CFG}/config"
     fi
     if ! { driver_has driver_image_id && driver_has driver_image_stale && driver_has driver_image_run; }; then
       die "the driver plugin ${OSHBX_DRIVER} builds images but is missing a required image hook" \
@@ -418,13 +477,20 @@ preflight() {
     chain_stages
   fi
   if ((${#OSHBX_MOUNTS[@]})) && ! driver_has driver_volumes_prepare; then
-    die "external volume mounts (oshbx_mount) require a driver plugin that supports volumes:" \
-      "run 'oshbx plugins enable <plugin>'"
+    mapfile -t mounting < <(printf '%s\n' "${OSHBX_MOUNT_BY[@]}" | LC_ALL=C sort -u)
+    die "the mount lines of $(and_words "${mounting[@]}") require a driver plugin that supports volumes:" \
+      "run 'oshbx plugins enable $(driver_hint)', or 'oshbx plugins disable ${mounting[0]}' to turn a plugin" \
+      "that mounts off"
   fi
   profiles
-  profiles_current ||
-    die "run 'oshbx setup': a profile in ${PROFILES_DIR} or of a plugin changed or was added since the last setup," \
-      "or there was none"
+  if ! profiles_current; then
+    if [[ -s "$STATE_DIR/profiles.sha256" ]]; then
+      stale="$(profiles_stale | paste -sd' ' -)"
+      die "run 'oshbx setup': a profile changed or was added since the last setup:" \
+        "${stale:-the set of profiles changed}"
+    fi
+    die "run 'oshbx setup': the profiles were never set up on this machine"
+  fi
   if [[ -n "${COMPUTE_DRIVER:-}" ]]; then
     got="$(gateway_driver)"
     [[ -z "$got" || "$got" == "$COMPUTE_DRIVER" ]] || die "$(gateway_driver_mismatch "$got")"

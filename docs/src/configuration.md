@@ -8,6 +8,7 @@
 | --- | --- |
 | `config` | The settings |
 | `plugins/<name>/` | A plugin, on when `config` names it |
+| `plugins/<name>.d/` | The drop-ins of that plugin: lines of conf, functions for the sandbox and network rules that add to its own |
 | `bases/<name>/` | A base image, with the policy of a sandbox |
 
 Harnesses and credential plugins are plugins too.
@@ -22,6 +23,11 @@ A directory there may be a link to one elsewhere.
 and for your own alike.
 They never change the directory of a plugin.
 Bundled plugins are off until you enable them.
+A bundled plugin is trusted with oshbx.
+A plugin of your own asks for your trust at `oshbx plugins enable`, which shows what it asks for,
+and again when one of its files changes.
+A copy of the whole folder on another machine asks once for each plugin of the folder that is on.
+`oshbx plugins wants NAME...` shows the wants of a plugin at any time.
 `oshbx plugins harness` and `oshbx plugins credential` list one group.
 `oshbx plugins GROUP default NAME` sets the default of that group by writing `GROUP=NAME` in `config`.
 
@@ -33,7 +39,7 @@ The commands write nothing in the folder but `config`.
 `#` starts a comment, and blanks may follow a value:
 
 ```ini
-plugins=claude docker pass anthropic
+plugins=claude opencode docker pass anthropic
 harness=opencode
 credential=pass
 base=alpine
@@ -41,7 +47,7 @@ base=alpine
 
 | Key | What it sets |
 | --- | --- |
-| `plugins=` | The plugins that are on, separated by blanks. `oshbx plugins enable` and `disable` edit this line |
+| `plugins=` | The plugins that are on, separated by blanks. `oshbx plugins enable` and `oshbx plugins disable` edit this line |
 | `harness=` | The default harness, which a session runs when it names none |
 | `credential=` | The default credential plugin, which `oshbx setup` asks for a credential |
 | `base=` | The base, `alpine` by default, resolved from `bases/` in the configuration folder, then from the bundled `bases/` |
@@ -57,32 +63,42 @@ It says `auto` for the one plugin of a group that is on, and `-` for the rest.
 
 ## Saved state
 
-A harness declares the directories whose content must outlast the sandbox with `oshbx_persist DIR`. oshbx saves each one
-as plain files on the machine, under `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.state/<DIR>`.
-The bundled harnesses `claude`, `codex` and `opencode` declare their sessions and history that way.
-An agent finds them again after oshbx replaces the sandbox.
+A plugin declares the directories whose content must outlast the sandbox with a `persist DIR` line of its `plugin.conf`,
+and what a tool installs with a `cache DIR` line.
+The bundled plugins `claude`, `codex` and `opencode` keep their sessions and configuration that way,
+and `mise` caches the tools it installs. oshbx saves each one as an archive on the machine,
+under `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.state<DIR>.tgz`.
+The archive of a cache ends in `.<platform>.tgz`, with the architecture and the libc of the sandbox,
+since tools built for one don't run on another.
+Beside each archive, `<entry>.hash` holds the hash of the last save.
+An agent finds the directories again after oshbx replaces the sandbox, a cache on the same platform alone.
 
 The save runs when the last session of a sandbox ends, at the end of a pull that started the sandbox,
 and before `oshbx discard`, `oshbx prune` or a replacement deletes the sandbox.
 The pull saves whatever came of the tree.
 The pull before a push skips it, as does a pull beside a session that still runs.
+A directory that didn't change in a file or a link isn't saved again.
 A sandbox oshbx creates gets its saved state back before its first session starts.
 
-The copy is plain data.
-Every file is `0600` and every directory `0700`, whatever the sandbox had. oshbx drops links and prints their count,
-and drops sockets, FIFOs, and devices without a word.
-When the agent emptied a persisted directory, or put a link in its place,
-oshbx keeps the copy it has and names `oshbx rebuild <dir>` as the way to put it back.
-When a save fails, oshbx keeps the last copy and says so.
+The archive is data. oshbx packs the directory with `tar` and `gzip` as it stands, links and modes included.
+Sockets are left out.
+When the agent emptied a directory that has an archive on the machine, or put a link in its place,
+oshbx keeps the archive it has and names `oshbx rebuild <dir>` as the way to put it back.
+When a save fails, oshbx keeps the last archive and says so, naming `oshbx pull`,
+`oshbx discard` and `oshbx discard --state`.
+A cache that fails to arrive in a new sandbox starts without it, with a warning.
+When a persisted directory doesn't arrive whole, oshbx removes the sandbox and stops.
+The archive stays, and the next oshbx tries again.
 
-To remove the saved state, run `oshbx prune --state`.
-It removes the saved state of every sandbox it deletes, and of every sandbox of oshbx that OpenShell no longer lists.
+To remove the saved state, run `oshbx prune --state` or `oshbx discard --state <dir>`.
+The first removes the saved state of every sandbox it deletes,
+and of every sandbox of oshbx that OpenShell no longer lists.
 `oshbx prune` without the flag keeps the saved state and names its folder.
 `oshbx discard` keeps it too.
 
 ## Volumes
 
-A plugin can mount a named volume of the host with `oshbx_mount VOLUME DIR [ro]`,
+A plugin can mount a named volume of the host with a `mount VOLUME DIR [ro]` line of its `plugin.conf`,
 and the `docker-mcp` plugin needs that. oshbx passes the volumes to OpenShell in the configuration of its compute
 driver, so a driver plugin has to be on, such as `docker` or `podman`.
 It passes that configuration when a plugin mounts a volume.
@@ -101,7 +117,8 @@ It prints what OpenShell said and the two ways out: allow the configuration, or 
 | What | Where |
 | --- | --- |
 | What a push recorded, the conflicts, and the locks | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
-| The state the plugins persist, in `<sandbox>.state/` | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
+| The archives of the directories the plugins persist and cache, `<sandbox>.state<DIR>.tgz` | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
+| The trust records of the plugins of the configuration folder, in `trust/<name>` | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
 | The profiles of OpenShell that `oshbx setup` reads, with the `profile.yaml` of each enabled plugin | `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/` |
 | Scratch files, removed when the command ends | `${TMPDIR:-/tmp}/oshbx/` |
 | The paths that every push of a repository sends, as `oshbx.with` | The local git configuration of the repository, `.git/config` |
@@ -109,9 +126,10 @@ It prints what OpenShell said and the two ways out: allow the configuration, or 
 ## The image
 
 Each sandbox runs the same image, the Docker tag `oshbx-sandbox`.
-The image contains the base, then one layer for each plugin that brings a tool, in name order.
-A later layer replaces the file of an earlier one,
-so a plugin that replaces a file of a harness must sort after it by name.
+The image contains the base, then one layer for each plugin that brings a tool, in load order.
+The bundled plugins come first and those of the configuration folder after, in name order within each group.
+A later layer replaces the file of an earlier one.
+A drop-in adds to a plugin without a layer of its own.
 
 A change in what goes into a layer builds it again.
 The change replaces the sandbox at its next start,

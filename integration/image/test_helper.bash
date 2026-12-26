@@ -64,17 +64,39 @@ build() {
   # Follow links as cp_follow does in the build of oshbx.
   mkdir -- "$stage" && cp -RL "$1/." "$stage/"
   [[ -z "${2:-}" ]] || arg=(--build-arg "BASE=$2")
+  # The layer of a plugin that starts sessions gets the instruction lines, as compute_driver_stage_build writes them.
+  if [[ "$(plugin_group "${1%/image}")" == harness ]]; then
+    local -a with_lines=()
+    read -r -a with_lines <<<"${ON-}"
+    instructions_text "${with_lines[@]}" >"$stage/oshbx-instructions.md"
+  fi
   "$DRIVER" build "${arg[@]}" -t "$3" "$stage"
+}
+
+# The instruction lines of the plugins named, under a heading each, as instructions_file of oshbx writes them.
+instructions_text() {
+  local name
+  for name in "$@"; do
+    [[ -f "$ROOT/plugins/$name/plugin.conf" ]] || continue
+    awk -v name="$name" '/^instruct[[:space:]]/ {
+      sub(/^instruct[[:space:]]+/, "")
+      if (!h) { printf "## %s\n\n", name; h = 1 }
+      print
+      t = 1
+    } END { if (t) printf "\n" }' "$ROOT/plugins/$name/plugin.conf"
+  done
 }
 
 # Build the chain that `stages` names: base $2, then each layer on the one before.
 # CHAIN_TAG is the tag of the last and CHAIN_TAGS every tag, as one line.
 chain() {
-  local dir n=0 prev='' tags=()
+  local dir n=0 prev='' tags=() with_lines=()
+  # Each layer that starts sessions takes the lines of every plugin of the chain, as instructions_file gives them.
+  mapfile -t with_lines < <(stages "$2" "${3:-}" | sed -n 's#/image$##; s#.*/##p')
   while IFS= read -r dir; do
     n=$((n + 1))
     echo "==> ${dir#"$ROOT"/}"
-    build "$dir" "$prev" "$1-$n"
+    ON="${with_lines[*]-}" build "$dir" "$prev" "$1-$n"
     tags+=("$1-$n")
     prev="$1-$n"
   done < <(stages "$2" "${3:-}")
@@ -166,18 +188,15 @@ echo "$out"' oshbx "$(declare -f "plant_$who"); plant_$who" "${LIST_CMD[$who]}" 
   done
 }
 
-# The image of $TAG with a second plugin for MCP, on the RUN line that the README of opencode gives.
+# The image of $TAG with a second plugin for MCP, on the RUN line that runs the scripts of the list.
 mcp_extra() {
-  local row line
-  line="$(grep -m1 -F 'for s in /usr/local/lib/oshbx/mcp-list-*' "$ROOT/plugins/opencode/README.md")" || {
-    echo "ERROR: the README of the opencode plugin doesn't give the RUN line that runs the scripts of the list" >&2
-    return 1
-  }
+  local row
+  # The RUN line lets the shell of the image expand $s.
+  local line="RUN set -e; for s in /usr/local/lib/oshbx/mcp-list-*; do [ -f \"\$s\" ] || continue; sh \"\$s\"; done"
   mkdir -p -- "$STAGES/mcp-extra/image"
   {
     echo 'ARG BASE'
-    # shellcheck disable=SC2016  # Docker expands this
-    echo 'FROM ${BASE}'
+    echo "FROM \${BASE}"
     echo 'USER root'
     while IFS= read -r row; do
       printf '%s\n' "${FRAGMENT[$row]}" >"$STAGES/mcp-extra/image/extra.$row.${LIST_EXT[$row]}"

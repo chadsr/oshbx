@@ -9,7 +9,7 @@ keychain_macos_credential() {
   if ((rc == 44)); then
     echo "ERROR: missing keychain entry openshell/$1 (profile $PROFILE_ID);" \
       "add it with: security add-generic-password -U -s openshell -a $1 -w" >&2
-    return 2
+    return 1
   fi
   ((rc == 0)) && return 0
   echo "ERROR: the keychain can't show openshell/$1" >&2

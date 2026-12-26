@@ -92,12 +92,10 @@ rebuild_name() {
   d="$BATS_TEST_TMPDIR/_My_Project Number (2)-x"
   name="$(sb_name "$d")"
   assert_matches "$name" '^my-project-n-[0-9a-f]{6}$'
-  copy="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine"
+  copy="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine.tgz"
   store_plugin
   touch "$DECLARE"
-  cat >>"$OSHBX_CFG/plugins/a/plugin.sh" <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/mine
-PLUGIN
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
   # shellcheck disable=SC2016  # the stub runs this
   harness_binary a 'mkdir -p "$OSHBX_TEST_ROOT/.local/share/mine"; echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"'
   run oshbx "$d" push
@@ -107,7 +105,7 @@ PLUGIN
   assert_file_exists "$OSHBX_STATE_DIR/$name.p-s.env"
   run oshbx "$d"
   assert_success
-  assert_file_contains "$copy/notes" 'a session'
+  assert_equal 'a session' "$(saved "$copy" notes)"
   echo agent >>"$(sb "$d")/a"
   run oshbx "$d" pull
   assert_success
@@ -125,7 +123,7 @@ PLUGIN
   assert_success
   assert_output --partial "==> pruned: $name ($d)"
   assert_not_exists "$OSHBX_TEST_SBOX/$name"
-  assert_file_contains "$copy/notes" 'a session'
+  assert_equal 'a session' "$(saved "$copy" notes)"
 }
 
 @test "sandbox-lifecycle: A name two repositories share (Another repository has the name): oshbx stops before it touches a sandbox, and gives the two directories" {
@@ -169,6 +167,8 @@ PLUGIN
   printf 'ARG BASE\nFROM ${BASE}\n' >"$b/Dockerfile"
   : >"$a/a-marker"
   : >"$b/b-marker"
+  trust a
+  trust b
   run oshbx "$d" rebuild
   assert_success
   run grep -c '^openshell sandbox create' "$MOCK_LOG"
@@ -258,22 +258,20 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
 @test "sandbox-lifecycle: Creation (The saved state is back): a sandbox oshbx creates holds its saved state, and the layout marker follows" {
   local d="$BATS_TEST_TMPDIR/proj" n
   ready proj a
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/mine
-PLUGIN
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
   oshbx "$d" push
   mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
   echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
   oshbx "$d" pull
   n="$(sb_name "$d")"
-  assert_file_exists "$OSHBX_STATE_DIR/$n.state/sandbox/.local/share/mine/notes"
+  assert_file_exists "$OSHBX_STATE_DIR/$n.state/sandbox/.local/share/mine.tgz"
   rm -- "$OSHBX_TEST_SBOX/$n"
   forget_calls
   run oshbx "$d" rebuild
   assert_success
   assert_output --partial "sandbox create: $n"
   assert_file_contains "$OSHBX_TEST_ROOT/.local/share/mine/notes" 'a session'
-  awk '/^openshell sandbox upload [^[:space:]]+ [^[:space:]]+ \/sandbox\/\.local\/share /{p = 1} / oshbx marker /{exit !p}' "$MOCK_LOG"
+  awk '/^openshell sandbox upload [^[:space:]]+ [^[:space:]]+ \/sandbox\/\.oshbx-sync /{p = 1} / oshbx marker /{exit !p}' "$MOCK_LOG"
 }
 
 @test "sandbox-lifecycle: A failed creation leaves nothing to stop (Creation fails): oshbx stops with the error and makes no call to stop the sandbox" {
@@ -718,7 +716,7 @@ PLUGIN
   assert_output --partial "WARNING: $name is not stopped: run 'openshell sandbox stop $name'"
 }
 
-@test "sandbox-lifecycle: Discard keeps a copy first (What is kept): a ref holds the tree, and the state files, the conflict records and the extra checkouts are gone" {
+@test "sandbox-lifecycle: Discard keeps a copy first (What's kept): a ref holds the tree, and the state files, the conflict records and the extra checkouts are gone" {
   local d="$BATS_TEST_TMPDIR/proj" name ref
   project proj a
   echo agent >>"$(sb "$d")/a"
@@ -737,7 +735,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/$name.mine-a.env"
 }
 
-@test "sandbox-lifecycle: Discard keeps a copy first (Nothing was pushed): nothing is kept, and oshbx says the next session starts it from the working tree" {
+@test "sandbox-lifecycle: Discard keeps a copy first (No push): nothing is kept, and oshbx says the next session starts it from the working tree" {
   local d="$BATS_TEST_TMPDIR/proj" name
   project proj a
   name="$(sb_name "$d")"
@@ -760,20 +758,53 @@ PLUGIN
 @test "sandbox-lifecycle: Discard keeps a copy first (The saved state): the saved state stays, with what the sandbox held" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj a
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/mine
-PLUGIN
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
   oshbx "$d" push
   name="$(sb_name "$d")"
   mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
   echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
   oshbx "$d" pull
-  assert_file_exists "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
+  assert_file_exists "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine.tgz"
   echo later >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
   run oshbx "$d" discard
   assert_success
   refute_output --partial 'saved state'
-  assert_file_contains "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes" later
+  assert_equal later "$(saved "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine.tgz" notes)"
+}
+
+@test "sandbox-lifecycle: Discard saves first (A save that fails): one line says the last copy stays, no command is named, and the sandbox is forgotten" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj a
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
+  oshbx "$d" push
+  name="$(sb_name "$d")"
+  mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
+  echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
+  export MOCK_EXEC_FAIL=pack
+  run oshbx "$d" discard
+  assert_success
+  assert_line "WARNING: what $name holds at /sandbox/.local/share/mine is not saved: the last copy stays"
+  refute_output --regexp "oshbx (pull|discard|rebuild)"
+  assert_line "==> discarded: the next oshbx starts $name from your working tree"
+}
+
+@test "sandbox-lifecycle: Discard keeps a copy first (Discard with the state flag): no save runs, every saved directory goes, and oshbx says so" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj a
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
+  oshbx "$d" push
+  name="$(sb_name "$d")"
+  mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
+  echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
+  oshbx "$d" pull
+  assert_file_exists "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine.tgz"
+  forget_calls
+  run oshbx "$d" discard --state
+  assert_success
+  assert_line "==> removed the saved state of $name: $OSHBX_STATE_DIR/$name.state"
+  assert_line "==> discarded: the next oshbx starts $name from your working tree"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.state"
+  assert_not_called 'oshbx pack'
 }
 
 @test "sandbox-lifecycle: Discard of a sandbox that no longer exists (Gone): oshbx says there was nothing left to keep, removes its state file, and names the saved state that stays" {
@@ -782,17 +813,32 @@ PLUGIN
   use_bundled plugin docker
   name="$(sb_name "$d")"
   rm "$OSHBX_TEST_SBOX/$name"
-  copy="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine"
-  mkdir -p -- "$copy"
-  echo "a session" >"$copy/notes"
+  saved_state proj
+  copy="$(archive_of proj)"
   forget_calls
   run oshbx "$d" discard
   assert_success
   assert_output --partial 'is gone: there was nothing left to keep'
   assert_not_exists "$OSHBX_STATE_DIR/$name.env"
-  assert_output --partial "NOTE: the saved state of $name stays in $OSHBX_STATE_DIR/$name.state: oshbx prune --state removes it"
-  assert_file_contains "$copy/notes" 'a session'
+  assert_output --partial "NOTE: the saved state of $name stays in $OSHBX_STATE_DIR/$name.state: oshbx prune --state removes it, or oshbx discard --state $d"
+  assert_equal 'a session' "$(saved "$copy" notes)"
   assert_not_called 'docker volume rm'
+}
+
+@test "sandbox-lifecycle: Discard of a sandbox that no longer exists (Gone, with the state flag): oshbx removes the state file and every saved directory, and says so" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  use_bundled plugin docker
+  name="$(sb_name "$d")"
+  rm "$OSHBX_TEST_SBOX/$name"
+  saved_state proj
+  forget_calls
+  run oshbx "$d" discard --state
+  assert_success
+  assert_output --partial 'is gone: there was nothing left to keep'
+  assert_not_exists "$OSHBX_STATE_DIR/$name.env"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.state"
+  assert_line "==> removed the saved state of $name: $OSHBX_STATE_DIR/$name.state"
 }
 
 @test "sandbox-lifecycle: Discard keeps the whole tree of an unknown sandbox (Then oshbx makes it anew): the tree was kept under a ref, and oshbx creates the sandbox from the working tree" {
@@ -968,19 +1014,17 @@ PLUGIN
 @test "sandbox-lifecycle: Prune (The saved state): oshbx starts the sandbox, saves the directory a plugin persists, then deletes the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" name copy
   ready proj a
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/mine
-PLUGIN
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
   oshbx "$d" push
   name="$(sb_name "$d")"
-  copy="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
   mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
   echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
   listed proj "$d"
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
   assert_line "==> sandbox start: $name"
-  assert_file_contains "$copy" 'a session'
+  assert_line --regexp "^==> saved $name:/sandbox/\\.local/share/mine to $OSHBX_STATE_DIR/$name\\.state/sandbox/\\.local/share/mine\\.tgz \\(.+\\)$"
+  assert_equal 'a session' "$(saved "$(archive_of proj)" notes)"
   assert_line "==> pruned: $name ($d)"
   assert_not_exists "$OSHBX_TEST_SBOX/$name"
 }
@@ -988,18 +1032,16 @@ PLUGIN
 @test "sandbox-lifecycle: Prune (A save that fails): the sandbox stays, and the message gives oshbx pull" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj a
-  write_plugin mine <<'PLUGIN'
-oshbx_persist /sandbox/.local/share/mine
-PLUGIN
+  printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine
   oshbx "$d" push
   name="$(sb_name "$d")"
   mkdir -p -- "$OSHBX_TEST_ROOT/.local/share/mine"
   echo "a session" >"$OSHBX_TEST_ROOT/.local/share/mine/notes"
-  export MOCK_DOWNLOAD_FAIL='/sandbox/\.local/share/mine$'
+  export MOCK_EXEC_FAIL=pack
   listed proj "$d"
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
-  assert_output --partial "WARNING: the state of $name at /sandbox/.local/share/mine is not saved: the last copy stays"
+  assert_output --partial "WARNING: what $name holds at /sandbox/.local/share/mine is not saved: the last copy stays"
   assert_output --partial "skipped: $name: what the plugins persist in it is not saved, so it stays. Run 'oshbx pull $d' to save it, then prune again"
   assert_not_called 'openshell sandbox delete'
   assert_file_exists "$OSHBX_STATE_DIR/$name.env"
@@ -1009,24 +1051,22 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" name notes
   project proj a
   name="$(sb_name "$d")"
-  notes="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
-  mkdir -p -- "${notes%/*}"
-  echo "a session" >"$notes"
+  saved_state proj
+  notes="$(archive_of proj)"
   listed proj "$d"
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
   assert_output --partial "==> pruned: $name ($d)"
   assert_output --partial "NOTE: the saved state of $name stays in $OSHBX_STATE_DIR/$name.state: oshbx prune --state removes it"
-  assert_file_contains "$notes" 'a session'
+  assert_equal 'a session' "$(saved "$notes" notes)"
 }
 
 @test "sandbox-lifecycle: The saved state that prune removes (With the state flag): oshbx removes the saved state of the sandbox it deletes, and says so" {
   local d="$BATS_TEST_TMPDIR/proj" name notes
   project proj a
   name="$(sb_name "$d")"
-  notes="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
-  mkdir -p -- "${notes%/*}"
-  echo "a session" >"$notes"
+  saved_state proj
+  notes="$(archive_of proj)"
   listed proj "$d"
   run oshbx "$BATS_TEST_TMPDIR" prune --state
   assert_success
@@ -1040,9 +1080,8 @@ PLUGIN
   project proj a
   name="$(sb_name "$d")"
   rm -- "$OSHBX_TEST_SBOX/$name"
-  notes="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
-  mkdir -p -- "${notes%/*}"
-  echo "a session" >"$notes"
+  saved_state proj
+  notes="$(archive_of proj)"
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   run oshbx "$BATS_TEST_TMPDIR" prune --state
   assert_success
@@ -1055,14 +1094,13 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" name notes
   project proj a
   name="$(sb_name "$d")"
-  notes="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
-  mkdir -p -- "${notes%/*}"
-  echo "a session" >"$notes"
+  saved_state proj
+  notes="$(archive_of proj)"
   listed proj "$d" Ready
   run oshbx "$BATS_TEST_TMPDIR" prune --state
   assert_success
   assert_output --partial "skipped: $name: it is Ready, not Stopped (oshbx halt stops it)"
-  assert_file_contains "$notes" 'a session'
+  assert_equal 'a session' "$(saved "$notes" notes)"
 }
 
 @test "sandbox-lifecycle: Prune (Unsynced work): a sandbox whose checkout differs from its last sync is skipped, and the message names the two ways out" {
@@ -1201,9 +1239,8 @@ PLUGIN
   name="$(sb_name "$d")"
   rm -- "$OSHBX_TEST_SBOX/$name"
   touch "$OSHBX_STATE_DIR/$name.mine-a.env" "$OSHBX_STATE_DIR/$name.conflicts"
-  notes="$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine/notes"
-  mkdir -p -- "${notes%/*}"
-  echo "a session" >"$notes"
+  saved_state proj
+  notes="$(archive_of proj)"
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
@@ -1212,7 +1249,7 @@ PLUGIN
   assert_not_exists "$OSHBX_STATE_DIR/$name.env"
   assert_not_exists "$OSHBX_STATE_DIR/$name.mine-a.env"
   assert_not_exists "$OSHBX_STATE_DIR/$name.conflicts"
-  assert_file_contains "$notes" 'a session'
+  assert_equal 'a session' "$(saved "$notes" notes)"
 }
 
 @test "sandbox-lifecycle: Prune forgets a sandbox that no longer exists (It's still there): a sandbox missing from the list but not gone keeps its state" {

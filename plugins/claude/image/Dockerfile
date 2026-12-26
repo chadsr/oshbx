@@ -10,8 +10,12 @@ FROM ${BASE}
 USER root
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
-# Root-owned under /etc so the sandbox user cannot modify it.
-COPY managed-settings.json CLAUDE.md /etc/claude-code/
+# Root-owned under /etc so the sandbox user cannot modify it. The instruction lines of the plugins, which
+# oshbx stages beside the files of the layer, follow the text of oshbx in the file of Claude Code.
+COPY managed-settings.json /etc/claude-code/
+COPY CLAUDE.md oshbx-instructions.md /tmp/
+RUN { cat /tmp/CLAUDE.md; printf '\n'; cat /tmp/oshbx-instructions.md; } >/etc/claude-code/CLAUDE.md \
+    && rm /tmp/CLAUDE.md /tmp/oshbx-instructions.md
 # The script writes the fixed list of MCP servers from the files of /etc/claude-code/mcp.
 COPY mcp-list /usr/local/lib/oshbx/mcp-list-claude
 RUN sh /usr/local/lib/oshbx/mcp-list-claude

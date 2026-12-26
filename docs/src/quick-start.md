@@ -2,7 +2,7 @@
 
 ## Turn the plugins on
 
-`oshbx plugins enable` turns plugins on by adding them to `plugins=` in your `config`.
+`oshbx plugins enable NAME...` turns plugins on by adding them to `plugins=` in your `config`.
 Turn on the harness you want, a driver, and the plugins that bring the keys your agent needs:
 
 ```sh
@@ -11,6 +11,9 @@ oshbx plugins enable claude docker pass anthropic
 
 Run `oshbx plugins` to list every bundled plugin, with `on` or `off`.
 The [page of the plugins](plugins.md) says what each one adds.
+A bundled plugin is trusted with oshbx.
+A plugin of your own, in `~/.config/oshbx/plugins/`,
+shows what it asks for at `oshbx plugins enable` and asks you to confirm it once.
 
 ## Add a key
 

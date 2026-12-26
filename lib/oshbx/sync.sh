@@ -265,10 +265,10 @@ push() {
   stage_upload
   # OpenShell refuses uploading an empty directory.
   if [[ -n "$(ls -A "$STAGE")" ]]; then up "$STAGE" "${TARGET%/*}" --no-git-ignore; fi
-  # Run all push_clean hooks before any push_post so plugins can't delete each other's installs.
+  # Removals come before installs, plugin by plugin in load order.
   if [[ -z "${SKIP_PUSH_HOOKS:-}" ]]; then
-    run_hook push_clean
-    run_hook push_post
+    plugin_phase push_clean OSHBX_CLEAN:clean_line
+    plugin_phase push_post OSHBX_COPY:copy_line OSHBX_AFTER_PUSH:after_push_line
   fi
   base="$(rsh tree "$TARGET")"
   is_id "$base" ||
@@ -284,6 +284,41 @@ push() {
   [[ -z "$v" ]] || sx -- git -C "$TARGET" remote add origin "$(sed -E 's#^(https?://)[^/]*@#\1#' <<<"$v")"
   save_state "$branch" "$head" "$base"
   log "pushed: $branch at $head"
+}
+
+# A clean line of a conf: oshbx_FN in the sandbox. A failure stops the push, since what a clean-up leaves behind
+# is what a planted file needs.
+clean_line() {
+  rsh "$1" || die "the clean-up $1 of ${OSHBX_PLUGIN} failed in ${SANDBOX_NAME}" \
+    "run the command again, or 'oshbx plugins disable ${OSHBX_PLUGIN}'"
+}
+
+# A copy line of a conf: the entries of a host directory into the sandbox. Without the directory, a warning.
+copy_line() {
+  local line=$1 src dest
+  local -a entries=()
+  src=${line%%$'\t'*}
+  line=${line#*$'\t'}
+  dest=${line%%$'\t'*}
+  read -r -a entries <<<"${line#*$'\t'}"
+  if [[ ! -d "$src" ]]; then
+    echo "WARNING: no ${src} on the host, so the sandbox runs without it" >&2
+    return 0
+  fi
+  oshbx_copy_in "$src" "${dest##*/}" "${dest%/*}" "${entries[@]}" ||
+    die "cannot copy ${src} into ${SANDBOX_NAME}:${dest}"
+}
+
+# An after_push line of a conf: oshbx_FN in the sandbox, with its arguments expanded on the host. A failure warns.
+after_push_line() {
+  local line=$1 fn raw
+  local -a args=()
+  fn=${line%%$'\t'*}
+  raw=${line#*$'\t'}
+  conf_expand raw "$raw" || die "the plugin ${OSHBX_PLUGIN}: after_push ${fn} ${raw}: ${CONF_WHY}"
+  read -r -a args <<<"$raw"
+  rsh "$fn" "${args[@]}" ||
+    echo "WARNING: the after_push line ${fn} of ${OSHBX_PLUGIN} failed in the sandbox; the push goes on" >&2
 }
 
 # Warn when the upload left files out or changed them, clean filters aside.
@@ -335,15 +370,16 @@ discard() {
       in_checkout "$dir" "$st" "$target" keep_tree || r=$?
       ((r == 0)) || echo "  ${st##*/}: its tree is unreadable (is ${dir} still a checkout?), so it is not kept" >&2
     done
-    # The sandbox is up: save what the plugins persist.
-    state_save || true
+    # The sandbox is up: save what the plugins persist and cache, unless every copy goes with it.
+    [[ -n "$DISCARD_STATE" ]] || state_save discard || true
   fi
   rm -f -- "$CONFLICTS" "$STATE_DIR/$SANDBOX_NAME."*.env "$STATE_DIR/$SANDBOX_NAME."*.conflicts
   if ((rc == 2)); then
     rm -f -- "$STATE"
-    state_kept
+    if [[ -n "$DISCARD_STATE" ]]; then state_forget; else state_kept; fi
   else
     save_state "" "" ""
+    [[ -z "$DISCARD_STATE" ]] || state_forget
   fi
   log "discarded: the next oshbx starts ${SANDBOX_NAME} from your working tree"
 }
@@ -435,7 +471,11 @@ prune_one() (
 # Remove the state files of $SANDBOX_NAME, but keep the saved plugin state.
 forget_state() {
   local f
-  for f in "$STATE_DIR/$SANDBOX_NAME".*; do [[ -d "$f" ]] || rm -f -- "$f"; done
+  # The file of the sync lock stays: this runs holding that lock on descriptor 7, and unlinking it would let the
+  # next command lock another file.
+  for f in "$STATE_DIR/$SANDBOX_NAME".*; do
+    [[ -d "$f" || "$f" == *.sync.lock ]] || rm -f -- "$f"
+  done
   if [[ -n "${PRUNE_STATE:-}" ]]; then state_forget; else state_kept; fi
 }
 

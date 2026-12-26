@@ -14,6 +14,9 @@ Your work returns through a git merge when the session ends.
 - It's a snapshot, without the user's later edits and gitignored files.
 - `.gitignore` and `.gitattributes` edits return as conflicts: change them when the task requires it, and say so.
 - To rename or move the repository, ask the user.
+- The user is on the host and sees only the checkout: never ask them to open a path of the sandbox.
+- To show a file, copy it into the checkout at a path git doesn't ignore.
+  It returns with the rest.
 
 ## Limits
 

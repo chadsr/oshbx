@@ -4,7 +4,7 @@ Claude Code as a harness of oshbx, with `oshbx claude`.
 A harness is the plugin that runs the agent.
 
 - **Registers** the command `claude`, which a session runs in the sandbox.
-- **Persists** `/sandbox/.local/share/claude` with `oshbx_persist`.
+- **Persists** `/sandbox/.local/share/claude` with a `persist` line of its `plugin.conf`.
   It holds the sessions and the history of Claude Code. oshbx saves it on the machine at the end of a pull,
   under `<sandbox>.state/` in `~/.local/state/oshbx-sync/`, and a replacement sandbox gets it back.
   `oshbx prune --state` removes the saved state.

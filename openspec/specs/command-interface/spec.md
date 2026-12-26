@@ -10,8 +10,8 @@ A word is a command, a harness, or a directory.
 ### Requirement: Command set
 
 oshbx SHALL offer these commands: a session, `oshbx [dir]` or `oshbx <harness> [dir]`; `push`, `pull`, `pull --force`,
-`stop`, `rebuild` and `discard`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt`, `diagnose` and `plugins`,
-without one.
+`stop`, `rebuild`, `discard` and `discard --state`, each with `[dir]`; and `prune`, `setup`, `ls`, `halt`, `diagnose`,
+`help` and `plugins`, without one.
 `plugins` SHALL take the words that `The words of the plugins command` names, and none of them a directory.
 `completion bash`, `completion zsh` and `completion fish` SHALL be commands too.
 
@@ -32,23 +32,40 @@ without one.
   or `oshbx plugins harness default <name>` runs outside any git repository
 - **THEN** the command runs without resolving a directory
 
+#### Scenario: help beside a directory of that name
+
+- **WHEN** `oshbx help` runs where a directory `help` is
+- **THEN** oshbx prints the usage and doesn't take `help` as the directory
+
 ### Requirement: Usage
 
 An option SHALL print the usage to stderr and exit with status 1.
-The options oshbx accepts are `--force`, after `pull` alone, `--state`, after `prune` alone, `-v` or `--version`, alone,
-and `--with PATH` or `-w PATH`, repeatable, after `push` alone and before the words of a session.
-The usage SHALL name every command, with `pull --force`, `prune --state` and `--with PATH` apart.
-`ls`, `halt`, `prune`, `setup` and `diagnose` SHALL take no word after them, and no command a second directory.
+The options oshbx accepts SHALL be `--force`, `--state`, `-v`, `--version`, `--yes`, `--with` and `-w`,
+each where "Where each option goes" says.
+The usage SHALL name every command, with `pull --force`, `prune --state`, `discard --state`,
+`plugins enable --yes` and `--with PATH` apart.
+`ls`, `halt`, `prune`, `setup`, `diagnose` and `help` SHALL take no word after them, and no command a second directory.
 
 #### Scenario: The option of prune
 
 - **WHEN** `oshbx prune --state` runs
 - **THEN** oshbx prunes the sandboxes with their saved state
 
+#### Scenario: The option of discard
+
+- **WHEN** `oshbx discard --state` runs
+- **THEN** oshbx forgets the sandbox with its saved state
+
 #### Scenario: An option elsewhere
 
 - **WHEN** `oshbx --force`, `oshbx push --force`, `oshbx --state`, `oshbx push --state`, `oshbx pull --with .env`,
   `oshbx claude --with .env`, `oshbx --with .env push` or `oshbx --with` runs
+- **THEN** oshbx prints the usage to stderr and exits with status 1
+
+#### Scenario: The option somewhere else
+
+- **WHEN** `oshbx plugins disable --yes docker`,
+  `oshbx plugins enable docker --yes` or `oshbx discard ../other --state` runs
 - **THEN** oshbx prints the usage to stderr and exits with status 1
 
 #### Scenario: An option that is gone
@@ -63,18 +80,26 @@ The usage SHALL name every command, with `pull --force`, `prune --state` and `--
 
 #### Scenario: An extra word
 
-- **WHEN** a word follows `oshbx ls` or `oshbx prune --state`, or a second one follows a command with `[dir]`
+- **WHEN** a word follows `oshbx ls`, `oshbx help` or `oshbx prune --state`,
+  or a second one follows a command with `[dir]`
 - **THEN** oshbx prints the usage to stderr and exits with status 1
 
 ### Requirement: A word that isn't a command or a harness is a directory
 
 When the first word doesn't match a command and matches no harness that is on,
 oshbx SHALL take it as the directory and run the default harness there.
+When that word is no directory either, oshbx SHALL say that it's no command,
+print the usage to stderr and exit with status 1.
 
 #### Scenario: A path
 
 - **WHEN** `oshbx ../other` runs and `../other` is a directory in a repository
 - **THEN** the default harness runs for the repository that contains `../other`
+
+#### Scenario: A word that is no command
+
+- **WHEN** `oshbx pul` runs and no directory `pul` is there
+- **THEN** oshbx says that `pul` is no command of oshbx, prints the usage to stderr and exits with status 1
 
 ### Requirement: Directory resolution
 
@@ -159,9 +184,9 @@ It SHALL be repeatable, and each PATH SHALL be relative to the directory oshbx r
 
 ### Requirement: The words of the plugins command
 
-`plugins` SHALL take nothing, `enable` or `disable` with one name or more, a group alone,
-or a group with `default` and one name, and no option.
-Any other word, a missing name, a third word or an option SHALL print the usage to stderr and exit with status 1.
+`plugins` SHALL take nothing, `enable`, `disable` or `wants` with one name or more, a group alone,
+or a group with `default` and one name, and no option but `--yes`, which `enable` SHALL take before its names.
+Any other word, a missing name, a third word or another option SHALL print the usage to stderr and exit with status 1.
 
 #### Scenario: A word that is no subcommand
 
@@ -170,14 +195,24 @@ Any other word, a missing name, a third word or an option SHALL print the usage 
 
 #### Scenario: No name
 
-- **WHEN** `oshbx plugins enable`, `oshbx plugins disable` or `oshbx plugins harness default` runs without a name,
-  or with an option where a name goes
+- **WHEN** `oshbx plugins enable`, `oshbx plugins disable`,
+  `oshbx plugins wants` or `oshbx plugins harness default` runs without a name, or with an option where a name goes
 - **THEN** oshbx prints the usage to stderr and exits with status 1
 
 #### Scenario: A third word
 
 - **WHEN** `oshbx plugins harness default claude extra` runs
 - **THEN** oshbx prints the usage to stderr and exits with status 1
+
+#### Scenario: The option of enable
+
+- **WHEN** `oshbx plugins enable --yes mise` runs
+- **THEN** oshbx takes it as `oshbx plugins enable mise` and doesn't ask
+
+#### Scenario: The wants of plugins
+
+- **WHEN** `oshbx plugins wants mise docker-mcp` runs
+- **THEN** oshbx prints what each asks for and exits with status 0
 
 ### Requirement: The harness word
 
@@ -234,3 +269,52 @@ A session SHALL exit with the status its harness exited with, after its pull at 
 
 - **WHEN** the harness exits with status 3
 - **THEN** the pull at exit runs and oshbx exits with status 3
+
+### Requirement: Where each option goes
+
+`--force` SHALL go after `pull` alone, `--state` after `prune` alone and after `discard` alone,
+`-v` or `--version` alone, `--yes` after `plugins enable` alone and before its names, and `--with PATH` or `-w PATH`,
+repeatable, after `push` alone and before the words of a session.
+
+#### Scenario: The option where it goes
+
+- **WHEN** `oshbx pull --force`, `oshbx prune --state`, `oshbx discard --state`,
+  `oshbx -v` or `oshbx push --with .env` runs
+- **THEN** oshbx doesn't print the usage for the option
+
+### Requirement: The usage of one command
+
+The usage SHALL have a line for each command, as `oshbx plugins enable NAME...`,
+and SHALL name `-v` and `--version` in its first line.
+When the words of one command are wrong, oshbx SHALL print the line of that command first.
+`help` is a command: `oshbx help` SHALL print the usage to stdout and exit with status 0.
+
+#### Scenario: help
+
+- **WHEN** `oshbx help` runs in a repository with a directory `help`
+- **THEN** oshbx prints the usage to stdout and exits with status 0, and no session starts
+
+#### Scenario: The line of a command
+
+- **WHEN** `oshbx plugins enable` runs without a name
+- **THEN** the first line on stderr is the usage of `plugins enable NAME...`, and the exit status is 1
+
+### Requirement: A harness that is off
+
+When the first word is the name of a harness that is off, and no directory of that name is there,
+oshbx SHALL say that it is off and give `oshbx plugins enable` with that name.
+It SHALL not take the word as a directory.
+When the first word is a plugin that is on and no harness, and no directory of that name is there,
+oshbx SHALL say that it doesn't start a session.
+Both SHALL print the usage to stderr and exit with status 1, and no session SHALL start.
+
+#### Scenario: A harness that is off
+
+- **WHEN** `oshbx codex` runs with `codex` off, `harness=opencode`, and no directory `codex` in the repository
+- **THEN** oshbx says that `codex` is off and to run `oshbx plugins enable codex`, prints the usage to stderr,
+  and exits with status 1
+
+#### Scenario: A plugin that is no harness
+
+- **WHEN** `oshbx mise` runs with `mise` on and no directory `mise` in the repository
+- **THEN** oshbx says that `mise` doesn't start a session and prints the usage to stderr, with status 1

@@ -16,6 +16,9 @@ Each bundled one has a page of its own:
 | Plugin | [docker](plugins/docker.md) | Builds the sandbox image and the volumes a plugin mounts, with Docker | |
 | Plugin | [podman](plugins/podman.md) | Builds the sandbox image and the volumes a plugin mounts, with Podman | |
 | Plugin | [mise](plugins/mise.md) | The tools of a repository, installed by mise | |
+| Plugin | [uv](plugins/uv.md) | The dependencies of a uv project, installed from its lockfile | |
+| Plugin | [pnpm](plugins/pnpm.md) | The dependencies of a pnpm project, installed from its lockfile | |
+| Plugin | [npm](plugins/npm.md) | The dependencies of an npm project, installed from its lockfile | |
 | Plugin | [openspec](plugins/openspec.md) | The OpenSpec store a repository declares | |
 | Credential plugin | [pass](plugins/pass.md) | Provider credentials from `pass` | |
 | Credential plugin | [keychain-macos](plugins/keychain-macos.md) | Provider credentials from the keychain of macOS | |

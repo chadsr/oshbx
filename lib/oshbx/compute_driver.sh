@@ -60,12 +60,16 @@ compute_driver_rm_tmp_tags() {
 }
 
 compute_driver_stage_build() {
-  local tag=$1 dir=$2 on=$3 stage
+  local tag=$1 dir=$2 on=$3 plugin=${4:-} stage
   local -a args=()
   DRIVER_STAGE_N=$((DRIVER_STAGE_N + 1))
   stage="$WORK/stage-$DRIVER_STAGE_N"
   mkdir -- "$stage"
   cp_follow "$dir" . "$stage" || die "cannot copy the files of ${dir} into the build: make them readable"
+  # The layer of a plugin that starts sessions gets the instruction lines, which chain_inputs hashed.
+  if [[ -n "$plugin" && -n "${OSHBX_HARNESS_CMD[$plugin]+x}" ]]; then
+    instructions_file >"$stage/oshbx-instructions.md"
+  fi
   [[ -z "$on" ]] || args+=(--build-arg "BASE=$on" "${DRIVER_BUILD_ARGS[@]}")
   [[ "$tag" != "$IMAGE" ]] || args+=(--label "oshbx.inputs=$INPUTS")
   step true "$COMPUTE_DRIVER" build "${DRIVER_BUILD_CACHE[@]}" "${args[@]}" -t "$tag" "$stage" || {
@@ -115,7 +119,7 @@ compute_driver_image_build() {
         DRIVER_TMP_TAGS+=("$tag")
       fi
       log "image build: layer ${CHAIN[$i]#*/}"
-      compute_driver_stage_build "$tag" "${CHAIN_DIRS[$i]}" "$prev" ||
+      compute_driver_stage_build "$tag" "${CHAIN_DIRS[$i]}" "$prev" "${CHAIN[$i]#*/}" ||
         die "the layer ${CHAIN[$i]#*/} does not build: ${COMPUTE_DRIVER^} said so above"
       prev="$tag"
     done
@@ -132,25 +136,27 @@ compute_driver_volume_create() {
 
 # Create the volumes plugins mount. One that exists is left alone, with the owner it has.
 compute_driver_volumes_prepare() {
-  local m v rest
+  local m v rest err
   for m in "${OSHBX_MOUNTS[@]}"; do
     read -r v rest <<<"$m"
-    "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 || compute_driver_volume_create "$v"
+    "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 && continue
+    # Podman refuses to create a volume that exists: another session may have made it since the inspect.
+    err="$(compute_driver_volume_create "$v" 2>&1)" ||
+      "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 ||
+      die "cannot create the volume ${v} that a plugin mounts: ${err}"
   done
 }
 
-# The volumes a plugin mounts, as the driver's own configuration for OpenShell.
+# The volumes the plugins mount, as the driver's own configuration for OpenShell. jq escapes every path.
 compute_driver_mounts_json() {
-  local m rest ro sep=""
-  printf '{"%s":{"mounts":[' "$COMPUTE_DRIVER"
+  local m v t ro list=""
   for m in "${OSHBX_MOUNTS[@]}"; do
-    rest="${m% *}"
-    ro=false
-    [[ "${m##* }" != ro ]] || ro=true
-    printf '%s{"type":"volume","source":"%s","target":"%s","read_only":%s}' "$sep" "${rest%% *}" "${rest#* }" "$ro"
-    sep=,
+    read -r v t ro <<<"$m"
+    [[ "$ro" != ro ]] && ro=false || ro=true
+    list+="$(jq -nc --arg v "$v" --arg t "$t" --argjson ro "$ro" \
+      '{type:"volume",source:$v,target:$t,read_only:$ro}'),"
   done
-  printf ']}}'
+  jq -nc --arg d "$COMPUTE_DRIVER" --argjson mounts "[${list%,}]" '{($d): {mounts: $mounts}}'
 }
 
 compute_driver_marker_fragment() { compute_driver_mounts_json; }

@@ -4,8 +4,9 @@ The OpenSpec store a repository declares, and the OpenSpec configuration of the 
 
 - **Needs on the host** `openspec`, which resolves the store a repository declares with `openspec context --json`.
 - **Needs in the sandbox** its layer, which brings the `openspec` command.
-- **Declares** an extra checkout for a repository that declares a store.
-  It also declares the `checkouts`, `push_clean`, `push_post`, and `push_all_post` hooks.
+- **Declares** in `plugin.conf` its description,
+  and in `plugin.sh` an extra checkout for a repository that declares a store, with the `checkouts`, `push_clean`,
+  `push_post`, and `push_all_post` hooks.
 
 A repository chooses which of your stores oshbx syncs, by that `store:` id.
 **Open a repository with oshbx when you trust it with that, and not before.**

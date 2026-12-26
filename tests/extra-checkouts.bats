@@ -160,6 +160,7 @@ PLUGIN
   cat >>"$OSHBX_CFG/plugins/mine/plugin.sh" <<'PLUGIN'
 mine_push_post() { log "the hook ran in $(basename -- "$PWD")"; }
 PLUGIN
+  trust mine
   run oshbx "$d" push
   assert_success
   assert_line '==> the hook ran in proj'

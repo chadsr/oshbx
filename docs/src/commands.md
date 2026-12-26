@@ -15,7 +15,8 @@
 | `oshbx pull --force [dir]` | Pull even if the sandbox diverged from the pushed commit |
 | `oshbx stop [dir]` | Pull, then stop the sandbox |
 | `oshbx rebuild [dir]` | Rebuild the image and recreate the sandbox |
-| `oshbx discard [dir]` | Remove the sandbox, keeping unpulled changes under a git ref |
+| `oshbx discard [dir]` | Remove the sandbox, keeping unpulled changes under a git ref and what the plugins saved in it |
+| `oshbx discard --state [dir]` | The same, removing every directory oshbx saved for the sandbox |
 
 `oshbx rebuild` builds the whole chain again without the cache.
 It makes the sandbox anew, and it doesn't run an agent.
@@ -28,16 +29,18 @@ A word after one of these commands prints the usage.
 | Command | Action |
 | --- | --- |
 | `oshbx setup` | Configure the OpenShell profiles and providers |
+| `oshbx help` | Print the usage |
 | `oshbx ls` | List the sandboxes of oshbx with the harnesses that have a session on them |
 | `oshbx prune [--state]` | Delete stopped sandboxes without unsynced work |
 | `oshbx halt` | Stop every sandbox without a session |
 | `oshbx diagnose` | Check the host, the gateway, the profiles, and the configuration |
-| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder with their group and default |
-| `oshbx plugins enable NAME...` | Turn plugins on by adding them to `plugins=` in `config` |
-| `oshbx plugins disable NAME...` | Turn plugins off by removing them from `plugins=`. The directory of the plugin and its provider in OpenShell stay |
-| `oshbx plugins harness` | List the harnesses alone |
-| `oshbx plugins credential` | List the credential plugins alone |
-| `oshbx plugins GROUP default NAME` | Set the default harness or credential plugin, which must be on |
+| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder, with their group, default, tier and trust |
+| `oshbx plugins enable [--yes] NAME...` | Turn plugins on by adding them to `plugins=` in `config`. A plugin of the configuration folder shows what it asks for and asks for your trust first. `--yes` asks nothing |
+| `oshbx plugins disable NAME...` | Turn plugins off by removing them from `plugins=` and from the line of a default. The directory of the plugin stays. The provider the plugin brought goes from OpenShell, with its profile |
+| `oshbx plugins wants NAME...` | Print the wants of each plugin, on or off |
+| `oshbx plugins harness` | List the plugins that start sessions |
+| `oshbx plugins credential` | List the credential plugins |
+| `oshbx plugins GROUP default NAME` | Set the default harness or credential plugin, which must be of that group and on |
 | `oshbx completion bash\|zsh\|fish` | Print the completion script of that shell |
 | `oshbx --version` | Print the version of oshbx |
 
@@ -65,10 +68,14 @@ It prints the `id` and both files, and says how to keep one.
 
 ## `oshbx diagnose`
 
-`oshbx diagnose` checks the `openshell` command, the gateway, the profiles, the providers, and the harnesses.
+`oshbx diagnose` checks the `openshell` command, the gateway, the profiles, the providers,
+and the default harness and credential plugin, as a session picks them.
 It checks too the driver or the sandbox source in use, `from=` or `template=`.
 It verifies that the gateway runs the compute driver that the enabled plugin names.
-Then it runs the `diagnose` hooks, where `plugins/docker` checks Docker and `oshbx-sandbox`.
+Then it runs the `diagnose` hooks, where `plugins/docker` checks Docker and `oshbx-sandbox`,
+and the `diagnose URL` lines of the plugins, where `plugins/docker-mcp` checks its gateway.
+A `copy` line whose source isn't on the machine prints a note, and the check doesn't fail.
+When a check fails, the last line says to run `oshbx diagnose` again once it is fixed.
 
 ## `oshbx ls` and `oshbx halt`
 
@@ -87,7 +94,7 @@ Its checkouts must match what the last push or pull left.
 It keeps the sandbox that holds unsynced work, that it can't read, or that has no state file.
 It prints that sandbox with the command that deals with it.
 It removes too the state files of a sandbox that OpenShell no longer lists, and the images that oshbx no longer uses.
-Before it deletes a sandbox, it saves what the plugins persist in it.
+Before it deletes a sandbox, it saves what the plugins persist and cache in it.
 `oshbx prune --state` removes that [saved state](configuration.md#saved-state) as well.
 
 ## Completions

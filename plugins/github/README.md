@@ -6,7 +6,9 @@ Use `gh` and `git` on GitHub as you, with the token kept by OpenShell.
   That can be `pass` with the entry `openshell/GH_TOKEN`, or another plugin that gives credentials.
 - **Needs in the sandbox** the base `alpine`, whose package `github-cli` the layer installs.
   On another base the build stops and names the base.
-- **Declares** the profile `github`, a layer, and the `push_post` hook.
+- **Declares** in `plugin.conf` `after_push github_git` and `check_image gh`,
+  and brings the profile `github` and a layer.
+  `sandbox.sh` defines `oshbx_github_git`, which runs after each push.
   The layer adds to each harness a rule that asks before a write on GitHub.
   It doesn't declare a network rule.
 

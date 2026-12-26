@@ -225,3 +225,21 @@ PLUGIN
   grep -qx 'base_tree=' "$OSHBX_STATE_DIR/$(sb_name "$d").env" ||
     grep -qxE 'base_tree=[0-9a-f]{40}' "$OSHBX_STATE_DIR/$(sb_name "$d").env"
 }
+
+@test "sandbox-calls: The sandbox call (A stream to a file): an archive of 3 MiB leaves the sandbox as it was written, and the step doesn't fail" {
+  local d="$BATS_TEST_TMPDIR/proj" name mine="$OSHBX_TEST_ROOT/.local/share/mine" f
+  ready proj
+  printf 'cache /sandbox/.local/share/mine\n' | conf_plugin mine
+  mkdir -p -- "$mine"
+  head -c 3145728 /dev/urandom >"$mine/tools"
+  oshbx "$d" push
+  run oshbx "$d" pull
+  assert_success
+  name="$(sb_name "$d")"
+  f="$(ls -- "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine."*.tgz)"
+  cmp -- "$mine/tools" <(saved "$f" tools)
+  assert_file_exists "${f}.hash"
+  run grep -c 'oshbx pack /sandbox/.local/share/mine$' "$MOCK_LOG"
+  assert_success
+  assert_output 1
+}

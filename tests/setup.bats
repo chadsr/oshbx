@@ -31,7 +31,7 @@ sandboxes() {
 @test "setup: The profiles (No profile): oshbx setup stops, names the directory and says to turn on a plugin that brings one" {
   run oshbx "$BATS_TEST_TMPDIR" setup
   assert_failure
-  assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles: turn on a plugin that brings one with 'oshbx plugins enable <provider>', or copy a profile there"
+  assert_output --partial "no profiles found in $XDG_CONFIG_HOME/openshell/profiles: run 'oshbx plugins enable anthropic', which brings one"
   assert_not_called 'openshell profile'
 }
 
@@ -160,7 +160,7 @@ PLUGIN
   use_bundled plugin anthropic
   run oshbx "$d"
   assert_equal 1 "$status"
-  assert_output --partial "run 'oshbx setup': a profile in $XDG_CONFIG_HOME/openshell/profiles or of a plugin changed or was added since the last setup, or there was none"
+  assert_output --partial "run 'oshbx setup': a profile changed or was added since the last setup: anthropic"
   assert_not_called 'openshell sandbox delete'
   assert_not_called 'openshell sandbox create'
 }
@@ -212,8 +212,8 @@ PLUGIN
   refute_output --partial 'profile import'
   assert_line '==> profile update: two'
   run calls '^openshell profile '
-  assert_output "$(printf '%s\n' 'openshell profile lint -f' 'openshell profile describe one' 'openshell profile export one' \
-    'openshell profile update -f' 'openshell profile lint -f' 'openshell profile describe two' 'openshell profile export two' \
+  assert_output "$(printf '%s\n' 'openshell profile lint -f' 'openshell profile describe one --global' 'openshell profile export one' \
+    'openshell profile update -f' 'openshell profile lint -f' 'openshell profile describe two --global' 'openshell profile export two' \
     'openshell profile update -f')"
   assert_equal "$(printf 'id: two\nresource_version: 1\n')" "$(cat "$OSHBX_TEST_SBOX/profile-update-two.yaml")"
   assert_equal 'id: two' "$(cat "$XDG_CONFIG_HOME/openshell/profiles/two.yaml")"
@@ -247,8 +247,7 @@ mine_credential() { return 1; }
 PLUGIN
   run oshbx "$d" setup
   assert_failure
-  assert_output --partial 'ERROR: the mine plugin gives no A_KEY for profile one'
-  assert_output --partial 'oshbx plugins credential default NAME'
+  assert_output --partial "ERROR: the plugin mine gives no A_KEY for profile one: store it where mine reads it, or turn on another credential plugin and make it the default: 'oshbx plugins enable keychain-macos', then 'oshbx plugins credential default keychain-macos'"
   assert_not_called 'openshell provider'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
 }
@@ -284,7 +283,8 @@ PLUGIN
   run oshbx "$d" setup
   assert_equal 1 "$status"
   assert_output --partial 'unlock the store first'
-  assert_equal 1 "$(grep -c 'ERROR:' <<<"$output")"
+  assert_output --partial "ERROR: the plugin mine can't read A_KEY for profile one: do what it printed above, then run 'oshbx setup' again"
+  assert_equal 2 "$(grep -c 'ERROR:' <<<"$output")"
   write_plugin mine <<'PLUGIN'
 mine_credential() { return 3; }
 PLUGIN
@@ -322,15 +322,31 @@ PLUGIN
   credentialed false
   export MOCK_PROFILES=known
   write_plugin mine <<'PLUGIN'
-mine_credential() { echo "ERROR: the store is locked" >&2; return 2; }
+mine_credential() { return 1; }
 PLUGIN
   run oshbx "$d" setup
   assert_success
-  assert_output --partial 'ERROR: the store is locked'
   assert_line '==> no A_KEY for profile one: the credential is optional'
   run grep -E '^  A_KEY=.+$' "$MOCK_LOG"
   assert_success
   assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "setup: An optional credential (An optional credential it can't read): the hook exits with 2, the setup stops and names the plugin, the credential and the profile, and the provider keeps its value" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed false
+  export MOCK_PROFILES=known
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "ERROR: the store is locked" >&2; return 2; }
+PLUGIN
+  forget_calls
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial 'ERROR: the store is locked'
+  assert_output --partial "ERROR: the plugin mine can't read A_KEY for profile one: do what it printed above, then run 'oshbx setup' again"
+  refute_output --partial 'the credential is optional'
+  assert_not_called 'openshell provider'
+  assert_file_contains "$KEY" old
 }
 
 @test "setup: An optional credential (An optional credential with a value): the provider gets that value, as for any credential" {
@@ -360,11 +376,11 @@ credentials:
 YAML
   export MOCK_PROFILES=known
   write_plugin mine <<'PLUGIN'
-mine_credential() { return 2; }
+mine_credential() { [[ "$1" != A_KEY ]] || return 1; return 3; }
 PLUGIN
   run oshbx "$d" setup
   assert_equal 1 "$status"
-  assert_output --partial 'A_KEY for profile one: the credential is optional'
+  assert_line '==> no A_KEY for profile one: the credential is optional'
   refute_output --partial 'B_KEY for profile one: the credential is optional'
   assert_not_called 'openshell provider'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
@@ -463,7 +479,7 @@ PLUGIN
   assert_not_called '^docker build --'
 }
 
-@test "setup: The stamp of the last setup (Nothing changed): the rebuild goes on to create the sandbox" {
+@test "setup: The stamp of the last setup (The same profiles): with the profiles as the last setup stored them, the rebuild goes on to create the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
@@ -538,4 +554,60 @@ PLUGIN
   assert_line '==> provider create: four'
   assert_file_contains "$MOCK_LOG" '^  A_KEY=from-mine$'
   assert_file_exists "$OSHBX_TEST_SBOX/provider-four"
+}
+
+@test "setup: The stamp of the last setup (A new profile): a profile that exists since the last setup stops the session before a replacement, and is named" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  printf 'id: mine\n' >"$XDG_CONFIG_HOME/openshell/profiles/mine.yaml"
+  run oshbx "$d"
+  assert_failure
+  assert_output --partial "run 'oshbx setup': a profile changed or was added since the last setup: mine"
+  assert_not_called 'openshell sandbox delete'
+  assert_not_called 'openshell sandbox create'
+}
+
+@test "setup: The stamp of the last setup (A plugin turned off): a profile whose plugin was turned off after the last setup doesn't stop the session" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  use_bundled plugin docker-mcp
+  export MOCK_PROFILES=import
+  run oshbx "$d" setup
+  assert_success
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable docker-mcp
+  assert_success
+  assert_output --partial 'removed the provider mcp-gateway and the credential it held, which isn'"'"'t printed'
+  export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial 'sandbox create'
+  refute_output --partial 'oshbx setup'
+}
+
+@test "setup: The stamp of the last setup (A plugin without a profile turned off): disable leaves profiles.sha256 as it was" {
+  local d="$BATS_TEST_TMPDIR/proj" stamp="$OSHBX_STATE_DIR/profiles.sha256" before
+  ready proj
+  export MOCK_PROFILES=import
+  oshbx "$d" setup >/dev/null 2>&1 || true
+  plugins_on mise
+  before="$(cat -- "$stamp")"
+  run oshbx "$BATS_TEST_TMPDIR" plugins disable mise
+  assert_success
+  assert_equal "$before" "$(cat -- "$stamp")"
+}
+
+@test "setup: The credential hook (An entry it can't read): pass show fails, the setup stops with what pass printed, and the provider keeps its value" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed
+  plugins_off mine
+  use_bundled plugin pass
+  mkdir -p -- "$HOME/.password-store/openshell"
+  : >"$HOME/.password-store/openshell/A_KEY.gpg"
+  export MOCK_PROFILES=known MOCK_PASS_RC=1
+  forget_calls
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial 'ERROR: pass cannot show openshell/A_KEY'
+  assert_output --partial "ERROR: the plugin pass can't read A_KEY for profile one: do what it printed above, then run 'oshbx setup' again"
+  assert_not_called 'openshell provider'
 }

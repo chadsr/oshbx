@@ -1,74 +1,159 @@
 #compdef oshbx
 
-# Print the plugins on that belong to the group $1. plugin.sh is read at each completion.
+# The configuration folder of oshbx and the directory of the entry point, which holds the bundled plugins.
+# Both are read at each completion, so a plugin turned on later is offered.
+_oshbx_places() {
+  _oshbx_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
+  _oshbx_root="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
+}
+
+# Every plugin, bundled or of the configuration folder, a name a line, in name order.
+_oshbx_plugins() {
+  local d
+  local -a names=()
+  for d in "$_oshbx_cfg"/plugins/*(N/) "$_oshbx_root"/plugins/*(N/); do
+    [[ "${d:t}" =~ ^[a-z][a-z0-9-]*$ ]] && names+=("${d:t}")
+  done
+  (( ${#names} )) && print -l -- ${(on)${(u)names}}
+  return 0
+}
+
+# The plugins that are on, a name a line, as the plugins= line of config names them.
+_oshbx_on() {
+  local name
+  local -a names=(${=$(sed -n 's/^plugins=//p' "$_oshbx_cfg/config" 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//')})
+  for name in $names; do
+    [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]] && print -r -- "$name"
+  done
+  return 0
+}
+
+# True when plugin $1 is among those on, in the array on.
+_oshbx_is_on() { (( ${on[(Ie)$1]} )); }
+
+# The directory that loads for plugin $1: the copy of the configuration folder, or else the bundled one.
+_oshbx_plugin_dir() {
+  local d="$_oshbx_cfg/plugins/$1"
+  [[ -d "$d" ]] || d="$_oshbx_root/plugins/$1"
+  print -r -- "$d"
+}
+
+# The plugins of the group $1 among the plugins ${@:2}: a harness has a harness line in its plugin.conf,
+# and a credential plugin defines the credential hook of its name in its plugin.sh.
 _oshbx_group() {
-  local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx" root name file
-  root="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
-  for name in "${(@f)$(sed -n 's/^plugins=//p' "$cfg/config" 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//' |
-    tr -s '[:space:]' '\n')}"; do
-    [[ -n "$name" ]] || continue
-    file="$cfg/plugins/$name"
-    [[ -d "$file" ]] || file="$root/plugins/$name"
-    [[ -f "$file/plugin.sh" ]] || continue
-    if [[ "$1" == harness ]]; then
-      grep -qE '^[[:space:]]*oshbx_harness([^[:alnum:]_]|$)' "$file/plugin.sh" && echo "$name"
-    else
-      grep -qE "^[[:space:]]*${name//-/_}_credential[[:space:]]*\(\)" "$file/plugin.sh" && echo "$name"
+  local group=$1 name d
+  shift
+  for name in "$@"; do
+    d="$(_oshbx_plugin_dir "$name")"
+    if [[ $group == harness ]]; then
+      if [[ -f "$d/plugin.conf" ]] && grep -qE '^[[:space:]]*harness([^[:alnum:]_-]|$)' "$d/plugin.conf"; then
+        print -r -- "$name"
+      fi
+    elif [[ -f "$d/plugin.sh" ]] &&
+      grep -qE "^[[:space:]]*(function[[:space:]]+)?${name//-/_}_credential[[:space:]]*\(\)" "$d/plugin.sh"; then
+      print -r -- "$name"
     fi
   done
+  return 0
+}
+
+# The names to offer after plugins $1 (enable, disable or wants), minus those typed in ${@:2}, in the array
+# remaining. enable takes the plugins that are off, disable those that are on, wants every plugin.
+_oshbx_remaining() {
+  local name
+  local -a typed=("${@:2}")
+  remaining=()
+  for name in $all; do
+    (( ${typed[(Ie)$name]} )) && continue
+    case $1 in
+    enable) _oshbx_is_on "$name" && continue ;;
+    disable) _oshbx_is_on "$name" || continue ;;
+    esac
+    remaining+=("$name")
+  done
+  return 0
 }
 
 _oshbx() {
-  local -a cmds harnesses credentials before subcmds harness_default credential_default
-  local i first
+  local -a cmds subcmds before state_opt harnesses harness_names credentials remaining typed
+  local -i i
+  local first sub name d text
+  _oshbx_places
+  local -a on=(${(f)"$(_oshbx_on)"}) all=(${(f)"$(_oshbx_plugins)"})
   # Each command with its help text, in the order of the entry point.
   cmds=(
     'push:push the working tree into the sandbox'
     'pull:merge sandbox changes back into the working tree'
     'stop:pull, then stop the sandbox'
     'rebuild:rebuild the image and recreate the sandbox'
-    'discard:remove the sandbox, keeping unpulled changes under a git ref'
+    'discard:forget the sandbox, keeping its tree under a git ref'
     'prune:delete stopped sandboxes without unsynced work'
     'setup:configure OpenShell profiles and providers'
     'ls:list oshbx sandboxes'
     'halt:stop all idle sandboxes'
     'diagnose:check host, gateway, profile, and config prerequisites'
+    'help:print the usage'
     'completion:print the completion script of bash, zsh or fish'
-    'plugins:list, enable or disable the bundled plugins'
+    'plugins:list, enable and disable the plugins'
   )
   subcmds=(
     'enable:turn plugins on'
     'disable:turn plugins off'
+    'wants:show what a plugin asks for'
     'harness:list the harnesses'
     'credential:list the credential plugins'
   )
+  state_opt=(
+    '--state:what was saved goes too'
+  )
+  local -a harness_default credential_default
   harness_default=(
     'default:set the default harness'
   )
   credential_default=(
     'default:set the default credential plugin'
   )
-  harnesses=(${(f)"$(_oshbx_group harness)"})
-  credentials=(${(f)"$(_oshbx_group credential)"})
+  # A plugin that runs an agent comes with the description line of its plugin.conf.
+  harness_names=(${(f)"$(_oshbx_group harness $all)"})
+  credentials=(${(f)"$(_oshbx_group credential $all)"})
+  # A harness is a plugin that starts sessions and is on.
+  harnesses_on=(${harness_names:*on})
+  harnesses=()
+  for name in $harnesses_on; do
+    d="$(_oshbx_plugin_dir "$name")"
+    text="$(sed -n -E 's/^[[:space:]]*description[[:space:]]+//p' "$d/plugin.conf" 2>/dev/null | head -n 1)"
+    harnesses+=("$name:$text")
+  done
 
-  # The value of --with or -w is a path. Return, or a value that matches no file goes on to the harnesses.
+  # The value of the with option is a path. Return, or a value that matches no file goes on to the next words.
   [[ ${words[CURRENT - 1]} == (--with|-w) ]] && { _files; return }
-  # The words before the current one, without the pairs --with PATH and -w PATH.
+  # The words before the current one, without the pairs of the with option and their values.
   for ((i = 2; i < CURRENT; i++)); do
     # unset leaves an empty word.
     if [[ ${before[-1]} == (--with|-w) ]]; then shift -p before; else before+=("$words[i]"); fi
   done
   first="${before[1]:-}"
+  sub="${before[2]:-}"
+
+  # The names after plugins enable, disable or wants. The yes option goes before the names of enable,
+  # at the first place.
+  if [[ $first == plugins && $sub == (enable|disable|wants) ]]; then
+    [[ $sub == enable && ${#before} == 2 ]] && compadd -- --yes
+    typed=(${before[3,-1]:#--yes})
+    _oshbx_remaining "$sub" "${typed[@]}"
+    compadd -a remaining
+    return 0
+  fi
 
   case ${#before} in
   0)
     if ((CURRENT == 2)); then
       _describe 'command' cmds
-      compadd -a harnesses
+      _describe 'harness' harnesses
       compadd -- -v --version
     else
       # After the pairs, a session starts with another pair or the plugin that runs an agent.
-      compadd -a harnesses
+      compadd -a harnesses_on
     fi
     compadd -- --with -w
     _directories
@@ -76,17 +161,19 @@ _oshbx() {
   1)
     case $first in
     pull) compadd -- --force; _directories ;;
-    prune) compadd -- --state ;;
+    prune) _describe 'option' state_opt ;;
     completion) compadd bash zsh fish ;;
     push) compadd -- --with -w; _directories ;;
-    stop | rebuild | discard) _directories ;;
-    setup | ls | halt | diagnose) ;;
+    stop | rebuild) _directories ;;
+    discard) _describe 'option' state_opt; _directories ;;
+    setup | ls | halt | diagnose | help) ;;
     plugins) _describe 'command' subcmds ;;
-    *) (( ${harnesses[(Ie)$first]} )) && _directories ;; # a plugin that runs an agent
+    *) (( ${harnesses_on[(Ie)$first]} )) && _directories ;; # a plugin that starts sessions and is on
     esac
     ;;
   2)
-    if [[ $first == pull && ${before[2]} == --force ]]; then _directories
+    if [[ $first == pull && ${before[2]} == --force ]] || [[ $first == discard && ${before[2]} == --state ]]; then
+      _directories
     elif [[ $first == plugins ]]; then
       case ${before[2]} in
       harness) _describe 'command' harness_default ;;
@@ -96,10 +183,14 @@ _oshbx() {
     ;;
   3)
     if [[ $first == plugins && ${before[3]} == default ]]; then
-      case ${before[2]} in harness) compadd -a harnesses ;; credential) compadd -a credentials ;; esac
+      case ${before[2]} in
+      harness) compadd -a harness_names ;;
+      credential) compadd -a credentials ;;
+      esac
     fi
     ;;
   esac
+  return 0
 }
 
 _oshbx "$@"

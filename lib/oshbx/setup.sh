@@ -93,12 +93,49 @@ profile_plugin() {
   done
 }
 
+# The plugins that bring a profile and are off, bundled and of the configuration folder, in name order.
+profile_plugins_off() {
+  local LC_ALL=C d
+  for d in "$OSHBX_ROOT/plugins"/* "$OSHBX_CFG/plugins"/*; do
+    [[ -f "$d/profile.yaml" && "$(plugin_group "$d")" != harness ]] || continue
+    is_on "${d##*/}" || printf '%s\n' "${d##*/}"
+  done | LC_ALL=C sort -u
+}
+
+# What to do when no profile is there: turn on a plugin that brings one, or copy a profile.
+profile_hint() {
+  local first
+  # The whole list is read before the first line is taken, so sort never writes into a closed pipe.
+  first="$(profile_plugins_off)"
+  first="${first%%$'\n'*}"
+  if [[ -n "$first" ]]; then
+    echo "run 'oshbx plugins enable ${first}', which brings one"
+  else echo "copy a profile into ${PROFILES_DIR}"; fi
+}
+
+# The profiles that changed or arrived since the last setup, by id, and the ones that are gone by path.
+profiles_stale() {
+  local profile id sum file stamp="$STATE_DIR/profiles.sha256"
+  while read -r sum file; do
+    [[ -n "$file" ]] || continue
+    if [[ -f "$file" && "$(sha256sum -- "$file" | cut -d' ' -f1)" == "$sum" ]]; then continue; fi
+    if [[ -f "$file" ]]; then
+      id="$(profile_id "$file")"
+      echo "${id:-${file##*/}}"
+    else echo "$file"; fi
+  done <"$stamp"
+  for profile in "${PROFILE_FILES[@]}"; do
+    grep -q -F -- "  $profile" "$stamp" 2>/dev/null && continue
+    id="$(profile_id "$profile")"
+    echo "${id:-${profile##*/}}"
+  done
+}
+
 profiles() {
   local profile id plugin remedy
   command -v openshell >/dev/null || die "openshell CLI not found (the README of oshbx names what it needs on the host)"
   profile_files
-  ((${#PROFILE_FILES[@]} > 0)) || die "no profiles found in ${PROFILES_DIR}: turn on a plugin that brings one" \
-    "with 'oshbx plugins enable <provider>', or copy a profile there"
+  ((${#PROFILE_FILES[@]} > 0)) || die "no profiles found in ${PROFILES_DIR}: $(profile_hint)"
   local -A first=()
   for profile in "${PROFILE_FILES[@]}"; do
     id="$(profile_id "$profile")"
@@ -121,10 +158,14 @@ profiles_current() {
     (($(wc -l <"$STATE_DIR/profiles.sha256") == ${#PROFILE_FILES[@]}))
 }
 
-# Returns 0 with the value, 1 without one, 2 after the hook's own error, 3 on any other status.
+# Returns 0 with the value, 1 when the plugin has none, 2 after the hook's own error, 3 on any other status.
+# Each status but 0 prints why first.
 credential() {
   local name v rc=0 given=""
-  name="$(pick credential)" || return 1
+  if ! name="$(pick credential 2>&1)"; then
+    echo "ERROR: ${name#ERROR: }" >&2
+    return 1
+  fi
   v="$(capture_hook "$name" credential "$1")" || rc=$?
   case $rc in
   0)
@@ -140,20 +181,42 @@ credential() {
     return 0
     ;;
   1)
-    echo "ERROR: the ${name} plugin gives no $1 for profile ${PROFILE_ID}: set another default with" \
-      "'oshbx plugins credential default NAME'" >&2
+    # The message and the hint are one string, since the hint starts with a comma and echo joins its
+    # arguments with blanks.
+    msg="ERROR: the plugin ${name} gives no $1 for profile ${PROFILE_ID}: store it where ${name} reads it"
+    msg+="$(credential_other_hint)"
+    echo "$msg" >&2
     return 1
     ;;
-  2) return 2 ;;
+  2)
+    echo "ERROR: the plugin ${name} can't read $1 for profile ${PROFILE_ID}: do what it printed above, then run" \
+      "'oshbx setup' again" >&2
+    return 2
+    ;;
   *)
-    echo "ERROR: the credential hook of plugin ${name} stopped with ${rc} on $1" >&2
+    echo "ERROR: the credential hook of plugin ${name} stopped with ${rc} on $1 for profile ${PROFILE_ID}" >&2
     return 3
     ;;
   esac
 }
 
+# When another credential plugin is off, how to switch to it.
+credential_other_hint() {
+  local other
+  # The whole list is read before the first line is taken, so sort never writes into a closed pipe.
+  other="$(for d in "$OSHBX_ROOT/plugins"/* "$OSHBX_CFG/plugins"/*; do
+    [[ "$(plugin_group "$d")" == credential ]] || continue
+    is_on "${d##*/}" || echo "${d##*/}"
+  done | LC_ALL=C sort -u)"
+  other="${other%%$'\n'*}"
+  [[ -n "$other" ]] || return 0
+  local hint=", or turn on another credential plugin and make it the default: 'oshbx plugins enable ${other}',"
+  hint+=" then 'oshbx plugins credential default ${other}'"
+  printf '%s' "$hint"
+}
+
 setup() {
-  local profile id rv var val out name
+  local profile id rv var val out name rc
   local -a vars=() create_env=() create_args=()
   work_dir
   # Clear stamp upfront so a partial setup never looks current.
@@ -181,9 +244,11 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
     create_args=()
     for var in "${vars[@]}"; do
       PROFILE_ID=$id
-      if ! val="$(credential "$var")"; then
+      rc=0
+      val="$(credential "$var")" || rc=$?
+      if ((rc != 0)); then
         # The image reads the variable, and the provider gets a placeholder value instead.
-        profile_optional "$profile" "$var" || exit 1
+        ((rc == 1)) && profile_optional "$profile" "$var" || exit 1
         val=oshbx-none
         log "no ${var} for profile ${id}: the credential is optional"
       fi

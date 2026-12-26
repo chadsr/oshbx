@@ -20,7 +20,7 @@ through_replacement() {
   name="$(sb_name "$d")"
   run oshbx "$d" "$1"
   assert_success
-  for dir in "${@:2}"; do assert_file_contains "$OSHBX_STATE_DIR/$name.state$dir/session" 'a session'; done
+  for dir in "${@:2}"; do assert_equal 'a session' "$(saved "$OSHBX_STATE_DIR/$name.state$dir.tgz" session)"; done
   rm -- "$OSHBX_TEST_ROOT/.oshbx-layout"
   run oshbx "$d" rebuild
   assert_success
@@ -134,24 +134,109 @@ in_app_updates = false'
   assert_file_matches "$MOCK_LOG" "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj -- claude\$"
   assert_file_matches "$MOCK_LOG" "^openshell sandbox exec $(sb_name "$d") --workdir /sandbox/proj -- codex\$"
   for a in opencode claude codex; do
-    for f in plugin.sh image/Dockerfile network.yaml README.md; do
+    for f in plugin.conf sandbox.sh image/Dockerfile network.yaml README.md; do
       assert_file_exists "$ROOT/plugins/$a/$f"
     done
-    assert_file_matches "$ROOT/plugins/$a/plugin.sh" "^oshbx_harness $a\$"
+    assert_file_matches "$ROOT/plugins/$a/plugin.conf" "^harness $a\$"
+    assert_not_exists "$ROOT/plugins/$a/plugin.sh"
   done
 }
 
-@test "bundled-harnesses: The OpenCode layer (The binary runs): the layer checks opencode --version as it builds" {
-  assert_file_matches "$ROOT/plugins/opencode/image/Dockerfile" '^RUN .*opencode --version'
+@test "bundled-harnesses: The instructions reach the agent (A line in the image of OpenCode): the build gets oshbx-instructions.md with the heading docker-mcp and its lines" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  use_bundled plugin docker-mcp
+  use_bundled plugin opencode
+  oshbx "$BATS_TEST_TMPDIR" plugins harness default opencode
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  run oshbx "$d" rebuild
+  assert_success
+  run grep '^docker build instructions: ' "$MOCK_LOG"
+  assert_line 'docker build instructions: ## docker-mcp'
+  assert_line 'docker build instructions: Save the files that an MCP tool gives you under /mnt/mcp-downloads.'
 }
 
-@test "bundled-harnesses: The OpenCode layer (Root-owned configuration): /etc/opencode is written by the build, for root, and the image ends as the user of the sandbox" {
-  local f="$ROOT/plugins/opencode/image/Dockerfile"
-  assert_file_matches "$f" '^COPY opencode.jsonc sandbox.AGENTS.md /etc/opencode/$'
-  run grep -- '--chown' "$f"
+# The image as far as a test sees it: /tmp, /etc and /usr/local of a build are under IMAGE.
+IMAGE="$BATS_TEST_TMPDIR/image"
+# Each RUN of the Dockerfile $1 on a line of its own, its continuation lines joined.
+dockerfile_runs() {
+  local line step
+  while IFS= read -r line; do
+    step+="${line%\\}"
+    [[ "$line" == *\\ ]] && continue
+    [[ "$step" == 'RUN '* ]] && printf '%s\n' "${step#RUN }"
+    step=
+  done <"$1"
+}
+# Print the text with /tmp, /etc and /usr/local under IMAGE. The paths move in two steps, so that the /tmp in a path
+# under IMAGE, which is in the temporary folder of the test, doesn't move again.
+image_text() {
+  local mark=$'\x01'
+  sed -E -e "s#/(etc|tmp|usr/local)/#${mark}\\1/#g" -e "s#${mark}#$IMAGE/#g"
+}
+# Run the command $1 of a build under sh, as the build does, with the stand-ins of its binaries first on PATH.
+# The directories under /etc that the bundled layers write to are there.
+in_image() {
+  mkdir -p -- "$IMAGE/tmp" "$IMAGE/usr/local/bin" "$IMAGE/etc"/{opencode,claude-code,codex}
+  echo 'ID=testbase VERSION_ID=1' >"$IMAGE/etc/os-release"
+  PATH="$IMAGE/usr/local/bin:$PATH" run sh -c "$(image_text <<<"$1")"
+}
+# Run the one RUN of the layer of $1 whose command holds $2.
+build_step() {
+  local step
+  step="$(dockerfile_runs "$ROOT/plugins/$1/image/Dockerfile" | grep -F -- "$2")"
+  [[ -n "$step" && "$step" != *$'\n'* ]] || fail "plugins/$1: one RUN of its Dockerfile alone holds '$2'"
+  in_image "${step#--mount=* }"
+}
+# Stand-ins of the files a layer copies into /tmp, NAME=TEXT…
+image_files() {
+  local f
+  mkdir -p -- "$IMAGE/tmp"
+  for f in "$@"; do printf '%s\n' "${f#*=}" >"$IMAGE/tmp/${f%%=*}"; done
+}
+# A stand-in binary at the path $1 under /usr/local. It notes its arguments and its HOME, TMPDIR and CODEX_HOME
+# in IMAGE/calls, prints $2 and exits with $3.
+image_binary() {
+  local print=':'
+  [[ -z "$2" ]] || print="echo $2"
+  mkdir -p -- "$IMAGE/usr/local/${1%/*}"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf '#!/bin/sh\necho "$0 $* HOME=$HOME TMPDIR=$TMPDIR CODEX_HOME=${CODEX_HOME:-}" >>"%s/calls"\n%s\nexit %s\n' "$IMAGE" "$print" "$3" >"$IMAGE/usr/local/$1"
+  chmod +x "$IMAGE/usr/local/$1"
+}
+# The build of the layer of $1 runs its binary for its version from /check, and fails unless it can: $2 tells the
+# RUN and $3 the binary under /usr/local.
+assert_build_checks() {
+  image_binary "$3" '' 0
+  build_step "$1" "$2"
+  assert_success
+  assert_file_contains "$IMAGE/calls" "$3 --version HOME=/check TMPDIR=/check"
+  image_binary "$3" '' 1
+  build_step "$1" "$2"
   assert_failure
-  run tail -n 1 "$f"
-  assert_output 'USER 1000'
+}
+# Run the installer of the layer of $1 on a host that reports the architecture $2.
+run_installer() {
+  mkdir -p -- "$IMAGE/tmp"
+  image_text <"$ROOT/plugins/$1/image/install.sh" >"$IMAGE/tmp/install.sh"
+  MOCK_PLATFORM="$2" in_image 'sh /tmp/install.sh'
+}
+
+@test "bundled-harnesses: The instructions reach the agent (A line in the image of Claude Code): the build writes the text of Claude Code, a blank line and then the text of oshbx into /etc/claude-code/CLAUDE.md" {
+  image_files CLAUDE.md='the text of Claude Code' oshbx-instructions.md='the text of oshbx'
+  build_step claude '>/etc/claude-code/CLAUDE.md'
+  assert_equal $'the text of Claude Code\n\nthe text of oshbx' "$(cat "$IMAGE/etc/claude-code/CLAUDE.md")"
+}
+
+@test "bundled-harnesses: The instructions reach the agent (A line in the image of Codex): the build embeds the text of Codex and then the text of oshbx in /etc/codex/requirements.toml, before the rest of the file" {
+  image_files sandbox.AGENTS.md='the text of Codex' oshbx-instructions.md='the text of oshbx' requirements.toml='model = "gpt-5"'
+  build_step codex '>/etc/codex/requirements.toml'
+  assert_equal $'additional_developer_instructions = \'\'\'\nthe text of Codex\n\nthe text of oshbx\n\'\'\'\nmodel = "gpt-5"' "$(cat "$IMAGE/etc/codex/requirements.toml")"
+}
+
+@test "bundled-harnesses: The OpenCode layer (The binary runs): the build fails, naming the base, unless opencode --version runs in it" {
+  assert_build_checks opencode 'opencode --version' bin/opencode
+  assert_output --partial 'testbase 1'
 }
 
 @test "bundled-harnesses: The sandbox configuration of OpenCode (No provider in the image): the file holds no provider block and no MCP server, and each is there as a comment" {
@@ -160,7 +245,7 @@ in_app_updates = false'
   run jq -e 'has("provider") or has("mcp") | not' <<<"$json"
   assert_success
   run jq -r '.instructions[]' <<<"$json"
-  assert_output '/etc/opencode/sandbox.AGENTS.md'
+  assert_output $'/etc/opencode/sandbox.AGENTS.md\n/etc/opencode/oshbx-instructions.md'
   run jq -e '(.permissions | length > 0) and (has("policies") | not)' <<<"$json"
   assert_success
   assert_file_contains "$f" '// "provider": {'
@@ -168,8 +253,8 @@ in_app_updates = false'
 }
 
 @test "bundled-harnesses: The sandbox configuration of OpenCode (No update from inside): /etc/profile.d/opencode.sh turns off the self-updater of OpenCode" {
-  assert_file_contains "$ROOT/plugins/opencode/image/profile.sh" '^readonly OPENCODE_DISABLE_AUTOUPDATE=1$'
-  assert_file_contains "$ROOT/plugins/opencode/image/Dockerfile" '^COPY profile.sh /etc/profile.d/opencode.sh$'
+  run env -u OPENCODE_DISABLE_AUTOUPDATE sh -c '. "$1" && sh -c "echo \$OPENCODE_DISABLE_AUTOUPDATE"' sh "$ROOT/plugins/opencode/image/profile.sh"
+  assert_output 1
 }
 
 @test "bundled-harnesses: The sandbox configuration of OpenCode (Each rule in it allows): no rule in the file denies or asks" {
@@ -277,13 +362,23 @@ in_app_updates = false'
       END{exit !ok}' "$MOCK_LOG"
 }
 
-@test "bundled-harnesses: The Claude Code harness (The binary runs): the layer checks claude --version as it builds" {
-  # shellcheck disable=SC2016  # the stub runs this
-  assert_file_matches "$ROOT/plugins/claude/image/install.sh" 'if "\$bin" --version'
-  # shellcheck disable=SC2016  # the stub runs this
-  assert_file_matches "$ROOT/plugins/claude/image/install.sh" 'exec install -m 755 "\$bin" /usr/local/bin/claude'
-  assert_file_matches "$ROOT/plugins/claude/image/Dockerfile" '^COPY install\.sh /tmp/install-claude\.sh$'
-  assert_file_matches "$ROOT/plugins/claude/image/Dockerfile" '^    sh /tmp/install-claude\.sh && rm /tmp/install-claude\.sh$'
+@test "bundled-harnesses: The Claude Code harness (The binary runs): the installer puts in /usr/local/bin a binary that answers --version, the package of the architecture of the build" {
+  local pair arch pkg
+  for pair in 'x86_64 x64' 'aarch64 arm64' 'arm64 arm64'; do
+    read -r arch pkg <<<"$pair"
+    image_binary "src/claude-packages/claude-code-linux-$pkg/claude" "$pkg" 0
+    run_installer claude "$arch"
+    assert_success
+    run "$IMAGE/usr/local/bin/claude"
+    assert_output "$pkg"
+  done
+  # A package whose binary doesn't run isn't installed, and the build fails with the base in the error.
+  rm -r -- "$IMAGE/usr/local/src" "$IMAGE/usr/local/bin/claude"
+  image_binary src/claude-packages/claude-code-linux-x64/claude '' 1
+  run_installer claude x86_64
+  assert_failure
+  assert_output --partial 'testbase 1'
+  assert_not_exists "$IMAGE/usr/local/bin/claude"
 }
 
 @test "bundled-harnesses: The Claude Code harness (The host's configuration): it is in the sandbox after a push, under the directory that persists, and the rest of the host's stays out" {
@@ -303,16 +398,12 @@ in_app_updates = false'
 }
 
 @test "bundled-harnesses: Claude Code follows its documentation (Its state persists): the sessions of Claude Code are still there after a replacement" {
-  run grep '^ENV CLAUDE_CONFIG_DIR=/sandbox/.local/share/claude$' "$ROOT/plugins/claude/image/Dockerfile"
-  assert_success
   through_replacement claude /sandbox/.local/share/claude
 }
 
 @test "bundled-harnesses: The Codex harness (The binary runs): the layer checks codex --version as it builds, and the check runs in the final image with no network" {
-  assert_file_matches "$ROOT/plugins/codex/image/Dockerfile" '/usr/local/lib/codex/bin/codex --version'
-  # With HOME and CODEX_HOME on a tmpfs, the sessions volume is free of root-owned files.
-  assert_file_matches "$ROOT/plugins/codex/image/Dockerfile" \
-    'RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check /usr/local/lib/codex/bin/codex --version'
+  assert_build_checks codex 'codex --version' lib/codex/bin/codex
+  assert_file_contains "$IMAGE/calls" 'CODEX_HOME=/check'
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_harnesses codex
   harness_binary codex 'true'
@@ -390,8 +481,6 @@ in_app_updates = false'
 }
 
 @test "bundled-harnesses: The Codex harness (Its state persists): the sessions of Codex are still there after a replacement" {
-  run grep '^ENV CODEX_HOME=/sandbox/.local/share/codex$' "$ROOT/plugins/codex/image/Dockerfile"
-  assert_success
   through_replacement codex /sandbox/.local/share/codex
 }
 
@@ -437,19 +526,25 @@ in_app_updates = false'
   assert_success
 }
 
-@test "bundled-harnesses: Both harnesses run on the base (Alpine on aarch64): the layer of Codex picks its package of aarch64 by uname -m, and names the base when it has none for it" {
-  # Only the Codex layer is checked, since OpenCode comes in two architectures and the Claude layer picks as Codex does.
-  # An aarch64 build would prove the binaries, and it doesn't run here.
-  local f="$ROOT/plugins/codex/image/install.sh"
-  assert_file_matches "$ROOT/plugins/codex/image/Dockerfile" '^COPY install\.sh /tmp/install-codex\.sh$'
-  assert_file_matches "$ROOT/plugins/codex/image/Dockerfile" '^    sh /tmp/install-codex\.sh && rm /tmp/install-codex\.sh$'
-  assert_file_matches "$f" 'aarch64 \| arm64\) set -- codex-linux-arm64 aarch64-unknown-linux-musl'
-  assert_file_matches "$f" '\*\) set -- codex-linux-x64 x86_64-unknown-linux-musl'
-  # shellcheck disable=SC2016  # a regex that grep reads
-  assert_file_matches "$f" 'echo "ERROR: the layer of the codex plugin has no .*for this base: \$base'
+@test "bundled-harnesses: Both harnesses run on the base (Alpine on aarch64): the installer of Codex copies the package of the architecture of the build into /usr/local/lib/codex, and names the base when it has none for it" {
+  # An aarch64 build would prove the binaries, and it doesn't run here: the installer runs with the architecture mocked.
+  local triple arch name tree
+  for triple in 'x86_64 x64 x86_64-unknown-linux-musl' 'aarch64 arm64 aarch64-unknown-linux-musl' 'arm64 arm64 aarch64-unknown-linux-musl'; do
+    read -r arch name tree <<<"$triple"
+    image_binary "src/codex-packages/codex-linux-$name/vendor/$tree/bin/codex" "$name" 0
+    run_installer codex "$arch"
+    assert_success
+    run "$IMAGE/usr/local/lib/codex/bin/codex"
+    assert_output "$name"
+  done
+  # The package of x86_64 doesn't do for aarch64.
+  rm -r -- "$IMAGE/usr/local/src/codex-packages/codex-linux-arm64"
+  run_installer codex aarch64
+  assert_failure
+  assert_output --partial 'testbase 1'
   # npm installs the package of the build alone, so each architecture has to be named.
-  assert_file_matches "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-arm64"'
-  assert_file_matches "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-x64"'
+  assert_file_contains "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-arm64"'
+  assert_file_contains "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-x64"'
 }
 
 # Run the jq expression $2 on the bundled configuration of $1. The plugin is named in the output.
@@ -488,8 +583,9 @@ bundled_holds() {
   assert_equal "$CODEX_SETTINGS" "$(bundled_codex)"
 }
 
-@test "bundled-harnesses: Files a push sends in are readable (A file sent with the with flag): a .env file that --with sends in is read without a question" {
-  bundled_holds opencode '[.permissions[] | select(.action == "read" and .effect == "allow")] | map(.resource) == ["*.env", "*.env.*"]'
+@test "bundled-harnesses: The temporary directory and the home directory are open in every harness (What the sandbox lets it write is open): the agent edits, runs and reads under /tmp in each harness" {
+  # OpenCode asks before a path outside the checkout unless a rule allows it: `*` covers /tmp and each mount too.
+  bundled_holds opencode '[.permissions[] | select(.action == "external_directory")] | map(.effect + " " + .resource) == ["allow *"]'
   assert_success
   bundled_holds claude '.permissions.defaultMode == "bypassPermissions"'
   assert_success
@@ -497,24 +593,23 @@ bundled_holds() {
   assert_line 'sandbox_mode = "danger-full-access"'
 }
 
-@test "bundled-harnesses: The bundled configuration stands over the configuration of the user (It belongs to root): the layer of each harness writes its configuration under /etc, and the build gives it to no other user" {
-  local f
-  for f in "$ROOT"/plugins/{opencode,claude,codex}/image/Dockerfile; do
-    echo "$f"
-    run grep -E '^COPY [^ ]+ /etc/' "$f"
-    assert_success
-    run grep -- '--chown' "$f"
-    assert_failure
-  done
+@test "bundled-harnesses: The temporary directory and the home directory are open in every harness (The home directory is readable): the agent reads its home directory in each harness" {
+  # The same rule covers /sandbox, and Claude Code doesn't let the agent read outside the checkout unless a setting oshbx leaves out says so.
+  bundled_holds opencode '[.permissions[] | select(.action == "external_directory")] | map(.effect + " " + .resource) == ["allow *"]'
+  assert_success
+  bundled_holds claude '.permissions | keys | map(select(startswith("block"))) | length == 0'
+  assert_success
+  run bundled_codex
+  assert_line 'sandbox_mode = "danger-full-access"'
 }
 
-@test "bundled-harnesses: The bundled configuration stands over the configuration of the user (The place a harness reads over the configuration of a user): each file goes where its harness reads it over the configuration of a user" {
-  run grep -E '^COPY opencode\.jsonc sandbox\.AGENTS\.md /etc/opencode/$' "$ROOT/plugins/opencode/image/Dockerfile"
+@test "bundled-harnesses: Files a push sends in are readable (A file sent with the with flag): a .env file that --with sends in is read without a question" {
+  bundled_holds opencode '[.permissions[] | select(.action == "read" and .effect == "allow")] | map(.resource) == ["*.env", "*.env.*"]'
   assert_success
-  run grep -E '^COPY managed-settings\.json CLAUDE\.md /etc/claude-code/$' "$ROOT/plugins/claude/image/Dockerfile"
+  bundled_holds claude '.permissions.defaultMode == "bypassPermissions"'
   assert_success
-  run grep -E '^COPY managed_config\.toml /etc/codex/$' "$ROOT/plugins/codex/image/Dockerfile"
-  assert_success
+  run bundled_codex
+  assert_line 'sandbox_mode = "danger-full-access"'
 }
 
 @test "bundled-harnesses: The bundled configuration stands over the configuration of the user (The configuration of the host still adds): the bundled configuration leaves the rest to the configuration of the host" {
@@ -585,15 +680,6 @@ bundled_holds() {
     assert_success
     run listed_urls "${LIST_FILES[@]}"
     assert_output $'shared\thttp://second.example/mcp'
-  done
-}
-
-@test "bundled-harnesses: The fixed list of MCP servers (Its layer runs the script): the Dockerfile of each bundled harness copies the script and runs it" {
-  local h
-  for h in $(bundled_in harness); do
-    echo "plugins/$h"
-    assert_file_matches "$ROOT/plugins/$h/image/Dockerfile" "^COPY mcp-list /usr/local/lib/oshbx/mcp-list-$h\$"
-    assert_file_matches "$ROOT/plugins/$h/image/Dockerfile" "^RUN sh /usr/local/lib/oshbx/mcp-list-$h\$"
   done
 }
 
@@ -848,16 +934,6 @@ $(cat "$ASK_DIR/mine.toml")" "$(sed -n '/^# The fixed list of MCP servers$/,$p' 
   done
 }
 
-@test "bundled-harnesses: A layer extends or overrides the bundled configuration (The place is empty): the layer of a harness puts nothing of oshbx in the place a layer extends with" {
-  # The layer of a bundled agent doesn't write the list file or the places a plugin layer extends.
-  run grep -E '/etc/opencode/opencode\.json([^c]|$)' "$ROOT/plugins/opencode/image/Dockerfile"
-  assert_failure
-  run grep -E 'managed-settings\.d|managed-mcp\.json' "$ROOT/plugins/claude/image/Dockerfile"
-  assert_failure
-  run grep -E '/etc/codex/(config\.toml|rules|hooks\.json)' "$ROOT/plugins/codex/image/Dockerfile"
-  assert_failure
-}
-
 @test "bundled-harnesses: The settings oshbx may set (Nothing else is set): each setting in the bundled configuration of a harness is of one of the three kinds" {
   bundled_holds opencode "keys == [\"\$schema\", \"instructions\", \"permissions\"]"
   assert_success
@@ -873,8 +949,8 @@ $(cat "$ASK_DIR/mine.toml")" "$(sed -n '/^# The fixed list of MCP servers$/,$p' 
 }
 
 @test "bundled-harnesses: The settings oshbx may set (The pair is everywhere): each harness turns off its self-updater and its telemetry" {
-  assert_file_contains "$ROOT/plugins/opencode/image/profile.sh" '^readonly OPENCODE_DISABLE_AUTOUPDATE=1$'
-  # OpenCode has no telemetry to turn off: oshbx never sets OTEL_EXPORTER_OTLP_ENDPOINT.
+  # The self-updater of OpenCode is "No update from inside" above. OpenCode has no telemetry to turn off:
+  # oshbx never sets OTEL_EXPORTER_OTLP_ENDPOINT.
   run grep -r -l 'OTEL_EXPORTER_OTLP_ENDPOINT=' "$ROOT/plugins/opencode" "$ROOT"/bases
   assert_failure
   bundled_holds claude '.env | .DISABLE_AUTOUPDATER == "1" and .DISABLE_TELEMETRY == "1"'
@@ -885,4 +961,47 @@ $(cat "$ASK_DIR/mine.toml")" "$(sed -n '/^# The fixed list of MCP servers$/,$p' 
   run grep -x -A 1 -E '^\[(analytics|feedback)\]$' "$ROOT/plugins/codex/image/managed_config.toml"
   assert_output --partial $'[analytics]\nenabled = false'
   assert_output --partial $'[feedback]\nenabled = false'
+}
+
+@test "bundled-harnesses: What a bundled harness declares (The lines of claude): its plugin.conf holds clean claude_clean, a copy line and check_image claude" {
+  local conf="$ROOT/plugins/claude/plugin.conf"
+  assert_file_contains "$conf" '^clean claude_clean$'
+  # shellcheck disable=SC2016  # a conf line keeps its $
+  assert_file_contains "$conf" '^copy ${CLAUDE_CONFIG_DIR:-$HOME/.claude} /sandbox/.local/share/claude CLAUDE.md '
+}
+
+@test "bundled-harnesses: What a bundled harness declares (The lines of codex): its plugin.conf holds clean codex_clean, a copy line, after_push codex_trust \$TARGET and check_image codex" {
+  local conf="$ROOT/plugins/codex/plugin.conf"
+  assert_file_contains "$conf" '^clean codex_clean$'
+  # shellcheck disable=SC2016  # a conf line keeps its $
+  assert_file_contains "$conf" '^copy ${CODEX_HOME:-$HOME/.codex} /sandbox/.local/share/codex config.toml '
+  # shellcheck disable=SC2016  # a conf line keeps its $
+  assert_file_contains "$conf" '^after_push codex_trust \$TARGET$'
+  assert_file_contains "$conf" '^check_image codex$'
+}
+
+@test "bundled-harnesses: What a bundled harness declares (A checkout it can't trust): when oshbx_codex_trust fails, the warning of the push says that Codex will ask at each session, and how to trust by hand" {
+  local d="$BATS_TEST_TMPDIR/proj" cfg="$HOME/.codex"
+  bundled_harnesses codex
+  # A directory where Codex keeps config.toml: the line of the checkout can't be written there.
+  mkdir -p -- "$cfg/config.toml"
+  printf 'planted\n' >"$cfg/config.toml/x"
+  run oshbx "$d" push
+  assert_success
+  assert_output --partial "WARNING: the after_push line codex_trust of codex failed in the sandbox; the push goes on"
+  assert_output --partial "Codex will ask at each session whether to trust $OSHBX_TEST_ROOT/proj. To trust it by hand, add to config.toml:"
+  assert_output --partial '[projects."'"$OSHBX_TEST_ROOT/proj"'"] with trust_level = "trusted"'
+}
+
+@test "bundled-harnesses: Instructions on what the user sees (The user is on the host): sandbox.AGENTS.md says that the user is on the host, that the checkout is all they read, and where a file to show goes" {
+  local f="$ROOT/lib/oshbx/sandbox.AGENTS.md"
+  assert_file_contains "$f" 'The user is on the host'
+  assert_file_contains "$f" 'sees only the checkout'
+  assert_file_contains "$f" "To show a file, copy it into the checkout at a path git doesn't ignore"
+}
+
+@test "bundled-harnesses: Instructions on what the user sees (The directory of a plugin): sandbox.AGENTS.md leaves the directory of a plugin to its instruct lines" {
+  run grep 'mcp-downloads' "$ROOT/lib/oshbx/sandbox.AGENTS.md"
+  assert_failure
+  assert_file_contains "$ROOT/plugins/docker-mcp/plugin.conf" '^instruct Save the files that an MCP tool gives you under /mnt/mcp-downloads\.$'
 }

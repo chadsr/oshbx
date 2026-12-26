@@ -29,6 +29,11 @@ case "$1 ${2:-}" in
   find "$ctx" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
     echo "${0##*/} build context: ${f##*/}"
   done >>"$MOCK_LOG"
+  if [[ -f "$ctx/oshbx-instructions.md" ]]; then
+    echo "${0##*/} build instructions file: $(wc -l <"$ctx/oshbx-instructions.md" | tr -d '[:space:]') lines" \
+      >>"$MOCK_LOG"
+    sed "s/^/${0##*/} build instructions: /" "$ctx/oshbx-instructions.md" >>"$MOCK_LOG"
+  fi
   if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" && -e "$ctx/$MOCK_DOCKER_BUILD_FAIL" ]]; then
     echo "mock docker: the build of ${tag} fails" >&2
     exit 1
@@ -116,6 +121,12 @@ case "$1 ${2:-}" in
 "volume inspect") [[ -e "$volumes/${!#}" ]] || exit 1 ;;
 "volume create")
   mkdir -p -- "$volumes"
+  # As Podman refuses a volume that exists, MOCK_VOLUME_EXISTS names one another oshbx made between inspect and create.
+  if [[ "${!#}" == "${MOCK_VOLUME_EXISTS:-}" ]]; then
+    : >"$volumes/${!#}"
+    echo "Error: volume with name ${!#} already exists" >&2
+    exit 1
+  fi
   : >"$volumes/${!#}"
   ;;
 "info"*) ;;

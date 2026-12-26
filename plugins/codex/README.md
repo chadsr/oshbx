@@ -4,7 +4,7 @@ Codex as a harness of oshbx, with `oshbx codex`.
 A harness is the plugin that runs the agent.
 
 - **Registers** the command `codex`, which a session runs in the sandbox.
-- **Persists** `/sandbox/.local/share/codex` with `oshbx_persist`.
+- **Persists** `/sandbox/.local/share/codex` with a `persist` line of its `plugin.conf`.
   It holds the sessions and the history of Codex. oshbx saves it on the machine at the end of a pull,
   under `<sandbox>.state/` in `~/.local/state/oshbx-sync/`, and a replacement sandbox gets it back.
   `oshbx prune --state` removes the saved state.

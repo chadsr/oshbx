@@ -6,6 +6,7 @@ setup() { common_setup; }
 fragment() {
   mkdir -p -- "$OSHBX_CFG/plugins/$1"
   printf '  %s_api:\n    name: the rules of %s\n' "$1" "$1" >"$OSHBX_CFG/plugins/$1/network.yaml"
+  [[ ! -f "$OSHBX_STATE_DIR/trust/$1" ]] || trust "$1"
 }
 linted_policy_is_created() {
   local p
@@ -59,6 +60,7 @@ linted_policy_is_created() {
   ready proj
   write_plugin mine </dev/null
   printf 'network_middlewares:\n  - name: mine\n' >"$f"
+  trust mine
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial "$f declares network middlewares, which a fragment cannot do."
@@ -67,6 +69,7 @@ linted_policy_is_created() {
   assert_not_called 'openshell sandbox create'
   assert_not_called 'openshell sandbox delete'
   printf '  mine_api:\n    # network_middlewares: no\n    network_middlewares: none\n' >"$f"
+  trust mine
   run oshbx "$d" rebuild
   assert_success
 }
@@ -81,6 +84,8 @@ linted_policy_is_created() {
   write_plugin zzz </dev/null
   printf '  tools_download:\n    name: the tools\n' >"$a"
   printf '  tools_download:\n    name: the same tools\n    endpoints:\n      - host: example.com\n' >"$z"
+  trust aaa
+  trust zzz
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial "the key tools_download is in two network fragments: $a and $z."
@@ -88,6 +93,7 @@ linted_policy_is_created() {
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox create'
   sed_i 's/^  tools_download:/  zzz_tools_download:/' "$z"
+  trust zzz
   run oshbx "$d" rebuild
   assert_success
 }
@@ -117,21 +123,15 @@ linted_policy_is_created() {
 @test "sandbox-policy: Read-only mounts join the policy (A read-only mount): /mnt/tools is in the assembled policy's read_only list, once" {
   local d="$BATS_TEST_TMPDIR/proj" ro='^  read_only: \[/bin, /usr, /lib, /etc, /proc, /var/log, /dev/urandom'
   ready proj
-  write_plugin mine <<'PLUGIN'
-oshbx_mount shared-tools /mnt/tools ro
-PLUGIN
+  printf 'mount shared-tools /mnt/tools ro\n' | conf_plugin mine
   run oshbx "$d" rebuild
   assert_success
   assert_file_matches "$(assembled_policy)" "$ro, /mnt/tools\]\$"
-  write_plugin later <<'PLUGIN'
-oshbx_mount more-tools /mnt/later ro
-PLUGIN
+  printf 'mount more-tools /mnt/later ro\n' | conf_plugin later
   run oshbx "$d" rebuild
   assert_success
   assert_file_matches "$(assembled_policy)" "$ro, /mnt/later, /mnt/tools\]\$"
-  write_plugin last <<'PLUGIN'
-oshbx_mount data /mnt/data
-PLUGIN
+  printf 'mount data /mnt/data\n' | conf_plugin last
   run oshbx "$d" rebuild
   assert_success
   assert_file_matches "$(assembled_policy)" "$ro, /mnt/later, /mnt/tools\]\$"
@@ -154,9 +154,7 @@ version: 1
 YAML
   run oshbx "$d" rebuild
   assert_success
-  write_plugin mine <<'PLUGIN'
-oshbx_mount shared-tools /mnt/tools ro
-PLUGIN
+  printf 'mount shared-tools /mnt/tools ro\n' | conf_plugin mine
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
   forget_calls
   run oshbx "$d" rebuild
@@ -171,6 +169,7 @@ PLUGIN
   export MOCK_POLICY_LINT_FAIL='network_policies.mine_api.endpoints: unknown field "hosts"'
   write_plugin mine </dev/null
   printf '  mine_api:\n    endpoints:\n      - hosts: example.com\n' >"$OSHBX_CFG/plugins/mine/network.yaml"
+  trust mine
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock openshell: the policy is not valid: network_policies.mine_api.endpoints: unknown field "hosts"'
@@ -189,6 +188,7 @@ PLUGIN
   ready proj a
   write_plugin mine </dev/null
   printf '  mine_api:\n    endpoints:\n      - host: example.com\n' >"$f"
+  trust mine
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
@@ -197,6 +197,7 @@ PLUGIN
   refute_output --partial 'replacing'
   echo twice >>"$(sb "$d")/a"
   printf '      - host: another.example\n' >>"$f"
+  trust mine
   forget_calls
   run oshbx "$d"
   assert_success
@@ -205,4 +206,102 @@ PLUGIN
   assert_file_contains "$d/a" twice
   assert_file_contains "$(assembled_policy)" 'another.example'
   assert_not_called '^docker build --'
+}
+
+# A network fragment with one key, for the tests on the drop-ins of a plugin.
+rule() {
+  printf '  %s:\n    name: the rules of %s\n    endpoints:\n      - host: example.com\n        port: 443\n' "$1" "$1"
+}
+fragment_of() { write_drop_in "$1" "$2"; }
+
+@test "sandbox-policy: Network rules of a drop-in (An entry added): a *.yaml drop-in of mise adds its entry after the ones of its network.yaml" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_on mise
+  rule mise_extra | fragment_of mise 10-extra.yaml
+  run oshbx "$d" rebuild
+  assert_success
+  linted_policy_is_created
+  awk '/^  mise_tools:/{a = NR} /^  mise_extra:/{b = NR} END{exit !(a && b && a < b)}' "$(assembled_policy)"
+}
+
+@test "sandbox-policy: Network rules of a drop-in (The rules reset): the line network alone in a conf drop-in leaves the rules of the *.yaml drop-ins alone" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_on mise
+  rule mise_mine | fragment_of mise 20-mine.yaml
+  printf 'network\n' | fragment_of mise 10-reset.conf
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_matches "$(assembled_policy)" '^  mise_mine:'
+  run grep '^  mise_tools:' "$(assembled_policy)"
+  assert_failure
+}
+
+@test "sandbox-policy: A drop-in adds and never replaces (An entry declared again): a drop-in that holds a key of the plugin's own network.yaml stops oshbx, which names the two files" {
+  local d="$BATS_TEST_TMPDIR/proj" dropin="$OSHBX_CFG/plugins/mise.d/10-vale.yaml"
+  ready proj
+  plugins_on mise
+  rule mise_tools | fragment_of mise 10-vale.yaml
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "the key mise_tools is in two network fragments: $ROOT/plugins/mise/network.yaml and $dropin."
+  assert_not_called 'openshell sandbox create'
+}
+
+@test "sandbox-policy: A drop-in adds and never replaces (A key of another plugin): a drop-in that holds the key of the fragment of another plugin stops oshbx, which names the two files" {
+  local d="$BATS_TEST_TMPDIR/proj" dropin="$OSHBX_CFG/plugins/mise.d/10-tools.yaml"
+  ready proj
+  plugins_on mise
+  write_plugin other </dev/null
+  rule tools_download >"$OSHBX_CFG/plugins/other/network.yaml"
+  trust other
+  rule tools_download | fragment_of mise 10-tools.yaml
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "the key tools_download is in two network fragments:"
+  assert_output --partial "$OSHBX_CFG/plugins/other/network.yaml"
+  assert_output --partial "$dropin"
+  assert_not_called 'openshell sandbox create'
+}
+
+@test "sandbox-policy: A fragment that restricts an endpoint a profile allows (The tools of the gateway denied): oshbx assembles the drop-in that denies tools/call of mcp-add and refuses nothing" {
+  local d="$BATS_TEST_TMPDIR/proj" entry
+  ready proj
+  plugins_on docker-mcp
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  entry="$OSHBX_CFG/plugins/docker-mcp.d/gateway-tools.yaml"
+  mkdir -p -- "${entry%/*}"
+  # The entry as a user writes it in a drop-in: the endpoint as the profile names it, with a deny list.
+  cat >"$entry" <<'YAML'
+  docker_mcp_gateway_tools:
+    name: The tools the gateway adds to itself
+    binaries:
+      - path: /usr/local/bin/claude
+      - path: /usr/local/bin/codex
+      - path: /usr/local/bin/opencode
+    endpoints:
+      - host: host.openshell.internal
+        port: 8811
+        path: /mcp
+        protocol: mcp
+        enforcement: enforce
+        mcp:
+          allow_all_known_mcp_methods: true
+          versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
+        deny_rules:
+          - method: tools/call
+            tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
+YAML
+  run oshbx "$d" rebuild
+  assert_success
+  run grep -c 'openshell policy lint' "$MOCK_LOG"
+  assert_success
+  assert_output 1
+  run grep -c '^network_policies:' "$(assembled_policy)"
+  assert_output 1
+  assert_file_matches "$(assembled_policy)" '^  docker_mcp_gateway_tools:'
+  assert_file_matches "$(assembled_policy)" 'deny_rules:'
+  assert_file_matches "$(assembled_policy)" 'tools/call'
+  assert_file_matches "$(assembled_policy)" 'mcp-add'
 }

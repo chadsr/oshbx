@@ -8,6 +8,8 @@ with_layer() {
   # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/$1s/$2/image/Dockerfile"
   : >"$OSHBX_CFG/$1s/$2/image/$2-marker"
+  # A plugin of the configuration folder that is on remains trusted, as its user agreed.
+  [[ "$1" != plugin ]] || { [[ ! -f "$OSHBX_STATE_DIR/trust/$2" ]] || trust "$2"; }
 }
 second_base() {
   : >"$OSHBX_CFG/bases/alpine/alpine-marker"
@@ -158,6 +160,7 @@ built_once() {
   run oshbx "$d" rebuild
   assert_equal "$label" "$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
+  trust a
   run oshbx "$d" rebuild
   other="$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   [[ "$other" =~ ^[0-9a-f]{12}$ && "$other" != "$label" ]]
@@ -176,6 +179,7 @@ built_once() {
   refute_output --partial 'image build'
   refute_output --partial 'replacing'
   printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
+  trust a
   edited "$d"
   forget_calls
   run oshbx "$d"
@@ -209,6 +213,7 @@ built_once() {
   base="$(tag_of "$(builds | head -n 1)")"
   assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
   printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
+  trust a
   forget_calls
   run oshbx "$d"
   assert_success
@@ -350,6 +355,7 @@ oshbx-sandbox" "$output"
   assert_not_called 'docker build context: gone'
   printf 'x\n' >"$image"
   ln -s "$image" "$OSHBX_CFG/plugins/mine/image/linked"
+  trust mine
   run oshbx "$d" rebuild
   assert_success
   assert_file_contains "$MOCK_LOG" '^docker build context: linked$'
@@ -373,18 +379,20 @@ oshbx-sandbox" "$output"
   harness_binary a 'true'
   forget_calls
   printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
+  trust a
   run oshbx "$d"
   assert_success
   assert_not_called '^docker build --no-cache'
 }
 
-@test "sandbox-image: The image is checked before it is used (A tool does not run): the tag is removed, no sandbox is created, and the next start builds the image again" {
+@test "sandbox-image: The image is checked before it is used (A tool doesn't run): the tag is removed, no sandbox is created, and the next start builds the image again" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
   cat >>"$OSHBX_CFG/plugins/a/plugin.sh" <<'PLUGIN'
 a_image_built() { docker run --rm --network none "$IMAGE" a --version; }
 PLUGIN
+  trust a
   export MOCK_IMAGE_VERIFY_FAIL=a
   run oshbx "$d" rebuild
   assert_failure
@@ -448,6 +456,7 @@ PLUGIN
   if ((EUID != 0)); then
     with_layer plugin mine
     chmod 000 "$layer/mine-marker"
+    trust mine
     run oshbx "$d" rebuild
     assert_failure
     assert_output --partial "cannot read the files of the stage layer/mine in $layer: make them readable, or remove the layer"
@@ -531,4 +540,86 @@ PLUGIN
   source "$ROOT/integration/image/test_helper.bash"
   [[ "$(rows)" == $'claude\ncodex\nopencode' ]] ||
     fail "a table of the helper is local to the function that loaded it"
+}
+
+@test "sandbox-image: The image is checked before it is used (The check of a conf): a check_image line whose command doesn't run removes the tag, creates no sandbox, and the next start builds again" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -- "$OSHBX_TEST_SBOX/$(sb_name "$d")"
+  mkdir -p -- "$OSHBX_CFG/plugins/mine"
+  printf 'description A layer with a check\ncheck_image mine-tool\n' | write_conf mine
+  plugins_on mine
+  with_layer plugin mine
+  export MOCK_IMAGE_VERIFY_FAIL=mine-tool
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'mine-tool --version does not run in oshbx-sandbox, with no network'
+  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox git --version$'
+  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox mine-tool --version$'
+  assert_file_not_exists "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
+  assert_file_contains "$MOCK_LOG" '^docker image rm oshbx-sandbox$'
+  assert_not_called 'openshell sandbox create'
+  unset MOCK_IMAGE_VERIFY_FAIL
+  forget_calls
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial '==> image build: oshbx-sandbox'
+  assert_file_exists "$OSHBX_TEST_SBOX/$(sb_name "$d")"
+}
+
+@test "sandbox-image: The instructions file (A line changed): a plugin that is on gains an instruct line, and the next session builds a new image and replaces the sandbox" {
+  local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/mine/plugin.conf"
+  ready proj
+  harness_binary a 'true'
+  with_layer plugin a
+  mkdir -p -- "$OSHBX_CFG/plugins/mine"
+  printf 'description A layer with a line\ninstruct Keep notes under /sandbox/notes.\n' | write_conf mine
+  plugins_on mine
+  with_layer plugin mine
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build instructions: ## mine$'
+  printf 'instruct Ask in #dev before you change a build file\n' >>"$f"
+  trust mine
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_output --partial "==> sandbox layout, image, mount or policy changed: replacing $(sb_name "$d")"
+  assert_file_contains "$MOCK_LOG" '^docker build instructions: Ask in #dev before you change a build file$'
+  assert_not_called 'WARNING'
+}
+
+@test "sandbox-image: The instructions file (Without a harness layer): the harness on brings no image/, so no file is written and no build fails" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  harness_binary a 'true'
+  mkdir -p -- "$OSHBX_CFG/plugins/mine"
+  printf 'description A layer with a line\ninstruct Keep notes under /sandbox/notes.\n' | write_conf mine
+  plugins_on mine
+  with_layer plugin mine
+  run oshbx "$d"
+  assert_success
+  assert_line "==> image build: layer mine"
+  assert_output --partial 'WARNING: the instruct lines of mine reach no agent: no harness that is on brings an image/ directory, so no layer is built.'
+  assert_output --partial "put them into the file of a on the host instead (the instructions file of a), or end them with a drop-in of each plugin that holds the lines, with instruct alone (mine.d/10-no-instruct.conf)"
+  run grep -c 'docker build instructions' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "sandbox-image: The instructions file (Lines that reach no agent): with from=, a line reaches no agent, oshbx warns once naming the way out, and the session starts" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  harness_binary a 'true'
+  use_bundled plugin docker-mcp
+  use_bundled plugin pass
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  printf 'from=ghcr.io/example/sandbox:latest\nplugins=a docker docker-mcp pass\n' >"$OSHBX_CFG/config"
+  trust a
+  run oshbx "$d"
+  assert_success
+  assert_output --partial 'WARNING: the instruct lines of docker-mcp reach no agent: from=ghcr.io/example/sandbox:latest skips the image chain.'
+  assert_output --partial "put them into the file of a on the host instead (the instructions file of a), or end them with a drop-in of each plugin that holds the lines, with instruct alone (docker-mcp.d/10-no-instruct.conf)"
+  assert_equal 1 "$(grep -c 'reach no agent' <<<"$output")"
+  run grep -c 'docker build instructions' "$MOCK_LOG"
+  assert_failure
 }

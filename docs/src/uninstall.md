@@ -37,7 +37,7 @@
 ## What stays
 
 - The profiles and providers of OpenShell.
-  Remove them with `openshell profile delete <id>` and `openshell provider delete <id>`.
+  Remove them with `openshell profile delete <id> --global` and `openshell provider delete <id>`.
 
 - The keys in `pass`.
 

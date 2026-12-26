@@ -336,6 +336,7 @@ PLUGIN
   mkdir -p -- "$layer"
   # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$layer/Dockerfile"
+  trust claude
   forget_calls
   run oshbx "$d" claude
   assert_failure
@@ -347,6 +348,7 @@ PLUGIN
   assert_not_called 'openshell sandbox delete'
   assert_not_called 'openshell sandbox stop'
   rm -rf -- "$layer"
+  trust claude
   echo stale >"$OSHBX_TEST_ROOT/.oshbx-layout"
   run oshbx "$d" claude
   assert_failure
@@ -534,7 +536,7 @@ PLUGIN
   assert_not_called 'openshell sandbox stop'
 }
 
-@test "sessions: The sync lock (A folder that cannot be written): oshbx stops at once and says so" {
+@test "sessions: The sync lock (A folder without write access): a command but halt stops at once when it can.t open a lock file, and says so" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   # Without the lock files, opening one has to create a new file in the readonly directory.
@@ -586,4 +588,45 @@ PLUGIN
   assert_output --partial 'nothing to pull (nothing was pushed into'
   assert_file_contains "$BATS_TEST_TMPDIR/store/s.md" agent
   assert_equal '' "$(ls -A -- "$TMPDIR/oshbx")"
+}
+
+@test "sessions: The sync lock (The state forgotten): a prune that forgets the state of a sandbox leaves its lock file, and the next command takes the lock as usual" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj a
+  name="$(sb_name "$d")"
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "==> pruned: $name ($d)"
+  assert_not_exists "$OSHBX_STATE_DIR/$name.env"
+  assert_file_exists "$OSHBX_STATE_DIR/$name.sync.lock"
+  forget_calls
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial "==> sandbox create: $name"
+  assert_file_exists "$OSHBX_STATE_DIR/$name.sync.lock"
+  run grep -i 'leak' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "sessions: The sync lock (halt goes on): when it can't open the lock file of one of two sandboxes, halt warns with the remedy, stops the other, and exits with 1" {
+  local a="$BATS_TEST_TMPDIR/proj" b="$BATS_TEST_TMPDIR/other" na nb list
+  project proj a
+  project other b
+  na="$(sb_name "$a")"
+  nb="$(sb_name "$b")"
+  list="$(jq -nc --arg a "$na" --arg b "$nb" \
+    '{sandboxes:[{name: $a, annotations:{"oshbx-repo": "proj"}, phase: "Running"}, {name: $b, annotations:{"oshbx-repo": "other"}, phase: "Running"}]}')"
+  export MOCK_SANDBOX_LIST="$list"
+  # A directory where the lock file of the first sandbox goes: opening it fails.
+  rm -f -- "$OSHBX_STATE_DIR/$na.sync.lock"
+  mkdir -p -- "$OSHBX_STATE_DIR/$na.sync.lock"
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" halt
+  rmdir -- "$OSHBX_STATE_DIR/$na.sync.lock"
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial "WARNING: $na is left running: cannot write in $OSHBX_STATE_DIR (another user owns it, or there is no space left)"
+  assert_file_contains "$MOCK_LOG" "^openshell sandbox stop $nb\$"
+  assert_not_called "openshell sandbox stop $na"
 }

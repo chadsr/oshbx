@@ -65,6 +65,19 @@ basename_drops_trailing_dot() {
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
+# A wc first on PATH that pads its counts, as BSD wc does.
+wc_pads() {
+  local real
+  real="$(command -v wc)"
+  mkdir -p -- "$BATS_TEST_TMPDIR/bin"
+  {
+    echo '#!/usr/bin/env bash'
+    echo '"'"$real"'" "$@" | sed "s/^/       /"'
+  } >"$BATS_TEST_TMPDIR/bin/wc"
+  chmod +x "$BATS_TEST_TMPDIR/bin/wc"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
 # The basename of $1 cleaned as oshbx does for the checkout, or 'repo' when nothing is left.
 sb_base() {
@@ -152,9 +165,66 @@ config_plugins() {
   mkdir -p -- "$OSHBX_CFG"
   mapfile -t names < <(printf '%s\n' "${!on[@]}" | LC_ALL=C sort)
   printf '%s\n' "${keep[@]}" "plugins=${names[*]-}" >"$file"
+  # A plugin of the configuration folder is trusted as oshbx plugins enable would, from its files as they are now.
+  for name in "${names[@]}"; do
+    [[ -n "$name" && -d "$OSHBX_CFG/plugins/$name" ]] || continue
+    trust "$name" || true
+  done
 }
 plugins_on() { config_plugins "$@"; }
 plugins_off() { config_plugins "${@/#/-}"; }
+# Record the trust of plugin $1 of the configuration folder, from its files as they are now. A fixture that changes
+# such a plugin after turning it on calls this again, as a user runs oshbx plugins enable again.
+trust() {
+  # shellcheck source=../lib/oshbx/plugin.sh
+  (
+    OSHBX_ROOT=$ROOT STATE_DIR=$OSHBX_STATE_DIR
+    source "$ROOT/lib/oshbx/plugin.sh"
+    trust_record "$1"
+  )
+}
+# A plugin the user wrote that starts sessions. Its conf alone gives the command, the words after the name.
+stub_harness() {
+  local name="$1"
+  shift
+  ((${#})) || set -- "$name"
+  mkdir -p -- "$OSHBX_CFG/plugins/$name"
+  printf 'harness %s\n' "$*" >"$OSHBX_CFG/plugins/$name/plugin.conf"
+  plugins_on "$name"
+}
+# A plugin the user wrote, with the conf of stdin, on and trusted, as a turn-on without a question does.
+conf_plugin() {
+  write_conf "$1"
+  plugins_on "$1"
+}
+# Write the conf of plugin $1 from stdin. The plugin stays off and untrusted.
+write_conf() {
+  mkdir -p -- "$OSHBX_CFG/plugins/$1"
+  cat >"$OSHBX_CFG/plugins/$1/plugin.conf"
+}
+# The drop-in FILE of plugin NAME, from stdin. A plugin that is on remains trusted, as its user agreed.
+write_drop_in() {
+  mkdir -p -- "$OSHBX_CFG/plugins/$1.d"
+  cat >"$OSHBX_CFG/plugins/$1.d/$2"
+  [[ ! -f "$OSHBX_STATE_DIR/trust/$1" ]] || trust "$1" || true
+}
+# The archive of directory $2 (mine's by default) for the project $1, where oshbx keeps what a plugin saves.
+archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}.tgz"; }
+# The content of member $2 of archive $1. Its members are under the directory the archive is named after.
+saved() {
+  local base=${1##*/}
+  tar -xzOf "$1" "${base%%.*}/$2"
+}
+# A saved copy of directory $2 for the project $1, holding file $3 with $4, as a pull leaves it.
+saved_state() {
+  local dir
+  dir="$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}"
+  mkdir -p -- "${dir%/*}/stage/${dir##*/}"
+  printf '%s\n' "${4:-a session}" >"${dir%/*}/stage/${dir##*/}/${3:-notes}"
+  tar -C "${dir%/*}/stage" -czf "$dir.tgz" "${dir##*/}"
+  rm -rf -- "${dir%/*}/stage"
+  printf 'x\n' >"$dir.hash"
+}
 # A link in plugins/ to TARGET: the user makes links, and oshbx leaves them.
 link_plugin() {
   mkdir -p -- "$OSHBX_CFG/plugins"
@@ -171,16 +241,6 @@ PROVIDER_PLUGINS=(
   'ollama-cloud|OLLAMA_API_KEY|bearer|authorization|ollama.com|/v1/**|/usr/local/bin/opencode'
   'zai|ZAI_API_KEY|bearer|authorization|api.z.ai|/api/paas/v4/**|/usr/local/bin/opencode'
 )
-stub_harness() {
-  local name="$1"
-  shift
-  ((${#})) || set -- "$name"
-  mkdir -p -- "$OSHBX_CFG/plugins/$name"
-  printf '# shellcheck shell=bash\noshbx_harness' >"$OSHBX_CFG/plugins/$name/plugin.sh"
-  printf ' %q' "$@" >>"$OSHBX_CFG/plugins/$name/plugin.sh"
-  printf '\n' >>"$OSHBX_CFG/plugins/$name/plugin.sh"
-  plugins_on "$name"
-}
 write_plugin() {
   mkdir -p -- "$OSHBX_CFG/plugins/$1"
   cat >"$OSHBX_CFG/plugins/$1/plugin.sh"
@@ -405,4 +465,19 @@ declared_store() {
   write_plugin mine <<PLUGIN
 mine_checkouts() { printf 'one\t%s\t/sandbox/mine-one\n' "$store"; }
 PLUGIN
+}
+
+# A tar first on PATH that fails when it packs, with what tar says: the sandbox has no working tar.
+tar_fails_pack() {
+  local bin="$BATS_TEST_TMPDIR/bin" real
+  mkdir -p -- "$bin"
+  real="$(command -v tar)"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf '#!/usr/bin/env bash\n' >"$bin/tar"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf '[[ "$3" != -cf || "$5" != -- ]] || { echo "tar: cannot pack" >&2; exit 2; }\n' >>"$bin/tar"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf 'exec "%s" "$@"\n' "$real" >>"$bin/tar"
+  chmod +x "$bin/tar"
+  export PATH="$bin:$PATH"
 }

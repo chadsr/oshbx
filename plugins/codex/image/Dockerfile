@@ -21,11 +21,12 @@ RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check
 COPY --chmod=755 codex.sh /usr/local/bin/codex
 COPY profile.sh /etc/profile.d/codex.sh
 COPY managed_config.toml /etc/codex/
-# Codex doesn't read AGENTS.md from /etc/codex, so its admin file embeds sandbox.AGENTS.md as a TOML string.
+# Codex doesn't read AGENTS.md from /etc/codex, so its admin file embeds sandbox.AGENTS.md as a TOML string,
+# with the instruction lines of the plugins that oshbx stages beside the files of the layer after it.
 # The string goes before the rest of the file: a top-level key can't come after a table.
-COPY requirements.toml sandbox.AGENTS.md /tmp/
-RUN { printf 'additional_developer_instructions = %s\n' "'''"; cat /tmp/sandbox.AGENTS.md; printf "'''\n"; cat /tmp/requirements.toml; } >/etc/codex/requirements.toml \
-    && rm /tmp/sandbox.AGENTS.md /tmp/requirements.toml
+COPY requirements.toml sandbox.AGENTS.md oshbx-instructions.md /tmp/
+RUN { printf 'additional_developer_instructions = %s\n' "'''"; cat /tmp/sandbox.AGENTS.md; printf '\n'; cat /tmp/oshbx-instructions.md; printf "'''\n"; cat /tmp/requirements.toml; } >/etc/codex/requirements.toml \
+    && rm /tmp/sandbox.AGENTS.md /tmp/oshbx-instructions.md /tmp/requirements.toml
 # The script writes the fixed list of MCP servers from the files of /etc/codex/mcp.
 COPY mcp-list /usr/local/lib/oshbx/mcp-list-codex
 RUN sh /usr/local/lib/oshbx/mcp-list-codex
