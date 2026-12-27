@@ -689,7 +689,7 @@ and warn with the command to run by hand when OpenShell fails.
 
 - **WHEN** `oshbx plugins disable anthropic` runs and OpenShell fails to delete the provider
 - **THEN** `config` doesn't name `anthropic`,
-  and oshbx warns with `openshell provider delete anthropic` and `openshell profile delete anthropic`
+  and oshbx warns with `openshell provider delete anthropic` and `openshell profile delete anthropic --global`
 
 #### Scenario: The default turned off
 

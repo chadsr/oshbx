@@ -28,13 +28,13 @@ A word after one of these commands prints the usage.
 
 | Command | Action |
 | --- | --- |
-| `oshbx setup` | Configure the OpenShell profiles and providers |
+| `oshbx setup` | Import the profiles and create the providers of OpenShell, with the credentials of the plugins |
 | `oshbx help` | Print the usage |
 | `oshbx ls` | List the sandboxes of oshbx with the harnesses that have a session on them |
 | `oshbx prune [--state]` | Delete stopped sandboxes without unsynced work |
 | `oshbx halt` | Stop every sandbox without a session |
 | `oshbx diagnose` | Check the host, the gateway, the profiles, and the configuration |
-| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder, with their group, default, tier and trust |
+| `oshbx plugins` | List the bundled plugins and the plugins of the configuration folder, with their group, default, tier, and trust |
 | `oshbx plugins enable [--yes] NAME...` | Turn plugins on by adding them to `plugins=` in `config`. A plugin of the configuration folder shows what it asks for and asks for your trust first. `--yes` asks nothing |
 | `oshbx plugins disable NAME...` | Turn plugins off by removing them from `plugins=` and from the line of a default. The directory of the plugin stays. The provider the plugin brought goes from OpenShell, with its profile |
 | `oshbx plugins wants NAME...` | Print the wants of each plugin, on or off |
@@ -47,14 +47,16 @@ A word after one of these commands prints the usage.
 ## `oshbx setup`
 
 `oshbx setup` gives the sandboxes their credentials.
-A profile takes the form of a `*.yaml` in `~/.config/openshell/profiles/`.
-It can also be the `profile.yaml` of an enabled plugin.
-For each credential that a profile names, it asks the default credential plugin for the value.
-Then it creates the provider of the profile with them, or updates it.
-A value never stands on a command line.
-The profile takes its credentials from `env_vars`, inline or as a block list, as `openshell profile export` writes them.
-A credential with `required: false` is optional.
-When the plugin doesn't give a value, the setup goes on and the provider gets a value in its place.
+
+A profile is a `*.yaml` file in `~/.config/openshell/profiles/`, or the `profile.yaml` of an enabled plugin.
+For each credential that a profile names, the command takes the value from the default credential plugin.
+Then it creates the provider of the profile with those values, or updates it.
+A value never appears on a command line.
+
+The format of a profile comes from OpenShell:
+see its page on [profiles](https://docs.nvidia.com/openshell/latest/how-it-works/providers/profiles).
+A credential with `required: false` is optional: when the plugin doesn't give a value,
+the setup goes on and the provider gets a value in its place.
 
 Run `oshbx setup` again after you replace a key.
 It hands the new value to OpenShell, and sandboxes that run apply the update.
@@ -68,14 +70,17 @@ It prints the `id` and both files, and says how to keep one.
 
 ## `oshbx diagnose`
 
-`oshbx diagnose` checks the `openshell` command, the gateway, the profiles, the providers,
-and the default harness and credential plugin, as a session picks them.
-It checks too the driver or the sandbox source in use, `from=` or `template=`.
-It verifies that the gateway runs the compute driver that the enabled plugin names.
-Then it runs the `diagnose` hooks, where `plugins/docker` checks Docker and `oshbx-sandbox`,
-and the `diagnose URL` lines of the plugins, where `plugins/docker-mcp` checks its gateway.
+`oshbx diagnose` checks the `openshell` command, the gateway, the profiles, and the providers.
+It checks the default harness and the default credential plugin, as a session picks them,
+and the driver or the sandbox source in use, `from=` or `template=`.
+It also verifies that the gateway runs the driver that the enabled plugin names.
+
+Then the plugins run their own checks.
+The `diagnose` hooks run, where `plugins/docker` checks Docker and `oshbx-sandbox`.
+The `diagnose URL` lines run too, where `plugins/docker-mcp` checks its gateway.
 A `copy` line whose source isn't on the machine prints a note, and the check doesn't fail.
-When a check fails, the last line says to run `oshbx diagnose` again once it is fixed.
+
+When a check fails, the last line says to run `oshbx diagnose` again after you fix the problem.
 
 ## `oshbx ls` and `oshbx halt`
 
@@ -84,14 +89,14 @@ Each line shows the name of the sandbox, the top level of its checkout, and the 
 The command stops with an error when the gateway doesn't answer.
 
 `oshbx halt` stops every sandbox of oshbx that no session uses.
-OpenShell starts again every sandbox that ran when its gateway stopped.
-For that reason, `oshbx halt` belongs in a script that runs at boot: a unit of systemd on Linux, a LaunchAgent on macOS.
+Because OpenShell starts again every sandbox that ran when its gateway stopped,
+`oshbx halt` belongs in a script that runs at boot: a systemd unit on Linux, or a LaunchAgent on macOS.
 
 ## `oshbx prune`
 
 `oshbx prune` deletes every sandbox of oshbx that has stopped and that no session or command uses.
 Its checkouts must match what the last push or pull left.
-It keeps the sandbox that holds unsynced work, that it can't read, or that has no state file.
+It keeps a sandbox that holds unsynced work, that it can't read, or that has no state file.
 It prints that sandbox with the command that deals with it.
 It removes too the state files of a sandbox that OpenShell no longer lists, and the images that oshbx no longer uses.
 Before it deletes a sandbox, it saves what the plugins persist and cache in it.

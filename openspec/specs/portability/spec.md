@@ -128,6 +128,11 @@ The tests SHALL run on such a host in CI.
   `jq` and what runs the tests
 - **THEN** they pass
 
+#### Scenario: A wc that pads its counts
+
+- **WHEN** the `wc` of the host pads its counts, as on macOS, and a plugin persists a directory
+- **THEN** a pull saves the directory, and an emptied one is seen as empty
+
 ### Requirement: The lint reports the options that macOS lacks
 
 The lint SHALL report, in the host side and in the `run:` scripts of the jobs of the workflow that run on macOS,

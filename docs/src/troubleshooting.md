@@ -1,22 +1,60 @@
 # Troubleshooting
 
-Error messages print their own recovery step.
+When oshbx fails, its error message says what to do next.
+This page collects the common messages, keyed by the words they print.
+Run `oshbx diagnose` when the problem isn't here.
 
-## Common problems
+## Before the first session
 
-| Problem | Fix |
+| You see | What to do |
 | --- | --- |
-| Unresolved pull conflicts | Resolve them as [Conflicts](conflicts.md) shows, then run `oshbx pull <dir>` |
-| The sandbox diverged from the pushed commit | Run `oshbx pull --force <dir>` to merge anyway, or `oshbx discard <dir>` to drop it |
-| The pull at the end of a session failed | The changes stay in the sandbox. Run `oshbx pull <dir>` to retry. |
-| oshbx refuses a command while another session is open | Wait for the session to exit, or run `oshbx pull <dir>` alongside it |
-| A provider profile changed | Run `oshbx setup` |
-| A session stops and says `run 'oshbx setup'` | Run `oshbx setup`. The change takes effect when oshbx replaces the sandbox. |
-| `oshbx push` says the sandbox is missing | Run `oshbx <dir>`, which makes it |
+| `ERROR: <name> is a harness that is off: run 'oshbx plugins enable <name>'` | Run the command that it names. |
+| `no harness is on: run 'oshbx plugins enable <name>'` | Turn a harness on with the command that it names. |
+| `two harnesses or more are on and config names none: <names>` | Choose one with `oshbx plugins harness default NAME`. |
+| `ERROR: oshbx needs bash 4.4 or newer` | Install a newer bash. On macOS, run `brew install bash flock jq`, and keep the bash of Homebrew first on `PATH`. |
+| `openshell CLI not found` | Install [OpenShell](https://docs.nvidia.com/openshell/latest/about/installation). |
+| `the OpenShell gateway does not answer` | Start the gateway of OpenShell, then run `oshbx diagnose`. The [installation guides of OpenShell](https://docs.nvidia.com/openshell/latest/about/installation) cover the gateway. |
+| `ERROR: missing pass entry openshell/<NAME> (profile <id>)` | Run `pass insert openshell/<NAME>`, then `oshbx setup`. |
+| `run 'oshbx setup': …`, or `provider <id> not found: run 'oshbx setup'` | Run `oshbx setup`. The change takes effect when oshbx replaces the sandbox. |
+
+## The sandbox doesn't start
+
+| You see | What to do |
+| --- | --- |
+| `docker not found`, or `podman not found` | Install it, or turn on the other driver. |
+| `no compute driver plugin is on and config sets neither from= nor template=` | Turn one on: `oshbx plugins enable docker`, or `oshbx plugins enable podman`. |
+| `two driver plugins are on: <a> and <b> both hold a driver line` | Turn one off: `oshbx plugins disable <a>`. |
+| `the gateway runs <driver>, and plugins/<name> is for <driver>` | Set `compute_driver` in `gateway.toml` to the driver of the plugin, or switch plugins as the message says. |
+| `NOTE: <plugin> mounts a volume, and that needs allow_driver_config = true` | Set `allow_driver_config = true` in `gateway.toml`, or turn the plugin off. See [Volumes](configuration.md#volumes). |
+| `ERROR: sandbox <name> does not start` | Run `oshbx diagnose` to see what fails. |
+| `not joining: … a session of <harness> runs on <name>` | End the session that runs, then start yours again. A session that joins never rebuilds the image nor replaces the sandbox. |
+
+## The session and its pull
+
+| You see | What to do |
+| --- | --- |
+| `ERROR: not pushing: a session of <harness> runs on <name>. Only oshbx pull runs alongside a session.` | Wait for the session to end, or run `oshbx pull <dir>` meanwhile. oshbx refuses `oshbx stop`, `oshbx rebuild` and `oshbx discard` the same way. |
+| `<n> to resolve; git status shows them. oshbx refuses to pull, push or start until then:` | Resolve the conflicts as [Conflicts](conflicts.md) shows, then run `oshbx pull <dir>`. |
+| `ERROR: the work is still in sandbox <name>: retry with 'oshbx pull <dir>'` | Run it. The changes stay in the sandbox until you do. |
+| `ERROR: nothing was applied: the sandbox is at <sha>, not on top of <sha>` | The sandbox diverged from the pushed commit. Run `oshbx pull --force <dir>` to merge anyway, or `oshbx discard <dir>` to drop its work. |
+| `ERROR: nothing was applied: …` | The pull refused to write. Fix what the message names, then run `oshbx pull <dir>` again. |
+| `ERROR: another oshbx command has held this repository's sync lock for a minute` | Wait for that command to end, then try again. |
+| `WARNING: what <name> holds at <dir> is not saved: the last copy stays.` | The save of a directory failed. Run `oshbx pull <dir>` again and read the warning. See [Saved state](configuration.md#saved-state). |
+| An agent asks you to log in again, or doesn't remember the last session | Its state didn't come back. oshbx saves the state of an agent at the end of a pull, and says when it couldn't. See [Saved state](configuration.md#saved-state). |
 | Stopped sandboxes accumulate | Run `oshbx prune`. It keeps any sandbox with unsynced work, and names it. Add `--state` to remove the saved state too. |
-| An agent logs in again, or its history is gone | Run `oshbx pull <dir>` and read what it warns. oshbx saves the state of an agent at the end of a pull, and says when it couldn't. See [Saved state](configuration.md#saved-state) |
-| A session fails and names `allow_driver_config` | A plugin mounts a volume. Set `allow_driver_config = true` in `gateway.toml`, or turn that plugin off. See [Volumes](configuration.md#volumes) |
-| `oshbx ls` stops with an error | The gateway doesn't answer. Check the gateway of OpenShell, then run `oshbx diagnose`. |
+| `ERROR: cannot read sandbox <name>` | The gateway doesn't answer. Start it, then run `oshbx diagnose`. |
+| `ERROR: <name>:<path> is gone: its unsynced changes are lost`, or `ERROR: cannot start <name> to push into it` | Run `oshbx <dir>` in the repository, which makes the sandbox again. |
+
+## The repository
+
+| You see | What to do |
+| --- | --- |
+| `ERROR: not a git repository: <dir>` | Run oshbx from a directory of a git repository. |
+| `ERROR: no commits in <dir>: run 'git commit --allow-empty -m init' first` | Run that. |
+| `ERROR: shallow clone <dir>: run 'git fetch --unshallow' first` | Run that. |
+| `ERROR: core.autocrlf is on in <dir>` | Run `git config core.autocrlf false`. |
+| `ERROR: refusing to sandbox '<dir>' (run oshbx from a directory of a project)` | Don't run oshbx in your home directory or in `/`. |
+| `the sandbox <name> belongs to <repo>, not to <dir>: rename one of the two directories` | Rename one. |
 
 ## A pull that refuses to write
 

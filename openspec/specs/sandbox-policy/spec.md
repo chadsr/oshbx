@@ -143,7 +143,7 @@ it joins the files and `openshell policy lint` judges the result.
 ### Requirement: A fragment that restricts an endpoint a profile allows
 
 A `network.yaml` of a plugin or a `*.yaml` drop-in of its drop-in directory MAY hold an entry for an endpoint
-that a profile of another plugin allows, with the same host, port, path, protocol, enforcement and binaries,
+that a profile of another plugin allows, with the same host, port, path, protocol, enforcement, revisions and binaries,
 and with `deny_rules`. oshbx SHALL assemble it with the other fragments and SHALL NOT refuse it,
 and a deny SHALL win over what the profile allows.
 

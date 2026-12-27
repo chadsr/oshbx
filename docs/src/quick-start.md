@@ -1,50 +1,88 @@
 # Quick start
 
-## Turn the plugins on
+This page takes you from a fresh install to a first session with Claude Code.
+It assumes that you have installed [OpenShell](https://docs.nvidia.com/openshell/latest/about/installation) and Docker.
+To use Podman instead, turn on `podman` where it says `docker`.
 
-`oshbx plugins enable NAME...` turns plugins on by adding them to `plugins=` in your `config`.
-Turn on the harness you want, a driver, and the plugins that bring the keys your agent needs:
+## 1. Turn the plugins on
+
+`oshbx plugins enable` turns plugins on by adding them to `plugins=` in your `config`:
 
 ```sh
 oshbx plugins enable claude docker pass anthropic
 ```
 
-Run `oshbx plugins` to list every bundled plugin, with `on` or `off`.
-The [page of the plugins](plugins.md) says what each one adds.
-A bundled plugin is trusted with oshbx.
+That command turns on four plugins:
+
+- `claude` is the harness.
+  It brings Claude Code into the sandbox.
+- `docker` is the driver. oshbx builds the image with Docker, and OpenShell starts the sandbox with it.
+- `anthropic` brings the profile of the Anthropic API, for the key `ANTHROPIC_API_KEY`.
+- `pass` is the credential plugin.
+  At setup, it reads that key from `pass`.
+
+oshbx prints one `==> enabled NAME` line per plugin.
+
+These plugins come bundled with oshbx, so they run without asking for trust.
 A plugin of your own, in `~/.config/oshbx/plugins/`,
-shows what it asks for at `oshbx plugins enable` and asks you to confirm it once.
+lists what it asks for when you enable it and asks you to confirm once.
+The [page of the plugins](plugins.md) describes each one.
 
-## Add a key
+## 2. Add the key
 
-A harness needs the key of its provider, and a credential plugin hands the key to oshbx.
-With `pass`, store the key under the name that the profile of the provider names:
+Store your Anthropic key in `pass`, under `openshell/` and the name of the key:
 
 ```sh
 pass insert openshell/ANTHROPIC_API_KEY
 ```
 
-Other plugins read keys from the keychain of macOS or the Secret Service of Linux.
+OpenShell keeps the key, and the sandbox works with a placeholder for it.
+The other credential plugins read keys from the keychain of macOS or from the Secret Service of Linux.
 
-## Set up
+## 3. Set up
 
 ```sh
 oshbx setup && oshbx diagnose
 ```
 
-`oshbx setup` configures the profiles and the providers of OpenShell.
-`oshbx diagnose` checks the host, the gateway, the profiles, and the configuration.
+`oshbx setup` gives OpenShell the [profiles](https://docs.nvidia.com/openshell/latest/how-it-works/providers/profiles)
+and the providers that the plugins bring, each with its key.
+`oshbx diagnose` then checks the host, the gateway, the profiles, and the configuration.
+It prints an `ok` line for each check that passes, and a `FAIL` line with a remedy for each one that fails.
 
-## Run
+## 4. Run a session
 
 ```sh
 cd my-project
-oshbx          # start a session with the default harness
-oshbx claude   # start a session with a specific harness
+oshbx
 ```
 
-The agent runs in the sandbox, on a copy of your working tree.
-When it exits, `oshbx` merges its changes back into your working tree, uncommitted.
+The first run builds the image of the sandbox. oshbx prints one `==>` line per step.
+It creates the sandbox and pushes your working tree into it.
+Then it starts Claude Code, which works on a copy of your working tree, uncommitted edits included.
+
+To run a specific harness, name it: `oshbx claude`.
+
+## 5. Read the changes
+
+When the agent exits, oshbx pulls the changes back into your working tree.
+It does so whatever the exit status of the agent.
+The changes come back uncommitted, on top of your own edits:
+
+```sh
+git status
+git diff
+```
+
+Commit them as you would commit any other change.
+
+If the agent and you edited the same lines of a file,
+the file comes back with both versions between conflict markers. oshbx prints a `CONFLICT` line for each one.
+[Conflicts](conflicts.md) shows how to resolve them.
+
+If the pull fails for another reason, the changes stay in the sandbox.
+Run `oshbx pull` to try again.
+You can also run it while a session runs, to bring its work back before it ends.
 
 ## Choose a default
 
@@ -57,13 +95,3 @@ oshbx plugins harness default claude
 
 `oshbx plugins credential default NAME` does the same when two or more credential plugins are on.
 `oshbx plugins` shows the default of each group in its `DEFAULT` column.
-
-## Pull again
-
-The changes stay in the sandbox when a pull fails at the end of a session:
-
-```sh
-oshbx pull
-```
-
-Run it to retry, or to bring the work of a running session back meanwhile.

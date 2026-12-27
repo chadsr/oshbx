@@ -205,6 +205,11 @@ oshbx SHALL create a volume it mounts and that doesn't exist with the labels Ope
 - **WHEN** a plugin mounts the volume `shared-tools` and no such volume exists
 - **THEN** oshbx creates it with both labels and mounts it
 
+#### Scenario: Another session creates it first
+
+- **WHEN** oshbx sees that the volume `shared-tools` doesn't exist, and another session of oshbx creates it first
+- **THEN** oshbx goes on and mounts the volume, on a driver that refuses to create a volume that exists
+
 ### Requirement: A mounted volume
 
 A `mount VOLUME DIR [ro]` line of a conf SHALL mount the existing volume that VOLUME names at DIR,

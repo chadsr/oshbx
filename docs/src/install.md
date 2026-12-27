@@ -3,70 +3,61 @@
 ## Requirements
 
 - **Linux** on x86_64 or aarch64, with coreutils and findutils from GNU or busybox, as on Alpine.
-  **macOS** on Apple Silicon with Docker Desktop or alternatives.
+  **macOS** on Apple Silicon, with Docker Desktop or an alternative.
 
 - **Bash 4.4 or later**, `flock`, `jq`, and git 2.38 or later.
-  On macOS, install `bash`, `flock`, and `jq` with `brew install bash flock jq`.
-  Homebrew's bash must come first on `PATH`, since oshbx runs the first `bash` it finds.
+  On macOS, install them with `brew install bash flock jq`.
+  Homebrew's bash must come first on `PATH`, because oshbx runs the first `bash` it finds.
 
 - **OpenShell**, for the `openshell` command and its gateway.
-  To install both, see the [installation guides](https://docs.nvidia.com/openshell/latest/about/installation).
+  The [installation guides of OpenShell](https://docs.nvidia.com/openshell/latest/about/installation) cover both.
 
-- **Docker or Podman**, to use the `docker` or the `podman` plugin.
-  The gateway must use it as its `compute_driver`.
+- **Docker or Podman**, for the `docker` or the `podman` plugin.
+  The gateway of OpenShell must use it as its `compute_driver`.
+  The page of OpenShell on its
+  [gateway configuration file](https://docs.nvidia.com/openshell/latest/how-it-works/gateways/configuration) says how to
+  set it.
 
 - **`allow_driver_config = true` in `gateway.toml`**, for a plugin that mounts a volume, such as `docker-mcp`.
-  [Volumes](configuration.md#volumes) says what that switch opens.
+  The switch lets oshbx pass the mounts to Docker or Podman.
+  OpenShell documents it too, in its
+  [gateway configuration file](https://docs.nvidia.com/openshell/latest/how-it-works/gateways/configuration), and
+  [Volumes](configuration.md#volumes) says when oshbx needs it.
 
-## Download
+A plugin that persists or caches a directory needs `tar` and `gzip` in the sandbox.
+The bundled `alpine` base brings both.
+An image of your own that lacks one saves nothing of these directories, and says so.
+Add it to the image, as a layer of a plugin does with `apk add`.
+
+## Install
 
 Download the file for your system from the [releases](https://github.com/chadsr/oshbx/releases/latest).
 `X.Y.Z` stands for the version of the release.
-
-### Verify a download
-
-A release also has checksums and signatures.
-To check them, run this with `gh` and [cosign](https://github.com/sigstore/cosign):
-
-```sh
-gh release download --repo chadsr/oshbx \
-  --pattern 'oshbx*' --pattern 'SHA256*'
-sha256sum -c SHA256SUMS
-identity="https://github.com/chadsr/oshbx/.github/workflows/release.yml"
-cosign verify-blob --bundle SHA256SUMS.sigstore.json SHA256SUMS \
-  --certificate-identity "$identity@refs/tags/vX.Y.Z" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
+Each release has a Debian package, a Fedora package, and a tarball.
 
 ### Debian package
 
-For Debian and Ubuntu, verify the package and install it:
+For Debian and Ubuntu:
 
 ```sh
-gh attestation verify ./oshbx_X.Y.Z-1_all.deb --repo chadsr/oshbx \
-  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
 sudo apt install ./oshbx_X.Y.Z-1_all.deb
 ```
 
-To remove it, run `sudo apt remove oshbx`.
+To remove the package, run `sudo apt remove oshbx`.
 
 ### Fedora package
 
 ```sh
-gh attestation verify ./oshbx-X.Y.Z-1.noarch.rpm --repo chadsr/oshbx \
-  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
 sudo dnf install ./oshbx-X.Y.Z-1.noarch.rpm
 ```
 
-To remove it, run `sudo dnf remove oshbx`.
+To remove the package, run `sudo dnf remove oshbx`.
 
 ### Other systems
 
-On Alpine, macOS, and any other Linux, verify the tarball, extract it, and link the command:
+On Alpine, macOS, and any other Linux, extract the tarball and link the command:
 
 ```sh
-gh attestation verify ./oshbx_X.Y.Z.tar.gz --repo chadsr/oshbx \
-  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
 mkdir -p ~/.local/share/oshbx
 tar -xzf oshbx_X.Y.Z.tar.gz -C ~/.local/share/oshbx --strip-components=1
 mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
@@ -74,6 +65,9 @@ mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
 
 To remove it, run `rm -rf ~/.local/bin/oshbx ~/.local/share/oshbx ~/.config/fish/completions/oshbx.fish`.
 For the rest, see [Uninstall](uninstall.md).
+
+Each file comes with a checksum, a signature, and a build attestation that you can check before you install it.
+See [Verify a download](#verify-a-download).
 
 ## Completions
 
@@ -91,6 +85,39 @@ mkdir -p "$cfg/fish/completions" &&
   oshbx completion fish > "$cfg/fish/completions/oshbx.fish"
 ```
 
+## Check the installation
+
+```sh
+oshbx --version
+```
+
+Then follow the [Quick start](quick-start.md), which turns the plugins on and sets up OpenShell.
+
+## Verify a download
+
+Each release comes with the checksums of its files in `SHA256SUMS`, a signature of the checksums,
+and a build attestation of each file.
+To check the checksums and the signature, you need `gh` and [cosign](https://github.com/sigstore/cosign):
+
+```sh
+gh release download --repo chadsr/oshbx \
+  --pattern 'oshbx*' --pattern 'SHA256*'
+sha256sum -c SHA256SUMS
+identity="https://github.com/chadsr/oshbx/.github/workflows/release.yml"
+cosign verify-blob --bundle SHA256SUMS.sigstore.json SHA256SUMS \
+  --certificate-identity "$identity@refs/tags/vX.Y.Z" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+To check the attestation of the file that you install, run `gh attestation verify` on it before the install command:
+
+```sh
+gh attestation verify ./oshbx_X.Y.Z-1_all.deb --repo chadsr/oshbx \
+  --signer-workflow chadsr/oshbx/.github/workflows/release.yml
+```
+
+The command takes the Fedora package and the `.tar.gz` tarball the same way.
+
 ## What goes where
 
 | What | Where |
@@ -99,5 +126,3 @@ mkdir -p "$cfg/fish/completions" &&
 | Your settings and your plugins | `~/.config/oshbx/`, see [Configuration](configuration.md) |
 
 oshbx builds the sandbox image from the bundled `alpine` base, unless `~/.config/oshbx/bases/` holds a base of your own.
-
-The [Quick start](quick-start.md) shows how to run a first session.
