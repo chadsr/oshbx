@@ -28,11 +28,18 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: hk util check-conventional-commit <(printf '%s\n' "$PR_TITLE")
-  test-unit:
-    name: Test (unit)
+  test-unit-shard:
+    name: Test (unit ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,6 +66,15 @@ jobs:
           disable_search: true
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+  test-unit:
+    name: Test (unit)
+    needs: test-unit-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: needs.test-unit-shard.result != 'success'
+        run: exit 1
   test-image:
     name: Test (sandbox images)
     needs: lint
@@ -81,12 +97,16 @@ jobs:
         if: matrix.driver == 'podman'
         run: .github/scripts/podman-service.sh
       - run: make test-image
-  test-busybox:
-    name: Test (busybox)
+  test-busybox-shard:
+    name: Test (busybox ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: lint
     runs-on: ubuntu-latest
     container: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       # gcompat and libstdc++ let the JavaScript of actions/checkout run on musl.
       - run: |
@@ -97,9 +117,20 @@ jobs:
         with:
           persist-credentials: false
       - run: chown -R runner "$GITHUB_WORKSPACE"
-      - run: su runner -c "mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- make test"
+      - run: su runner -c "mise install --locked bats jq http:bats-support http:bats-assert http:bats-file && mise exec bats jq -- make test SHARD=$SHARD SHARDS=$SHARDS"
         env:
           OSHBX_TEST_BUSYBOX: 1
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+  test-busybox:
+    name: Test (busybox)
+    needs: test-busybox-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: needs.test-busybox-shard.result != 'success'
+        run: exit 1
   test-macos:
     name: Test (macOS)
     needs: lint
@@ -114,8 +145,8 @@ jobs:
           persist-credentials: false
       - run: mise install --locked bats jq http:bats-support http:bats-assert http:bats-file
       - run: mise exec -- make test
-  test-gateway:
-    name: Test (gateway)
+  test-gateway-shard:
+    name: Test (gateway ${{ matrix.shard }}/${{ strategy.job-total }}) (${{ matrix.driver }})
     needs: lint
     environment: ${{ github.event_name == 'pull_request' && 'heavy-tests' || '' }}
     runs-on: ubuntu-latest
@@ -124,11 +155,14 @@ jobs:
       fail-fast: false
       matrix:
         driver: [docker, podman]
+        shard: [1, 2]
     env:
       OPENSHELL_COMPUTE_DRIVER: ${{ matrix.driver }}
       # TODO: set OPENSHELL_PACKAGE to the first tagged release by hand
       OPENSHELL_PACKAGE: pre
       OPENSHELL_GATEWAY: openshell
+      SHARD: ${{ matrix.shard }}
+      SHARDS: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -189,3 +223,12 @@ jobs:
       - name: Stop the gateway
         if: always()
         run: pkill -x openshelld || true
+  test-gateway:
+    name: Test (gateway)
+    needs: test-gateway-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: needs.test-gateway-shard.result != 'success'
+        run: exit 1

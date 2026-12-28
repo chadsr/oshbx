@@ -41,7 +41,7 @@ docker_mcp_on() {
 }
 # Remove the tool $1 from PATH by replacing a directory that has it with links to its other entries.
 without_tool() {
-  local tool=$1 dir f view
+  local tool=$1 dir view
   local -a dirs=() path=()
   IFS=: read -r -a dirs <<<"$PATH"
   for dir in "${dirs[@]}"; do
@@ -49,9 +49,7 @@ without_tool() {
     if [[ -e "$dir/$tool" ]]; then
       view="$BATS_TEST_TMPDIR/without-$tool/${#path[@]}"
       mkdir -p -- "$view"
-      for f in "$dir"/*; do
-        [[ "${f##*/}" == "$tool" ]] || ln -s -- "$f" "$view"
-      done
+      ln -s -- "$dir"/* "$view"/ && rm -f -- "$view/$tool"
       dir="$view"
     fi
     path+=("$dir")
