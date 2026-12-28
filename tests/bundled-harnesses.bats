@@ -542,9 +542,8 @@ run_installer() {
   run_installer codex aarch64
   assert_failure
   assert_output --partial 'testbase 1'
-  # npm installs the package of the build alone, so each architecture has to be named.
-  assert_file_contains "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-arm64"'
-  assert_file_contains "$ROOT/plugins/codex/image/package.json" '"@openai/codex-linux-x64"'
+  # The package of npm brings the build of each architecture as an optional dependency, so it alone is named.
+  assert_file_contains "$ROOT/plugins/codex/image/package.json" '"@openai/codex": '
 }
 
 # Run the jq expression $2 on the bundled configuration of $1. The plugin is named in the output.
