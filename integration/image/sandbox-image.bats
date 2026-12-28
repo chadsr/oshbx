@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bats
 load 'test_helper'
+bats_require_minimum_version 1.5.0
 
 setup_file() {
   real_tools
@@ -115,7 +116,8 @@ setup_file() {
   local -a argv
   for shell in 'sh -c' 'bash -lc' 'bash -ic'; do
     read -r -a argv <<<"$shell"
-    run "$DRIVER" run --rm --network none "$TAG" "${argv[@]}" env
+    # bash -i without a tty writes to stderr, and the two streams of a container can interleave once `run` merges them.
+    run --separate-stderr "$DRIVER" run --rm --network none "$TAG" "${argv[@]}" env
     [[ "$status" == 0 ]] || fail "a shell of the image did not start as $shell"
     for pin in "${PINNED[@]}"; do
       grep -qxF "$pin" <<<"$output" || fail "a shell of the image started as $shell has not $pin"
