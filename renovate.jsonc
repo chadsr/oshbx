@@ -69,11 +69,6 @@
       "groupName": "claude code",
       "matchDepNames": ["@anthropic-ai/claude-code-*"]
     },
-    // Both architectures have to be the same release.
-    {
-      "groupName": "codex",
-      "matchDepNames": ["@openai/codex-*"]
-    },
     // The four executables of pnpm are one release: both architectures and both libc.
     {
       "groupName": "pnpm",

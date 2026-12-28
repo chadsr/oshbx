@@ -380,3 +380,6 @@ teardown_world() {
   [[ ! -e "$SCRATCH" ]] || left+=" the scratch $SCRATCH"
   [[ -z "$left" ]] || fail "left behind: $left"$'\n'"sandbox delete said: ${del:-nothing}"
 }
+
+# Each test ends with its world gone, unless the file overrides this and calls teardown_world last.
+teardown() { teardown_world; }
