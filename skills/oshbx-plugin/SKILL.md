@@ -25,7 +25,7 @@ Write `_` for each `-` of the name in a function, as `my_tool_setup_pre` for `my
 | `sandbox.sh` | Functions that run in the sandbox, in POSIX sh |
 | `image/Dockerfile` | A layer on the base image |
 | `network.yaml` | The network rules the tool needs. A drop-in line `network` alone leaves it out |
-| `profile.yaml` | A provider profile of OpenShell, with an `id:` and its variables under `env_vars:`, which `oshbx setup` reads |
+| `profile.yaml` | A provider profile of OpenShell, with an `id:` and its variables under `env_vars:`, which `oshbx setup` reads. Keep `stable_placeholder: true` on each credential |
 | `README.md` | What the plugin adds. oshbx reads it nowhere |
 
 ## The conf

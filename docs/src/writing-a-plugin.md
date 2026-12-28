@@ -21,7 +21,7 @@ A directory with none of them is no plugin, and oshbx stops when it finds one th
 | `sandbox.sh` | Functions that run in the sandbox, in POSIX sh |
 | `image/Dockerfile` | A layer on the base image |
 | `network.yaml` | The network rules the tool needs |
-| `profile.yaml` | A provider profile of OpenShell, which `oshbx setup` reads with the profiles of the folder |
+| `profile.yaml` | A provider profile of OpenShell, which `oshbx setup` reads with the profiles of the folder. Keep `stable_placeholder: true` on each credential: a key that `oshbx setup` replaces then comes to the agents that run |
 | `README.md` | What the plugin adds. oshbx reads it nowhere, so a change to it asks for no new trust. |
 
 A directory named `<name>.d` beside the plugins is a [drop-in directory](#drop-ins), and no plugin.
