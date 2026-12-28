@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@openai/codex": "0.179.0"
+    "@openai/codex": "0.180.0"
   },
   "name": "oshbx-codex-layer",
   "private": true
