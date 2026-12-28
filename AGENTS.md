@@ -19,6 +19,7 @@ The tools are pinned with mise: run `mise install --locked` once, then every com
 - Spec-driven with OpenSpec: the requirement and scenario first, then the test named after them in `tests/<spec>.bats`.
   Run it first and watch it fail, then make it pass.
 - A new command reaches `USAGE` and `COMMANDS` in `oshbx`, `completions/` and `docs/src/commands.md`.
+- Keep code, docs and skills in sync: a change to what oshbx does updates `docs/` and `skills/`.
 - `*.AGENTS.md` and `plugins/*/image/CLAUDE.md` are instructions for the agent in the sandbox, not for this repo.
 
 ## Tests

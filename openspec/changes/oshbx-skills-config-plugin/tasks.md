@@ -12,7 +12,7 @@ The work runs without Docker and without a gateway.
 
 ## 1. The tests
 
-- [ ] 1.1 `tests/skills.bats` on `common_setup`, with the six tests of decision 7.
+- [x] 1.1 `tests/skills.bats` on `common_setup`, with the six tests of decision 7.
       - `skills: A skill for each job (The two skills)` lists `skills/` and finds `oshbx-config`
       and `oshbx-plugin`. - `skills: The front matter of a skill (The front matter)` reads the front matter of each
       `SKILL.md` and finds `name` equal to its directory.
@@ -31,7 +31,7 @@ The work runs without Docker and without a gateway.
 
 ## 2. `skills/oshbx-config`
 
-- [ ] 2.1 `skills/oshbx-config/SKILL.md` as decisions 2, 3 and 5 say.
+- [x] 2.1 `skills/oshbx-config/SKILL.md` as decisions 2, 3 and 5 say.
       It starts with the front matter.
       The rules of decision 5 come before any command, and then comes the table from what the user wants to the command.
       After them come the keys of `config`, the files of its folder, a key for a profile,
@@ -40,27 +40,27 @@ The work runs without Docker and without a gateway.
 
       Verify: `hk check skills/oshbx-config` passes, and the four tests that read the file pass for `oshbx-config`.
 
-- [ ] 2.2 Read the two scenarios without a test, `A drop-in on a bundled plugin` and `Turning a plugin on`,
+- [x] 2.2 Read the two scenarios without a test, `A drop-in on a bundled plugin` and `Turning a plugin on`,
       of *The user stays in charge*.
 
       Verify by reading that each one says what its scenario says.
 
 ## 3. `skills/oshbx-plugin`
 
-- [ ] 3.1 `skills/oshbx-plugin/SKILL.md` as decisions 2, 4 and 6 say,
+- [x] 3.1 `skills/oshbx-plugin/SKILL.md` as decisions 2, 4 and 6 say,
       with the example of decision 6 as its first block fenced `conf` and with the checks
       that end at the user turning the plugin on.
 
       Verify: `hk check skills/oshbx-plugin` passes, and `bats --print-output-on-failure tests/skills.bats` passes six times.
 
-- [ ] 3.2 Read the scenario without a test, `The wants of a plugin written`.
+- [x] 3.2 Read the scenario without a test, `The wants of a plugin written`.
 
       Verify by reading that the file says to run `oshbx plugins wants NAME` and to show its output to the user.
       It also says that `oshbx plugins enable NAME` belongs to the user.
 
 ## 4. The package and the convention
 
-- [ ] 4.1 `.gitattributes`: `/skills export-ignore`, beside `/tests`.
+- [x] 4.1 `.gitattributes`: `/skills export-ignore`, beside `/tests`.
 
       Verify with an archive of a throwaway index that doesn't show `skills` and commits nothing:
 
@@ -71,13 +71,13 @@ The work runs without Docker and without a gateway.
       git archive "$(GIT_INDEX_FILE=$idx git write-tree)" | tar -t | cut -d/ -f1 | sort -u
       ```
 
-- [ ] 4.2 `AGENTS.md`: the line of decision 8 under Conventions, after the line on a new command.
+- [x] 4.2 `AGENTS.md`: the line of decision 8 under Conventions, after the line on a new command.
 
       Verify: `hk check AGENTS.md` passes, and `wc -l AGENTS.md` counts 60 lines at most.
 
 ## 5. The whole
 
-- [ ] 5.1 `review` reads the diff.
+- [x] 5.1 `review` reads the diff.
       It checks every command, key, hook, helper and refusal of the two skills against `oshbx`,
       `lib/oshbx/` and `plugins/`, and each line of the delta against the tests.
       Fix or answer each finding.
@@ -85,11 +85,11 @@ The work runs without Docker and without a gateway.
 
       Verify by reading that every finding got fixed or answered.
 
-- [ ] 5.2 The lint passes: `hk check --all`.
+- [x] 5.2 The lint passes: `hk check --all`.
 
-- [ ] 5.3 The suite passes: `bats --recursive --print-output-on-failure tests`.
+- [x] 5.3 The suite passes: `bats --recursive --print-output-on-failure tests`.
 
-- [ ] 5.4 The change validates: `openspec validate oshbx-skills-config-plugin --strict`.
+- [x] 5.4 The change validates: `openspec validate oshbx-skills-config-plugin --strict`.
 
 ## Workflow follow-up
 

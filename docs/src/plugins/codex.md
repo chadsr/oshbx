@@ -38,7 +38,7 @@ Codex sends the key as a Bearer token in the `authorization` header.
 Codex has no official image.
 It's published on npm as a shim of Node with a platform package per target.
 For Linux it publishes a static binary per architecture, built for musl.
-The layer lists the two packages of Linux and keeps the one that runs on the base.
+The layer lists the package of npm and keeps the build of Linux that runs on the base.
 It takes the architecture of the build alone, since a static binary doesn't need the libc of the base.
 When none runs, the build stops and names the base.
 
