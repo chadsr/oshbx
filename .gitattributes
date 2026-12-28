@@ -19,4 +19,5 @@
 /oshbx export-subst
 /packaging export-ignore
 /renovate.jsonc export-ignore
+/skills export-ignore
 /tests export-ignore
