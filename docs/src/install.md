@@ -11,12 +11,15 @@
 
 - **OpenShell**, for the `openshell` command and its gateway.
   The [installation guides of OpenShell](https://docs.nvidia.com/openshell/latest/about/installation) cover both.
+  Its [support matrix](https://docs.nvidia.com/openshell/latest/about/support-matrix) says which releases it supports.
 
 - **Docker or Podman**, for the `docker` or the `podman` plugin.
   The gateway of OpenShell must use it as its `compute_driver`.
   The page of OpenShell on its
   [gateway configuration file](https://docs.nvidia.com/openshell/latest/how-it-works/gateways/configuration) says how to
   set it.
+  The [support matrix of OpenShell](https://docs.nvidia.com/openshell/latest/about/support-matrix) gives the versions of
+  Docker and Podman, and the kernel that the host needs.
 
 - **`allow_driver_config = true` in `gateway.toml`**, for a plugin that mounts a volume, such as `docker-mcp`.
   The switch lets oshbx pass the mounts to Docker or Podman.
