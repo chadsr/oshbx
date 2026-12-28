@@ -423,8 +423,7 @@ after_upload() {
 
 @test "bundled-plugins: The lock file of the pnpm layer (Renovate updates pnpm): each executable is a dependency, not an optional one, and the lock file has an entry for each" {
   local dir name
-  # npm leaves out an optional dependency that fails a check without a word, and so it does when Renovate
-  # regenerates the lock file with a date before a release younger than the minimum age.
+  # Renovate's regeneration of the lock file leaves an optional dependency out without a word.
   for dir in "$ROOT"/plugins/*/image; do
     [[ -f "$dir/package-lock.json" ]] || continue
     run jq -e 'has("optionalDependencies")' "$dir/package.json"
