@@ -401,8 +401,8 @@ after_upload() {
   assert_success
   checked_after_build uv
   # One image for each libc, and the one for the libc of the base gives the executable.
-  assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+-alpine AS uv-musl$'
-  assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+ AS uv-glibc$'
+  assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+-alpine(@sha256:[0-9a-f]{64})? AS uv-musl$'
+  assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+(@sha256:[0-9a-f]{64})? AS uv-glibc$'
   assert_file_matches "$layer" '^      cp "/usr/local/src/uv-[$]libc" /usr/local/bin/uv && /usr/local/bin/uv --version && break; \\$'
 }
 
@@ -414,11 +414,26 @@ after_upload() {
   assert_success
   checked_after_build pnpm
   # One install for each libc, and the stage whose node runs on the base gives the executable.
-  assert_equal 2 "$(grep -c '^COPY package.json package-lock.json \./$' "$layer")"
+  assert_equal 2 "$(grep -c '^COPY package.json package-lock.json \.npmrc \./$' "$layer")"
   assert_equal 2 "$(grep -c '^RUN npm ci --ignore-scripts$' "$layer")"
   # The stage whose node runs on the base gives the executable.
   assert_file_matches "$layer" '^      cp "/usr/local/src/node-[$]libc" /usr/local/bin/node && /usr/local/bin/node --version \\$'
-  assert_file_matches "$layer" '^      && cp "/usr/local/src/pnpm-[$]libc".*/pnpm /usr/local/bin/pnpm && break; \\$'
+  assert_file_matches "$layer" '^      && cp "/usr/local/src/pnpm-[$]libc/[$]exe/pnpm" /usr/local/bin/pnpm && break; \\$'
+}
+
+@test "bundled-plugins: The lock file of the pnpm layer (Renovate updates pnpm): each executable is a dependency, not an optional one, and the lock file has an entry for each" {
+  local dir name
+  # npm leaves out an optional dependency that fails a check without a word, and so it does when Renovate
+  # regenerates the lock file with a date before a release younger than the minimum age.
+  for dir in "$ROOT"/plugins/*/image; do
+    [[ -f "$dir/package-lock.json" ]] || continue
+    run jq -e 'has("optionalDependencies")' "$dir/package.json"
+    [[ "$status" -ne 0 ]] || fail "$dir declares optional dependencies"
+    while read -r name; do
+      run jq -e --arg name "$name" '.packages["node_modules/\($name)"]' "$dir/package-lock.json"
+      [[ "$status" -eq 0 ]] || fail "the lock file of $dir has no entry for $name"
+    done < <(jq -r '.dependencies | keys[]' "$dir/package.json")
+  done
 }
 
 @test "bundled-plugins: The cache of pnpm (A replacement sandbox): a replacement sandbox on the same platform starts with what the cache holds" {
