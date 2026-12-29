@@ -5,7 +5,7 @@ USER root
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc; fi
 # The upstream image ships a musl binary, so this layer needs the alpine base.
-COPY --from=ghcr.io/anomalyco/opencode:2.6.7@sha256:4904d08514cf5013bff093dbeafdd683bfb0ab32ac491aa68346b27516db2da0 /usr/local/bin/opencode /usr/local/bin/opencode
+COPY --from=ghcr.io/anomalyco/opencode:2.7.0@sha256:eec89022e4457f0d8039f279ac30a12724c705a78f5d24ed57cbca2db0d7739c /usr/local/bin/opencode /usr/local/bin/opencode
 # Root-owned under /etc so the sandbox user cannot modify it.
 # oshbx stages oshbx-instructions.md beside the files of the layer: the instruction lines of the plugins.
 COPY opencode.jsonc sandbox.AGENTS.md oshbx-instructions.md /etc/opencode/
