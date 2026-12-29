@@ -1,8 +1,9 @@
 # Tasks
 
-`oshbx-plugin-model` is archived: `after_push`, `cache` and `check_image` run from a `plugin.conf`,
-mise is the template of each plugin, and its cache has made the round trip through the gateway.
-Each scenario of the delta gets a test named after it, except the ones that say what a README says:
+`oshbx-plugin-model` is archived: `after_push`,
+`cache` and `check_image` run from a `plugin.conf`. mise is the template of each plugin,
+and its cache has made the round trip through the gateway.
+Each scenario of the delta gets a test named after it, except the ones that say what a README says.
 `vale` reads the pages, and a test of their sentences breaks at each rewording.
 
 - `tests/bundled-plugins.bats`: the scenarios of `The environment of a uv project`, of pnpm and of npm.
@@ -29,23 +30,27 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       In `tests/bundled-plugins.bats`, add `The network rules of uv (The hosts)`: with the plugin alone on,
       the policy lists each host of the file, its keys start with `uv_` and its `binaries` names `/usr/local/bin/uv`.
       Verify: `hk check plugins/uv/network.yaml` passes, and the test passes.
-- [x] 1.3 `plugins/uv/image/Dockerfile`: `ARG BASE` and `FROM ${BASE}`,
-      the images of uv for its musl build and its glibc build, each named by its version tag,
-      the executable that runs copied to `/usr/local/bin/uv`, and a failure whose message gives the base.
+- [x] 1.3 `plugins/uv/image/Dockerfile`: `ARG BASE` and `FROM ${BASE}`.
+      It uses the images of uv for its musl build and its glibc build, each named by its version tag.
+      The executable that runs is copied to `/usr/local/bin/uv`.
+      A failure gives the base in its message.
       Renovate pins the digest of the index of each (`docker:pinDigests`).
       The rest of the image is unchanged.
-      In `tests/bundled-plugins.bats`, add `The uv layer (The check)`, on the test of mise:
-      `docker run --rm --network none oshbx-sandbox uv --version` comes after the build of `oshbx-sandbox`.
+      In `tests/bundled-plugins.bats`, add `The uv layer (The check)`, on the test of mise.
+      There, `docker run --rm --network none oshbx-sandbox uv --version` comes after the build of `oshbx-sandbox`.
       Verify: `hk check plugins/uv/image` passes, and the test passes.
       CI builds the layer on both bases in 4.1.
-- [x] 1.4 `plugins/uv/README.md` by `The README of a bundled plugin`:
-      what it needs on the host (nothing) and in the sandbox
+- [x] 1.4 `plugins/uv/README.md` by `The README of a bundled plugin`.
+      It covers what it needs on the host (nothing) and in the sandbox
       (its layer, or `uv` in the image with `from=` or `template=`).
-      It says what it declares, where the install goes, that the session opens where the `uv.lock` is,
-      that a lock out of date is a warning and nothing is written, that the scripts of the packages run,
-      that the cache comes back on the same platform and is downloaded again on another one, where the archive is,
-      how big it gets and which file to remove to drop it,
-      and that a package with no wheel for musl fails the install on alpine and that a base with glibc is the way.
+      It says what it declares and where the install goes.
+      It also says that the session opens where the `uv.lock` is.
+      A lock out of date is a warning and nothing is written, it says.
+      The scripts of the packages run.
+      The cache comes back on the same platform and is downloaded again on another one.
+      The README says where the archive is, how big it gets and which file to remove to drop it.
+      It also says that a package with no wheel for musl fails the install on alpine,
+      and that a base with glibc is the way.
       The hosts the policy allows come last.
       It shows the drop-ins, as the page of mise does: `uv.d/10-reset.conf` with `network` alone,
       then `uv.d/20-mine.yaml` with entries whose keys start with `uv_`.
@@ -68,19 +73,20 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       In `tests/bundled-plugins.bats`, add `The network rules of pnpm (The hosts)`.
       Verify: `hk check plugins/pnpm/network.yaml` passes, and the test passes.
 - [x] 2.3 `plugins/pnpm/image/`: a `package.json` that names `@pnpm/exe.linux-x64`, `-x64-musl`,
-      `-arm64` and `-arm64-musl` at `12.30.1`, with its `package-lock.json`,
-      and a `Dockerfile` that runs `npm ci --ignore-scripts` in the alpine image of node and in the trixie one,
-      then copies the executable that runs to `/usr/local/bin/pnpm` and `node` to `/usr/local/bin/node`,
+      `-arm64` and `-arm64-musl` at `12.30.1`, with its `package-lock.json`.
+      The `Dockerfile` runs `npm ci --ignore-scripts` in the alpine image of node and in the trixie one.
+      Then it copies the executable that runs to `/usr/local/bin/pnpm` and `node` to `/usr/local/bin/node`,
       as the layer of `openspec` takes node.
       `renovate.jsonc` moves the four `@pnpm/exe.*` as one release.
       In `tests/bundled-plugins.bats`, add `The pnpm layer (The check)`.
       Verify: `hk check plugins/pnpm/image renovate.jsonc` passes, and the test passes.
 - [x] 2.4 `plugins/pnpm/README.md` and `docs/src/plugins/pnpm.md`, with the row and the line, as 1.4 does for uv.
-      The README says that pnpm 10 and later blocks the scripts of dependencies unless the repository allowlists them,
-      that the layer brings Node.js at one version, `26.15.0`, and that `.nvmrc`,
+      The README says that pnpm 10 and later blocks the scripts of dependencies unless the repository allowlists them.
+      It also says that the layer brings Node.js at one version, `26.15.0`, and that `.nvmrc`,
       `.node-version` and `engines` are not read.
-      It names `use-node-version` in `pnpm-workspace.yaml` as the way of pnpm itself: pnpm fetches that Node,
-      `pnpm run` uses it, and a bare `node` is the one of the layer, which 4.3 tests.
+      It names `use-node-version` in `pnpm-workspace.yaml` as the way of pnpm itself. pnpm fetches that Node,
+      and `pnpm run` uses it.
+      A bare `node` is the one of the layer, which 4.3 tests.
       In `tests/bundled-plugins.bats`, add `The cache of pnpm (A replacement sandbox)`.
       Verify: `vale plugins/pnpm docs/src/plugins/pnpm.md docs/src/plugins.md docs/src/SUMMARY.md` passes,
       `mdbook build docs` passes, and the test passes.
@@ -102,16 +108,18 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       In `tests/bundled-plugins.bats`, add `The npm layer (The check)`.
       Verify: `hk check plugins/npm/image` passes, and the test passes.
 - [x] 3.4 `plugins/npm/README.md` and `docs/src/plugins/npm.md`, with the row and the line, as 1.4 does for uv.
-      The README says that `npm ci` writes `node_modules` again at each push, from the cache,
-      that every `node` process may reach the registry, that the layer brings Node.js at one version, `26.15.0`,
-      that `.nvmrc`, `.node-version` and `engines` are not read,
-      and that under `engine-strict` an install on another Node fails, naming the version npm wants.
+      The README says that `npm ci` writes `node_modules` again at each push, from the cache.
+      It also says that every `node` process may reach the registry.
+      The layer brings Node.js at one version, `26.15.0`, it says.
+      Then it says that `.nvmrc`, `.node-version` and `engines` are not read.
+      An install on another Node fails under `engine-strict`, naming the version npm wants, it says.
       In `tests/bundled-plugins.bats`, add `The cache of npm (A replacement sandbox)`.
       Verify: `vale plugins/npm docs/src/plugins/npm.md docs/src/plugins.md docs/src/SUMMARY.md` passes,
       `mdbook build docs` passes, and the test passes.
 - [x] 3.5 In `tests/bundled-plugins.bats`, add `The install stays in the sandbox (A repository that doesn't ignore it)`,
-      over the three plugins: a repository with its lockfile and no ignore for the directory of the install,
-      and a harness that writes a file under that directory in the sandbox.
+      over the three plugins.
+      The repository has its lockfile and no ignore for the directory of the install.
+      A harness writes a file under that directory in the sandbox.
       After the push, `.git/info/exclude` of the sandbox's checkout lists the directory, the pull leaves the file out,
       and a second push keeps it.
       Verify: the test passes for each plugin.
@@ -129,11 +137,12 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       CI runs it in Test (sandbox images).
 - [x] 4.2 `integration/gateway/test_helper.bash`: `uv`,
       `pnpm` and `npm` join the mocks that `real_tools` refuses first on PATH.
-      `integration/gateway/state.bats` gets `The cache of uv (A replacement sandbox)`,
-      and the same for pnpm and for npm, on the tests of the cache of mise,
-      each with a repository whose lockfile names a package that has a build for musl
-      (`pyproject.toml` with `uv.lock`, `package.json` with `pnpm-lock.yaml`, `package.json` with `package-lock.json`):
-      the push installs it and the pull saves each `cache` directory once.
+      `integration/gateway/state.bats` gets `The cache of uv (A replacement sandbox)`, and the same for pnpm and npm,
+      on the tests of the cache of mise.
+      Each has a repository whose lockfile names a package that has a build for musl.
+      That is `pyproject.toml` with `uv.lock`,
+      `package.json` with `pnpm-lock.yaml` or `package.json` with `package-lock.json`.
+      The push installs it, and the pull saves each `cache` directory once.
       Once two pushes have installed, a third that has nothing to install saves nothing,
       the hash of each archive being as it was.
       A sandbox that replaces the first installs from the cache, since the pull after its push saves nothing.
@@ -146,8 +155,9 @@ Both integration suites need one, and CI runs them in its jobs Test (sandbox ima
       and whose `pnpm-lock.yaml` names a package.
       After the push, `pnpm run` in the sandbox reports that Node and a bare `node` reports `v26.15.0`,
       with the Node below `/sandbox/.local/share/pnpm`.
-      Should that Node not run on the base, `nodejs.org` goes from decision 8,
-      from the requirement *The network rules of pnpm*, from the fragment and from the README.
+      Should that Node not run on the base,
+      `nodejs.org` goes from decision 8 and from the requirement *The network rules of pnpm*.
+      It also goes from the fragment and from the README.
       Verify: the file passes where a gateway is registered and the driver runs,
       and fails before its first test where neither does.
       CI runs it in Test (gateway).

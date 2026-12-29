@@ -1,6 +1,8 @@
 # `openspec` plugin
 
-The OpenSpec store a repository declares, and the OpenSpec configuration of the host.
+The plugin syncs the OpenSpec store that a repository declares into the sandbox.
+It also copies the OpenSpec configuration of the host in.
+Both come from the host.
 
 - **Needs on the host** `openspec`, which resolves the store a repository declares with `openspec context --json`.
 - **Needs in the sandbox** its layer, which brings the `openspec` command.

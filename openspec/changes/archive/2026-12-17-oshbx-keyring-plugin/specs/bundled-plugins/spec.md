@@ -4,8 +4,8 @@
 
 ### Requirement: The credentials in the keychain
 
-The keychain-macos plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone:
-the generic password of service `openshell` and account `NAME` in the keychain of macOS.
+The keychain-macos plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone.
+That is the generic password of service `openshell` and account `NAME` in the keychain of macOS.
 Where `security` isn't on PATH, the hook SHALL return 1, and oshbx asks the next plugin.
 
 #### Scenario: An entry for the keychain-macos plugin
@@ -30,8 +30,8 @@ Where `security` isn't on PATH, the hook SHALL return 1, and oshbx asks the next
 
 ### Requirement: The credentials in the Secret Service
 
-The secret-service-linux plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone:
-the secret with the attributes `service=openshell` and `username=NAME` in the Secret Service.
+The secret-service-linux plugin SHALL give, in its `secret` hook, each credential the other plugins leave alone.
+That is the secret with the attributes `service=openshell` and `username=NAME` in the Secret Service.
 Where `secret-tool` isn't on PATH, the setup SHALL stop and say which package has the tool.
 
 #### Scenario: An entry for the secret-service-linux plugin

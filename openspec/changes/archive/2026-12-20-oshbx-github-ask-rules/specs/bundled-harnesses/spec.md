@@ -5,9 +5,10 @@
 ### Requirement: The ask rules a plugin adds
 
 Each bundled harness SHALL have a directory of its own under `/etc` where a plugin adds a rule
-that makes the harness ask the user before the agent runs a command.
-The directory SHALL have one file for each plugin, named after the plugin,
-and a plugin that sorts later by name SHALL replace the file of an earlier one. oshbx SHALL put nothing of its own in
+that makes the harness ask the user.
+The harness asks before the agent runs a command.
+The directory SHALL have one file for each plugin, named after the plugin.
+A plugin that sorts later by name SHALL replace the file of an earlier one. oshbx SHALL put nothing of its own in
 that directory.
 
 #### Scenario: The place is empty
@@ -90,8 +91,8 @@ The build SHALL stop when a file holds another table.
 For OpenCode the directory SHALL be `/etc/opencode/ask`, and a file in it SHALL hold an array of statements of policy.
 The script of the fixed list SHALL write the statements of each file into the `policies` of
 `/etc/opencode/opencode.json`, after those of the fixed list.
-A statement with `deny` SHALL make OpenCode ask the user each time the agent runs the command it names,
-and the configuration of the host or of a project SHALL NOT lift it.
+A statement with `deny` SHALL make OpenCode ask the user each time the agent runs the command it names.
+The configuration of the host or of a project SHALL NOT lift it.
 The build SHALL stop when a file isn't a JSON array.
 
 #### Scenario: A rule is a statement of policy
@@ -116,8 +117,8 @@ The build SHALL stop when a file isn't a JSON array.
 
 ### Requirement: The README of a harness says how a plugin adds an ask rule
 
-The README of each bundled harness SHALL say how a plugin adds a rule that asks before a command:
-the directory of that harness, and the form of the rule in it.
+The README of each bundled harness SHALL say how a plugin adds a rule that asks before a command.
+It SHALL name the directory of that harness, and the form of the rule in it.
 
 #### Scenario: The README gives the place
 

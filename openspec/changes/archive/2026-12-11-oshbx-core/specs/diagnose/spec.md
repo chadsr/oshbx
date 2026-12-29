@@ -2,8 +2,9 @@
 
 ## Purpose
 
-`oshbx diagnose`: one command that checks every link a session needs and names the fix of each one that fails,
-so that nobody has to guess which piece is missing.
+`oshbx diagnose` is one command.
+It checks every link a session needs and gives the fix of each one that fails.
+The user then knows which piece is missing.
 
 ## ADDED Requirements
 

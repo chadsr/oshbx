@@ -34,7 +34,8 @@ The saved state of the sandboxes that stay SHALL stay.
 ### Requirement: The checkout stays where it's
 
 The checkout of the project, and every extra checkout, SHALL be a plain directory of the sandbox,
-at the same path in every sandbox, so `openshell sandbox download` and the editor keep working.
+at the same path in every sandbox.
+That way `openshell sandbox download` and the editor keep working.
 The sandbox user can move it or remove it, and oshbx SHALL NOT.
 When its path is a link, or something else than a directory, oshbx SHALL treat the checkout as gone.
 A checkout that is gone SHALL come back at the next push.
@@ -101,9 +102,10 @@ It SHALL return once the sandbox exists, holds the saved state of the plugins, a
 
 ### Requirement: The layout marker
 
-At creation oshbx SHALL write a marker in the sandbox: oshbx's layout, the image,
-and a hash of the volumes the plugins mount, the policy,
-and the profiles. oshbx SHALL replace a sandbox whose marker differs from the one it computes at the next start.
+At creation oshbx SHALL write a marker in the sandbox: oshbx's layout and the image.
+The marker also has a hash of the volumes the plugins mount,
+of the policy and of the profiles. oshbx SHALL replace a sandbox whose marker differs from the one it computes at the
+next start.
 
 #### Scenario: A stale marker
 
@@ -124,8 +126,8 @@ and the profiles. oshbx SHALL replace a sandbox whose marker differs from the on
 ### Requirement: Discard keeps a copy first
 
 `oshbx discard` SHALL keep what the sandbox still contains under `refs/oshbx-sync/<sandbox>.discarded-<timestamp>` in
-each of its repositories, and then forget the sandbox with everything oshbx recorded for it, the saved state of the
-plugins alone excepted.
+each of its repositories.
+It SHALL then forget the sandbox with everything oshbx recorded for it, the saved state of the plugins alone excepted.
 The next `oshbx` starts it from the working tree.
 
 #### Scenario: What's kept
@@ -161,9 +163,10 @@ The state oshbx saved for the plugins SHALL stay, and oshbx SHALL name it.
 
 ### Requirement: Prune
 
-`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped, whose sync lock is free,
-that no session uses, and whose project checkout and extra checkouts are as the last push or pull left them,
-with its state.
+`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped,
+whose sync lock is free and that no session uses.
+Its project checkout and extra checkouts must be as the last push or pull left them.
+The sandbox goes with its state.
 Before it deletes a sandbox, it SHALL save what the plugins persist in it.
 It SHALL read every page of the list first, and SHALL do nothing when the gateway doesn't answer.
 For every sandbox it keeps, oshbx SHALL give the command that deals with it.

@@ -2,8 +2,8 @@
 
 ## Why
 
-oshbx gives the programs that run an agent in the sandbox a kind of their own, in an `agents/` folder,
-and a default is set by hand, in an `agent=` line of `config`.
+oshbx gives the programs that run an agent in the sandbox a kind of their own, in an `agents/` folder.
+A default is set by hand, in an `agent=` line of `config`.
 A harness should be a plugin like any other, and a default should be set by a command that says what it sets.
 The plugins that give a provider credential need the same: when two are on, setup should know which one to ask.
 

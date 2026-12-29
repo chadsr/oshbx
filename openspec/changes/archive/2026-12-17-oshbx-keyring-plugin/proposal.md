@@ -3,8 +3,8 @@
 ## Why
 
 `plugins/pass` gives the credentials of the profiles, and no other bundled plugin does.
-A user who keeps secrets in the keychain of macOS or in the Secret Service of Linux has to copy each one into `pass`
-before oshbx can use it.
+A user who keeps secrets in the keychain of macOS
+or in the Secret Service of Linux has to copy each one into `pass`. oshbx reads a secret from `pass` alone.
 Each keyring has one command-line tool: `security`, on every Mac, and `secret-tool`, a package on every distribution.
 Whatever answers the Secret Service behind it, the tool stays the same.
 

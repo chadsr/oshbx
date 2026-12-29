@@ -5,8 +5,8 @@
 ### Requirement: The environment of a uv project
 
 The uv plugin SHALL hold `after_push uv $TARGET` in its `plugin.conf`.
-When the checkout the session opens has a `uv.lock`, each push SHALL run `uv sync --locked` in the sandbox,
-which installs from the lock and leaves the lock and the project as they are.
+When the checkout the session opens has a `uv.lock`, each push SHALL run `uv sync --locked` in the sandbox.
+That installs from the lock and leaves the lock and the project as they are.
 Without one nothing of the kind SHALL run.
 A failure SHALL be a warning: the session starts without the dependencies.
 
@@ -34,8 +34,8 @@ A failure SHALL be a warning: the session starts without the dependencies.
 
 The pnpm plugin SHALL hold `after_push pnpm $TARGET` in its `plugin.conf`.
 When the checkout the session opens has a `pnpm-lock.yaml`,
-each push SHALL run `pnpm install --frozen-lockfile` in the sandbox,
-which installs from the lock and leaves the lock and the project as they are.
+each push SHALL run `pnpm install --frozen-lockfile` in the sandbox.
+That installs from the lock and leaves the lock and the project as they are.
 Without one nothing of the kind SHALL run.
 A failure SHALL be a warning: the session starts without the dependencies.
 
@@ -63,8 +63,8 @@ A failure SHALL be a warning: the session starts without the dependencies.
 ### Requirement: The environment of an npm project
 
 The npm plugin SHALL hold `after_push npm $TARGET` in its `plugin.conf`.
-When the checkout the session opens has a `package-lock.json`, each push SHALL run `npm ci` in the sandbox,
-which installs from the lock and leaves the lock and the project as they are.
+When the checkout the session opens has a `package-lock.json`, each push SHALL run `npm ci` in the sandbox.
+That installs from the lock and leaves the lock and the project as they are.
 Without one nothing of the kind SHALL run.
 A failure SHALL be a warning: the session starts without the dependencies.
 
@@ -106,9 +106,10 @@ and hold `check_image uv` in its `plugin.conf`, which runs `uv --version` in the
 ### Requirement: The pnpm layer
 
 The pnpm plugin SHALL bring a layer with `pnpm` at `/usr/local/bin/pnpm` and Node.js at `/usr/local/bin/node`,
-built for the libc of the base, and hold `check_image pnpm` in its `plugin.conf`,
-which runs `pnpm --version` in the final image.
-Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read,
+built for the libc of the base.
+It SHALL also hold `check_image pnpm` in its `plugin.conf`, which runs `pnpm --version` in the final image.
+Its README SHALL name the Node the layer brings.
+It SHALL say that `.nvmrc`, `.node-version` and `engines` are not read,
 and name `use-node-version` as the way of pnpm itself.
 
 #### Scenario: The check
@@ -130,10 +131,11 @@ and name `use-node-version` as the way of pnpm itself.
 ### Requirement: The npm layer
 
 The npm plugin SHALL bring a layer with Node.js at `/usr/local/bin/node` and `npm` at `/usr/local/bin/npm`,
-built for the libc of the base, and hold `check_image npm` in its `plugin.conf`,
-which runs `npm --version` in the final image.
-Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read,
-and say that an install on another Node fails under `engine-strict`.
+built for the libc of the base.
+It SHALL also hold `check_image npm` in its `plugin.conf`, which runs `npm --version` in the final image.
+Its README SHALL name the Node the layer brings.
+It SHALL say that `.nvmrc`, `.node-version` and `engines` are not read.
+It SHALL also say that an install on another Node fails under `engine-strict`.
 
 #### Scenario: The check
 
@@ -167,8 +169,8 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the uv plugin
-- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one.
+  It also says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The cache of pnpm
 
@@ -186,8 +188,8 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the pnpm plugin
-- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one.
+  It also says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The cache of npm
 
@@ -206,13 +208,13 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the npm plugin
-- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one.
+  It also says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The network rules of uv
 
-The `network.yaml` of the uv plugin SHALL hold the hosts of PyPI and of GitHub, for the Pythons uv manages,
-with keys that start with `uv_` and bound to `/usr/local/bin/uv`.
+The `network.yaml` of the uv plugin SHALL hold the hosts of PyPI and of GitHub, for the Pythons uv manages.
+Its keys start with `uv_` and are bound to `/usr/local/bin/uv`.
 They SHALL join the policy of every sandbox made with the plugin on.
 Its README SHALL say how to add a host or drop the rules that come with the plugin, using a drop-in.
 
@@ -224,14 +226,14 @@ Its README SHALL say how to add a host or drop the rules that come with the plug
 #### Scenario: The page says so
 
 - **WHEN** someone reads the README of the uv plugin
-- **THEN** it names `uv.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host,
-  and it says that a drop-in adds its rules after the ones that come with the plugin
+- **THEN** it names `uv.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host.
+  It says that a drop-in adds its rules after the ones that come with the plugin
 
 ### Requirement: The network rules of pnpm
 
 The `network.yaml` of the pnpm plugin SHALL hold the npm registry and `nodejs.org`,
-for the Node that a `use-node-version` of the repository names,
-with keys that start with `pnpm_` and bound to `/usr/local/bin/pnpm`.
+for the Node that a `use-node-version` of the repository names.
+Its keys start with `pnpm_` and are bound to `/usr/local/bin/pnpm`.
 They SHALL join the policy of every sandbox made with the plugin on.
 Its README SHALL say how to add a host or drop the rules that come with the plugin, using a drop-in.
 
@@ -243,8 +245,8 @@ Its README SHALL say how to add a host or drop the rules that come with the plug
 #### Scenario: The page says so
 
 - **WHEN** someone reads the README of the pnpm plugin
-- **THEN** it names `pnpm.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host,
-  and it says that a drop-in adds its rules after the ones that come with the plugin
+- **THEN** it names `pnpm.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host.
+  It says that a drop-in adds its rules after the ones that come with the plugin
 
 ### Requirement: The network rules of npm
 

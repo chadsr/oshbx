@@ -63,8 +63,8 @@ The configuration of the host SHALL add to the bundled one and SHALL NOT replace
 ### Requirement: A layer extends or overrides the bundled configuration
 
 The README of each bundled harness SHALL give the place where a layer of the user adds configuration
-that extends the bundled one, and SHALL say how a later layer overrides the bundled one. oshbx SHALL leave
-that place empty.
+that extends the bundled one.
+It SHALL also say how a later layer overrides the bundled one. oshbx SHALL leave that place empty.
 
 #### Scenario: The place is empty
 

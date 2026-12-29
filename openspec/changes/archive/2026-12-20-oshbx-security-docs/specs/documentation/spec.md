@@ -4,9 +4,11 @@
 
 ### Requirement: The README says what oshbx decides
 
-The README SHALL have a section right after the features that lists, in plain words for someone new to OpenShell,
-what oshbx decides, from the sandbox and the network to where the agent writes, the keys, the telemetry,
-and whether the agent asks before it acts.
+The README SHALL have a section right after the features.
+It lists, in plain words for someone new to OpenShell, what oshbx decides.
+That goes from the sandbox and the network to where the agent writes.
+It also covers the keys and the telemetry.
+It says too whether the agent asks before it acts.
 Each item SHALL be one line.
 
 #### Scenario: A new user reads the list
@@ -23,15 +25,16 @@ and it SHALL link to the page of the docs on security.
 #### Scenario: The section stays short
 
 - **WHEN** someone reads the section on security of the README
-- **THEN** it says that the agent doesn't ask before it acts, that agents on one repository share a sandbox,
-  that plugins run on the machine and that a host opened is open to the agent,
-  and it links to the page of the docs on security
+- **THEN** it says that the agent doesn't ask before it acts.
+  The text also says that agents on one repository share a sandbox and that plugins run on the machine.
+  It adds that a host opened is open to the agent.
+  It links to the page of the docs on security
 
 ### Requirement: The page on security
 
 `docs/` SHALL have a page on security, listed in the sidebar.
-It SHALL hold an overview diagram of the boundaries, with your machine, the sandbox and what lies outside them,
-and it SHALL say what protects the machine, what it doesn't, and where to report a vulnerability.
+It SHALL hold an overview diagram of the boundaries, with your machine, the sandbox and what lies outside them.
+It SHALL say what protects the machine, what it doesn't, and where to report a vulnerability.
 
 #### Scenario: One picture of the boundaries
 

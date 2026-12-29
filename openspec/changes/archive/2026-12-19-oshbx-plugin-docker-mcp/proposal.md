@@ -10,15 +10,16 @@ Its profile should be the smallest that works.
 A token is not a condition: not everyone runs the Docker MCP Gateway with auth.
 
 The agent of a sandbox can add an MCP server for its next session.
-The bundled configuration of OpenCode has no policy on MCP servers,
-and Claude Code takes its servers from any file of a user while `/etc/claude-code/managed-mcp.json` is absent.
+The bundled configuration of OpenCode has no policy on MCP servers.
+Claude Code takes its servers from any file of a user while `/etc/claude-code/managed-mcp.json` is absent.
 A fixed list under `/etc`, composed at build time from what the plugins bring, closes that for every harness.
 
 ## What Changes
 
 - A fixed list of MCP servers in each bundled harness.
-  The plugin of each harness holds a script that writes the one file its harness takes MCP servers from,
-  out of the files of a directory of its own under `/etc`: JSON for OpenCode and Claude Code, TOML for Codex.
+  The plugin of each harness comes with a script.
+  It writes the one file its harness takes MCP servers from, out of the files of a directory of its own under `/etc`.
+  That file is JSON for OpenCode and Claude Code, and TOML for Codex.
   Its layer runs the script, and the list is there even when no plugin adds a server.
   For OpenCode the file has a policy that denies every MCP server but those in the list.
   For Codex the file is `/etc/codex/requirements.toml`, which allows each server by name,
@@ -49,8 +50,9 @@ A fixed list under `/etc`, composed at build time from what the plugins bring, c
 - A docs page for the plugin, and the Purpose of `bundled-plugins` names it.
 - Not here:
   - `.mcp.json`: four harnesses read it and no standard backs it.
-  - A core `oshbx_mcp` declaration: the plugin API has no hook for a build,
-    and a script in the base would tie oshbx to the format of each harness.
+  - A core `oshbx_mcp` declaration.
+    The plugin API has no hook for a build.
+    A script in the base would tie oshbx to the format of each harness.
     The script belongs to the plugin of the harness, which knows that format.
   - A fragment of JSON for Codex, translated by the script.
     Codex reads its configuration as TOML, and the fragment is what a plugin would paste into that file.

@@ -5,24 +5,26 @@ Each specification has a test file under `tests/`, named after it, and each of i
 `tests/test_helper.bash` has `use_bundled KIND NAME`, `stub_agent` and `agent_binary`,
 and `use_bundled agent NAME` is called from most test files.
 The tasks edit `README.md`, the pages under `docs/src/`, the tests and the README of each plugin.
-The docs are pages: `plugins.md` holds the table of what's bundled, `writing-a-plugin.md` the anatomy and the hooks,
-`commands.md`, `configuration.md` and `quick-start.md` the rest, and each plugin has its own page.
+The docs are pages.
+`plugins.md` has the table of what's bundled, and `writing-a-plugin.md` the anatomy and the hooks.
+The rest is in `commands.md`, `configuration.md` and `quick-start.md`.
+Each plugin has its own page.
 The suite is red from task 1.1 until 1.6 has run.
 Each group after that starts with its tests and ends green.
 The message and the columns a test asserts are in the scenarios of the delta of its specification.
 
 ## 1. The plugins folder and the vocabulary
 
-- [x] 1.1 In `tests/test_helper.bash`, make `use_bundled` take `plugin` or `base` alone,
-      replace `stub_agent` by `stub_harness NAME [CMD...]`, which writes `plugins/NAME/plugin.sh`,
+- [x] 1.1 In `tests/test_helper.bash`, make `use_bundled` take `plugin` or `base` alone.
+      Replace `stub_agent` by `stub_harness NAME [CMD...]`, which writes `plugins/NAME/plugin.sh`,
       and rename `agent_binary` to `harness_binary`.
       Rename `tests/bundled-agents.bats` to `tests/bundled-harnesses.bats`.
-      In every test file, replace `use_bundled agent NAME` by `use_bundled plugin NAME`
-      and a path under `agents/` by `plugins/`, and rewrite each assertion that says agent,
-      a kind or a column to the form of the delta of its specification.
-      Add the cases of the delta of `plugin-api`
-      ("Groups," "No command" and "session_pre runs for the chosen harness alone"),
-      of `sandbox-image` ("Plugins in name order") and of `sandbox-policy` ("Plugins with rules").
+      In every test file, replace `use_bundled agent NAME` by `use_bundled plugin NAME`.
+      Also replace a path under `agents/` by `plugins/`.
+      Rewrite each assertion about agent, a kind or a column to the form of the delta of its specification.
+      Add the cases "Groups," "No command" and "session_pre runs
+      for the chosen harness alone" of the delta of `plugin-api`.
+      Also add "Plugins in name order" of `sandbox-image` and "Plugins with rules" of `sandbox-policy`.
       Verify that `grep -rnE "oshbx/agents/|stub_agent|use_bundled agent|agent_binary" tests` exits with status 1,
       and that `bats --print-output-on-failure tests` fails on the rewritten cases.
 - [x] 1.2 Move `agents/opencode` and `agents/claude` into `plugins/` with `git mv`.
@@ -69,11 +71,13 @@ The message and the columns a test asserts are in the scenarios of the delta of 
 
 ## 2. The default command
 
-- [x] 2.1 In `tests/configuration.bats`,
-      add a test for each scenario of "The default of a group," "A default that is off,
-      or of another group," "A session lists the harnesses," "A group's listing," "The default command," "The default in
-      the overview," "The settings of config," "Commands without a harness," "oshbx never writes there" ("A default
-      set") and "plugins runs before the plugins load" (its three scenarios).
+- [x] 2.1 In `tests/configuration.bats`, add a test for each scenario of "The default of a group."
+      Do the same for "A default that is off,
+      or of another group," "A session lists the harnesses" and "A group's listing."
+      Add one for each of "The default command," "The default in the overview," "The settings of config"
+      and "Commands without a harness."
+      Also add "oshbx never writes there" ("A default set") and "plugins runs before the plugins load"
+      (its three scenarios).
       In `tests/command-interface.bats`,
       add "A third word" and "No name" of "The words of the plugins command," and the usage line.
       Verify that `bats --print-output-on-failure tests/configuration.bats tests/command-interface.bats` fails on each
@@ -95,9 +99,8 @@ The message and the columns a test asserts are in the scenarios of the delta of 
 
 ## 3. The credential hook
 
-- [x] 3.1 In `tests/setup.bats`, add the cases of "The credential hook"
-      and "Credential plugins without a default," drop the case of the ask order,
-      and rename every `_secret` definition to `_credential`.
+- [x] 3.1 In `tests/setup.bats`, add the cases of "The credential hook" and "Credential plugins without a default."
+      Drop the case of the ask order, and rename every `_secret` definition to `_credential`.
       In `tests/diagnose.bats`, rename the two definitions.
       Verify that `bats --print-output-on-failure tests/setup.bats tests/diagnose.bats` fails on the new cases.
 - [x] 3.2 In `lib/oshbx/setup.sh`, make `credential()` call `pick credential` once and ask that plugin alone.
@@ -115,26 +118,28 @@ The message and the columns a test asserts are in the scenarios of the delta of 
 ## 4. Disable says what stays
 
 - [x] 4.1 In `tests/configuration.bats`,
-      add "The provider stays" of "The disable command," with the provider of the mock present,
-      and a case where it's absent and no line prints.
+      add "The provider stays" of "The disable command," with the provider of the mock present.
+      Also add a case where the provider is absent and the line is left out.
       Verify that the first case fails.
 - [x] 4.2 In `disable_plugins` of `lib/oshbx/plugin.sh`, once the link is gone,
-      ask `osx provider get ID` for a plugin that has a `profile.yaml`,
-      and print the note of the delta when the status is 0 (design 6).
+      ask `osx provider get ID` for a plugin that has a `profile.yaml`.
+      Print the note of the delta when the status is 0 (design 6).
       Add a sentence to what `docs/src/commands.md` and `docs/src/plugins.md` say of `disable`.
       Verify that `bats --print-output-on-failure tests/configuration.bats` passes and
       that `vale README.md docs/src` passes.
 
 ## 5. The completions
 
-- [x] 5.1 In `tests/shell-completion.bats`, add the cases of the delta: the first word with a harness the user wrote,
-      "The word after plugins," "The word after a group," "The harnesses that are on," "The credential plugins
-      that are on," `plugins harness default NAME` in "A word that takes none," and the help texts of `harness`,
-      `credential` and `default` in zsh and fish.
+- [x] 5.1 In `tests/shell-completion.bats`, add the cases of the delta.
+      One is the first word with a harness the user wrote.
+      The others are "The word after plugins," "The word after a group," "The harnesses that are on"
+      and "The credential plugins that are on."
+      Also add `plugins harness default NAME` in "A word that takes none."
+      Add the help texts of `harness`, of `credential` and of `default`, in zsh and fish too.
       Verify that `bats --print-output-on-failure tests/shell-completion.bats` fails on each new case.
-- [x] 5.2 In the three completion scripts, offer `enable`, `disable`, `harness` and `credential` after `plugins`,
-      `default` after a group, and the plugins of that group that are on after `default`,
-      read from `plugins/` at each completion (design 7).
+- [x] 5.2 In the three completion scripts, offer `enable`, `disable`, `harness` and `credential` after `plugins`.
+      After a group, offer `default`, and after `default` the plugins of that group that are on.
+      Read them from `plugins/` at each completion (design 7).
       Give zsh and fish the help texts.
       Verify that `bats --print-output-on-failure tests/shell-completion.bats` passes and
       that `hk check completions` passes.

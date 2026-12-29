@@ -15,18 +15,19 @@ One test runs with `bats -f '<words of the scenario>' tests/<spec>.bats`.
   `plugin-trust: A plugin the user refuses (The drop-ins of a bundled plugin refused)`.
   Run `bats -f 'drop-ins of a bundled' tests/plugin-trust.bats` and see them fail.
 - [x] 1.2 Make `config_plugins` in `tests/test_helper.bash` write the record of every drop-in directory of a bundled plugin
-  that holds a drop-in, so that the tests that must go on do.
+  that holds a drop-in.
+  That way the tests that must go on do.
   Verify `bats tests/plugin-trust.bats tests/configuration.bats tests/sandbox-policy.bats` fail on the tests of 1.1
   alone.
 - [x] 1.3 In `lib/oshbx/plugin.sh`, make `trust_check`, `trust_state`, `trust_hashes`, `trust_record`,
-  `trust_diff` and `plugin_list` work on `NAME.d`
-  (the drop-ins alone, the files of a `.d/image` expanded),
-  make `enable_plugins` ask `Trust the drop-ins of NAME? [y/N]` for a bundled plugin with drop-ins
+  `trust_diff` and `plugin_list` work on `NAME.d`.
+  That means the drop-ins alone, with the files of a `.d/image` expanded.
+  Also make `enable_plugins` ask `Trust the drop-ins of NAME? [y/N]` for a bundled plugin with drop-ins,
   and `trust_forget` remove both records.
   Verify the tests of 1.1 pass and the three files of 1.2 are green.
 - [x] 1.4 Say under Trust in `docs/src/writing-a-plugin.md` and in `skills/oshbx-plugin/SKILL.md`
-  that a drop-in directory of a bundled plugin is asked for once and recorded like a plugin,
-  and that the next command stops after a change.
+  that a drop-in directory of a bundled plugin is asked for once.
+  Add that it is recorded like a plugin, and that the next command stops after a change.
   Verify `hk check --all` passes.
 
 ## 2. The new kinds of a plugin's drop-in directory
@@ -36,10 +37,11 @@ One test runs with `bats -f '<words of the scenario>' tests/<spec>.bats`.
   `plugin-api: A host drop-in (A hook added)` and `plugin-api: A host drop-in (A drop-in that doesn't parse)`.
   The test of the old scenario "A directory in it" becomes one that expects a layer.
   Run `bats -f 'drop-in directory|host drop-in' tests/plugin-api.bats` and see the new ones fail.
-- [x] 2.2 In `lib/oshbx/plugin.sh`, give `plugin_dropins` the kind `pluginsh` for `*.plugin.sh` and make `sh`
-  and `yaml` leave `*.plugin.sh` and `profile.yaml` out; let `plugin_dropins_check` accept `image` and `*.plugin.sh`;
-  check each `*.plugin.sh` with `bash -n` and source it after the `plugin.sh` of the plugin;
-  make `plugin_files` expand `.d/image` and `plugin_wants` name its files, its hooks and a `.d/profile.yaml`.
+- [x] 2.2 In `lib/oshbx/plugin.sh`, give `plugin_dropins` the kind `pluginsh` for `*.plugin.sh`,
+  and make `sh` and `yaml` leave `*.plugin.sh` and `profile.yaml` out.
+  Let `plugin_dropins_check` accept `image` and `*.plugin.sh`.
+  Check each `*.plugin.sh` with `bash -n`, and source it after the `plugin.sh` of the plugin.
+  Make `plugin_files` expand `.d/image`, and `plugin_wants` name its files, its hooks and a `.d/profile.yaml`.
   Verify the tests of 2.1 pass and `bats tests/plugin-api.bats tests/plugin-trust.bats` are green.
 - [x] 2.3 Describe the three kinds in the drop-in section of `docs/src/writing-a-plugin.md`
   and in `skills/oshbx-plugin/SKILL.md`.
@@ -55,8 +57,9 @@ One test runs with `bats -f '<words of the scenario>' tests/<spec>.bats`.
   `disable_plugins` and `plugin_wants` at it.
   Verify the tests of 3.1 pass and `bats tests/setup.bats tests/plugin-api.bats tests/plugin-trust.bats` are green.
 - [x] 3.3 In `docs/src/writing-a-plugin.md` and `docs/src/plugins/docker-mcp.md`,
-  say that `plugins/<name>.d/profile.yaml` replaces the profile whole and no longer follows the bundled one,
-  which is the way to an allowlist without a copy of the plugin.
+  say that `plugins/<name>.d/profile.yaml` replaces the profile whole.
+  It no longer follows the bundled one.
+  That is the way to an allowlist without a copy of the plugin.
   The same in `skills/oshbx-plugin/SKILL.md`.
   Verify `hk check --all` passes.
 
@@ -70,9 +73,9 @@ One test runs with `bats -f '<words of the scenario>' tests/<spec>.bats`.
   Run `bats -f 'drop-ins|drop-in directory of the base' tests/sandbox-image.bats tests/sandbox-policy.bats`
   and see them fail.
 - [x] 4.2 In `lib/oshbx/lifecycle.sh`, make `chain_stages` append the layer of `bases/<base>.d/image` after the base
-  and the layer of `plugins/<name>.d/image` after the plugin's, `bases_there` leave `*.d` out,
-  `dropin_orphans_warn` warn for a `bases/*.d` that is no base's, `preflight` count the two layers,
-  and `network_fragments` yield the `*.yaml` of the base's drop-in directory first.
+  and the layer of `plugins/<name>.d/image` after the plugin's.
+  Make `bases_there` leave `*.d` out and `dropin_orphans_warn` warn for a `bases/*.d` that is no base's.
+  `preflight` counts the two layers, and `network_fragments` yields the `*.yaml` of the base's drop-in directory first.
   Verify the tests of 4.1 pass and
   `bats tests/sandbox-image.bats tests/sandbox-policy.bats tests/sandbox-lifecycle.bats` are green.
 - [x] 4.3 Describe `bases/<base>.d/` in `docs/src/configuration.md` and `docs/src/writing-a-plugin.md`,
@@ -88,7 +91,9 @@ One test runs with `bats -f '<words of the scenario>' tests/<spec>.bats`.
   `(The file isn't there)` and `(More than one line)`.
   Run `bats -f 'credential file|conf gives it|file isn' tests/plugin-api.bats tests/setup.bats` and see them fail.
 - [x] 5.2 In `lib/oshbx/plugin.sh`, take `credential VAR PATH` in `conf_key` into `OSHBX_CREDENTIAL` after `conf_path`
-  and `conf_home_src`, the check of the source of a `copy` that asks for a regular file here, and let it be reset.
+  and `conf_home_src`.
+  That last one is the check of the source of a `copy`, which asks for a regular file here.
+  Let it be reset.
   In `lib/oshbx/setup.sh`, make `credential()` read the first line of the file of a line for the variable
   before it picks a credential plugin.
   Verify the tests of 5.1 pass and `bats tests/setup.bats tests/plugin-api.bats tests/bundled-plugins.bats` are green.

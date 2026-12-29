@@ -86,8 +86,8 @@ The usage SHALL name every command, with `pull --force`, `prune --state`, `disca
 
 ### Requirement: A word that isn't a command or a harness is a directory
 
-When the first word doesn't match a command and matches no harness that is on,
-oshbx SHALL take it as the directory and run the default harness there.
+When the first word doesn't match a command and matches no harness that is on, oshbx SHALL take it as the directory.
+It SHALL then run the default harness there.
 When that word is no directory either, oshbx SHALL say that it's no command,
 print the usage to stderr and exit with status 1.
 
@@ -185,7 +185,8 @@ It SHALL be repeatable, and each PATH SHALL be relative to the directory oshbx r
 ### Requirement: The words of the plugins command
 
 `plugins` SHALL take nothing, `enable`, `disable` or `wants` with one name or more, a group alone,
-or a group with `default` and one name, and no option but `--yes`, which `enable` SHALL take before its names.
+or a group with `default` and one name.
+The one option is `--yes`, which `enable` SHALL take before its names.
 Any other word, a missing name, a third word or another option SHALL print the usage to stderr and exit with status 1.
 
 #### Scenario: A word that is no subcommand
@@ -226,9 +227,9 @@ That harness runs for this session.
 
 ### Requirement: Command names win over harnesses
 
-oshbx SHALL refuse, before anything runs, a plugin whose name is a command name, `sync` or a group:
-the lock of a session of a harness with such a name would be the lock of every sync of its repository,
-and the name would be a word of `oshbx plugins`.
+oshbx SHALL refuse, before anything runs, a plugin whose name is a command name, `sync` or a group.
+The lock of a session of a harness with such a name would be the lock of every sync of its repository.
+The name would also be a word of `oshbx plugins`.
 
 #### Scenario: A plugin named like a command
 
@@ -273,8 +274,9 @@ A session SHALL exit with the status its harness exited with, after its pull at 
 ### Requirement: Where each option goes
 
 `--force` SHALL go after `pull` alone, `--state` after `prune` alone and after `discard` alone,
-`-v` or `--version` alone, `--yes` after `plugins enable` alone and before its names, and `--with PATH` or `-w PATH`,
-repeatable, after `push` alone and before the words of a session.
+and `-v` or `--version` alone.
+`--yes` SHALL go after `plugins enable` alone and before its names.
+`--with PATH` or `-w PATH`, repeatable, SHALL come after `push` alone and before the words of a session.
 
 #### Scenario: The option where it goes
 
@@ -301,18 +303,19 @@ When the words of one command are wrong, oshbx SHALL print the line of that comm
 
 ### Requirement: A harness that is off
 
-When the first word is the name of a harness that is off, and no directory of that name is there,
-oshbx SHALL say that it is off and give `oshbx plugins enable` with that name.
+When the first word is the name of a harness that is off, and no directory of that name is there, oshbx SHALL say so.
+The message is that the harness is off.
+It SHALL give `oshbx plugins enable` with that name.
 It SHALL not take the word as a directory.
-When the first word is a plugin that is on and no harness, and no directory of that name is there,
-oshbx SHALL say that it doesn't start a session.
+When the first word is a plugin that is on and no harness, and no such directory is there, oshbx SHALL say so.
+The message is that a session doesn't start.
 Both SHALL print the usage to stderr and exit with status 1, and no session SHALL start.
 
 #### Scenario: A harness that is off
 
 - **WHEN** `oshbx codex` runs with `codex` off, `harness=opencode`, and no directory `codex` in the repository
-- **THEN** oshbx says that `codex` is off and to run `oshbx plugins enable codex`, prints the usage to stderr,
-  and exits with status 1
+- **THEN** oshbx says that `codex` is off and to run `oshbx plugins enable codex`.
+  It prints the usage to stderr and exits with status 1.
 
 #### Scenario: A plugin that is no harness
 

@@ -2,8 +2,8 @@
 
 ## Purpose
 
-`oshbx diagnose`: one command that checks every link a session needs and names the fix of each one that fails,
-so that nobody has to guess which piece is missing.
+`oshbx diagnose`: one command that checks every link a session needs and names the fix of each one that fails.
+Nobody has to guess then which piece is missing.
 
 ## Requirements
 
@@ -158,8 +158,8 @@ With no credential plugin on while a profile that is on needs a credential, it S
 
 ### Requirement: A copy source that is missing
 
-For each `copy` line of a plugin that is on whose source isn't on the machine,
-`oshbx diagnose` SHALL print a note that gives the plugin and the path and says that the agent runs without it.
+For each `copy` line of a plugin that is on, `oshbx diagnose` SHALL print a note when the source isn't on the machine.
+The note gives the plugin and the path, and says that the agent runs without it.
 The note SHALL NOT make `diagnose` fail.
 
 #### Scenario: No configuration on the machine

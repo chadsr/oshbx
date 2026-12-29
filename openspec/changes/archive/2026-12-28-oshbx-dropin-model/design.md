@@ -30,8 +30,8 @@ The code before this change:
 
 **Goals:**
 
-- One rule for every drop-in directory: it builds right after the unit it is named after,
-  and it is asked for once and hashed as a plugin is.
+- One rule for every drop-in directory: it builds right after the unit it is named after.
+  It is asked for once and hashed as a plugin is.
 - No new file type: a layer is an `image/` directory with a `Dockerfile` at any location.
   The chain, the policy and the trust record already take that directory.
 - Each piece lands alone: the record first, since the other pieces put programs into `.d`.
@@ -46,12 +46,12 @@ The code before this change:
 ## Decisions
 
 **1. The drop-ins of a bundled plugin are their own record, `<state>/trust/NAME.d`, asked at `plugins enable NAME`.**
-The alternatives were adding them to the plugin's record
-(a bundled plugin has none, and giving it one would make every oshbx update stop on a changed bundled file)
-and a new command (a command reaches `USAGE`, `COMMANDS`, the completions and `docs/src/commands.md`, for one question).
-`plugins enable` already turns a plugin on and records it, and its refusal path
-(`stays on as it was`, next command stops, `plugins disable` to turn it off)
-fits a drop-in directory without a new rule.
+The alternatives were adding them to the plugin's record and a new command.
+A bundled plugin has none, and giving it one would make every oshbx update stop on a changed bundled file.
+Such a command reaches `USAGE`, `COMMANDS`, the completions and `docs/src/commands.md`, for one question.
+`plugins enable` already turns a plugin on and records it.
+Its refusal path (`stays on as it was`, next command stops, `plugins disable` to turn it off) fits a drop-in directory
+without a new rule.
 The hashes cover the drop-ins alone, with the files of `.d/image` expanded,
 so `trust_diff` gives a changed file as it does for a plugin.
 A plugin name cannot hold a dot (`plugin.sh:954`), so `NAME.d` cannot collide with a plugin's record.
@@ -65,11 +65,12 @@ and `profile.yaml` is concatenated into the policy as a network fragment.
 `plugin_files` expands `.d/image` with `find -L`, as it does for a plugin's layer.
 
 **3. A host drop-in is sourced where `plugin.sh` is, right after it, and checked with `bash -n` first.**
-`run_hook_one` (`plugin.sh:1185`) looks a hook up by `${name//-/_}_$hook`,
-so a drop-in that defines `docker_mcp_session_pre` doesn't need a dispatch of its own
-and replaces the plugin's hook by defining it again, which is the rule the sandbox drop-ins already follow.
-The check runs where the file is sourced, not at `plugins enable`: `wants` reads with grep and never sources,
-and `enable` doesn't load `plugin.sh` (`plugin-api`, "The plugin file holds hooks alone").
+`run_hook_one` (`plugin.sh:1185`) looks a hook up by `${name//-/_}_$hook`.
+A drop-in that defines `docker_mcp_session_pre` doesn't need a dispatch of its own.
+It replaces the plugin's hook by defining it again, which is the rule the sandbox drop-ins already follow.
+The check runs where the file is sourced, not at `plugins enable`.
+`wants` reads with grep and never sources, and `enable` doesn't load `plugin.sh`
+(`plugin-api`, "The plugin file holds hooks alone").
 
 **4. An entry in the chain for each new layer, right after the unit it extends.**
 `chain_stages` appends `base.d/<base>` after the base when `bases/<base>.d/image/Dockerfile` exists,
@@ -89,11 +90,13 @@ which the docker-mcp page already says of a copy of the plugin.
 
 **6. `credential VAR PATH` is stored like `copy` and read before the hook.**
 `conf_key` keeps the lines in `OSHBX_CREDENTIAL` (plugin, variable, path).
-The path goes through `conf_path`, then `conf_home_src`, the check of the source of a `copy` with the key `credential`,
-which follows links and accepts a regular file below `$HOME` alone, refusing the same places `conf_copy_src` refused
+The path goes through `conf_path`, then `conf_home_src`, the check of the source of a `copy` with the key `credential`.
+That check follows links and accepts a regular file below `$HOME` alone.
+It refuses the same places `conf_copy_src` refused
 (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.password-store`, the configuration folders, the state folder).
 `credential()` looks the variable up there, in load order, before `pick credential`,
-which stops when no credential plugin is on: that is what lets a setup with no credential plugin give a value.
+which stops when no credential plugin is on.
+That is what lets a setup with no credential plugin give a value.
 The file is read whole with `mapfile`, and more than one line stops the setup.
 The list rather than a function or a plugin: it is data.
 The wants show it as a line, and the record hashes it as part of the conf.
@@ -104,8 +107,9 @@ Each group's first task writes the tests named after them and watches them fail.
 
 ## Risks / Trade-offs
 
-- [After the upgrade, every install with drop-ins on a bundled plugin stops once] → the stop gives the one command
-  (`oshbx plugins enable NAME`), prints the lines it will trust, and `--yes` exists.
+- [After the upgrade, every install with drop-ins on a bundled plugin stops once.] → The stop gives one command,
+  `oshbx plugins enable NAME`.
+  The stop prints the lines it will trust, and `--yes` exists.
   The docs page on trust says so.
   A user whose drop-ins were written by someone else sees them for the first time here.
 - [A `profile.yaml` that was read as a network fragment is now a profile] → unknown names to `openshell policy lint`,

@@ -2,8 +2,8 @@
 
 ## Why
 
-`packaging/stage.sh` does two jobs, and one of them drives bash,
-zsh and fish through a pseudo-terminal to prove what the completion scripts offer,
+`packaging/stage.sh` does two jobs.
+One drives bash, zsh and fish through a pseudo-terminal to prove what the completion scripts offer,
 although the scripts have their own tests.
 CI installs three shell packages for that job.
 A user of the tarball or of a checkout has no command for a completion script.

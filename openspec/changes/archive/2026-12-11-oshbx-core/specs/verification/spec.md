@@ -18,9 +18,11 @@ A run against a real gateway by hand comes on top.
 
 ### Requirement: The lint steps
 
-The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint,
-the workflow with actionlint, the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl,
-the typos with typos, the workflow's security with zizmor, and the `check-*` steps.
+The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, and the Dockerfiles with hadolint.
+It SHALL cover the workflow with actionlint and the formatting with editorconfig-checker, biome, yamlfmt, taplo,
+pkl and rumdl.
+It also covers the typos with typos and the workflow's security with zizmor.
+The `check-*` steps are covered too.
 
 #### Scenario: A shell error
 

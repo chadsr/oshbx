@@ -3,8 +3,8 @@
 ## Purpose
 
 The one folder oshbx reads to know what's on.
-This document covers what oshbx checks there and how it chooses the agent of a run,
-and how every location oshbx uses resolves through the XDG variables.
+This document covers what oshbx checks there and how it chooses the agent of a run.
+It also covers how every location oshbx uses resolves through the XDG variables.
 
 ## ADDED Requirements
 
@@ -123,8 +123,8 @@ Without `agent=`, the agent for a session SHALL be the one agent that is on, whe
 
 ### Requirement: Without an agent
 
-When two agents or more are on and `agent=` gives none,
-a session or a `rebuild` SHALL stop and list the agents that are on, each with its `oshbx <name>` form.
+When two agents or more are on and `agent=` gives none, a session or a `rebuild` SHALL stop.
+It SHALL list the agents that are on, each with its `oshbx <name>` form.
 With none on, oshbx SHALL name the agents folder.
 
 #### Scenario: Agents without a setting
@@ -182,8 +182,8 @@ Agents share that folder by convention.
 
 ### Requirement: Globals for plugins
 
-oshbx SHALL define the configuration folder and the state folder once,
-and plugins SHALL read them as globals and not spell out a home path: `OSHBX_CFG`, `STATE_DIR`,
+oshbx SHALL define the configuration folder and the state folder once.
+Plugins SHALL read them as globals and not spell out a home path: `OSHBX_CFG`, `STATE_DIR`,
 and `OPENSHELL_CFG` for OpenShell's configuration root.
 
 #### Scenario: A plugin finds the state folder

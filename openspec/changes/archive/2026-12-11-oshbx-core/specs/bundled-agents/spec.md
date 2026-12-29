@@ -3,8 +3,9 @@
 ## Purpose
 
 OpenCode and Claude Code are the agents bundled with oshbx.
-This document covers what each brings into the sandbox, what it persists across sandboxes,
-what it copies in from the host and what it tells the agent about how work returns.
+This document covers what each brings into the sandbox,
+what it persists across sandboxes and what it copies in from the host.
+It also covers what each tells the agent about how work returns.
 
 ## ADDED Requirements
 
@@ -68,9 +69,9 @@ They hold its sessions and its prompt history.
 
 ### Requirement: What OpenCode removes
 
-In `push_clean` the OpenCode agent SHALL remove what the agent may have planted in the sandbox:
-plugins and configurations under `/sandbox/.config/opencode` and `/sandbox/.opencode`,
-an `opencode.json` or `opencode.jsonc` in its HOME, `AGENTS.md` and `CLAUDE.md` at the root of its HOME,
+In `push_clean` the OpenCode agent SHALL remove what the agent may have planted in the sandbox.
+That covers plugins and configurations under `/sandbox/.config/opencode` and `/sandbox/.opencode`.
+It also covers an `opencode.json` or `opencode.jsonc` in HOME, `AGENTS.md` and `CLAUDE.md` at the root of HOME,
 and `/sandbox/.claude`.
 
 #### Scenario: Planted before the push
@@ -113,11 +114,11 @@ it commits on the branch it started from, or leaves its edits uncommitted.
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that it runs in a snapshot,
 so that edits the user makes now and gitignored files are absent.
-It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox,
-and that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
+It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox.
+Those instructions SHALL also say that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
 
-The instructions SHALL also say that the checkout, and every other directory oshbx syncs into, stays where it's,
-so that the user gets the request for a rename or a move of the repository.
+The instructions SHALL also say that the checkout, and every other directory oshbx syncs into, stays where it's.
+That way the user gets the request for a rename or a move of the repository.
 
 #### Scenario: The limits are there
 
@@ -128,9 +129,10 @@ so that the user gets the request for a rename or a move of the repository.
 ### Requirement: Instructions on the limits of the agent
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that there is no root and no sudo,
-so it installs into user space; that an HTTP 403 is the egress proxy,
-so it gives the host and asks instead of trying other mirrors or disabling TLS verification;
-and that API keys are placeholders, never printed, and never asked for.
+so it installs into user space.
+It SHALL also tell it that an HTTP 403 is the egress proxy.
+The agent then gives the host and asks rather than trying other mirrors or disabling TLS verification.
+Last, the file SHALL say that API keys are placeholders, never printed, and never asked for.
 
 #### Scenario: The refusals are there
 
@@ -139,8 +141,9 @@ and that API keys are placeholders, never printed, and never asked for.
 
 ### Requirement: The Claude Code agent
 
-The Claude Code agent SHALL follow the same layout: the `claude` binary and its configuration under `/etc`,
-owned by root; its state in volumes that a replacement sandbox mounts again, and its endpoints in `network.yaml`.
+The Claude Code agent SHALL follow the same layout.
+Under `/etc`, owned by root, go the `claude` binary and the configuration.
+The state goes in volumes that a replacement sandbox mounts again, and the endpoints in `network.yaml`.
 A `push_clean` SHALL remove what it may have planted and a `push_post` SHALL copy the configuration of the host in.
 An `image_built` SHALL run `claude --version`.
 
@@ -156,8 +159,8 @@ An `image_built` SHALL run `claude --version`.
 
 ### Requirement: Claude Code follows its documentation
 
-The way the Claude Code agent installs its binary on each base, where it keeps its configuration and its state,
-and the endpoints it needs SHALL follow the documentation of Claude Code.
+The Claude Code agent SHALL follow the documentation of Claude Code on how it installs its binary on each base.
+The documentation also states where it keeps its configuration and state, and which endpoints it needs.
 
 #### Scenario: Its state persists
 

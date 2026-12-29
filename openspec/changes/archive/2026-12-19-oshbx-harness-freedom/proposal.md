@@ -5,11 +5,11 @@
 oshbx doesn't enforce a policy of its own in the sandbox: OpenShell does.
 The agent should then be free to do as it wishes inside, to the same degree in every harness oshbx bundles.
 Today the two differ in what they ask about or refuse.
-OpenCode's bundled configuration denies the agent every MCP server,
-and its built-in permissions include an `ask` for a `.env` file that the bundled configuration doesn't lift,
-though `--with .env` sends one in for the agent to read.
-Claude Code asks before most edits and commands, or runs a classifier over them, depending on the model,
-and its own sandbox waits for the configuration a push copies in.
+OpenCode's bundled configuration denies the agent every MCP server.
+Its built-in permissions include an `ask` for a `.env` file that the bundled configuration doesn't lift.
+Still, `--with .env` sends one in for the agent to read.
+Claude Code asks before most edits and commands, or runs a classifier over them, depending on the model.
+Its own sandbox waits for the configuration a push copies in.
 
 ## What Changes
 
@@ -23,8 +23,8 @@ and its own sandbox waits for the configuration a push copies in.
   The README of each harness gives the place a layer adds to, which oshbx leaves empty,
   and says how a later layer replaces what oshbx set.
 - **Only what the sandbox needs is set.**
-  Apart from the freedom of the agent, what the sandbox needs to work, and the pair for a pinned image,
-  the bundled configuration leaves each setting of a harness at its default.
+  The bundled configuration leaves each setting of a harness at its default.
+  The exceptions are the freedom of the agent, what the sandbox needs to work, and the pair for a pinned image.
 - **OpenCode.**
   `opencode.jsonc` loses `policies` and its `update` line.
   OpenCode reads `update` from the configuration folder of the user alone,

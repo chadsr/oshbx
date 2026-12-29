@@ -12,8 +12,8 @@ Each scenario of a specification is a test case in `tests/<specification>.bats`.
       Verify that “The example matches the binary” passes, and that it fails when `auth_style` reads `bearer` alone,
       and again when the placement is `bearer` and `authorization`.
 - [x] 1.3 Say in `agents/claude/README.md`, under “The endpoints it needs”,
-      which key the sessions run with and where it goes, which example to copy, and which entry of `pass` to add
-      (design 4).
+      which key the sessions run with and where it goes.
+      Also say which example to copy, and which entry of `pass` to add (design 4).
       Verify that “The names are there” passes.
 
 ## 2. Every example

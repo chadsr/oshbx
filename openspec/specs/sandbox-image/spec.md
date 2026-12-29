@@ -160,8 +160,8 @@ It doesn't need a commit or a harness command.
 
 ### Requirement: Checks before the first use
 
-After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access,
-then the `image_built` hook of every plugin that defines one, and then the `check_image` line of each conf.
+After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access.
+Then it SHALL run the `image_built` hook of every plugin that defines one, and then the `check_image` line of each conf.
 When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
 The next start then builds the image again.
 
@@ -190,7 +190,8 @@ and oshbx SHALL NOT leave such an image under the tag.
 ### Requirement: Checks before the first build
 
 A missing base, a directory with an `image/` directory but no `Dockerfile`,
-or files of a layer that oshbx can't read SHALL stop oshbx with a remedy before the first build.
+or files of a layer that oshbx can't read SHALL stop oshbx.
+The stop comes with a remedy, before the first build.
 
 #### Scenario: No Dockerfile
 
@@ -209,8 +210,9 @@ When a build fails, oshbx SHALL stop with the output of Docker and SHALL NOT cre
 ### Requirement: Removal of superseded images
 
 When a command that built the chain or checked that it's current ends, and when `oshbx prune` runs,
-oshbx SHALL remove every tag of `oshbx-base` but the one with the base's current hash,
-and every untagged image with the label `oshbx.inputs`, the final images of former chains.
+oshbx SHALL remove old images.
+It SHALL remove every tag of `oshbx-base` but the one with the base's current hash.
+That includes every untagged image with the label `oshbx.inputs`, the final images of former chains.
 
 #### Scenario: After a build
 
@@ -251,8 +253,8 @@ With `from=` or `template=` in `config`, oshbx SHALL leave every image alone.
 oshbx SHALL build the sandbox image as a chain.
 The base comes first.
 Then a layer for the drop-in directory of the base when it holds an `image/` directory.
-Then, for every plugin that is on and has an `image/` directory, in load order, as `plugin-api` says, its layer,
-and right after it a layer for the drop-in directory of that plugin when it holds an `image/` directory.
+Then, for every plugin that is on and has an `image/` directory, in load order, as `plugin-api` says, its layer.
+Right after it comes a layer for the drop-in directory of that plugin when it holds an `image/` directory.
 The final tag SHALL be `oshbx-sandbox`.
 
 #### Scenario: Plugins in name order
@@ -298,11 +300,11 @@ The next start of the sandbox then replaces it, after its pull.
 
 ### Requirement: The instructions file of a layer
 
-Before it builds the layer of a harness, oshbx SHALL write `oshbx-instructions.md` into its staging directory,
-made of the `instruct` lines of every plugin that is on, as `plugin-api` says.
+Before it builds the layer of a harness, oshbx SHALL write `oshbx-instructions.md` into its staging directory.
+The file is made of the `instruct` lines of every plugin that is on, as `plugin-api` says.
 The file SHALL be among the files the label `oshbx.inputs` hashes.
-When plugins that are on have `instruct` lines and no layer of a harness is built, oshbx SHALL warn once,
-naming what skips the layer, where such lines go on the host, and the drop-in that would end them.
+When plugins that are on have `instruct` lines and no layer of a harness is built, oshbx SHALL warn once.
+The warning gives what skips the layer, where such lines go on the host, and the drop-in that would end them.
 
 #### Scenario: A line changed
 
@@ -323,12 +325,12 @@ naming what skips the layer, where such lines go on the host, and the drop-in th
 
 ### Requirement: A drop-in directory of the base
 
-The `bases/` of the configuration folder MAY hold `<base>.d/`, the drop-in directory of the base that `base=` names,
-or of `alpine` when `config` has no `base=` line: an `image/` directory with a `Dockerfile`,
-and `*.yaml` files with network rules.
+The `bases/` of the configuration folder MAY hold `<base>.d/`, the drop-in directory of the base that `base=` names.
+It is that of `alpine` when `config` has no `base=` line.
+It MAY hold an `image/` directory with a `Dockerfile`, and `*.yaml` files with network rules.
 It SHALL be no base: the bases oshbx names SHALL leave it out.
-A drop-in directory whose name is no base SHALL make oshbx warn once, naming the directory and the fix:
-rename it to `<base>.d` or remove it.
+A drop-in directory whose name is no base SHALL make oshbx warn once.
+The warning gives the directory and the fix: rename it to `<base>.d` or remove it.
 
 #### Scenario: Left out of the bases
 

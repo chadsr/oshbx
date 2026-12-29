@@ -18,8 +18,8 @@ A run takes minutes, so it has no place on every commit of every pull request.
 - **A job of its own, behind an approval on a pull request.**
   `Test (gateway)` in the workflow of CI.
   It runs on a push to `main` and by `workflow_dispatch`, as the job for macOS does.
-  On a pull request, the two jobs wait for the approval of a reviewer of the environment `heavy-tests`,
-  which the author of the pull request can give.
+  On a pull request, the two jobs wait for the approval of a reviewer of the environment `heavy-tests`.
+  The author of the pull request can give it.
   A pull request that bumps the package of OpenShell gets it,
   because there the real gateway can refuse what oshbx sends.
 - **The same files run on Docker and on Podman.**
@@ -49,17 +49,17 @@ None.
 
 - `verification`: integration tests of bats outside the suite that run oshbx against the real gateway
   and check the sandbox images with the driver.
-  The change also adds a job of its own with the pin of the package that renovate moves,
-  and scopes the mocks to the suite alone.
+  The change also adds a job of its own with the pin of the package that renovate moves.
+  It scopes the mocks to the suite alone.
   The job of the images gets a leg per driver.
 - `sandbox-image`: the scenario of an image of one architecture points at `make test-image` instead of `tests/image.sh`.
 
 ## Impact
 
-- Files: `integration/` (new: `gateway/` and `image/`, each with a `test_helper.bash` and its files of bats),
-  `tests/image.sh` (deleted), `tests/sandbox-image.bats` (one test), `Makefile`
-  (the targets `test-integration` and `test-image`),
-  `.github/workflows/ci.yml` (the jobs `test-gateway` and `test-image`, and the environment of `test-macos`),
+- Files: `integration/` (new: `gateway/` and `image/`, each with a `test_helper.bash` and its files of bats).
+  `tests/image.sh` is deleted, and `tests/sandbox-image.bats` has one test.
+  Then `Makefile` (the targets `test-integration` and `test-image`), `.github/workflows/ci.yml`
+  (the jobs `test-gateway` and `test-image`, and the environment of `test-macos`),
   `renovate.jsonc` (one custom manager), `openspec/specs/verification/spec.md`, `openspec/specs/sandbox-image/spec.md`.
 - Order: apply after `oshbx-plugins-config-list`.
   The tests turn their plugins on with `plugins=`, the line that change adds.

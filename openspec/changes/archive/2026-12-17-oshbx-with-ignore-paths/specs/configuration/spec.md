@@ -4,11 +4,11 @@
 
 ### Requirement: One configuration folder
 
-oshbx SHALL read its configuration from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/` and from nowhere else:
-an optional `config` file, and the directories `agents/`, `plugins/` and `bases/`.
-Each directory in them is one agent, plugin, or base.
-`oshbx.with` is the one exception, a setting of one repository:
-oshbx SHALL read it from the local git configuration of that repository alone.
+oshbx SHALL read its configuration from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/` and from nowhere else.
+That folder has an optional `config` file and the directories `agents/`, `plugins/` and `bases/`.
+Each of those directories is one agent, plugin or base.
+`oshbx.with` is the one exception.
+It is a setting of one repository. oshbx SHALL read it from the local git configuration of that repository alone.
 
 #### Scenario: What's on
 

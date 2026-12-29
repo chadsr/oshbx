@@ -17,10 +17,10 @@ The image of the sandbox contains every harness that is on, and `push`, `pull`, 
 
 ### Requirement: The layout marker
 
-At creation oshbx SHALL write a marker in the sandbox: oshbx's layout, the image,
-and a hash of the volumes the plugins declare, the policy,
-and the profiles. oshbx SHALL leave the volumes of the synced directories out of that hash,
-since one that is no longer needed is no reason to replace a sandbox. oshbx SHALL replace a sandbox whose marker differs
+At creation oshbx SHALL write a marker in the sandbox: oshbx's layout and the image.
+The marker also has a hash of the volumes the plugins declare,
+of the policy and of the profiles. oshbx SHALL leave the volumes of the synced directories out of that hash.
+A volume that is no longer needed is no reason to replace a sandbox. oshbx SHALL replace a sandbox whose marker differs
 from the one it computes at the next start.
 
 #### Scenario: A stale marker
@@ -41,8 +41,8 @@ from the one it computes at the next start.
 
 ### Requirement: Discard of a sandbox that no longer exists
 
-When the sandbox no longer exists, `oshbx discard` SHALL say there was nothing left to keep,
-remove its state file and the volumes of the synced directories, which nothing uses any more.
+When the sandbox no longer exists, `oshbx discard` SHALL say there was nothing left to keep.
+It SHALL remove the state file and the volumes of the synced directories, which nothing uses any more.
 The volumes that plugins persist SHALL stay, and oshbx SHALL name them.
 
 #### Scenario: Gone
@@ -54,8 +54,9 @@ The volumes that plugins persist SHALL stay, and oshbx SHALL name them.
 ### Requirement: Listing sandboxes
 
 `oshbx ls` SHALL print one line per oshbx sandbox.
-The fields, separated by tabs, are the name of the sandbox, then the top level of its checkout,
-then the harnesses with a session on it or nothing.
+The fields are separated by tabs.
+First comes the name of the sandbox, then the top level of its checkout.
+Then come the harnesses with a session on it, or nothing.
 It SHALL read every page of the list, as `oshbx halt` and `oshbx setup` do.
 
 #### Scenario: Sandbox and checkout
@@ -80,9 +81,10 @@ It SHALL read every page of the list, as `oshbx halt` and `oshbx setup` do.
 
 ### Requirement: Prune
 
-`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped, whose sync lock is free,
-that no session uses, and whose project checkout and extra checkouts are as the last push or pull left them,
-with its state, and the volumes of its checkouts.
+`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped,
+whose sync lock is free and that no session uses.
+Its project checkout and extra checkouts must be as the last push or pull left them.
+The sandbox goes with its state and the volumes of its checkouts.
 It SHALL read every page of the list first, and SHALL do nothing when the gateway doesn't answer.
 For every sandbox it keeps, oshbx SHALL give the command that deals with it.
 

@@ -3,8 +3,8 @@
 The checks split in two, as the checks of the docs do today.
 The `docs` step of `hk.pkl` builds the site,
 and from this change on it also checks that the diagram is in what it built.
-The jobs of CI that run the tests install `bats`, `jq` and the libraries of bats alone,
-and a test that builds the site would not find `mdbook` there.
+The jobs of CI that run the tests install `bats`, `jq` and the libraries of bats alone.
+A test that builds the site would not find `mdbook` there.
 
 `mdbook-mermaid` comes from crates.io through `cargo:`, and `mise.lock` is tracked.
 The tasks that install the tool, bump the lock and build the site need the network.
@@ -45,8 +45,8 @@ Each one says so.
       a hash, such as `mermaid-eefea253.min.js`.
       In `.github/workflows/pages.yml`, change the line
       that builds to `mdbook-mermaid install docs && mdbook build docs`.
-      Verify on the machine of 2.1 that `hk check docs` passes,
-      and that the last two lines of the command fail once the `docs/book/mermaid-*.min.js` is removed
+      Verify on the machine of 2.1 that `hk check docs` passes.
+      Also verify that the last two lines of the command fail once the `docs/book/mermaid-*.min.js` is removed
       and they run alone.
       The step itself would build the script again.
 

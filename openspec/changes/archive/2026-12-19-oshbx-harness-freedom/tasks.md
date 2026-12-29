@@ -24,8 +24,9 @@ The docs pages of `docs/src/plugins/` say the same at length, and they change wi
       and its build failed when the block was missing.
       Drop the step, with the words of the README of `docker-mcp` that tell of it.
       Verify that the OpenCode cases pass and that `hk check plugins/opencode/image/opencode.jsonc` passes.
-- [x] 1.3 In `plugins/opencode/README.md`, add three sections by design 5 and design 6: what oshbx sets,
-      with what fails without each setting, what OpenCode still asks
+- [x] 1.3 In `plugins/opencode/README.md`, add three sections by design 5 and design 6.
+      One tells what oshbx sets, with what fails without each setting.
+      Another tells what OpenCode still asks
       (`question` and the first web search), and how a layer extends or overrides.
       Say that `docker-mcp` writes `/etc/opencode/opencode.json` when it's on.
       Make `The configuration of the sandbox` and `Customizing` of `docs/src/plugins/opencode.md` say the same.
@@ -35,10 +36,10 @@ The docs pages of `docs/src/plugins/` say the same at length, and they change wi
 ## 2. Claude Code
 
 - [x] 2.1 In `tests/bundled-harnesses.bats`,
-      add a case for Claude Code to each scenario of the five requirements of 1.1.
-      Verify that `bats --print-output-on-failure tests/bundled-harnesses.bats` fails on each new case,
-      apart from the ones on the layer as it is, and from `Each bundled rule allows`:
-      the file of Claude Code has no rule.
+      add a case for Claude Code to each scenario of the five requirements of 1.1 above.
+      Verify that `bats --print-output-on-failure tests/bundled-harnesses.bats` fails on each new case.
+      Leave out the ones on the layer as it is and `Each bundled rule allows`.
+      The file of Claude Code has no rule.
 - [x] 2.2 In `plugins/claude/image/managed-settings.json`, add `permissions.defaultMode`,
       `skipDangerousModePermissionPrompt` and `sandbox.enabled` by design 1.
       Verify that the Claude Code cases pass and that `hk check plugins/claude/image/managed-settings.json` passes.

@@ -2,10 +2,10 @@
 
 ## Why
 
-oshbx runs an AI coding agent for a git repository inside an OpenShell sandbox: the working tree goes in,
-and the agent's work comes back as a merge.
-Built around one agent, it gives that agent's plugin the image and the policy alone, so a second agent,
-a second base image or two agents sharing one working tree each mean rewriting both.
+oshbx runs an AI coding agent for a git repository inside an OpenShell sandbox.
+The working tree goes in, and the agent's work comes back as a merge.
+Built around one agent, it gives that agent's plugin the image and the policy alone.
+A second agent, a second base image or two agents sharing one working tree each mean rewriting both.
 This change defines oshbx as a public tool.
 The user selects the agents and plugins, agents work side by side on one working tree,
 and the sandbox image comes in layers.
@@ -35,10 +35,11 @@ and the sandbox image comes in layers.
 - **Bundled:** the OpenCode and Claude Code agents, and the mise, openspec, pass, and skills plugins.
   The first two plugins bring a layer of their own.
 - **Either object format of git.** oshbx treats a repository in the SHA-1 object format
-  and one in the SHA-256 object format alike: the checkout of the sandbox takes the form of the repository.
+  and one in the SHA-256 object format alike.
+  The checkout of the sandbox takes the form of the repository.
 - **Repository tooling:** lint and a test suite.
 
-Every capability is new, so nothing is **BREAKING**.
+All capabilities are new, and none is **BREAKING**.
 
 ## Capabilities
 
@@ -87,7 +88,7 @@ The specifications come with this change.
 - **Repository tooling:** mise for the development tools and hk for lint.
 - **External dependencies:** the `openshell` command and its gateway
   (sandboxes, profiles, providers, policy lint),
-  Docker (build, volumes, image inspection), git 2.38 or newer, bash 4.4 or newer, and `jq`.
+  and Docker (build, volumes, image inspection). oshbx also needs git 2.38 or newer, bash 4.4 or newer, and `jq`.
 - **Gateway setting:** mounting volumes needs `allow_driver_config = true` in the gateway's configuration.
   The README gives it.
 - **Trust boundary:** the sandbox is where the agent is. oshbx checks everything the agent prints

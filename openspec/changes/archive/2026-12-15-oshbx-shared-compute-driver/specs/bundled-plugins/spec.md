@@ -6,9 +6,9 @@
 
 The `docker` plugin SHALL call `oshbx_driver docker` and define what's Docker's alone:
 the build arguments of BuildKit and the question of its `diagnose` hook.
-Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker,
-manage Docker volumes and `--driver-config-json` mounts,
-and check the Docker daemon and sandbox image in `oshbx diagnose`.
+Through what oshbx provides for a named compute driver,
+it SHALL build local image chains with Docker and manage Docker volumes and `--driver-config-json` mounts.
+It SHALL also check the Docker daemon and sandbox image in `oshbx diagnose`.
 
 #### Scenario: Optional Docker driver
 
@@ -21,9 +21,9 @@ and check the Docker daemon and sandbox image in `oshbx diagnose`.
 
 The `podman` plugin SHALL call `oshbx_driver podman` and define what's Podman's alone:
 the question of its `diagnose` hook.
-Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman,
-manage Podman volumes and `--driver-config-json` mounts keyed `podman`,
-and check Podman and the sandbox image in `oshbx diagnose`.
+Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman.
+It SHALL manage Podman volumes and `--driver-config-json` mounts keyed `podman`.
+It SHALL also check Podman and the sandbox image in `oshbx diagnose`.
 
 #### Scenario: Podman instead of Docker
 

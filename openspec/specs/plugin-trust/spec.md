@@ -10,14 +10,13 @@ A bundled plugin is trusted with oshbx.
 
 ### Requirement: The wants of a plugin
 
-The wants of a plugin SHALL be the lines that say what it asks for:
-each line of its conf and of the `*.conf` drop-ins of its drop-in directory, and, for a file that gives it something,
-one line: `profile <id>`, `network rules of PATH`, `layer <file>`, `sandbox <function>`,
-`host command NAME` after a `driver` line, `file <name>` for a file of another kind that oshbx reads,
-and `host code` when it has a `plugin.sh`.
-An `image/`, a `profile.yaml` and a `*.plugin.sh` of its drop-in directory SHALL count the same,
-and each of their lines SHALL give the drop-in.
-A profile that allows every MCP method SHALL add `mcp: every tool`.
+The wants of a plugin SHALL be the lines that say what it asks for.
+Those are each line of its conf and of the `*.conf` drop-ins of its drop-in directory.
+A file that gives it something adds one line: `profile <id>`, `network rules of PATH`,
+`layer <file>` or `sandbox <function>`.
+After a `driver` line, the line is `host command NAME`.
+For a file of another kind that oshbx reads, it is `file <name>`.
+The line is `host code` when it has a `plugin.sh`.
 
 #### Scenario: A harness
 
@@ -85,11 +84,8 @@ oshbx SHALL print its wants and ask `Turn NAME on? [y/N]` before it writes `conf
 A bundled plugin SHALL be turned on without a question.
 When the drop-in directory of a bundled plugin has a drop-in,
 oshbx SHALL print the wants of the drop-ins and ask `Trust the drop-ins of NAME? [y/N]`.
-On yes it SHALL write their record.
 Every refusal of a plugin SHALL come before the question.
 With `--yes` it SHALL not ask.
-A plugin of the configuration folder that has the name of a bundled one SHALL be shown as replacing it,
-with the files that differ.
 
 #### Scenario: A plugin turned on
 
@@ -146,12 +142,10 @@ each SHALL be asked on its own and a refusal SHALL stop nothing else.
 
 ### Requirement: A plugin the user refuses
 
-A plugin of the configuration folder that the user refuses to trust SHALL stay as it was, off or on,
-and `oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
-For one that stays on it SHALL say `oshbx plugins disable NAME`:
-the next command stops on it as "A command stops on a plugin that isn't trusted" says.
-The drop-ins of a bundled plugin that the user refuses SHALL be treated the same: no record is written,
-and for a plugin that stays on it SHALL say `oshbx plugins disable NAME`.
+A plugin of the configuration folder that the user refuses to trust SHALL stay as it was, off or on.
+`oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
+For one that stays on it SHALL say `oshbx plugins disable NAME`.
+The drop-ins of a bundled plugin that the user refuses SHALL be treated the same: no record is written.
 Where no one can answer, the answer is no and oshbx names `oshbx plugins enable --yes NAME`.
 
 #### Scenario: Refused while off
@@ -177,18 +171,17 @@ Where no one can answer, the answer is no and oshbx names `oshbx plugins enable 
 
 ### Requirement: The trust is recorded
 
-oshbx SHALL record, under `<state>/trust/NAME` and for each plugin of the configuration folder it trusts,
-the wants it showed and a hash of every file of it that oshbx reads.
-Those are the conf with its drop-ins, the code, the profile, its network rules and the files of its image layer.
-A file oshbx doesn't read, as a `README.md`, doesn't count.
-For a bundled plugin whose drop-in directory holds a drop-in, oshbx SHALL record, under `<state>/trust/NAME.d`,
-the wants of the drop-ins and a hash of every drop-in and of every file of an `image/` among them.
+For each plugin of the configuration folder it trusts,
+oshbx SHALL record the wants it showed under `<state>/trust/NAME`.
+It SHALL also record a hash of every file of it that oshbx reads.
+For a bundled plugin with a drop-in, oshbx SHALL record the wants of the drop-ins under `<state>/trust/NAME.d`.
+A hash of every drop-in and of every file of an `image/` among them goes in it too.
 A bundled plugin without drop-ins SHALL have no record.
-`oshbx plugins disable NAME` SHALL remove the record of NAME and of its drop-ins.
 
 #### Scenario: A file changed
 
 - **WHEN** a byte of a file of a trusted plugin changes
+- **AND** the file is the conf with its drop-ins, the code, the profile, its network rules or a file of its image layer
 - **THEN** the hash oshbx computes differs from the one it recorded
 
 #### Scenario: A drop-in changed
@@ -224,13 +217,10 @@ A state folder it can't write to SHALL stop `oshbx plugins enable` before `confi
 
 ### Requirement: A command stops on a plugin that isn't trusted
 
-Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop,
-before anything of the plugins runs,
-when a plugin of the configuration folder that is on has no record or a different hash,
-or when the drop-in directory of a bundled plugin that is on has a drop-in and has no record or a different hash.
-It SHALL give every such plugin, print the want lines added or removed since the record,
-and give the files that changed. and say to run `oshbx plugins enable` once with every name,
-or `oshbx plugins disable NAME` to turn one off.
+Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop before any plugin runs.
+That happens when a plugin of the configuration folder that is on has no record or a different hash.
+It happens too when a bundled plugin that is on has a drop-in and no record of the drop-ins.
+It SHALL give every such plugin, the want lines added or removed since the record, and the files that changed.
 It SHALL NOT ask there.
 
 #### Scenario: Never trusted
@@ -272,7 +262,8 @@ It SHALL NOT ask there.
 ### Requirement: A plugin that is on and changed
 
 `oshbx plugins enable NAME` of a plugin of the configuration folder that is on SHALL ask again
-when its hash differs from the record, and write the record again when the user agrees.
+when its hash differs from the record.
+It SHALL write the record again when the user agrees.
 The same SHALL hold for the drop-ins of a bundled plugin that is on.
 When nothing changed, or for a bundled plugin without drop-ins, it SHALL say the plugin is on already.
 

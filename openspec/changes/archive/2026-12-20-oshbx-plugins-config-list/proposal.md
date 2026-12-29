@@ -3,8 +3,8 @@
 ## Why
 
 What's on is said twice today.
-A bundled plugin is on because `oshbx plugins enable` linked it into `plugins/` of the configuration folder,
-and a plugin of the user's is on because its directory is there.
+A bundled plugin is on because `oshbx plugins enable` linked it into `plugins/` of the configuration folder.
+The plugin of a user is on because its directory is there.
 The links were the switch before `config` existed.
 Now `config` holds the defaults of the groups and the settings of the image, and it can hold the switch as well.
 
@@ -14,8 +14,8 @@ The links cost more than they give:
   `oshbx plugins disable` removes a link alone and refuses a directory, so the only way off is to delete the work.
   The test suite removes directories dozens of times for that reason.
 - A link that oshbx made is configuration state outside `config`.
-  A configuration folder kept in dotfiles carries links to wherever oshbx was installed on the machine that made them,
-  and what's on can't be read in the file a user edits.
+  A configuration folder kept in dotfiles carries links to wherever oshbx was installed on the machine that made them.
+  What's on can't be read in the file a user edits either.
 - The rules for the links alone go, all seven of them.
   A link without a target is one, at load, at `enable` and at `disable`.
   A file in the way and a directory where a link should be are others.

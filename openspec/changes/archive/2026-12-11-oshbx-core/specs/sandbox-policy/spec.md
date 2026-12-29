@@ -3,16 +3,16 @@
 ## Purpose
 
 oshbx creates a sandbox with one policy file.
-It assembles that file from the static half of its base and the network rules every agent and plugin brings,
-and checks it offline before the sandbox exists.
+It assembles that file from the static half of its base and the network rules every agent and plugin brings.
+That file is checked offline before the sandbox exists.
 
 ## ADDED Requirements
 
 ### Requirement: Assembly at each start
 
 Before oshbx creates or keeps a sandbox, it SHALL assemble its policy in the scratch folder.
-It starts with the static half from `bases/<base>/policy.yaml`
-and adds `network_policies:` with the entries of every `network.yaml` of the agents that are on,
+It starts with the static half from `bases/<base>/policy.yaml`.
+Then it adds `network_policies:` with the entries of every `network.yaml` of the agents that are on,
 then those of the plugins, in name order.
 
 #### Scenario: An agent and a plugin with rules

@@ -126,21 +126,22 @@ A harness SHALL be a plugin that is on whose `plugin.conf` holds a `harness` lin
 The scripts of zsh and of fish SHALL show a short help text beside each command of the first word, beside `enable`,
 `disable`, `wants`, `harness`, `credential`, `default` and `--state`, the same in both.
 The script of bash SHALL offer the same words without a text.
-The text of `plugins` SHALL say that it lists, enables and disables the plugins,
-the one of `discard` that it forgets the sandbox and keeps its tree under a git ref,
-and the one of `--state` that what was saved goes too.
+The text of `plugins` SHALL say that it lists, enables and disables the plugins.
+The one of `discard` SHALL say that it forgets the sandbox and keeps its tree under a git ref.
+The one of `--state` SHALL say that what was saved goes too.
 
 #### Scenario: The first word in zsh and fish
 
 - **WHEN** the user lists the completions of the first word in zsh or in fish
-- **THEN** every command has its help text, the one of `plugins` says that it lists, enables and disables the plugins,
-  and the one of `discard` says that it forgets the sandbox and keeps its tree
+- **THEN** every command has its help text, the one of `plugins` says that it lists, enables and disables the plugins.
+  The one of `discard` says that it forgets the sandbox and keeps its tree
 
 #### Scenario: The word after plugins in zsh and fish
 
 - **WHEN** the user lists the completions of the word after `plugins` in zsh or in fish
-- **THEN** `enable` has a text that says it turns plugins on, `disable` one that says it turns them off,
-  `wants` one that says it shows the wants of a plugin, and `harness` and `credential` one that says it lists the group
+- **THEN** `enable` has a text that says it turns plugins on, and `disable` one that says it turns them off.
+  `wants` has one that says it shows the wants of a plugin.
+  `harness` and `credential` have one that says it lists the group
 
 #### Scenario: The word after a group in zsh and fish
 
@@ -160,9 +161,10 @@ and the one of `--state` that what was saved goes too.
 ### Requirement: The completion scripts
 
 The checkout SHALL hold a completion script for bash, one for zsh, and one for fish.
-The three SHALL offer the same words,
-and each script SHALL read the plugins that are on from `config` each time it completes a word,
-tell a harness by the `harness` line of its `plugin.conf`, and take its text from the `description` line of it,
+The three SHALL offer the same words.
+Each script SHALL read the plugins that are on from `config` each time it completes a word.
+It SHALL tell a harness by the `harness` line of its `plugin.conf`.
+It SHALL take its text from the `description` line of it,
 in `plugins/` of the configuration folder or beside the entry point of oshbx.
 
 #### Scenario: The commands and the options in the completion

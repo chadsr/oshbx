@@ -71,8 +71,8 @@ The build reads both files back and fails on a key or a rule that Codex can't re
 The first has the table of each server, and the second the `identity` that allows it.
 Codex loads its MCP servers from that list alone.
 A server in the `config.toml` of your host doesn't load.
-A plugin adds one with a file in `/etc/codex/mcp/`, named after the server and in TOML,
-with the keys of the table of that server: a `url`, or a `command` for a server of stdio.
+A plugin adds one with a file in `/etc/codex/mcp/`, named after the server and in TOML.
+The file has the keys of the table of that server: a `url`, or a `command` for a server of stdio.
 Its `image/Dockerfile` copies the file and runs each script of the fixed list:
 
 ```dockerfile
@@ -87,10 +87,11 @@ A plugin that sorts later by name replaces a server of the same filename.
 **A rule that asks goes through a plugin.**
 `/etc/codex/ask/` has one file for each plugin, named after it, with tables `[[rules.prefix_rules]]` alone.
 Each table has a `pattern` of tokens and the decision `prompt-user`.
-A token is a word of the command in `{ token = "<word>" }`, as in `pattern = [{ token = "gh" }, { token = "pr" }]`.
+A token is a word of the command.
+It is written `{ token = "<word>" }`, as in `pattern = [{ token = "gh" }, { token = "pr" }]`.
 The plugin copies its file there and runs the `RUN` line of the MCP servers.
-The script of the fixed list writes the tables into `requirements.toml`,
-where the rule asks each time and the configuration of the host or of a project can't lift it.
+The script of the fixed list writes the tables into `requirements.toml`.
+There the rule asks each time, and the configuration of the host or of a project can't lift it.
 The layer of a plugin that replaces `requirements.toml` runs the script after that, as for the list.
 A plugin that sorts later by name replaces a file of the same name.
 `github` adds its rules when it's on.

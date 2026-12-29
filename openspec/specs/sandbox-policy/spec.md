@@ -3,8 +3,8 @@
 ## Purpose
 
 oshbx creates a sandbox with one policy file.
-It assembles that file from the static half of its base and the network rules every agent and plugin brings,
-and checks it offline before the sandbox exists.
+It assembles that file from the static half of its base and the network rules every agent and plugin brings.
+The file is checked offline before the sandbox exists.
 
 ## Requirements
 
@@ -98,9 +98,9 @@ The assembled policy SHALL be part of the layout marker, so that a changed rule 
 
 Before oshbx creates or keeps a sandbox, it SHALL assemble its policy in the scratch folder.
 It starts with the static half from `bases/<base>/policy.yaml`
-and adds `network_policies:` with the entries of the `*.yaml` drop-ins of the base, in name order,
-then of every `network.yaml` of the plugins that are on, in load order,
-the `*.yaml` drop-ins of a plugin after its own file.
+and adds `network_policies:` with the entries of the `*.yaml` drop-ins of the base, in name order.
+Then come the entries of every `network.yaml` of the plugins that are on, in load order.
+The `*.yaml` drop-ins of a plugin come after its own file.
 
 #### Scenario: Plugins with rules
 
@@ -148,9 +148,10 @@ it joins the files and `openshell policy lint` judges the result.
 
 ### Requirement: A fragment that restricts an endpoint a profile allows
 
-A `network.yaml` of a plugin or a `*.yaml` drop-in of its drop-in directory MAY hold an entry for an endpoint
-that a profile of another plugin allows, with the same host, port, path, protocol, enforcement, revisions and binaries,
-and with `deny_rules`. oshbx SHALL assemble it with the other fragments and SHALL NOT refuse it,
+A `network.yaml` of a plugin, or a `*.yaml` drop-in of its drop-in directory,
+MAY hold an entry for an endpoint another plugin's profile allows.
+The entry has the same host, port, path, protocol, enforcement, revisions and binaries,
+and `deny_rules`. oshbx SHALL assemble it with the other fragments and SHALL NOT refuse it,
 and a deny SHALL win over what the profile allows.
 
 #### Scenario: The tools of the gateway denied

@@ -2,14 +2,14 @@
 
 ## Why
 
-OpenShell's gateway picks a compute driver with `compute_driver = "docker"`, and Docker and Podman are two of them,
-but everything oshbx does for Docker, building the image chain, the volumes and the pruning of images,
-is in `plugins/docker/plugin.sh`, welded to the `docker` command.
+OpenShell's gateway picks a compute driver with `compute_driver = "docker"`, and Docker and Podman are two of them.
+Everything oshbx does for Docker is in `plugins/docker/plugin.sh` though, welded to the `docker` command.
+That covers building the image chain, the volumes and the pruning of images.
 A Podman driver would be a copy of its 264 lines, and every fix would come twice.
 Logic that the specs of oshbx describe stays out of the core meanwhile. oshbx doesn't check
 that the gateway runs the compute driver that the plugin that is on is for.
-With `compute_driver` unset the gateway picks Kubernetes, then Podman, then Docker,
-so `plugins/docker` builds its images in a store that the driver of the gateway may not read.
+With `compute_driver` unset the gateway picks Kubernetes, then Podman, then Docker.
+`plugins/docker` then builds its images in a store that the driver of the gateway may not read.
 
 ## What changes
 
@@ -42,8 +42,8 @@ None.
 - `plugin-api`: `oshbx_driver` takes the optional name of a compute driver.
   A plugin that declares one gets the driver hooks oshbx provides for it, and may replace any of them.
 - `bundled-plugins`: the Podman driver plugin comes beside the Docker one.
-- `diagnose`: the `diagnose` hook of the Podman plugin checks Podman and the sandbox image;
-  one line says which compute driver the gateway runs, when a plugin that declares one is on.
+- `diagnose`: the `diagnose` hook of the Podman plugin checks Podman and the sandbox image.
+  One line says which compute driver the gateway runs, when a plugin that declares one is on.
 - `sessions`: a session checks that the gateway runs the compute driver of the plugin that is on and
   that its command is there, not Docker alone.
 

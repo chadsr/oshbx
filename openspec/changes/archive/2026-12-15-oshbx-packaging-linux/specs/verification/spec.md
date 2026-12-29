@@ -4,10 +4,10 @@
 
 ### Requirement: The packages build and install on a pull request
 
-CI SHALL build the packages of every pull request,
-install the `.deb` on the runner and the `.rpm` in a container of a distribution that uses rpm,
-and SHALL fail when a package does not install, when `oshbx --version` does not run from it,
-or when a shell does not complete `oshbx` from it.
+CI SHALL build the packages of every pull request.
+It installs the `.deb` on the runner and the `.rpm` in a container of a distribution that uses rpm.
+CI SHALL fail when a package does not install or when `oshbx --version` does not run from it.
+A shell that does not complete `oshbx` from it fails the job too.
 The packages of a pull request SHALL NOT be published.
 
 #### Scenario: A package that does not install

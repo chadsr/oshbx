@@ -30,8 +30,8 @@ The configuration of the host adds to it. oshbx sets these, and the file leaves 
   and `skipDangerousModePermissionPrompt` answers the warning of that mode.
   Without them, Claude Code asks before each edit and command, and its first session stops on the warning.
   `sandbox.enabled` is `false`.
-  Without it, a `settings.json` of the host that turns the sandbox of Claude Code on would stop each command,
-  because that sandbox can't start in this one.
+  Without it, a `settings.json` of the host that turns the sandbox of Claude Code on would stop each command.
+  That sandbox can't start in this one.
 - **What the sandbox needs to work.**
   `CLAUDE_CONFIG_DIR` points at the directory that holds the sessions, which oshbx saves on the machine.
   It's `readonly` in `/etc/profile.d/claude.sh`.
@@ -48,8 +48,8 @@ No setting of oshbx removes what Claude Code asks by itself.
 That's the dialog on trusting the folder, the `AskUserQuestion` tool when Claude puts a question to you,
 and the MCP tools marked `requiresUserInteraction`.
 It's also the prompt before `rm` or `rmdir` on the checkout, on the home directory, or on a directory at the root.
-Without an answer for two minutes, that prompt denies the command and tells Claude what to do instead,
-and a session that nobody attends goes on.
+Without an answer for two minutes, that prompt denies the command and tells Claude what to do instead.
+A session that nobody attends goes on.
 
 ## Extending and overriding
 

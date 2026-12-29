@@ -10,7 +10,8 @@ so that oshbx can create a sandbox with them.
 ### Requirement: The profiles
 
 The profiles SHALL be every `*.yaml` in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`
-and the `profile.yaml` of each plugin that is on, which is the file of its drop-in directory when it holds one.
+and the `profile.yaml` of each plugin that is on.
+That file is the one of its drop-in directory when it holds one.
 With none, oshbx SHALL stop, give the directory and say to turn on a plugin that brings one. oshbx SHALL read an `id:`
 or `env_vars:` value that YAML quotes without its quotes. oshbx SHALL read `env_vars:` as an inline list and
 as a block list, which `openshell profile export` writes.
@@ -83,8 +84,8 @@ It SHALL never appear in the arguments of a command.
 
 ### Requirement: Providers follow their credential
 
-`oshbx setup` SHALL create a missing provider and update an existing one,
-so that the stored copy follows a rotated credential.
+`oshbx setup` SHALL create a missing provider and update an existing one.
+That way the stored copy follows a rotated credential.
 
 #### Scenario: A rotated key
 
@@ -115,9 +116,9 @@ A stopped sandbox gets the update when it starts.
 ### Requirement: The stamp of the last setup
 
 oshbx SHALL store a checksum of the profiles in `profiles.sha256` of the state folder.
-A session SHALL stop, before oshbx replaces the sandbox,
-when a profile changed or a new one arrived since the last setup, or when there was none,
-and SHALL name each profile that changed or arrived.
+A session SHALL stop, before oshbx replaces the sandbox, when a profile changed or arrived since the last setup,
+or when there was none.
+It SHALL name each profile that changed or arrived.
 `oshbx plugins disable NAME` SHALL remove from `profiles.sha256` the lines of the profiles of NAME,
 and write nothing when it holds none.
 
@@ -180,16 +181,13 @@ and say how to keep one.
 
 ### Requirement: The credential hook
 
-For each credential a profile's `env_vars` names, oshbx SHALL first take the value that a `credential` line gives,
-as `plugin-api` says: where several lines of the plugins that are on name it, the first in load order counts.
+For each credential a profile's `env_vars` names, oshbx SHALL first take the value a `credential` line gives,
+as `plugin-api` says.
 When no line names it, oshbx SHALL ask the `credential` hook of the default credential plugin alone and take its status.
 Exit 0 gives the value.
 Exit 1 means the plugin has no value for it.
-Exit 2 means the plugin couldn't read the value and said why in what it printed.
+Exit 2 means the plugin couldn't read the value and said why.
 Any other status stops the setup, which gives the plugin, the credential and the profile.
-The value is one line that isn't empty: for a file, its one line without the final newline.
-A file that isn't there or is empty is no value.
-One that oshbx can't read, or that has more than one line, SHALL stop the setup and print the credential and the path.
 
 #### Scenario: The default plugin gives the credential
 
@@ -215,8 +213,8 @@ One that oshbx can't read, or that has more than one line, SHALL stop the setup 
 #### Scenario: No plugin gives it
 
 - **WHEN** the `credential` hook of the default plugin exits with 1
-- **THEN** the setup stops and gives the credential, the profile and the plugin, and says to store the value;
-  when another credential plugin is off, it also says to turn it on and make it the default
+- **THEN** the setup stops and gives the credential, the profile and the plugin, and says to store the value.
+  When another credential plugin is off, it also says to turn it on and make it the default
 
 #### Scenario: A hook stops on it
 
@@ -237,8 +235,9 @@ One that oshbx can't read, or that has more than one line, SHALL stop the setup 
 
 ### Requirement: An optional credential
 
-A credential with `required: false` is the exception to `The credential hook`: when the hook exits with 1,
-`oshbx setup` SHALL go on, give the provider a value in its place and say that the credential is optional.
+A credential with `required: false` is the exception to `The credential hook`.
+When the hook exits with 1, `oshbx setup` SHALL go on, give the provider a value in its place.
+It SHALL say that the credential is optional.
 Any other status than 0 and 1 SHALL stop the setup, as for any credential.
 
 #### Scenario: An optional credential without a value

@@ -74,8 +74,8 @@ with each `-` of the name as `_`.
 While oshbx sources `plugin.sh`, an agent or plugin MAY call `oshbx_agent CMD [ARG...]`,
 `oshbx_mount VOLUME DIR [ro]` and `oshbx_persist DIR SUFFIX`.
 A declaration that is incomplete, or that repeats one made before, SHALL stop oshbx and print the two.
-A name with a blank or a quote in it, and a directory that is not an absolute path without blanks, SHALL stop oshbx,
-which prints the value.
+A name with a blank or a quote in it SHALL stop oshbx. oshbx also stops at a directory
+that is not an absolute path without blanks, and prints the value.
 
 #### Scenario: A directory persisted twice
 
@@ -94,8 +94,9 @@ which prints the value.
 
 ### Requirement: The suffix of a synced directory is oshbx's own
 
-The suffix `checkout`, and every suffix that starts with `checkout.`, is for the volumes of the directories oshbx syncs:
-a plugin SHALL NOT persist a directory under one.
+The suffix `checkout` is for the volumes of the directories oshbx syncs.
+This includes every suffix that starts with `checkout.`.
+A plugin SHALL NOT persist a directory under one.
 
 #### Scenario: A suffix of oshbx
 
@@ -229,10 +230,10 @@ A hook SHALL have these variables to read: `SANDBOX_NAME`, `TARGET`, `TOP`, `PRE
 
 ### Requirement: Helpers
 
-A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sandbox,
-`rsh CMD [ARG...]` to run `oshbx_CMD` there, `up SRC PARENT` to upload a host directory into a sandbox directory,
-`down SRC DST` to download from the sandbox, `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean`,
-and `die` when it's not captured.
+A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sandbox.
+`rsh CMD [ARG...]` runs `oshbx_CMD` there, and `up SRC PARENT` uploads a host directory into a sandbox directory.
+`down SRC DST` downloads from the sandbox.
+The hook also has `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean`, and `die` when it's not captured.
 
 #### Scenario: A message for the user
 
@@ -241,18 +242,19 @@ and `die` when it's not captured.
 
 Two helpers SHALL do what every bundled agent and plugin needs.
 
-`oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network,
-with CMD the agent or plugin of the hook when it's not given, and stop oshbx when it doesn't run.
+`oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network, and stop oshbx when it doesn't run.
+CMD is the agent or plugin of the hook when it's not given.
 
 #### Scenario: A tool of the layer
 
 - **WHEN** the `image_built` hook of a plugin calls `oshbx_runs`
 - **THEN** `<plugin> --version` ran in the final image, or oshbx stopped naming it
 
-`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries `ENTRY...` of the host directory HOSTDIR,
-following links, into a staging directory NAME and upload it into SANDBOXDIR,
-where oshbx places it as `SANDBOXDIR/NAME`.
-Without an entry, the whole directory.
+`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries `ENTRY...` of the host directory HOSTDIR into
+a staging directory NAME, following links.
+It then uploads the staging directory into SANDBOXDIR.
+There oshbx places it as `SANDBOXDIR/NAME`.
+Without an entry, the hook copies the whole directory.
 Without HOSTDIR it SHALL do nothing.
 
 #### Scenario: A directory of the host

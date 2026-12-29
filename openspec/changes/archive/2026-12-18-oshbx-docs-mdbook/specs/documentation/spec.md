@@ -2,8 +2,8 @@
 
 ## Purpose
 
-What the README and the documentation of oshbx must hold and link,
-so that a user reads one short page and finds the rest on GitHub or on the documentation site.
+What the README and the documentation of oshbx must hold and link.
+A user then reads one short page and finds the rest on GitHub or on the documentation site.
 
 ## ADDED Requirements
 
@@ -21,15 +21,17 @@ No page under `docs/` SHALL link to the README at the root.
 
 ### Requirement: The README points to the docs
 
-The README SHALL link to the docs, and SHALL keep what the other specs require of it: the ways to install,
-the needs of the host, `allow_driver_config = true`, and the cautions on sessions and on plugins.
+The README SHALL link to the docs.
+It SHALL keep what the other specs require of it.
+Those are the ways to install, the needs of the host, `allow_driver_config = true`,
+and the cautions on sessions and on plugins.
 The README SHALL NOT hold the table of the bundled plugins, nor the list of the hooks.
 
 #### Scenario: The README stays short
 
 - **WHEN** someone reads the README
-- **THEN** it says what oshbx does, what it needs, how to install it and how to start a session,
-  and it links to the docs for everything else
+- **THEN** it says what oshbx does, what it needs, how to install it and how to start a session.
+  It links to the docs for everything else
 
 #### Scenario: No table twice
 
@@ -51,7 +53,8 @@ Code blocks and tables are excluded.
 Every bundled plugin and agent SHALL have one page under `docs/src/plugins/`, listed in the sidebar,
 that holds its documentation in full.
 The `README.md` in its directory SHALL be readable where oshbx is installed, without `docs/`:
-it SHALL say what the plugin adds and how to turn it on, and it SHALL NOT hold a relative link to `docs/`.
+it SHALL say what the plugin adds and how to turn it on.
+It SHALL NOT hold a relative link to `docs/`.
 
 #### Scenario: A new plugin
 

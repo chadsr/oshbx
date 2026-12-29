@@ -4,9 +4,10 @@
 
 The plugins bundled with oshbx each handle one tool.
 Docker and Podman get a compute driver plugin.
-The other plugins bring the tools of a repository through mise, the OpenSpec store a repository declares,
-the skills of the host, the credentials in pass, in the keychain of macOS and in the Secret Service of Linux,
-and the access to GitHub.
+The other plugins bring the tools of a repository through mise,
+the OpenSpec store a repository declares and the skills of the host.
+They bring the credentials in pass, in the keychain of macOS and in the Secret Service of Linux.
+The access to GitHub comes from them too.
 `github` also holds the rule that makes each bundled harness ask the user before a write on GitHub.
 `anthropic`, `zai-coding-plan`, `openai`, `opencode-console`,
 `ollama-cloud` and `zai` bring a provider profile of OpenShell, one API each.
@@ -27,10 +28,10 @@ and what it declares.
 
 ### Requirement: The Docker driver plugin
 
-The `docker` plugin SHALL hold `driver docker` in its `plugin.conf` and define in its `plugin.sh` what's Docker's alone:
-the build arguments of BuildKit and the question of its `diagnose` hook.
-Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker,
-manage the volumes a plugin mounts and their `--driver-config-json` mounts,
+The `docker` plugin SHALL hold `driver docker` in its `plugin.conf` and define in its `plugin.sh` what's Docker's alone.
+Those are the build arguments of BuildKit and the question of its `diagnose` hook.
+Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker.
+It SHALL manage the volumes a plugin mounts and their `--driver-config-json` mounts,
 and check the Docker daemon and sandbox image in `oshbx diagnose`.
 
 #### Scenario: Optional Docker driver
@@ -107,7 +108,8 @@ The openspec plugin SHALL bring a layer with the `openspec` binary,
 
 The openspec plugin SHALL declare an extra checkout for a repository whose `openspec/config.yaml` holds `store: ID`.
 The checkout of that store on the host, at the path the host's `openspec context` gives,
-goes to `/sandbox/openspec-store-ID` in the sandbox, directly below the home, where it can't move.
+goes to `/sandbox/openspec-store-ID` in the sandbox.
+The directory is directly below the home, where it can't move.
 
 #### Scenario: A declared store
 
@@ -123,8 +125,8 @@ goes to `/sandbox/openspec-store-ID` in the sandbox, directly below the home, wh
 
 After each push the openspec plugin SHALL remove `/sandbox/.config/openspec`
 and copy the host's `${XDG_CONFIG_HOME:-$HOME/.config}/openspec` there, following links.
-After the push of every checkout, it SHALL register each store in the sandbox under the id the repository declares,
-with the confirmation the command needs, since the sandbox has no terminal to answer.
+After the push of every checkout, it SHALL register each store in the sandbox under the id the repository declares.
+It SHALL pass the confirmation the command needs, since the sandbox has no terminal to answer.
 A failure is a warning.
 
 #### Scenario: The configuration of the host
@@ -140,15 +142,15 @@ A failure is a warning.
 
 ### Requirement: A repository chooses its stores
 
-A repository SHALL choose the stores to sync by the `store:` id in its `openspec/config.yaml`,
-and the edits of the agent to that store SHALL come back into the checkout of the host.
+A repository SHALL choose the stores to sync by the `store:` id in its `openspec/config.yaml`.
+The edits of the agent to that store SHALL come back into the checkout of the host.
 The README SHALL say to open a repository with oshbx when it's trusted with that, and at no other time.
 
 #### Scenario: The README says so
 
 - **WHEN** someone reads the README of the openspec plugin
-- **THEN** it says that a repository chooses the stores to sync, and to open a repository when it's trusted with that,
-  and at no other time
+- **THEN** it says that a repository chooses the stores to sync.
+  It says to open a repository when it's trusted with that, and at no other time
 
 ### Requirement: The credentials in pass
 
@@ -249,8 +251,8 @@ With a plugin off, its part doesn't go in.
 
 The `podman` plugin SHALL hold `driver podman` in its `plugin.conf` and define in its `plugin.sh` what's Podman's alone:
 the question of its `diagnose` hook.
-Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman,
-manage the volumes a plugin mounts and their `--driver-config-json` mounts keyed `podman`,
+Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman.
+It SHALL manage the volumes a plugin mounts and their `--driver-config-json` mounts keyed `podman`,
 and check Podman and the sandbox image in `oshbx diagnose`.
 
 #### Scenario: Podman instead of Docker
@@ -272,7 +274,8 @@ and check Podman and the sandbox image in `oshbx diagnose`.
 ### Requirement: The profile of the Anthropic API
 
 The `anthropic` plugin SHALL hold a `profile.yaml` that gives the `claude`
-and `opencode` binaries the key of the Anthropic API the way Claude Code sends one:
+and `opencode` binaries the key of the Anthropic API.
+The profile sends it the way Claude Code sends one:
 the variable `ANTHROPIC_API_KEY` as `auth_style: header` for the `x-api-key` header, for `api.anthropic.com` alone.
 The profile SHALL name that variable and SHALL NOT contain a value of it.
 The plugin SHALL hold `README.md` and nothing else.
@@ -377,8 +380,8 @@ The plugin SHALL hold `README.md` and nothing else.
 ### Requirement: The profile of the Z.ai API
 
 The `zai` plugin SHALL hold a `profile.yaml`
-that gives the `opencode` binary the key of the Z.ai API outside the coding plan through the variable `ZAI_API_KEY`,
-as `auth_style: bearer` for the `authorization` header.
+that gives the `opencode` binary the key of the Z.ai API outside the coding plan.
+The key goes through the variable `ZAI_API_KEY`, as `auth_style: bearer` for the `authorization` header.
 Its endpoint SHALL be `api.z.ai` under the path `/api/paas/v4/**` alone, because the host serves the coding plan too.
 The profile SHALL name that variable and SHALL NOT contain a value of it.
 The plugin SHALL hold `README.md` and nothing else.
@@ -532,9 +535,9 @@ The README of the plugin SHALL say which commands ask.
 
 ### Requirement: The layer of the github plugin copies its ask rules
 
-The `Dockerfile` of the plugin SHALL copy a file of ask rules into the directory of each bundled harness,
-then run each script of the fixed list that the layers before it installed,
-and read the configuration of Codex back when the layer of Codex is before it.
+The `Dockerfile` of the plugin SHALL copy a file of ask rules into the directory of each bundled harness.
+Then it SHALL run each script of the fixed list that the layers before it installed.
+It SHALL read the configuration of Codex back when the layer of Codex is before it.
 
 #### Scenario: The rules reach each harness
 
@@ -545,9 +548,9 @@ and read the configuration of Codex back when the layer of Codex is before it.
 
 ### Requirement: The mount of docker-mcp
 
-The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only,
-and hold the instruction lines that tell the agent to save the files an MCP tool gives it under that directory,
-and that the user can't open it.
+The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only.
+It SHALL hold the instruction lines that tell the agent to save the files an MCP tool gives it under that directory.
+They also say that the user can't open it.
 
 #### Scenario: The mount
 
@@ -604,8 +607,8 @@ It SHALL write nothing else, and never a file that a harness reads its MCP serve
 #### Scenario: No other file changes
 
 - **WHEN** someone reads `plugins/docker-mcp/image/Dockerfile`
-- **THEN** it copies its three files into the directories of the fixed list alone and runs the scripts:
-  it edits no file of a harness and no file of the sandbox instructions
+- **THEN** it copies its three files into the directories of the fixed list alone and runs the scripts.
+  It edits no file of a harness and no file of the sandbox instructions
 
 #### Scenario: A server of their own
 
@@ -616,7 +619,8 @@ It SHALL write nothing else, and never a file that a harness reads its MCP serve
 ### Requirement: The limit of a call of docker-mcp
 
 The definition of `MCP_GATEWAY` SHALL limit a call of a tool to 300 seconds in each bundled harness,
-in the form of its harness, so that a call ends when the gateway is down or stuck.
+in the form of its harness.
+That way a call ends when the gateway is down or stuck.
 The README SHALL say the limit, and how a user sets another in a copy of the plugin.
 
 #### Scenario: The limit in OpenCode
@@ -713,8 +717,8 @@ The profile SHALL have no `rules` and no `deny_rules`.
 #### Scenario: An allowlist of their own
 
 - **WHEN** someone reads the README of the plugin
-- **THEN** it shows how to copy the plugin into the plugins directory of the oshbx config
-  and add a `rules` entry with `tool: any`, which lets the calls of those tools through alone
+- **THEN** it shows how to copy the plugin into the plugins directory of the oshbx config.
+  It shows how to add a `rules` entry with `tool: any`, which lets the calls of those tools through alone
 
 ### Requirement: The tools of a repository are a cache
 
@@ -732,23 +736,24 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the mise plugin
-- **THEN** it says that the tools come back on the same platform, are installed again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the tools come back on the same platform, are installed again on another one.
+  It says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The network rules of mise
 
 The README of `mise` SHALL say that a `*.yaml` file of `mise.d/` adds rules after those of its own `network.yaml`,
-as `sandbox-policy` says, and that the line `network` alone in a `*.conf` drop-in of
-that directory drops the rules of its own file.
+as `sandbox-policy` says.
+It SHALL say that the line `network` alone in a `*.conf` drop-in of that directory drops the rules of its own file.
 It SHALL show how to change one: `mise.d/10-reset.conf` with `network` alone,
-and `mise.d/20-mine.yaml` holding the entries of the plugin's own file, which start with `mise_`.
+and `mise.d/20-mine.yaml` holding the entries of the plugin's own file.
+Those start with `mise_`.
 
 #### Scenario: The page says so
 
 - **WHEN** someone reads the README of the mise plugin
-- **THEN** it names `mise.d/`, says that a `*.yaml` file there adds rules and
-  that `network` alone drops the rules of its own file,
-  and shows `10-reset.conf` with `20-mine.yaml` holding the entries that start with `mise_`
+- **THEN** it names `mise.d/` and says that a `*.yaml` file there adds rules and
+  that `network` alone drops the rules of its own file.
+  It shows `10-reset.conf` with `20-mine.yaml` holding the entries that start with `mise_`
 
 ### Requirement: The instruction of docker-mcp
 
@@ -766,10 +771,11 @@ so that the lines come from the plugin and go when the plugin is turned off.
 
 The README of `docker-mcp` SHALL name the tools the gateway adds to itself
 (`mcp-find`, `mcp-add`, `mcp-remove`, `code-mode`, `mcp-exec`, `mcp-config-set`, `mcp-create-profile`,
-`mcp-activate-profile` and `find-tools`), say that its profile has no rule against them,
-and show `docker-mcp.d/gateway-tools.yaml`, a drop-in of the user's that denies them.
-It SHALL say that the entry gives the endpoint as the profile does,
-so that a change of the profile needs a change of the entry.
+`mcp-activate-profile` and `find-tools`).
+It SHALL say that its profile has no rule against them, and show `docker-mcp.d/gateway-tools.yaml`,
+a drop-in of the user's that denies them.
+It SHALL say that the entry gives the endpoint as the profile does.
+A change of the profile then needs a change of the entry.
 
 #### Scenario: The entry of the README
 
@@ -786,8 +792,9 @@ so that a change of the profile needs a change of the entry.
 ### Requirement: The gateway facts on the page
 
 The README of `docker-mcp` SHALL say that the gateway listens on every interface of the host
-unless it is told otherwise, so that the token matters,
-and that it makes a token and logs it when `MCP_GATEWAY_AUTH_TOKEN` isn't set.
+unless it is told otherwise.
+The token matters because of that, and it SHALL say that the gateway makes a token and logs it
+when `MCP_GATEWAY_AUTH_TOKEN` isn't set.
 It SHALL say to run the gateway with `--transport streaming --port 8811`, the port its profile names.
 
 #### Scenario: The two facts
@@ -799,8 +806,9 @@ It SHALL say to run the gateway with `--transport streaming --port 8811`, the po
 ### Requirement: The endpoint of the gateway
 
 The profile of `docker-mcp` SHALL name `host.openshell.internal` on port 8811 at the path `/mcp`, with protocol `mcp`,
-and SHALL NOT set `allowed_ips`: OpenShell lets an endpoint named by an exact host connect to private addresses and pins
-that host alias itself, whatever address the gateway has.
+and SHALL NOT set `allowed_ips`.
+OpenShell lets an endpoint named by an exact host connect to private addresses.
+It pins that host alias itself, whatever address the gateway has.
 
 #### Scenario: The endpoint
 
@@ -820,8 +828,8 @@ the gateway runs without auth when no plugin has the value.
 ### Requirement: The environment of a uv project
 
 The uv plugin SHALL hold `after_push uv $TARGET` in its `plugin.conf`.
-When the checkout the session opens has a `uv.lock`, each push SHALL run `uv sync --locked` in the sandbox,
-which installs from the lock and leaves the lock and the project as they are.
+When the checkout the session opens has a `uv.lock`, each push SHALL run `uv sync --locked` in the sandbox.
+That installs from the lock and leaves the lock and the project as they are.
 Without one nothing of the kind SHALL run.
 A failure SHALL be a warning: the session starts without the dependencies.
 
@@ -849,8 +857,8 @@ A failure SHALL be a warning: the session starts without the dependencies.
 
 The pnpm plugin SHALL hold `after_push pnpm $TARGET` in its `plugin.conf`.
 When the checkout the session opens has a `pnpm-lock.yaml`,
-each push SHALL run `pnpm install --frozen-lockfile` in the sandbox,
-which installs from the lock and leaves the lock and the project as they are.
+each push SHALL run `pnpm install --frozen-lockfile` in the sandbox.
+That installs from the lock and leaves the lock and the project as they are.
 Without one nothing of the kind SHALL run.
 A failure SHALL be a warning: the session starts without the dependencies.
 
@@ -878,8 +886,8 @@ A failure SHALL be a warning: the session starts without the dependencies.
 ### Requirement: The environment of an npm project
 
 The npm plugin SHALL hold `after_push npm $TARGET` in its `plugin.conf`.
-When the checkout the session opens has a `package-lock.json`, each push SHALL run `npm ci` in the sandbox,
-which installs from the lock and leaves the lock and the project as they are.
+When the checkout the session opens has a `package-lock.json`, each push SHALL run `npm ci` in the sandbox.
+That installs from the lock and leaves the lock and the project as they are.
 Without one nothing of the kind SHALL run.
 A failure SHALL be a warning: the session starts without the dependencies.
 
@@ -921,10 +929,10 @@ and hold `check_image uv` in its `plugin.conf`, which runs `uv --version` in the
 ### Requirement: The pnpm layer
 
 The pnpm plugin SHALL bring a layer with `pnpm` at `/usr/local/bin/pnpm` and Node.js at `/usr/local/bin/node`,
-built for the libc of the base, and hold `check_image pnpm` in its `plugin.conf`,
-which runs `pnpm --version` in the final image.
-Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read,
-and name `devEngines.runtime` in `package.json` as the way of pnpm itself.
+built for the libc of the base.
+It SHALL hold `check_image pnpm` in its `plugin.conf`, which runs `pnpm --version` in the final image.
+Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read.
+It SHALL name `devEngines.runtime` in `package.json` as the way of pnpm itself.
 
 #### Scenario: The check
 
@@ -945,10 +953,10 @@ and name `devEngines.runtime` in `package.json` as the way of pnpm itself.
 ### Requirement: The npm layer
 
 The npm plugin SHALL bring a layer with Node.js at `/usr/local/bin/node` and `npm` at `/usr/local/bin/npm`,
-built for the libc of the base, and hold `check_image npm` in its `plugin.conf`,
-which runs `npm --version` in the final image.
-Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read,
-and say that an install on another Node fails under `engine-strict`.
+built for the libc of the base.
+It SHALL hold `check_image npm` in its `plugin.conf`, which runs `npm --version` in the final image.
+Its README SHALL name the Node the layer brings, say that `.nvmrc`, `.node-version` and `engines` are not read.
+It SHALL say that an install on another Node fails under `engine-strict`.
 
 #### Scenario: The check
 
@@ -982,8 +990,8 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the uv plugin
-- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one.
+  It says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The cache of pnpm
 
@@ -1001,8 +1009,8 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the pnpm plugin
-- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one.
+  It says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The cache of npm
 
@@ -1021,13 +1029,13 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the npm plugin
-- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the cache comes back on the same platform and is downloaded again on another one.
+  It says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The network rules of uv
 
-The `network.yaml` of the uv plugin SHALL hold the hosts of PyPI and of GitHub, for the Pythons uv manages,
-with keys that start with `uv_` and bound to `/usr/local/bin/uv`.
+The `network.yaml` of the uv plugin SHALL hold the hosts of PyPI and of GitHub, for the Pythons uv manages.
+The keys start with `uv_` and are bound to `/usr/local/bin/uv`.
 They SHALL join the policy of every sandbox made with the plugin on.
 Its README SHALL say how to add a host or drop the rules that come with the plugin, using a drop-in.
 
@@ -1039,14 +1047,14 @@ Its README SHALL say how to add a host or drop the rules that come with the plug
 #### Scenario: The page says so
 
 - **WHEN** someone reads the README of the uv plugin
-- **THEN** it names `uv.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host,
-  and it says that a drop-in adds its rules after the ones that come with the plugin
+- **THEN** it names `uv.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host.
+  It says that a drop-in adds its rules after the ones that come with the plugin
 
 ### Requirement: The network rules of pnpm
 
 The `network.yaml` of the pnpm plugin SHALL hold the npm registry and `nodejs.org`,
-for the Node that `devEngines.runtime` of the repository names,
-with keys that start with `pnpm_` and bound to `/usr/local/bin/pnpm`.
+for the Node that `devEngines.runtime` of the repository names.
+The keys start with `pnpm_` and are bound to `/usr/local/bin/pnpm`.
 They SHALL join the policy of every sandbox made with the plugin on.
 Its README SHALL say how to add a host or drop the rules that come with the plugin, using a drop-in.
 
@@ -1058,8 +1066,8 @@ Its README SHALL say how to add a host or drop the rules that come with the plug
 #### Scenario: The page says so
 
 - **WHEN** someone reads the README of the pnpm plugin
-- **THEN** it names `pnpm.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host,
-  and it says that a drop-in adds its rules after the ones that come with the plugin
+- **THEN** it names `pnpm.d/` and shows `10-reset.conf` with `network` alone and a `*.yaml` drop-in that adds a host.
+  It says that a drop-in adds its rules after the ones that come with the plugin
 
 ### Requirement: The network rules of npm
 

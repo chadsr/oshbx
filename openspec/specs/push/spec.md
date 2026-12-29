@@ -47,8 +47,8 @@ and at no other time.
 
 ### Requirement: Commits go in as a bundle
 
-When the sandbox doesn't hold the host's commit, the commits SHALL go in as a git bundle with what the sandbox lacks,
-and oshbx SHALL make the checkout from it.
+When the sandbox doesn't hold the host's commit,
+the commits SHALL go in as a git bundle with what the sandbox lacks. oshbx SHALL make the checkout from it.
 Otherwise oshbx makes the checkout from the commit the sandbox already has.
 
 #### Scenario: A new commit on the host
@@ -80,7 +80,8 @@ A new checkout SHALL be in the object format of the repository on the host, SHA-
 ### Requirement: Submodules go in as plain files
 
 A submodule, and a repository cloned inside the checkout, SHALL go in as a plain directory,
-read as a git of their own reads them: what they track, and what they ignore by their own rules.
+read as a git of their own reads them.
+That means what they track, and what they ignore by their own rules.
 No `.git` SHALL go in, at any depth. oshbx SHALL remove the previous copy of a submodule first.
 
 #### Scenario: A submodule
@@ -106,8 +107,8 @@ It SHALL stop when that pull fails, or ends in conflicts that aren't resolved.
 ### Requirement: Emptying the state before the upload
 
 The upload makes the sandbox's checkout anew.
-Before it, oshbx SHALL empty the state file,
-so that a push that fails after its pull doesn't offer a tree as the base of the next pull.
+Before it, oshbx SHALL empty the state file.
+That way a push that fails after its pull doesn't offer a tree as the base of the next pull.
 
 #### Scenario: A push that fails after its pull
 
@@ -138,8 +139,8 @@ Anything else SHALL stop oshbx, which gives the reason and keeps the text out of
 
 ### Requirement: Naming the files the upload left out
 
-oshbx SHALL name, as a warning that never stops the push, the files the upload left out or changed: at most 20 of them,
-and the number of the rest.
+oshbx SHALL name, as a warning that never stops the push, the files the upload left out or changed.
+The warning lists at most 20 of them, and the number of the rest.
 
 #### Scenario: Files left out
 
@@ -158,8 +159,8 @@ and the number of the rest.
 
 ### Requirement: The git identity goes along
 
-oshbx SHALL copy the host's `user.name` and `user.email` into the sandbox's checkout, each that has a value,
-so that the agent's commits have the user as author.
+oshbx SHALL copy the host's `user.name` and `user.email` into the sandbox's checkout, each that has a value.
+That way the agent's commits have the user as author.
 
 #### Scenario: Both set
 
@@ -168,8 +169,8 @@ so that the agent's commits have the user as author.
 
 ### Requirement: The origin goes along
 
-After each push, each checkout in the sandbox SHALL have the `origin` of its repository on the host: its URL,
-without the user and the password that are in it.
+After each push, each checkout in the sandbox SHALL have the `origin` of its repository on the host.
+That is its URL, without the user and the password that are in it.
 Where the host has none, the checkout SHALL have none.
 What an agent made of `origin` before SHALL not remain.
 
@@ -217,8 +218,8 @@ For one oshbx can't read, the message SHALL say so.
 
 A push SHALL send each path that git ignores and that `--with` names on that command or `oshbx.with` names
 for the repository.
-Each SHALL go in at its path in the repository, as the tree goes in: a link as a link,
-and a repository below an ignored directory as plain files, without its `.git`.
+Each SHALL go in at its path in the repository, as the tree goes in: a link as a link.
+A repository below an ignored directory goes in as plain files, without its `.git`.
 
 #### Scenario: A file
 

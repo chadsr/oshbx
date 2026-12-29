@@ -4,8 +4,8 @@
 
 ### Requirement: The lint reports the options that macOS lacks
 
-The lint SHALL report, in the host side and in the `run:` scripts of the jobs of the workflow that run on macOS,
-every option of a command that the tools of GNU answer and the tools of macOS refuse.
+The lint SHALL report every option of a command that the tools of GNU answer and the tools of macOS refuse.
+That goes for the host side and for the `run:` scripts of the jobs of the workflow that run on macOS.
 
 #### Scenario: A flag macOS lacks
 
@@ -52,8 +52,8 @@ The lint SHALL read it as busybox ash as well as `sh`, and SHALL parse it with `
 
 ### Requirement: The image layers are POSIX sh
 
-The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh,
-since `/bin/sh` is ash on Alpine and may be dash on a base of the user's own.
+The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh.
+`/bin/sh` is ash on Alpine, and may be dash on a base of the user's own.
 The lint SHALL parse the helper scripts with `sh -n`.
 
 #### Scenario: A bashism in a layer

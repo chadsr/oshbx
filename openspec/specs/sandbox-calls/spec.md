@@ -2,15 +2,15 @@
 
 ## Purpose
 
-How oshbx talks to a sandbox, and the care it takes with everything that comes back: the sandbox is where the agent is,
-so what it prints and what it names is never trusted.
+How oshbx talks to a sandbox, and the care it takes with everything that comes back.
+The sandbox is where the agent is, so what it prints and what it names is never trusted.
 
 ## Requirements
 
 ### Requirement: Calls to the `OpenShell` command
 
-Every call oshbx makes to the `openshell` command SHALL close standard input and oshbx's lock descriptors,
-so that each lock ends with the command that took it.
+Every call oshbx makes to the `openshell` command SHALL close standard input and oshbx's lock descriptors.
+That way each lock ends with the command that took it.
 A call that runs a command in the sandbox SHALL pass `--no-login-shell`.
 
 #### Scenario: A command in the sandbox
@@ -55,8 +55,8 @@ The agent could plant one, and its output would then be part of what oshbx reads
 
 ### Requirement: Cleaning of the output
 
-What the sandbox or the project prints SHALL reach the terminal with each tab as a space and each control character,
-C1 included, as `?`, whatever the locale.
+What the sandbox or the project prints SHALL reach the terminal with each tab as a space.
+Each control character, C1 included, becomes `?`, whatever the locale.
 
 #### Scenario: A name with control characters
 
@@ -111,7 +111,8 @@ The agent's index and its lock stay as the agent left them.
 ### Requirement: Protective refs
 
 In the sandbox's checkout, `refs/oshbx-sync/base` and `refs/oshbx-sync/next` SHALL keep the tree of the last sync
-and the last tree handed to a pull reachable, so that a `git gc` in the sandbox can't prune them.
+and the last tree handed to a pull reachable.
+That way a `git gc` in the sandbox can't prune them.
 These refs protect and do nothing else.
 A sync SHALL go on when oshbx can't write one.
 
@@ -132,8 +133,8 @@ A sync SHALL go on when oshbx can't write one.
 
 ### Requirement: Ids alone go into the host's git
 
-A tree or commit id SHALL be the one value to go from the sandbox into the host's git,
-and oshbx SHALL check it before it does.
+A tree or commit id SHALL be the one value to go from the sandbox into the host's git. oshbx SHALL check it
+before it does.
 
 #### Scenario: Text that is not an id
 

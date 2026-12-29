@@ -5,7 +5,7 @@
 The plan mode of OpenCode keeps its plans in `/sandbox/.opencode/plan`,
 and the OpenCode agent doesn't persist a volume there.
 The plans are in the sandbox alone, and a replacement loses them.
-In the same sandbox, a session that starts again finds none of its plans either:
+In the same sandbox, a session that starts again finds none of its plans either.
 `push_clean` removes `/sandbox/.opencode` at every push,
 as a place where the agent may have planted a plugin or a configuration.
 

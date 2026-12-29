@@ -10,15 +10,16 @@ so the test of the entry point goes into `tests/command-interface.bats`.
 
 ## 1. The host side on macOS
 
-- [x] 1.1 Refuse a bash older than 4.4 in `oshbx`, on the line after `set -euo pipefail`:
-      read `BASH_VERSINFO` and stop with a message that gives the version found and says to put bash 4.4
-      or newer first on PATH (`brew install bash` on macOS).
+- [x] 1.1 Refuse a bash older than 4.4 in `oshbx`, on the line after `set -euo pipefail`.
+      Read `BASH_VERSINFO` and stop with a message.
+      It gives the version found and says to put bash 4.4 or newer first on PATH (`brew install bash` on macOS).
       Add its test to `tests/command-interface.bats`:
       it runs the entry point under `/bin/bash` where that is older than 4.4 and skips elsewhere.
       Verify that `bats --print-output-on-failure tests/command-interface.bats` passes here and on a Mac.
 - [x] 1.2 Define `sha256sum` as `shasum -a 256` and `sha1sum` as `shasum -a 1` in `oshbx`
-      where the commands don't exist, and make `stage_hash` in `lib/oshbx/lifecycle.sh` read the names of the files in
-      bash instead of `find -exec sha256sum {} +`.
+      where the commands don't exist.
+      Make `stage_hash` in `lib/oshbx/lifecycle.sh` read the names of the files in bash instead of
+      `find -exec sha256sum {} +`.
       Define the two the same way in `tests/test_helper.bash`,
       and give `tests/configuration.bats` a loop for the files it hashes.
       Verify that the suite passes with the GNU tools and with the busybox applets first on PATH.
@@ -51,8 +52,8 @@ so the test of the entry point goes into `tests/command-interface.bats`.
       Keep the error that gives the base, and say x86_64 and aarch64 in it.
       Change what `tests/bundled-agents.bats` and `tests/sandbox-image.bats` assert of that file to the new form.
       Verify that `bats --print-output-on-failure tests/bundled-agents.bats tests/sandbox-image.bats` passes,
-      that `hk check --all` passes, and that on x86_64 the layer builds
-      and `od -An -tx1 -j18 -N2 /usr/local/bin/claude` in it prints `3e 00`,
+      that `hk check --all` passes.
+      Also verify that on x86_64 the layer builds and `od -An -tx1 -j18 -N2 /usr/local/bin/claude` in it prints `3e 00`,
       the mark of x86_64 in the header of an ELF file.
 - [x] 3.3 In `agents/claude/README.md`, say that the layer installs four packages, for x86_64 and for aarch64.
       In `docs/reference.md`, drop the limit that the `claude` agent and the `mise` plugin bring binaries
@@ -68,19 +69,21 @@ so the test of the entry point goes into `tests/command-interface.bats`.
       and `mise exec bats jq -- bats --jobs "$(sysctl -n hw.ncpu)" --print-output-on-failure tests`.
       Fix what the job finds in the host side and in the tests.
       Verify that the job passes on `main` and that `hk check --all` passes.
-- [x] 4.2 In `tests/image.sh`, before the builds, fail on an image pinned by digest that has no `linux/arm64`:
-      run `docker buildx imagetools inspect` on each reference with a digest in the Dockerfiles of `bases/`,
-      `agents/*/image/` and `plugins/*/image/`, and print the reference that lacks the platform
+- [x] 4.2 In `tests/image.sh`, before the builds, fail on an image pinned by digest that lacks `linux/arm64`
       (decision 8 of design.md).
-      Verify that `tests/image.sh` passes on x86_64,
-      and that its error gives the image when the digest of the manifest of amd64 of an image is pinned in its place.
+      Run `docker buildx imagetools inspect` on each reference with a digest in the Dockerfiles of `bases/`,
+      `agents/*/image/` and `plugins/*/image/`.
+      Print the reference that lacks the platform.
+      Verify that `tests/image.sh` passes on x86_64.
+      Also verify that its error gives the image
+      when the digest of the manifest of amd64 of an image is pinned in its place.
 
 ## 5. The README
 
-- [x] 5.1 In `README.md`, name macOS on Apple Silicon with Docker Desktop among the requirements, say that `bash`,
-      `flock` and `jq` come from Homebrew there, and that Intel Macs aren't supported.
-      In Installation, say that the installer of OpenShell runs the gateway as a service of Homebrew on a Mac,
-      asked for with `brew services list`.
+- [x] 5.1 In `README.md`, name macOS on Apple Silicon with Docker Desktop among the requirements.
+      Say that `bash`, `flock` and `jq` come from Homebrew there, and that Intel Macs aren't supported.
+      In Installation, say that the installer of OpenShell runs the gateway as a service of Homebrew on a Mac.
+      A user asks for it with `brew services list`.
       In `docs/reference.md`, where `oshbx halt` is said to belong in a script that runs at boot,
       add a LaunchAgent for macOS.
       Verify that `hk check --all` passes,

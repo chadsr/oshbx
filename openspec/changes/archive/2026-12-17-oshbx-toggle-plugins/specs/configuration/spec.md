@@ -20,9 +20,9 @@ and `oshbx plugins disable` SHALL turn one off by removing that link.
 
 ### Requirement: oshbx never writes there
 
-oshbx SHALL NOT create, change or remove anything in the configuration folder,
-apart from the link that `oshbx plugins enable` makes, the folder it makes for that link,
-and the link that `oshbx plugins disable` removes.
+oshbx SHALL NOT create, change or remove anything in the configuration folder.
+The exceptions are the link `oshbx plugins enable` makes, the folder it makes for that link,
+and the link `oshbx plugins disable` removes.
 Everything else in the folder, and how it got there, is the user's business.
 
 #### Scenario: A setup and a session
@@ -38,8 +38,8 @@ Everything else in the folder, and how it got there, is the user's business.
 
 ### Requirement: Without an agent
 
-When two agents or more are on and `agent=` gives none,
-a session or a `rebuild` SHALL stop and list the agents that are on, each with its `oshbx <name>` form.
+When two agents or more are on and `agent=` gives none, a session or a `rebuild` SHALL stop.
+It SHALL list the agents that are on, each with its `oshbx <name>` form.
 With none on, oshbx SHALL say to run `oshbx plugins enable <agent>`.
 
 #### Scenario: Agents without a setting
@@ -90,8 +90,8 @@ and link each bundled one into `agents/` or `plugins/` of the configuration fold
 ### Requirement: The names enable refuses
 
 `oshbx plugins enable` SHALL report a name that is on already and leave it as it is.
-Any other name it refuses SHALL stop the command with status 1 before anything is linked,
-with one line that says what is wrong and how to fix it.
+Any other name it refuses SHALL stop the command with status 1 before anything is linked.
+The command prints one line that says what is wrong and how to fix it.
 
 #### Scenario: On already
 
@@ -153,9 +153,10 @@ A directory there SHALL stop the command with status 1, which names it and says 
 ### Requirement: The overview
 
 `oshbx plugins` SHALL print one line per bundled agent and plugin,
-and per directory or link of `agents/` and `plugins/` of the configuration folder, and exit with status 0.
-A line SHALL give the kind, `on` or `off`, the name, and where it comes from: `bundled`,
-or its path in the configuration folder when it's on from there and isn't a link to the bundled one.
+and per directory or link of `agents/` and `plugins/` of the configuration folder.
+It SHALL exit with status 0.
+A line SHALL give the kind, `on` or `off`, the name, and where it comes from.
+That is `bundled`, or its path in the configuration folder when it's on from there and isn't a link to the bundled one.
 
 #### Scenario: On and off
 

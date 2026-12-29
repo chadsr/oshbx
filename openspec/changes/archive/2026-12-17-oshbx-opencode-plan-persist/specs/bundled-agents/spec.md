@@ -17,9 +17,10 @@ They hold the sessions and the prompt history of OpenCode, along with its plans.
 ### Requirement: What OpenCode removes
 
 In `push_clean` the OpenCode agent SHALL remove what the agent may have planted in the sandbox,
-`/sandbox/.opencode/plan` excepted: plugins and configurations under `/sandbox/.config/opencode`
-and `/sandbox/.opencode`, an `opencode.json` or `opencode.jsonc` in its HOME,
-`AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
+`/sandbox/.opencode/plan` excepted.
+That covers plugins and configurations under `/sandbox/.config/opencode` and `/sandbox/.opencode`,
+and an `opencode.json` or `opencode.jsonc` in its HOME.
+It also covers `AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
 
 #### Scenario: Planted before the push
 

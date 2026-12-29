@@ -51,9 +51,9 @@ The README of the plugin SHALL say which commands ask.
 
 ### Requirement: The layer of the github plugin copies its ask rules
 
-The `Dockerfile` of the plugin SHALL copy a file of ask rules into the directory of each bundled harness,
-then run each script of the fixed list that the layers before it installed,
-and read the configuration of Codex back when the layer of Codex is before it.
+The `Dockerfile` of the plugin SHALL copy a file of ask rules into the directory of each bundled harness.
+Then it SHALL run each script of the fixed list that the layers before it installed.
+It SHALL read the configuration of Codex back when the layer of Codex is before it.
 
 #### Scenario: The rules reach each harness
 

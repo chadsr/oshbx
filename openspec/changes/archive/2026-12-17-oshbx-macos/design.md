@@ -5,9 +5,10 @@
 See proposal.md for why macOS is wanted.
 The change builds on:
 
-- **oshbx goes on a Mac only as far as OpenShell does.**
-  This change covers the Mac that the installer of OpenShell sets up, with Apple Silicon and Docker Desktop:
-  the CLI and the gateway through Homebrew, where the gateway runs as a service.
+- **oshbx goes on a Mac only as far as OpenShell does.** - **oshbx goes on a Mac only as far as OpenShell does.**
+  This change covers the Mac that the installer of OpenShell sets up.
+  It has Apple Silicon and Docker Desktop.
+  The CLI and the gateway come through Homebrew, where the gateway runs as a service.
   The sandbox runs in the Linux VM of Docker Desktop, so the policy and the sandbox side of oshbx are as on Linux.
 - **`oshbx-host-busybox` took the options of GNU alone out of the host side.**
   The code needs three things that a Mac can lack: `sha256sum` and `sha1sum`
@@ -27,8 +28,8 @@ The change builds on:
   Each upstream has to publish arm64 for the chain to build on a Mac, which `tests/image.sh` checks (decision 8).
 - **CI has a job per kind of host already**:
   `test-busybox` runs the suite in a container of Alpine with the `bats` of mise.
-  The job for macOS installs with Homebrew what the suite needs and doesn't assume an engine
-  for containers on the runner: the image is built on a Mac, not in CI.
+  The job for macOS installs with Homebrew what the suite needs.
+  It doesn't assume an engine for containers on the runner: the image is built on a Mac, not in CI.
 - **`tests/portability.bats` was removed on purpose.**
   CI checks the scenarios of `portability`, and `tests/command-interface.bats` checks those of the entry point.
 - **`oshbx-host-busybox` is in the archive.**
@@ -60,8 +61,9 @@ The change builds on:
 The host side runs on the tools that come with macOS.
 `bash`, `flock` and `jq` come from Homebrew.
 *Alternative: the GNU tools from Homebrew* (`coreutils`, `gnu-sed`, `gnu-tar`, `grep`, `findutils`) *first on PATH.*
-That is eight packages where three are enough, and a PATH to set in every shell, IDE and agent that starts oshbx,
-for call sites that the code no longer has.
+*Alternative: the GNU tools from Homebrew* (`coreutils`, `gnu-sed`, `gnu-tar`, `grep`, `findutils`) *first on PATH.*
+That is eight packages where three are enough.
+It also sets a PATH in every shell, IDE and agent that starts oshbx, for call sites the code no longer has.
 
 ### 2. The hash commands are functions, and `stage_hash` reads the names in bash
 
@@ -110,10 +112,11 @@ And each layer has an upstream of arm64 anyway.
 The `force=true` of `.npmrc` makes npm install the four on any platform, whatever their libc or architecture.
 The `RUN` mounts the folder with the packages and tries them in order.
 The architecture of the build goes first, and within it glibc before musl.
-The other architecture comes last, because Docker Desktop with Rosetta runs a binary of x86_64 in a build of arm64:
-tried first, one of x86_64 would win and the agent would run under emulation.
+The other architecture comes last, because Docker Desktop with Rosetta runs a binary of x86_64 in a build of arm64.
+Tried first, one of x86_64 would win, and the agent would run under emulation.
 *Alternative: `optionalDependencies`, the way `@anthropic-ai/claude-code` declares them.* npm leaves out the packages
-that fail its platform check, so a base of the user's own with the other libc would have no binary left to try.
+that fail its platform check.
+A base of the user's own with the other libc would then be left without a binary to try.
 *Alternative: the package `@anthropic-ai/claude-code` itself.*
 It brings a launcher and an install script along with the binary, and the layer installs the binary alone.
 
@@ -135,10 +138,10 @@ The host side is bash and reads the same on both architectures, and the suite ga
 ### 9. CI mirrors `test-busybox`
 
 A job `test-macos` runs on `macos-latest` and installs `bash`, `flock`, `parallel` and `mise` with Homebrew.
-As `test-busybox` does, mise then installs `bats`, `jq` and the libraries of bats from the lock file,
-and the job runs the suite with `bats --jobs`.
-The job runs on a push to `main` and by `workflow_dispatch` alone,
-because a macOS runner is not always assigned before GitHub cancels the job, which blocks every pull request.
+As `test-busybox` does, mise then installs `bats`, `jq` and the libraries of bats from the lock file.
+It then runs the suite with `bats --jobs`.
+The job runs on a push to `main` and by `workflow_dispatch` alone.
+A macOS runner is not always assigned before GitHub cancels the job, which blocks every pull request.
 It takes no `mise_env: ci`, which adds the OpenShell CLI for Linux alone.
 *Alternative: the `bats-core/bats-action` of `test-unit`.*
 `kcov` is for Linux alone, and the libraries of bats are in the lock file already.
@@ -157,8 +160,8 @@ The mock logs a leak of standard input through `/proc/self/fd/0`, so it looks on
 - [`shasum` is a script of Perl] → `shasum` starts slower than `sha256sum`.
   A stage has a few files, and the hashes run once per command.
   Should macOS drop Perl, `openssl dgst` takes its place behind the same two functions.
-- [The job of macOS may find differences not listed here, in `awk`,
-  `diff` or `sed`] → Each one is a test that fails in the job, fixed where it shows.
+- [The macOS job finds differences not listed here] → Each one fails a test in the job, and is fixed where it shows.
+  That may be `awk`, `diff` or `sed`.
 - [A pinned digest may be of one architecture] → `tests/image.sh` fails on it in `test-image`
   (decision 8), not left to the build.
 - [`TMPDIR` can be behind a link] → `work_dir` resolves it with `cd` and `pwd`,

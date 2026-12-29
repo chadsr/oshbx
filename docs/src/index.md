@@ -1,7 +1,6 @@
 # Introduction
 
-**An opinionated CLI wrapper for agents in OpenShell.
-It has plugins, and it syncs git work on its own.**
+**A CLI wrapper for agents in OpenShell, with plugins and automatic git sync.**
 
 Run oshbx in a git repository.
 It starts an agent, such as Claude Code or Codex, in a sandbox, on a copy of your working tree.

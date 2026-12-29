@@ -136,10 +136,10 @@ Versions extracted into the same folder would merge into one tree.
 
 One block before them downloads every file of the release and verifies it with `sha256sum -c` and `cosign verify-blob`.
 `sha256sum -c` fails on a file that `SHA256SUMS` lists and the download left out.
-Each subheading verifies its own file with `gh attestation verify`, which takes one file a command,
-and gives the commands that install and remove it.
-"Debian and Ubuntu" gets the `.deb`, "Fedora" the `.rpm`, and "Other systems" the tarball,
-for the systems that the Requirements of the README list apart from those two.
+Each subheading verifies its own file with `gh attestation verify`, which takes one file a command.
+It then gives the commands that install and remove it.
+"Debian and Ubuntu" gets the `.deb`, "Fedora" the `.rpm`, and "Other systems" the tarball.
+The last is for the systems that the Requirements of the README list apart from those two.
 What is the same for each way, the folder of the tree, the links, the profile and the completions,
 follows once after the three.
 Uninstall points at the subheading of the install for the command that removes.
@@ -156,17 +156,16 @@ A reader has to pick a way through it, where a subheading can be found at a glan
   before any release.
 - [A new version of git could give other bytes of the tarball for one tag] → A published release is never replaced.
   Each tag keeps the bytes of its run.
-- [The identical bytes were not built outside CI yet] → nFPM reads the date from `SOURCE_DATE_EPOCH` in its source,
-  and the comparison in the `package` job is the proof.
+- [The identical bytes were not built outside CI yet] → nFPM reads the date from `SOURCE_DATE_EPOCH` in its source.
+  The comparison in the `package` job is the proof.
 - [A run is cancelled while it uploads and leaves a draft] → `gh` deletes the draft when an upload fails,
   but not when the run is killed.
   The draft is deleted by hand before the run starts again.
 - [A signature or an attestation that no user can verify is published] → The commands of the README are run against the
   first release.
   A bad release is deleted and the tag is released again.
-- [The checksums file is signed too, which the agreed list left out] → One more command in the same step
-  and one more file on the release.
+- [The checksums file is signed too, which the agreed list left out] → One more command in that step and one more file.
   The reviewed projects that sign with cosign also sign their checksums file.
 - [The release page lists two tarballs,
-  the signed one and the source archive of GitHub] → The README downloads the assets by pattern with
-  `gh release download --pattern`, which leaves the archive of GitHub out.
+  the signed one and the source archive of GitHub] → The README downloads the assets by pattern.
+  It uses `gh release download --pattern`, which leaves the archive of GitHub out.

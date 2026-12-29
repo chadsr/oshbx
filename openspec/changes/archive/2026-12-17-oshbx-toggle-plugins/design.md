@@ -16,8 +16,8 @@ The approach depends on these facts:
 - `ls` and `halt` run before `load_plugins` and before `read_config`, so they work with nothing on.
   The dispatch of a command and the checks of its words are in the entry point.
 - `tests/command-interface.bats` asserts the usage line word for word.
-  `tests/shell-completion.bats` reads `COMMANDS` from the entry point and runs the script of bash as a function;
-  the scripts of zsh and fish are read as text, since no check runs those shells.
+  `tests/shell-completion.bats` reads `COMMANDS` from the entry point and runs the script of bash as a function.
+  The scripts of zsh and fish are read as text, since no check runs those shells.
 - The completion scripts offer words without a help text. zsh shows one with `_describe`
   and fish with the description of a completion.
   The readline of bash shows none, and a script can't change that.
@@ -39,8 +39,8 @@ The approach depends on these facts:
 
 - One command, `oshbx plugins`, shows the state and turns a bundled agent or plugin on and off.
   The user types one word where a file had to be edited and a path had to be known.
-- The configuration folder stays the one place that says what's on, so the loader, `oshbx ls`,
-  the completions and the tests of every other command don't change.
+- The configuration folder remains the one place that says what's on.
+  That way the loader, `oshbx ls`, the completions and the tests of every other command don't change.
 - With no agent on, or with a plugin that fails to load, the user can't run anything.
   The message gives the command that fixes it.
 - A user at the prompt sees what each command does, where the shell can show it.
@@ -63,8 +63,9 @@ and `oshbx plugins disable` removes that link.
 The meaning of "on" doesn't change otherwise.
 *Alternative: a list in `config`, with the loader looking beside the entry point for a name that's on and not in the
 folder.* That's the model of oh-my-zsh.
-It makes two places say what's on, and every reader of the folder changes: the loader, `oshbx ls`, the completions,
-and the tests, which put a bundled agent or plugin into the folder with `use_bundled` before each other command.
+It makes two places say what's on, and every reader of the folder changes.
+The loader, `oshbx ls` and the completions change, and so do the tests.
+The tests put a bundled agent or plugin into the folder with `use_bundled` before each other command.
 The archived design of `oshbx-core` refused a list file for the same reason.
 *Alternative: the list alone, with nothing in the folder.*
 The loader would have to know a plugin of the user's by a path then.
@@ -75,8 +76,8 @@ The loader would have to know a plugin of the user's by a path then.
 `oshbx plugins enable NAME...` and `oshbx plugins disable NAME...` act.
 The entry point dispatches it as it does `ls` and `halt`.
 `COMMANDS` gains one word for it, so one name fewer is lost to an agent.
-A name is an agent or a plugin by where it exists: `agents/` before `plugins/`, when a name is bundled as both,
-since one name can't be on as both.
+A name is an agent or a plugin by where it exists: `agents/` before `plugins/`, when a name is bundled as both.
+One name can't be on as both.
 The functions behind them go in `lib/oshbx/plugin.sh`, beside the loader.
 *Alternative: `oshbx enable`, `oshbx disable` and `oshbx plugins` as three commands of their own.*
 The user remembers more words for one act, and more names are lost to agents.
@@ -114,17 +115,17 @@ A line of five names leaves the user to guess which three ran.
 
 A link of the configuration folder goes, whatever its target, a link whose target is gone included:
 that's what lets the loader run again.
-A directory of the user's stays, and oshbx stops with the `rm -r --` that removes it,
+A directory of the user's stays. oshbx stops with the `rm -r --` that removes it,
 after checking the whole list of names before the first link goes.
 *Alternative: a directory goes too, with a question or a `--force`.*
-A directory contains the work of the user,
-and a copy of a bundled plugin looks the same to the command as a plugin written at home.
+A directory contains the work of the user.
+To the command, a copy of a bundled plugin looks the same as a plugin written at home.
 
 ### 6. The overview prints a line a name, in columns
 
-`oshbx plugins` prints the columns `TYPE`, `ON`, `NAME` and `FROM`,
-one line for each bundled agent and plugin and for each directory or link of the configuration folder,
-each padded to its width.
+`oshbx plugins` prints the columns `TYPE`, `ON`, `NAME` and `FROM`.
+It prints one line for each bundled agent and plugin, and for each directory or link of the configuration folder.
+Each column is padded to its width.
 `FROM` is `bundled` for one that's off and for a link to the bundled directory, and the path of the entry otherwise.
 The `readlink -f` of BSD needs the target to exist, so a link whose target is gone gives its path.
 The agents come first, and each kind is in name order.
@@ -135,8 +136,8 @@ Names differ in length, so the last column would wander, and `bundled` says noth
 ### 7. The bundled ones are found through `OSHBX_ROOT`
 
 `plugin_list` reads the names in `$OSHBX_ROOT/agents` and `$OSHBX_ROOT/plugins`, beside the entry point.
-A message that offers a name points to `oshbx plugins` and leaves the list to it,
-since a message is one short sentence and the bundled plugins alone are six.
+A message that offers a name points to `oshbx plugins` and leaves the list to it.
+One message is one short sentence, and the bundled plugins alone are six.
 *Alternative: the folder of the tree as a setting of `config`.*
 The entry point knows where it is already, as `resolve_base` relies on.
 
@@ -144,11 +145,11 @@ The entry point knows where it is already, as `resolve_base` relies on.
 
 A message that told the user to put a directory into the configuration folder says to run `oshbx plugins enable`.
 That goes for the message that no agent is on, in `oshbx` and in `lib/oshbx/diagnose.sh`.
-It goes too for the message that a driver plugin is missing, one that builds images or supports volumes,
-in `lib/oshbx/lifecycle.sh` and in the diagnose.
+It goes too for the message that a driver plugin is missing, one that builds images or supports volumes.
+That message is in `lib/oshbx/lifecycle.sh` and in the diagnose.
 A link whose target is gone says to run `oshbx plugins disable`, in `lib/oshbx/plugin.sh`.
-The gateway that runs another driver says to disable the driver plugin that is on and then to enable another,
-since two driver plugins that are on stop every command.
+The gateway that runs another driver says to disable the driver plugin that is on and then to enable another.
+If two driver plugins are on, every command stops.
 `template=` with a driver plugin on says to run `oshbx plugins disable` in place of removing the directory.
 The first clause of each message stays, so that the tests that match it still find it.
 Each message is one short sentence, with a second remedy in brackets where there is one.
@@ -161,8 +162,8 @@ That made a message of two or three lines, where `oshbx plugins` prints each nam
 After `plugins`, each offers `enable` and `disable`,
 and nothing after those or after a name of them. zsh shows a help text beside each word with `_describe`,
 and fish with the description of its completion.
-The texts are the same in both, worded as the command tables of the README, and no text holds a colon,
-which `_describe` reads as the end of a word. bash offers the words without a text,
+The texts are the same in both, worded as the command tables of the README.
+None of them has a colon, which `_describe` reads as the end of a word. bash offers the words without a text,
 since its readline doesn't show descriptions.
 *Alternative: a help text for `plugins`, `enable` and `disable` alone.*
 A menu of fourteen with three described words looks half done, and the other eleven cost a line each.
@@ -172,27 +173,28 @@ The scripts would have to know where oshbx is installed and what's on.
 
 ### 10. The delta specs restate the text of the main specs
 
-`The words offered` of `shell-completion` is restated as the main spec has it, with the word after `plugins` added,
-and the usage line of the tasks is the one of the entry point with `plugins [enable|disable NAME...]` appended.
-`Usage` of `command-interface` isn't restated: its text is at the limit of 500 characters,
-and the words `plugins` takes are a requirement of their own.
+`The words offered` of `shell-completion` is restated as the main spec has it, with the word after `plugins` added.
+The usage line of the tasks is the one of the entry point with `plugins [enable|disable NAME...]` appended.
+`Usage` of `command-interface` is left as it is.
+Its text is at the limit of 500 characters, and the words `plugins` takes are a requirement of their own.
 
 ## Risks / trade-offs
 
-- [A link dangles when the checkout moves or the package goes] → The loader stops and names the link, as it does today,
-  and now says to run `oshbx plugins disable`.
+- [A link dangles when the checkout moves or the package goes] → The loader stops and gives the link, as it does today.
+  It now also says to run `oshbx plugins disable`.
   `oshbx plugins` lists the entry as `on`, which is what the loader makes of it.
 - [Changes in flight edit the README] → Task 6.1 rewrites the snippet of the setup after `oshbx-keyring-plugin`
   and `oshbx-anthropic-profile`, if they are merged first.
 - [The completions don't offer a name after `enable`] → The message of an unknown name
   and `oshbx plugins` print the names.
-- [zsh and fish aren't run by a check] → Their scripts are read as text:
-  the commands of the first word are compared with `COMMANDS`, and the help texts of the two scripts with each other.
+- [zsh and fish aren't run by a check] → Their scripts are read as text.
+  The commands of the first word are compared with `COMMANDS`, and the help texts of the two scripts with each other.
   In each shell, by hand, the first word and the word after `plugins` are listed once before the archive.
 - [bash has no help text in its completion] → It offers the words as before,
   and `oshbx` prints the usage for a word that's no subcommand.
 - [A tree without `agents/` or `plugins/`, as the tests copy one] → `oshbx plugins` prints the header alone,
-  `enable` refuses a name, and a test runs the commands from such a copy.
+  and `enable` refuses a name.
+  A test runs the commands from such a copy.
 - [`oshbx plugins` lists a plugin that's on and fails to load as `on`] → The loader stops with its name,
   and `oshbx plugins disable` runs without the loader.
 

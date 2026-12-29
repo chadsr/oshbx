@@ -4,9 +4,11 @@
 
 ### Requirement: Removal of superseded images
 
-When a command that built the chain or checked that it's current ends, and when `oshbx prune` runs,
-oshbx SHALL remove every tag of `oshbx-base` but the one with the base's current hash,
-and every untagged image with the label `oshbx.inputs`, the final images of former chains.
+When a command that built the chain or checked that it's current ends, oshbx SHALL remove old images.
+`oshbx prune` SHALL do the same.
+The removal takes every tag of `oshbx-base` but the one with the base's current hash.
+It also takes every untagged image with the label `oshbx.inputs`.
+Those are the final images of former chains.
 
 #### Scenario: After a build
 

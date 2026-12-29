@@ -4,8 +4,9 @@
 
 ### Requirement: A pull from the directory of a checkout
 
-`oshbx pull` run in a directory on the host that sandboxes sync as an extra checkout SHALL pull
-that checkout from the sandboxes that sync it, one after the other.
+`oshbx pull` on the host, in a directory that sandboxes sync as an extra checkout,
+SHALL pull that checkout from those sandboxes.
+They act as they would in any other repository of the user.
 It SHALL pull that checkout alone: the project checkout of those sandboxes SHALL NOT be pulled.
 A directory with a state file of its own SHALL be pulled from its sandbox too, as for any repository.
 
@@ -52,7 +53,8 @@ The messages of that pull SHALL give the project of the sandbox, where its `oshb
 ### Requirement: The other commands in that directory
 
 `oshbx push`, `stop`, `rebuild` and `discard` run in the directory of an extra checkout SHALL act on a sandbox of the
-directory's own alone, as in any repository.
+directory's own alone.
+They act as they would in any other repository of the user.
 
 #### Scenario: Stop in the directory of a checkout
 

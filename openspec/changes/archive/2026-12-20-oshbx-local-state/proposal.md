@@ -70,14 +70,15 @@ None.
 
 ## Impact
 
-- **Code:** `lib/oshbx/lifecycle.sh` (creation, restore, layout marker), a new `lib/oshbx/state.sh`
-  (save, restore, remove),
-  `lib/oshbx/pull.sh` (a pull saves), `lib/oshbx/sync.sh`
-  (the pull before a push, prune, discard),
-  `lib/oshbx/compute_driver.sh` (the volumes a plugin mounts alone), `lib/oshbx/plugin.sh`
-  (`oshbx_persist DIR`),
-  `lib/oshbx/sandbox.sh` (the checkout that a link replaced), `oshbx`
-  (usage, `--state`), `completions/oshbx.{bash,zsh,fish}` and `plugins/{opencode,claude,codex}/plugin.sh`.
+- **Code:** `lib/oshbx/lifecycle.sh` (creation, restore, layout marker) and a new `lib/oshbx/state.sh`
+  (save, restore, remove).
+  `lib/oshbx/pull.sh` saves on a pull, and `lib/oshbx/sync.sh` changes for the pull before a push,
+  and for prune and discard.
+  `lib/oshbx/compute_driver.sh` mounts the volumes a plugin mounts alone,
+  and `lib/oshbx/plugin.sh` gets `oshbx_persist DIR`.
+  `lib/oshbx/sandbox.sh` handles the checkout that a link replaced.
+  `oshbx` gets the usage and `--state`.
+  The completions `completions/oshbx.{bash,zsh,fish}` and `plugins/{opencode,claude,codex}/plugin.sh` change too.
 - **Tests:** `tests/test_helper.bash`, `tests/bin/openshell`
   (downloads with links, FIFOs and modes; failures), `tests/bin/{docker,podman}`,
   `tests/{sandbox-volumes,sandbox-lifecycle,plugin-api,bundled-plugins,bundled-harnesses,shell-completion,sandbox-image,configuration,push,pull}.bats`;

@@ -5,8 +5,9 @@
 ### Requirement: More than one session of the same harness
 
 A second session of the same harness on the same repository SHALL join the running sandbox under the same rules
-as another harness: it pulls without uploading and never rebuilds nor replaces the sandbox,
-and it leaves the sandbox up while the first session still runs.
+as another harness.
+It pulls without uploading and never rebuilds nor replaces the sandbox.
+It leaves the sandbox up while the first session still runs.
 
 #### Scenario: The same harness twice
 
@@ -28,9 +29,10 @@ since that session pulled at its exit.
 
 ### Requirement: The sequence of a session
 
-A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date, push, release the sync lock,
-and run the harness in the sandbox with the directory the user named as its working directory. oshbx SHALL make
-that directory first when the upload left it out, as one that is gitignored or empty.
+A session SHALL take its locks, run the `session_pre` hooks and bring the sandbox up to date.
+Then it SHALL push, release the sync lock and run the harness in the sandbox.
+The directory the user named is its working directory. oshbx SHALL make that directory first
+when the upload left it out, as one that is gitignored or empty.
 At the end it SHALL pull and stop the sandbox.
 
 #### Scenario: In that order
@@ -84,8 +86,8 @@ A command that finds the lock taken SHALL wait up to 60 seconds, then stop and s
 ### Requirement: The session lock
 
 A session SHALL hold the lock `<sandbox>.<harness>.<pid>.lock` for its whole run, and remove it when it ends.
-It SHALL take it under the sync lock,
-so that a session which waits has no lock of its own and isn't taken for one
+It SHALL take it under the sync lock.
+That way a session which waits has no lock of its own and isn't taken for one
 that runs. oshbx SHALL sweep stale unlocked session lock files under the sync lock.
 
 #### Scenario: A session runs

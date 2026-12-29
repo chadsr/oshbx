@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The sandbox that replaces one mounts again the volumes an agent or plugin persists,
-and the existing volumes a plugin mounts, such as one the host shares with the sandbox.
+The sandbox that replaces one mounts again the volumes an agent or plugin persists.
+It also mounts the existing volumes a plugin mounts, such as one the host shares with the sandbox.
 
 ## ADDED Requirements
 
@@ -85,10 +85,10 @@ so that a changed declaration replaces the sandbox at its next start.
 
 The volumes `<sandbox>-checkout` and `<sandbox>-checkout.<plugin>.<id>`, read-write,
 SHALL contain the checkout of the project and every extra checkout.
-A sandbox oshbx creates SHALL NOT inherit the checkout of a former one,
-so oshbx removes a volume of a synced directory that exists and makes it anew.
-The container of a deleted sandbox may go a moment after the sandbox did,
-so oshbx SHALL try for up to 30 seconds before it stops. oshbx SHALL leave every volume besides those alone.
+A sandbox oshbx creates SHALL NOT inherit the checkout of a former one. oshbx removes a volume of a synced directory
+that exists and makes it anew.
+The container of a deleted sandbox may go a moment after the sandbox did. oshbx SHALL try for up to 30 seconds
+before it stops. oshbx SHALL leave every volume besides those alone.
 
 #### Scenario: A new sandbox
 

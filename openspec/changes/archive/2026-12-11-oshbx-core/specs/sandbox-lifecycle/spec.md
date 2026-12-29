@@ -2,17 +2,19 @@
 
 ## Purpose
 
-The sandbox oshbx keeps for a repository: how it's named, when it's created, started, replaced and stopped,
-how oshbx keeps its state, and what oshbx refuses to do to one it doesn't know.
+This spec covers the sandbox oshbx keeps for a repository.
+It says how the sandbox is named, and when it's created, started, replaced and stopped.
+It also says how oshbx keeps its state, and what oshbx refuses to do to one it doesn't know.
 
 ## ADDED Requirements
 
 ### Requirement: A repository oshbx can work with
 
-A command with `[dir]` SHALL stop, naming the way out, when the directory isn't in a git repository,
-when the top level of its repository is `$HOME` or `/`, when the repository is a shallow clone,
-or when `core.autocrlf` is on there,
-which makes every file look edited. oshbx SHALL work with a repository in either object format of git, SHA-1 or SHA-256.
+A command with `[dir]` SHALL stop, naming the way out, when the directory isn't in a git repository.
+It SHALL also stop when the top level of its repository is `$HOME` or `/`, or when the repository is a shallow clone.
+`core.autocrlf` being on there is the last case,
+since it makes every file look edited. oshbx SHALL work with a repository in either object format of git,
+SHA-1 or SHA-256.
 
 #### Scenario: A shallow clone
 
@@ -46,11 +48,13 @@ A `rebuild` is alone exempt: it creates the sandbox without a commit.
 
 ### Requirement: Name of a sandbox
 
-oshbx SHALL name a repository's sandbox
-`<the first 12 characters of the name of its directory>-<the first 6 hex digits of the hash of its path>`: 19 characters
-at most, without a prefix.
-The directory counts in lower case, and a run of characters that aren't a letter or a digit is one `-`,
-a dash the directory itself has included, and without a `-` at either end.
+oshbx SHALL name a repository's sandbox `<name>-<hash>`.
+`<name>` is the first 12 characters of the directory's name.
+`<hash>` is the first 6 hex digits of the hash of its path.
+The result is 19 characters at most, without a prefix.
+The directory counts in lower case, and a run of characters that aren't a letter or a digit is one `-`.
+A dash the directory itself has is part of such a run.
+The name never starts or ends with a `-`.
 The hash is of the top level of the repository. oshbx SHALL NOT prefix the names of its sandboxes or their files.
 
 #### Scenario: A long directory name
@@ -139,8 +143,8 @@ The paths stay as they're, so `openshell sandbox download` and the editor keep w
 ### Requirement: The state file
 
 `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.env` SHALL record the host directory, the sandbox directory,
-the branch, the host's commit and the tree of the last sync,
-which is the base of the next pull. oshbx SHALL refuse a sandbox it has no state file for.
+the branch, the host's commit and the tree of the last sync.
+That tree is the base of the next pull. oshbx SHALL refuse a sandbox it has no state file for.
 
 #### Scenario: Written at creation
 
@@ -168,8 +172,8 @@ It SHALL return once the sandbox exists, and write the layout marker.
 ### Requirement: A failed creation leaves nothing to stop
 
 When the creation of a sandbox fails, oshbx SHALL NOT try to stop it, since a failed one leaves nothing to stop.
-A signal meant for oshbx alone that ends it during the creation SHALL take the sandbox away again,
-so that the sandbox doesn't remain without an owner.
+A signal meant for oshbx alone that ends it during the creation SHALL take the sandbox away again.
+That way the sandbox doesn't remain without an owner.
 An interrupt from the keyboard counts, as the step runs in the background and ignores it.
 
 #### Scenario: Creation fails
@@ -200,10 +204,11 @@ that doesn't exist apart from one that it can't read.
 
 ### Requirement: The layout marker
 
-At creation oshbx SHALL write a marker in the sandbox: oshbx's layout, the image,
-and a hash of the volumes the agents and plugins declare, the policy,
-and the profiles. oshbx SHALL leave the volumes of the synced directories out of that hash,
-since one that is no longer needed is no reason to replace a sandbox. oshbx SHALL replace a sandbox whose marker differs
+At creation oshbx SHALL write a marker in the sandbox.
+It contains oshbx's layout, the image, and a hash of the volumes the agents and plugins declare.
+The hash also covers the policy and the profiles. oshbx SHALL leave the volumes of the synced directories out of
+that hash.
+A volume that is no longer needed is no reason to replace a sandbox. oshbx SHALL replace a sandbox whose marker differs
 from the one it computes at the next start.
 
 #### Scenario: A stale marker
@@ -341,8 +346,8 @@ The next `oshbx` starts it from the working tree.
 
 ### Requirement: Discard of a sandbox that no longer exists
 
-When the sandbox no longer exists, `oshbx discard` SHALL say there was nothing left to keep,
-remove its state file and the volumes of the synced directories, which nothing uses any more.
+When the sandbox no longer exists, `oshbx discard` SHALL say there was nothing left to keep.
+It SHALL remove the state file and the volumes of the synced directories, which nothing uses any more.
 The volumes of the agents SHALL stay, and oshbx SHALL name them.
 
 #### Scenario: Gone
@@ -353,8 +358,9 @@ The volumes of the agents SHALL stay, and oshbx SHALL name them.
 
 ### Requirement: Discard saves the whole tree of an unknown sandbox
 
-For a sandbox without a state file, `oshbx discard` SHALL save the whole tree of its project checkout,
-compared with the empty tree, under the ref, and then forget the sandbox.
+For a sandbox without a state file, `oshbx discard` SHALL save the whole tree of its project checkout under the ref.
+That tree is compared with the empty tree.
+It then forgets the sandbox.
 
 #### Scenario: Then oshbx makes it anew
 
@@ -370,8 +376,8 @@ compared with the empty tree, under the ref, and then forget the sandbox.
 ### Requirement: Discard of checkouts with unreadable trees
 
 oshbx SHALL name a checkout whose tree is unreadable, and keep none of its tree. oshbx keeps the others.
-A base tree in the state file that is no tree id, or that the sandbox no longer contains,
-SHALL not change what oshbx keeps, which is the whole tree.
+The state file can hold a base tree that is no tree id, or that the sandbox no longer contains.
+That SHALL not change what oshbx keeps, which is the whole tree.
 
 #### Scenario: A base tree that is no tree id
 
@@ -426,8 +432,9 @@ At boot it SHALL wait up to 30 seconds for the gateway to answer.
 ### Requirement: Listing sandboxes
 
 `oshbx ls` SHALL print one line per oshbx sandbox.
-The fields, separated by tabs, are the name of the sandbox, then the top level of its checkout,
-then the agents with a session on it or nothing.
+The fields are separated by tabs.
+They are the name of the sandbox and then the top level of its checkout.
+After those come the agents with a session on it, or nothing.
 It SHALL read every page of the list, as `oshbx halt` and `oshbx setup` do.
 
 #### Scenario: Sandbox and checkout

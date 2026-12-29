@@ -6,8 +6,8 @@
 
 After each push the openspec plugin SHALL remove `/sandbox/.config/openspec`
 and copy the host's `${XDG_CONFIG_HOME:-$HOME/.config}/openspec` there, following links.
-After the push of every checkout, it SHALL register each store in the sandbox under the id the repository declares,
-with the confirmation the command needs, since the sandbox has no terminal to answer.
+After the push of every checkout, it SHALL register each store in the sandbox under the id the repository declares.
+It gets the confirmation the command needs, since a sandbox can't answer a prompt.
 A failure is a warning.
 
 #### Scenario: The configuration of the host

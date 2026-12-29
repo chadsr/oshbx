@@ -4,8 +4,8 @@
 
 ### Requirement: The page of a harness names its saved state
 
-The page of each bundled harness SHALL say where oshbx saves its state on the machine,
-that a replacement sandbox gets it back, and which command removes it.
+The page of each bundled harness SHALL say where oshbx saves its state on the machine.
+It SHALL say that a replacement sandbox gets it back, and which command removes it.
 
 #### Scenario: The page of a harness
 

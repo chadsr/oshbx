@@ -19,8 +19,8 @@ The line says the last copy remains and doesn't give a command: the user gives t
 ### Requirement: Discard keeps a copy first
 
 `oshbx discard` SHALL keep what the sandbox still contains under `refs/oshbx-sync/<sandbox>.discarded-<timestamp>` in
-each of its repositories, and then forget the sandbox with everything oshbx recorded for it, the saved state of the
-plugins alone excepted.
+each of its repositories.
+It SHALL then forget the sandbox with everything oshbx recorded for it, the saved state of the plugins alone excepted.
 With `--state` it SHALL remove every saved directory of the sandbox too, and say so.
 The next `oshbx` starts it from the working tree.
 

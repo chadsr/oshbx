@@ -61,8 +61,8 @@ That agent runs for this session.
 
 ### Requirement: A word that isn't a command or an agent is a directory
 
-When the first word doesn't match a command and matches no agent that is on,
-oshbx SHALL take it as the directory and run the default agent there.
+When the first word doesn't match a command and matches no agent that is on, oshbx SHALL take it as the directory.
+It SHALL run the default agent there.
 
 #### Scenario: A path
 
@@ -71,8 +71,8 @@ oshbx SHALL take it as the directory and run the default agent there.
 
 ### Requirement: Command names win over agents
 
-oshbx SHALL refuse, before anything runs, an agent directory whose name is a command name, or `sync`:
-the lock of a session of that agent would be the lock of every sync of its repository.
+oshbx SHALL refuse, before anything runs, an agent directory whose name is a command name, or `sync`.
+The lock of a session of that agent would be the lock of every sync of its repository.
 
 #### Scenario: An agent named like a command
 

@@ -6,8 +6,9 @@
 
 oshbx SHALL store a checksum of the profiles in `profiles.sha256` of the state folder.
 A session SHALL stop, before oshbx replaces the sandbox,
-when a profile changed or a new one arrived since the last setup, or when there was none,
-and SHALL name each profile that changed or arrived.
+when a profile changed or a new one arrived since the last setup.
+It SHALL also stop when there was none.
+It SHALL name each profile that changed or arrived.
 `oshbx plugins disable NAME` SHALL remove from `profiles.sha256` the lines of the profiles of NAME,
 and write nothing when it holds none.
 
@@ -95,8 +96,8 @@ The value is one line that isn't empty.
 #### Scenario: No plugin gives it
 
 - **WHEN** the `credential` hook of the default plugin exits with 1
-- **THEN** the setup stops and gives the credential, the profile and the plugin, and says to store the value;
-  when another credential plugin is off, it also says to turn it on and make it the default
+- **THEN** the setup stops and gives the credential, the profile and the plugin, and says to store the value.
+  When another credential plugin is off, it also says to turn it on and make it the default
 
 #### Scenario: A hook stops on it
 
@@ -117,8 +118,9 @@ The value is one line that isn't empty.
 
 ### Requirement: An optional credential
 
-A credential with `required: false` is the exception to `The credential hook`: when the hook exits with 1,
-`oshbx setup` SHALL go on, give the provider a value in its place and say that the credential is optional.
+A credential with `required: false` is the exception to `The credential hook`.
+When the hook exits with 1, `oshbx setup` SHALL go on,
+give the provider a value in its place and say that the credential is optional.
 Any other status than 0 and 1 SHALL stop the setup, as for any credential.
 
 #### Scenario: An optional credential without a value

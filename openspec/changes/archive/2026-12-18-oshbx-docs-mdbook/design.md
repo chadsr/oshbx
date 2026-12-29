@@ -6,8 +6,8 @@ See `proposal.md` for the motivation.
 The change builds on:
 
 - **What the specs require of the README.**
-  `packaging` asks for a subheading per way to install,
-  each with `gh attestation verify` and its install and remove commands, one verify block before them,
+  `packaging` asks for a subheading per way to install.
+  Each has `gh attestation verify` and its install and remove commands, one verify block before them,
   and the folder of the tree after.
   `portability` asks for the needs of the host and the sentence on Intel Macs.
   `sandbox-volumes` asks for `allow_driver_config = true`.
@@ -15,10 +15,9 @@ The change builds on:
   The runtime points at the README too
   (`lib/oshbx/setup.sh` and `lib/oshbx/diagnose.sh` say it lists what oshbx needs on the host).
 - **What the specs require of the README of a plugin, and where it's read.**
-  The specs put it in the directory of the plugin
-  (`bundled-plugins`, `bundled-agents`)
-  and say what it describes: what the plugin needs on the host and in the sandbox and what it declares,
-  and for an agent what it registers, persists, copies in and removes.
+  The specs put it in the directory of the plugin (`bundled-plugins`, `bundled-agents`) and say what it describes.
+  A plugin README tells what the plugin needs on the host and in the sandbox, and what it declares.
+  For an agent it also tells what it registers, persists, copies in and removes.
   The README of `openspec` says when to open a repository with oshbx, and the README of `claude` names its profile.
   Where oshbx is installed, that README is the only text at hand: `docs/` isn't next to it.
 - **What a package contains.**
@@ -40,13 +39,13 @@ The change builds on:
 - **The lint.**
   `hk check --all` runs every lint step, and the lint job of CI has every tool of `mise`.
   `mdbook` 0.5.4 is in the registry of `mise`.
-  With the `.vale.ini` of today, vale reports 5,884 alerts over the 203 markdown files, 273 of them on the README,
-  the docs and the README of each plugin.
+  With the `.vale.ini` of today, vale reports 5,884 alerts over the 203 markdown files.
+  Of those, 273 are on the README, the docs and the README of each plugin.
   `write-good` now marks every form of "to be," and `ai-tells` has 137 rules at the level of an error.
   They match `holds`, `names`, `lands` and `ships`.
-  The docs read as they do because they were written around those rules. rumdl doesn't need such care:
-  `gfm` is its `standard` flavor, which already takes the extensions of GitHub, and MD057,
-  which checks that a relative link exists, is on by default.
+  The docs read as they do because they were written around those rules. rumdl doesn't need such care.
+  Its `standard` flavor is `gfm`, which already takes the extensions of GitHub.
+  MD057, which checks that a relative link exists, is on by default.
 - **What's read today.**
   `docs/reference.md` has one link back to the README (line 3).
   No README of a plugin links to a file other than the README of another plugin.
@@ -74,28 +73,30 @@ The change builds on:
 ## Decisions
 
 1. **mdBook builds the site.**
-   It's free software (MPL-2.0), widely used, one binary pinned in `mise`, with search and GitHub-style alerts built in,
-   and it doesn't need front matter: the markdown reads the same on GitHub.
+   It's free software (MPL-2.0), widely used, one binary pinned in `mise`, with search and GitHub-style alerts built in.
+   It doesn't need front matter: the markdown reads the same on GitHub.
    *Alternative:* GitBook, a proprietary service free for individuals only,
    which imports the markdown into its own site.
    *Alternative:* the Material theme for MkDocs, in maintenance mode since 9.7.0 (November 2025).
    *Alternative:* VitePress or Docusaurus: a Node toolchain and a lockfile for the same result.
 
 2. **The book is in `docs/`.**
-   `docs/book.toml` is the root of the book, `docs/src/` holds the pages and `docs/src/SUMMARY.md` the sidebar,
-   which is flat: one list, and the pages of the plugins nested.
+   `docs/book.toml` is the root of the book.
+   `docs/src/` has the pages, and `docs/src/SUMMARY.md` the sidebar.
+   That sidebar is flat: one list, and the pages of the plugins nested.
    The output goes to `docs/book/`, which git ignores.
    The docs are self-contained and go into the package without an entry in `.gitattributes`.
    The source holds markdown only, since mdBook would copy anything else into the site.
-   *Alternative:* `book.toml` at the root with `src = "docs"`, which adds a second file at the root,
-   an entry in `.gitattributes` and the scripts of the book copied into the site.
+   *Alternative:* `book.toml` at the root with `src = "docs"`.
+   That adds a second file at the root, an entry in `.gitattributes` and the scripts of the book copied into the site.
 
 3. **The README keeps what the specs require and links to the rest.**
-   Header with the badges and a one-line navigation, then an introduction, features, prerequisites, installation,
-   quick start, usage with the caution on sessions, four lines on writing a plugin with its caution, and development.
+   Header with the badges and a one-line navigation, then an introduction, features, prerequisites and installation.
+   Next come quick start, usage with the caution on sessions, four lines on writing a plugin with its caution,
+   and development.
    The block that verifies a download and the uninstall steps are ordinary sections.
-   Install and the quick start exist twice, in the README and in the docs:
-   the specs require the former and a self-contained guide requires the latter.
+   Install and the quick start exist twice, in the README and in the docs.
+   The specs require the former, and a self-contained guide requires the latter.
    The README has the minimum.
    *Alternative:* a README of ten lines that links to the docs: the specs require more of it.
 
@@ -118,19 +119,19 @@ The change builds on:
 
    A limit is stated where it applies.
    There's no separate list of limits.
-   What only a maintainer needs leaves the docs and is kept in the specs, as the names of the state and lock files,
-   the rules of the exit status and the trust logic of an image after an interrupted build.
+   What only a maintainer needs leaves the docs and is kept in the specs.
+   Examples are the names of the state and lock files, the rules of the exit status and the trust logic of an image.
+   That logic is the one after an interrupted build.
 
 5. **Each plugin has a page under `docs/src/plugins/`, and its README can be read where oshbx is installed.**
    The page `<name>.md` holds the documentation of the plugin in full, in the voice of decision 8.
    The sidebar lists it under the page of the bundled plugins, and the table of that page links it.
-   The README in the directory of the plugin is the top of that page,
-   with the command that turns the plugin on and a link to the page by its address on the site.
+   The README in the directory of the plugin is the top of that page.
+   It has the command that turns the plugin on and a link to the page by its address on the site.
    It doesn't link to `docs/` by a relative path, since that path leads nowhere where oshbx is installed.
    Everything the site publishes is under `docs/src/`.
-   *Alternative:* a preprocessor of our own, `docs/preprocess.sh`
-   (bash and jq),
-   that adds a page per README, with `docs/check.sh` and `docs/links.sh` beside it for the sidebar and the links.
+   *Alternative:* a preprocessor of our own, `docs/preprocess.sh` (bash and jq), that adds a page per README.
+   It comes with `docs/check.sh` and `docs/links.sh` beside it for the sidebar and the links.
    It was built first, and the owner rejected it as too much custom scripting to maintain.
    *Alternative:* a symlink per plugin, from `docs/src/plugins/<name>/README.md` to the README in its directory.
    With the `index` preprocessor off, the page is `README.html` and every link to it works.
@@ -155,28 +156,28 @@ The change builds on:
    Plain English, second person, a sentence of at most about 25 words.
    A caption before each code block, the language named in the fence.
    A table for commands and options.
-   An alert (`> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, `> [!CAUTION]`) for the cautions alone,
-   which are the two the specs require, a key that gives an agent the identity of the user,
-   and the loss of unpulled work.
+   An alert (`> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, `> [!CAUTION]`) for the cautions alone.
+   Of those, the specs require a key that gives an agent the identity of the user, and the loss of unpulled work.
    No paragraph past 120 words, which review alone checks.
-   The rules of `.vale.ini` that are there enforce the rest of the voice
-   (decision 13):
-   contractions, the Oxford comma, a heading in sentence case, a lower-case word after a colon,
-   a line of code of at most 80 columns, and no parentheses or semicolons.
+   The rules of `.vale.ini` that are there enforce the rest of the voice (decision 13).
+   They cover contractions and the Oxford comma.
+   A heading in sentence case and a lower-case word after a colon are part of it too.
+   They also cover a line of code of at most 80 columns, and the absence of parentheses and semicolons.
    Spelling is the job of `typos`.
 
 9. **The README of each plugin is short and can be read where oshbx is installed.**
-   It keeps the form the specs require: what it needs on the host and in the sandbox and what it declares,
-   and for an agent what it registers, persists, copies in and removes.
+   It follows the form the specs require.
+   The README tells what the plugin needs on the host and in the sandbox, and what it declares.
+   For an agent it also tells what it registers, persists, copies in and removes.
    It keeps what they name for `openspec`, the moment to open a repository with oshbx.
    For `claude`, the README gives the `anthropic` plugin.
    It also gives the entry `openshell/ANTHROPIC_API_KEY` of `pass` and the `x-api-key` header.
    Each one says how to turn the plugin on, and a plugin that reads credentials gives the command that adds one.
    Its one link to the docs is the address of its page on the site.
-   The notes for maintainers of the two agents
-   (the versions checked, the packages compared) are on their pages, under a last heading, "Notes for maintainers."
-   The assertions that pinned the text of a README leave `tests/bundled-plugins.bats` and `tests/bundled-agents.bats`,
-   since the tests cover scripts alone by choice of the owner.
+   The notes for maintainers of the two agents (the versions checked, the packages compared) are on their pages.
+   They are under a last heading, `Notes for maintainers`.
+   The assertions that pinned the text of a README leave `tests/bundled-plugins.bats` and `tests/bundled-agents.bats`.
+   By choice of the owner, the tests cover scripts alone.
 
 10. **One lint step builds the site.**
     The `docs` step of `hk.pkl` runs `mdbook build docs` when a file of `docs/` changes, and under `--all`.
@@ -230,8 +231,8 @@ The change builds on:
   and renames the docs it touches.
   This one adds nothing to it.
 - [`README.md` and `docs/reference.md` have the uncommitted edits of `oshbx-github-plugin`:
-  the row of `github` and the sentence on `origin`] → This change applies after it,
-  and the page of the plugins and `sync.md` keep both.
+  the row of `github` and the sentence on `origin`] → This change comes after it.
+  The page of the plugins and `sync.md` keep both.
 - [`typos` may reject a new word, as `mdBook`] → Task 4.3 adds it to `_typos.toml`.
   Spelling is no longer vale's job: `Vale.Spelling` is off.
 - [`.vale.ini` has edits that aren't committed] → This change doesn't touch that file.
@@ -245,8 +246,9 @@ The change builds on:
 - [The README of a plugin and its page share lines and can drift] → The README is the top of its page.
   An edit of one is an edit of both.
 - [The link of a README to its page is dead until the site is published] → The first publish is the owner's follow-up.
-- [A change in flight that bundles a plugin leaves that plugin without a page] → Such a change writes the page
-  and its line in the sidebar, as this one does for the plugins of today.
+- [A change in flight that bundles a plugin leaves that plugin without a page] → It writes the page
+  and its sidebar line.
+  This one does so for the plugins of today.
   The row in the table comes with them.
 
 ## Migration Plan

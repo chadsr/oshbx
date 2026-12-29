@@ -96,8 +96,8 @@ start it with `docker mcp feature disable dynamic-tools` and the gateway lists n
 To deny the nine tools whatever the gateway lists,
 write `docker-mcp.d/gateway-tools.yaml` in the `plugins` directory of the oshbx config.
 A `*.yaml` file there holds entries that go under `network_policies:`,
-two spaces in. oshbx joins them to the network rules of the sandbox after the ones of the plugin,
-and OpenShell refuses a call that a deny rule matches, whatever the profile allows:
+two spaces in. oshbx joins them to the network rules of the sandbox after the ones of the plugin.
+OpenShell refuses a call that a deny rule matches, whatever the profile allows:
 
 ```yaml
   docker_mcp_gateway_tools:
@@ -121,7 +121,8 @@ and OpenShell refuses a call that a deny rule matches, whatever the profile allo
 ```
 
 The entry gives the endpoint as `profile.yaml` does, with the same host and port, the same path, the same protocol,
-enforcement and revisions, and the three binaries as `path` lines, and no `allowed_ips`.
+enforcement and revisions.
+The binaries of the entry go in as `path` lines, without `allowed_ips`.
 OpenShell applies a deny rule to the binaries the entry lists, and a change of the profile needs a change of the entry.
 After you copy the entry, compare it with the profile when a new oshbx changes the profile.
 
@@ -178,5 +179,5 @@ Read these two facts of the gateway before you run it:
 pass insert openshell/MCP_GATEWAY_AUTH_TOKEN
 ```
 
-When the line says `ok` and a session reports the server as unavailable,
-the token in the store is probably the wrong one for the gateway: the gateway answers `401` to it.
+The line can say `ok` while a session reports the server as unavailable.
+The token in the store is then probably the wrong one for the gateway, which answers `401` to it.

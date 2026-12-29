@@ -16,23 +16,23 @@ The run on a machine with a gateway is the check of the maintainer, in the follo
 ## 1. The place in Codex and in OpenCode
 
 - [x] 1.1 In `tests/bundled-harnesses.bats`,
-      make `mcp_list` read `LIST_DIR` and `LIST_EXT` from the first line `for f in …; do` of the script,
-      the one of the servers.
+      make `mcp_list` read `LIST_DIR` and `LIST_EXT` from the first line `for f in …; do` of the script.
+      That line is the one of the servers.
       Add `ASK_DIR`, the directory of the line that ends in `/ask`, with nothing when a script has none.
       For Codex, `codex_list_files` gives the two files of its list under the temp dir of the test.
-      Add the tests of `The ask rules in Codex` and of `The ask rules in OpenCode` on the copies of their scripts,
-      each with a fragment of its own.
+      Add the tests of `The ask rules in Codex` and of `The ask rules in OpenCode`.
+      Run them on the copies of their scripts, each with a fragment of its own.
       For OpenCode, `A rule is a statement of policy` writes one file and reads that `policies` ends with the statement.
-      For Codex, `A rule is a rule of the requirements` writes one file and reads
-      that `requirements.toml` ends with its tables, after the identities of the fixed list.
+      For Codex, `A rule is a rule of the requirements` writes one file.
+      It reads that `requirements.toml` ends with its tables, after the identities of the fixed list.
       `A file that isn't an array` writes `{}` for OpenCode
       and gets a failure with `ERROR: <dir>/<file> is not a JSON array`.
-      `A file holds another table` writes a file with a `[features]` table for Codex
-      and gets a failure with `ERROR: <file> has a table other than [[rules.prefix_rules]]`.
+      `A file holds another table` writes a file with a `[features]` table for Codex.
+      It gets a failure with `ERROR: <file> has a table other than [[rules.prefix_rules]]`.
       `The script runs again` compares each file with what the first run wrote.
       Add the tests of `The ask rules a plugin adds` that run on a script.
-      With no file, the file of each list has the deny or the identities of the fixed list alone,
-      and the `Dockerfile` of each harness names neither its directory nor the file its script writes
+      With no file, the file of each list has the deny or the identities of the fixed list alone.
+      The `Dockerfile` of each harness names neither its directory nor the file its script writes
       (`The place is empty`).
       With two files, both rules are in the file of the list (`Two plugins add a rule each`).
       With one file written twice, the file of the second alone is there (`A later plugin replaces a rule`).
@@ -48,21 +48,21 @@ The run on a machine with a gateway is the check of the maintainer, in the follo
 - [x] 1.3 In `plugins/codex/image/mcp-list`, make `/etc/codex/ask` as the script makes `/etc/codex/mcp`.
       After the identities, read the `*.toml` files of that directory in name order.
       A file with a table other than `[[rules.prefix_rules]]` ends the build with
-      `ERROR: <file> has a table other than [[rules.prefix_rules]]`, because Codex reads `requirements.toml` without a
-      check.
-      Write the tables at the end of `requirements.toml`, under the marker `# The rules of plugins that ask`,
-      in the place of what an earlier run wrote, and teach `strip` to cut at that marker.
+      `ERROR: <file> has a table other than [[rules.prefix_rules]]`.
+      That is because Codex reads `requirements.toml` without a check.
+      Write the tables at the end of `requirements.toml`, under the marker `# The rules of plugins that ask`.
+      Put them in the place of what an earlier run wrote, and teach `strip` to cut at that marker.
       Say so in the comment at the top of the script.
       The script keeps its name.
       Verify that the cases of Codex pass and that `hk check plugins/codex/image` passes.
-- [x] 1.4 In `plugins/opencode/README.md`,
-      add to `Extending and overriding` a paragraph
-      that starts `**A rule that asks goes through a plugin.**` `/etc/opencode/ask/` has one file for each plugin,
-      named after it, with an array of statements of policy.
+- [x] 1.4 In `plugins/opencode/README.md`, add to `Extending and overriding` a paragraph.
+      It starts `**A rule that asks goes through a plugin.**` and says that `/etc/opencode/ask/` has one file
+      for each plugin, named after it.
+      Each file has an array of statements of policy.
       The script of the fixed list writes them into `opencode.json`,
       where they ask each time and a project can't lift them.
-      A plugin copies its file there and runs the line that runs every script of the fixed list,
-      and one that sorts later by name replaces a file of the same name.
+      A plugin copies its file there and runs the line that runs every script of the fixed list.
+      One that sorts later by name replaces a file of the same name.
       `github` adds its rules when it's on.
       Make `docs/src/plugins/opencode.md` say the same.
       Verify that `vale plugins/opencode docs/src/plugins/opencode.md` passes and that `mdbook build docs` passes.
@@ -74,16 +74,16 @@ The run on a machine with a gateway is the check of the maintainer, in the follo
 - [x] 1.6 In `plugins/codex/README.md`, add a paragraph that says how a plugin adds a rule that asks in Codex.
       `/etc/codex/ask/` has one file for each plugin, named after it, with tables `[[rules.prefix_rules]]` alone.
       The plugin copies its file there and runs the line that runs every script of the fixed list.
-      The script of the fixed list writes the tables into `requirements.toml`,
-      where the rule asks each time and the configuration of the host or of a project can't lift it.
+      The script of the fixed list writes the tables into `requirements.toml`.
+      There the rule asks each time, and the configuration of the host or of a project can't lift it.
       A layer that replaces `requirements.toml` runs the script after that, as the README says for the list.
       Make `docs/src/plugins/codex.md` say the same.
       Verify that `vale plugins/codex docs/src/plugins/codex.md` passes and that `mdbook build docs` passes.
 - [x] 1.7 In `tests/bundled-harnesses.bats`,
       add the test of `The README of a harness says how a plugin adds an ask rule`.
-      The README of each harness says how a plugin adds a rule that asks, and gives its place,
-      which is `/etc/opencode/ask/` for OpenCode,
-      `permissions.ask` in `/etc/claude-code/managed-settings.d/` for Claude Code, and `/etc/codex/ask/` for Codex.
+      The README of each harness says how a plugin adds a rule that asks, and gives its place.
+      For OpenCode that is `/etc/opencode/ask/`,
+      for Claude Code `permissions.ask` in `/etc/claude-code/managed-settings.d/`, and for Codex `/etc/codex/ask/`.
       Verify that `bats --print-output-on-failure tests/bundled-harnesses.bats` passes.
 
 ## 2. The `github` plugin
@@ -92,13 +92,15 @@ The run on a machine with a gateway is the check of the maintainer, in the follo
       and derive from it what each file of the plugin contains.
       `A write asks` checks that the file of Claude Code lists each command as `Bash(<command> *)`,
       and `git push` without arguments too.
-      It checks that the file of Codex covers each command with a rule of `prompt-user`,
-      and that the file of OpenCode has a statement of `experimental.tool.auto` and `deny` for `shell:<command> *`.
+      It checks that the file of Codex covers each command with a rule of `prompt-user`.
+      It also checks that the file of OpenCode has a statement of `experimental.tool.auto` and `deny`
+      for `shell:<command> *`.
       `A read asks nothing` checks that each file contains the rules of the list and nothing else.
       `The plugin is off` checks that no `Dockerfile` under `plugins/`
       but the one of `github` copies into the three directories.
       `Only the plugin holds the rules` checks that the bundled configuration of each harness has no rule for `gh`
-      or `git push`, and that `plugins/github/image` has the three files.
+      or `git push`.
+      It also checks that `plugins/github/image` has the three files.
       `The README says what asks` checks that the README gives `git push` and says that a command
       that reads doesn't ask.
       `The rules reach each harness` checks that the `Dockerfile` copies the three files to the directories of design 3,
@@ -113,18 +115,18 @@ The run on a machine with a gateway is the check of the maintainer, in the follo
       The layer has no other change.
       Verify that the cases of 2.1 pass and that `hk check plugins/github/image` passes.
 - [x] 2.3 In `plugins/github/README.md`, add the rules to what the plugin declares and a section `The ask rules`.
-      It says which commands ask, that a command that reads doesn't ask, that a refusal sends nothing to GitHub,
-      and that each harness asks in its own way.
-      Add the same section to `docs/src/plugins/github.md`, after `The profile`, with why the rules ask,
-      which is that a write on GitHub is done before the user reads the diff that the pull brings back.
+      It says which commands ask, and that a command that reads doesn't ask.
+      It also says that a refusal sends nothing to GitHub, and that each harness asks in its own way.
+      Add the same section to `docs/src/plugins/github.md`, after `The profile`, with why the rules ask.
+      A write on GitHub is done before the user reads the diff that the pull brings back.
       Say that a command with its flags ahead of the verb, or a script that wraps `gh`, isn't caught.
       Say that the token is the limit, so it stays fine-grained.
       In `docs/src/plugins.md`, end the row of `github` with `and a rule that asks before a write on GitHub`.
       Verify that `vale plugins/github docs/src/plugins/github.md docs/src/plugins.md` passes,
       that `mdbook build docs` passes and that the cases of the README pass.
 - [x] 2.4 In `docs/src/writing-a-plugin.md`,
-      add to `A layer` a paragraph that says where a plugin adds a rule that asks before a command,
-      with the three directories of design 3 and a link to the page of each harness.
+      add to `A layer` a paragraph that says where a plugin adds a rule that asks before a command.
+      It gives the three directories of design 3 and a link to the page of each harness.
       Verify that `vale docs/src/writing-a-plugin.md` passes and that `mdbook build docs` passes.
 
 ## 3. The pins
@@ -177,9 +179,10 @@ It then stops at its start, and no test reads the file with Codex.
       Verify that `bats --print-output-on-failure tests/bundled-plugins.bats` fails on `A write asks`
       before the file changes, and that
       `bats --print-output-on-failure tests/bundled-harnesses.bats tests/bundled-plugins.bats` passes after it.
-- [x] 6.2 In `plugins/github/image/Dockerfile`, after the line that runs every script of the fixed list,
-      read the configuration back when Codex is in the image, with `HOME`, `TMPDIR` and `CODEX_HOME` on a tmpfs,
-      as the `Dockerfile` of `codex` does: `codex app-server --print-startup-config --strict-config`.
+- [x] 6.2 In `plugins/github/image/Dockerfile`, after the line that runs every script of the fixed list.
+      Read the configuration back when Codex is in the image.
+      Use `HOME`, `TMPDIR` and `CODEX_HOME` on a tmpfs, as the `Dockerfile` of `codex` does.
+      The line is `codex app-server --print-startup-config --strict-config`.
       In `tests/bundled-plugins.bats`, make `The rules reach each harness` check that the `Dockerfile` reads it back.
       In `plugins/codex/image/Dockerfile`, correct the comment that says `requirements.toml` has no such check.
       Verify that bats fails on `The rules reach each harness` before the line is there,
@@ -201,9 +204,10 @@ It's the same in each harness, and a read of `gh` never asks.
 A blanket on `gh` would ask before a read in Claude Code and in Codex, which stops a session that only reads.
 
 - [x] 7.1 In `tests/bundled-plugins.bats`, make `GITHUB_ASKS` the list of design 2 and drop the list of the reads.
-      `A write asks` checks that the file of Claude Code lists `Bash(<command>)` and `Bash(<command> *)`,
-      that the file of Codex has a rule of `prompt-user` and that the file of OpenCode has a statement of `deny`,
-      for each command of the list.
+      `A write asks` checks that the file of Claude Code lists `Bash(<command>)` and `Bash(<command> *)`.
+      It checks that the file of Codex has a rule of `prompt-user`,
+      and that the file of OpenCode has a statement of `deny`.
+      That is for each command of the list.
       `A read asks nothing` takes `gh pr view` and `gh pr list` and checks that each file has a rule for neither.
       `The README says which commands ask` checks that the README says it for each command of the list,
       and that the page says the same.
@@ -217,9 +221,9 @@ A blanket on `gh` would ask before a read in Claude Code and in Codex, which sto
       It says that a write the list doesn't name runs without a question, and that in Codex `git push 2>&1` doesn't ask.
       Make `docs/src/plugins/github.md` say the same.
       In `plugins/opencode/README.md` and `docs/src/plugins/opencode.md`, drop the sentences on a statement of `allow`.
-      In the `Declares` bullets of the README and the page,
-      in the row of `github` in `docs/src/plugins.md` and in the Purpose of `openspec/specs/bundled-plugins/spec.md`,
-      say again that the rule asks before a write on GitHub.
+      In the `Declares` bullets of the README and the page, say again that the rule asks before a write on GitHub.
+      Do so in the row of `github` in `docs/src/plugins.md`
+      and in the Purpose of `openspec/specs/bundled-plugins/spec.md` too.
       In `plugins/codex/README.md` and `docs/src/plugins/codex.md`,
       correct the sentence that says the build reads `requirements.toml` without that check.
       Verify that vale passes on each file, that `mdbook build docs` passes,
@@ -230,20 +234,20 @@ A blanket on `gh` would ask before a read in Claude Code and in Codex, which sto
 
 ## Workflow follow-up
 
-- On a gateway with `github` and a harness on, run a session and have the agent run `git push`, `gh pr create`,
-  `gh repo fork` and `gh secret set`.
+- On a gateway with `github` and a harness on, run a session.
+  Have the agent run `git push`, `gh pr create`, `gh repo fork` and `gh secret set`.
   The harness asks, and a refusal sends nothing to GitHub.
   Have it run `gh pr view` and `gh pr list`, which run without a question.
-  Do it for each of the three harnesses, on the pins of this change: OpenCode 2.6.4,
-  Claude Code 2.1.353 and Codex 0.179.0.
+  Do it for each of the three harnesses.
+  Use the pins of this change: OpenCode 2.6.4, Claude Code 2.1.353 and Codex 0.179.0.
 - In a session of Codex, have the agent run `git push 2>&1`.
   Codex asks nothing; where it asks, drop the sentence of the README that says it doesn't.
 - In a session of Codex, have the agent write `.codex/rules/allow.rules` in the checkout,
   with a rule of `allow` for `git push`, then run `git push` again.
   Codex asks again, and the file comes back through the merge.
 - In a session of Codex, have the agent run `rm -rf` on a directory of the checkout.
-  Where Codex doesn't ask, make `What it still asks` of `plugins/codex/README.md` and of `docs/src/plugins/codex.md` say
-  that a rule of a plugin is what asks.
+  Where Codex asks nothing, make `What it still asks` of `plugins/codex/README.md`
+  and of `docs/src/plugins/codex.md` say that a rule of a plugin is what asks.
 - Turn the plugin off, run `oshbx setup` and a session.
   The sandbox is replaced, and no file of the plugin is in the three directories.
 - Archive the change once the tasks are complete.

@@ -2,16 +2,17 @@
 
 ## 1. The command
 
-- [x] 1.1 In `oshbx`, move `usage()` above the `source` lines, end `COMMANDS` and the usage line with `completion`,
-      and print the script right after `LIB` is set: `completions/oshbx.bash`,
+- [x] 1.1 In `oshbx`, move `usage()` above the `source` lines.
+      End `COMMANDS` and the usage line with `completion`.
+      Print the script right after `LIB` is set: `completions/oshbx.bash`,
       `completions/_oshbx` or `completions/oshbx.fish` for `bash`, `zsh` or `fish`, then exit with status 0.
       Any other word prints the usage.
       Verify that `hk check oshbx` passes.
 - [x] 1.2 In `tests/command-interface.bats`,
-      add `completion` to the list that the test of `oshbx --force` without a configuration loops over,
-      and append `| oshbx completion bash|zsh|fish` to the usage string that the test of a link asserts.
-      Add the tests of "The completion script" and "A word after completion":
-      each shell through a link to the entry point, outside any repository and without a configuration file.
+      add `completion` to the list that the test of `oshbx --force` without a configuration loops over.
+      Append `| oshbx completion bash|zsh|fish` to the usage string that the test of a link asserts.
+      Add the tests of "The completion script" and "A word after completion."
+      Each shell is tested through a link to the entry point, outside any repository and without a configuration file.
       Verify that `mise x -- bats tests/command-interface.bats` passes.
 
 ## 2. The completion scripts

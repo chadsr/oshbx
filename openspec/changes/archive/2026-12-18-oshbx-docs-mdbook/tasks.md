@@ -61,9 +61,11 @@ The book comes next, since everything else depends on a build that fails where i
 
 ## 5. The README
 
-- [x] 5.1 Rewrite `README.md` (decision 3): the header with the badges and a navigation of one line, the introduction,
-      features, prerequisites, installation, quick start, usage with the caution on sessions,
-      four lines on writing a plugin with its caution, and development.
+- [x] 5.1 Rewrite `README.md` (decision 3).
+      It starts with the header with the badges and a navigation of one line, then the introduction, features,
+      prerequisites and installation.
+      Next come quick start, usage with the caution on sessions, four lines on writing a plugin with its caution,
+      and development.
       It links to `docs/src/index.md` and to the site, and it leaves out the table of the plugins and the list of hooks.
       Verify that `hk check README.md` passes.
 
@@ -76,10 +78,10 @@ The book comes next, since everything else depends on a build that fails where i
       Verify that a build has `docs/book/plugins/docker.html`,
       and that `docs/book/toc.html` lists a page for each of them.
 - [x] 6.2 Shorten the README of each plugin and agent (decision 9).
-      It keeps the top of its page, and it adds how to turn the plugin on
-      and a link to the page by its address on the site.
-      It keeps the form the specs require and what they name for `openspec` and for `claude`,
-      and it doesn't link to the docs by a relative path.
+      It keeps the top of its page.
+      It adds how to turn the plugin on and a link to the page by its address on the site.
+      It keeps the form the specs require and what they name for `openspec` and for `claude`.
+      It doesn't link to the docs by a relative path.
       Remove the assertions that pinned the text of a README,
       in `tests/bundled-plugins.bats` and in `tests/bundled-agents.bats`.
       Verify that `tests/bundled-agents.bats` and `tests/bundled-plugins.bats` pass,
@@ -107,8 +109,8 @@ The book comes next, since everything else depends on a build that fails where i
 
 - Set the source of GitHub Pages of the repository to "GitHub Actions," push to `main`,
   and open `https://chadsr.github.io/oshbx/`.
-- On the site, follow the sidebar and run a search,
-  then open the page of a plugin from the page of the bundled plugins and follow a link from one plugin to another.
+- On the site, follow the sidebar and run a search.
+  Then open the page of a plugin from the page of the bundled plugins, and follow a link from one plugin to another.
 - Open the README of a plugin where oshbx is installed, and follow its link to the page on the site.
 - Read the guide once as a new user, from `index.md` to a first session, and cut what wasn't needed.
 - Archive the change once the tasks are complete.

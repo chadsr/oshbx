@@ -11,8 +11,8 @@ It gets back the directories that the plugins persist from a copy that oshbx sav
 
 A `persist DIR` line of a conf SHALL declare a directory of the sandbox whose content oshbx keeps past the sandbox.
 DIR SHALL be below `/sandbox` and never `/sandbox` itself. oshbx SHALL save it
-as one archive under the directory of the state file, at `<sandbox>.state<DIR>.tgz`,
-and SHALL put a saved archive into a sandbox it creates before its first session starts.
+as one archive under the directory of the state file, at `<sandbox>.state<DIR>.tgz`.
+It SHALL put a saved archive into a sandbox it creates before its first session starts.
 
 #### Scenario: The sessions and the history
 
@@ -112,8 +112,9 @@ When it saves one, oshbx SHALL name the directory and the size of the archive.
 
 ### Requirement: A pull never replaces a copy with nothing
 
-When a persisted or cached directory is gone or empty, or when its path has a link or something else than a directory,
-and oshbx holds an archive of it, oshbx SHALL keep that archive.
+When a persisted or cached directory is gone or empty,
+or when its path has a link or something else than a directory. oshbx holds an archive of it,
+oshbx SHALL keep that archive.
 It SHALL say so, and name `oshbx rebuild <dir>` as the way to put the archive into the sandbox.
 When it doesn't hold an archive of that directory, it SHALL say nothing.
 
@@ -134,10 +135,10 @@ When it doesn't hold an archive of that directory, it SHALL say nothing.
 
 ### Requirement: A failed restore removes the sandbox
 
-When oshbx can't put an archive into a sandbox it created, or the sandbox contains fewer entries than the archive lists,
-it SHALL delete that sandbox and stop with the error.
+When oshbx can't put an archive into a new sandbox, it SHALL delete the sandbox and stop with the error.
+The same happens when the sandbox has fewer entries than the archive lists.
 For a persisted directory the archive remains.
-The error gives the path of the archive and says that removing that file starts without it.
+The error gives the archive's path and says that removing it starts without it.
 It also gives `oshbx discard --state <dir>`, which drops every saved directory of that sandbox.
 The next run tries again.
 For a cache, oshbx deletes the archive, warns, and goes on.
@@ -165,9 +166,9 @@ For a cache, oshbx deletes the archive, warns, and goes on.
 
 ### Requirement: A failed save keeps the last copy
 
-When a save of a persisted directory fails, oshbx SHALL say so and name `oshbx pull <dir>` to try again,
-`oshbx discard <dir>` to give up what changed since the last copy,
-and `oshbx discard --state <dir>` to drop every saved directory of that sandbox too.
+When a save of a persisted directory fails, oshbx SHALL say so and name `oshbx pull <dir>` to try again.
+`oshbx discard <dir>` is the way to give up what changed since the last copy.
+The message also names `oshbx discard --state <dir>`, which drops every saved directory of that sandbox.
 The last copy SHALL stay. oshbx SHALL NOT delete a sandbox after a save of it failed.
 When a save of a cache fails, oshbx SHALL warn, leave the last copy, and go on.
 
@@ -250,8 +251,9 @@ which the README SHALL tell the user to set for a plugin that mounts a volume.
 #### Scenario: The gateway refuses
 
 - **WHEN** a plugin mounts a volume and the gateway refuses the configuration of the driver
-- **THEN** oshbx prints what OpenShell said and the two ways out, and exits with status 1:
-  allow the configuration of the driver in the gateway, or turn the plugin that mounts off
+- **THEN** oshbx prints what OpenShell said, the two ways out, and exits with status 1.
+  One way out is to allow the configuration of the driver in the gateway.
+  The other is to turn the plugin that mounts off
 
 ### Requirement: A changed set of volumes replaces the sandbox
 
@@ -265,8 +267,8 @@ so that a changed declaration replaces the sandbox at its next start.
 
 ### Requirement: A cache
 
-A `cache DIR` line of a conf SHALL declare a directory of the sandbox whose content oshbx keeps while it can,
-and that a sandbox gets back only when its platform is the one the cache was saved on.
+A `cache DIR` line of a conf SHALL declare a directory of the sandbox whose content oshbx keeps while it can.
+A sandbox gets the directory back only when its platform is the one the cache was saved on.
 DIR SHALL follow the rule of a persisted directory,
 and no directory SHALL be both. oshbx SHALL save it at `<sandbox>.state<DIR>.<platform>.tgz`,
 with the platform the sandbox reports, as `x86_64-musl`.
@@ -288,8 +290,9 @@ with the platform the sandbox reports, as `x86_64-musl`.
 
 ### Requirement: A save only when something changed
 
-Before it saves a directory, oshbx SHALL hash the path, size and content of every file in it,
-and the path and target of every link, and SHALL save only when the hash differs from the one of the last save.
+Before it saves a directory, oshbx SHALL hash every file in it, by path, size and content, and every link,
+by path and target.
+It SHALL save only when the hash differs from the one of the last save.
 
 #### Scenario: Nothing changed
 
@@ -299,8 +302,8 @@ and the path and target of every link, and SHALL save only when the hash differs
 ### Requirement: The directory a message names
 
 Where a message of this capability gives a command with a directory,
-`<dir>` SHALL be the directory of the repository the command runs on: the one that holds the session,
-or the one given on the command line.
+`<dir>` SHALL be the directory of the repository the command runs on.
+That is the one that holds the session, or the one given on the command line.
 
 #### Scenario: The directory in a warning
 

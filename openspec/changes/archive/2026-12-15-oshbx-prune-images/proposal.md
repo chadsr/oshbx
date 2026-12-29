@@ -2,10 +2,10 @@
 
 ## Why
 
-Every build of a new base leaves a tag `oshbx-base:<hash>` that nothing removes,
-and whenever `oshbx-sandbox` moves to a new build, the image before it stays without a tag.
-`oshbx prune` removes sandboxes and volumes, never images, so `docker images` gathers rows of oshbx that nothing uses,
-one more with each upgrade that touches the base.
+Every build of a new base leaves a tag `oshbx-base:<hash>` that nothing removes.
+Whenever `oshbx-sandbox` moves to a new build, the image before it stays without a tag.
+`oshbx prune` removes sandboxes and volumes, never images.
+`docker images` gathers rows of oshbx that nothing uses, one more with each upgrade that touches the base.
 The README's uninstall step says to remove them by hand. oshbx knows which ones it still needs
 and can remove the others itself.
 

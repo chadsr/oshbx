@@ -16,8 +16,8 @@ Upstream moves a page or a number, and the docs of oshbx keep the old one.
 - **A page links the documentation of OpenShell for what OpenShell does.**
   A new requirement of `documentation` says it.
   A page says only what oshbx does with it, in a short lead-in before the link.
-- **`install.md` links the support matrix of OpenShell** for the releases it supports,
-  and for the versions of Docker and Podman and the kernel that the host needs.
+- **`install.md` links the support matrix of OpenShell** for the releases it supports.
+  It also links it for the versions of Docker and Podman and the kernel that the host needs.
 - **`troubleshooting.md` links upstream where a row stopped too early.**
   The rows on `gateway.toml` link the installation guides, which say how to check the file and to restart the gateway.
   The rows on a gateway that doesn't answer link the page of the gateway, which gives the commands that check it.

@@ -5,9 +5,11 @@
 See proposal.md for the reason of two plugins that read a keyring.
 The change builds on:
 
-- **`secret()` in `lib/oshbx/setup.sh` asks every agent and plugin that has a `secret` hook, in name order.**
-  A hook returns 0 with the value, 1 to leave the credential to the next plugin,
-  or 2 after it printed why the credential is missing, which stops the setup.
+- **`secret()` in `lib/oshbx/setup.sh` asks every agent and plugin that has a `secret` hook, in name order.** -
+  **`secret()` in `lib/oshbx/setup.sh` asks every agent and plugin that has a `secret` hook, in name order.**
+  A hook returns 0 with the value.
+  With status 1 it leaves the credential to the next plugin.
+  Status 2 stops the setup, after the hook printed why the credential is missing.
   Any other status stops the setup too.
 - **`capture_hook` in `lib/oshbx/plugin.sh` runs a hook in a subshell**, with `set -e` off, and gives it `PROFILE_ID`,
   the id of the profile asked about.
@@ -46,19 +48,19 @@ The change builds on:
 `plugins/keychain-macos` handles `security` and `plugins/secret-service-linux` handles `secret-tool`.
 Each `plugin.sh` declares its `secret` hook, as `plugins/pass` does.
 The name of each plugin says its tool and its OS, since each works on one OS where the other plugins work on any.
-The user links the plugin of the keyring the host has, because each keyring has one tool whatever the backend:
-the code doesn't branch on the OS or on the backend of the Secret Service.
+A user links the plugin of the keyring the host has, because each keyring has one tool whatever the backend.
+The code doesn't branch on the OS or on the backend of the Secret Service.
 A plugin whose tool isn't on PATH steps aside or stops (decision 2).
 
 *Alternative:* one `keyring` plugin that checks `command -v security` and picks a tool.
 It breaks the rule "each handle one tool" in the Purpose of `bundled-plugins`, and the user can't choose.
 The check itself is harmless, since `command -v` runs nothing.
-The reason to drop it is the structure: the request asked for a full separation of concerns.
+It is dropped for the structure, since the request asked for a full separation of concerns.
 
 *Alternative:* `keyring-linux` and `keyring-macos`, which group the two in a listing.
 Those names sort the Linux plugin first.
-With both linked on a Mac, the Linux plugin would then stop the setup before oshbx asks the macOS plugin,
-since it reports its missing tool (decision 2).
+With both linked on a Mac, the Linux plugin would stop the setup first, since it reports its missing tool (decision 2).
+It would do so before oshbx asks the macOS plugin.
 
 *Alternative:* a library for each keyring, as the `keyring` package of Python and of Go.
 Its runtime would be a new dependency of the package of oshbx.
@@ -78,8 +80,8 @@ Without that message, a Linux host without the package would end on the generic 
 which doesn't mention the package.
 
 *Alternative:* both return 1.
-On a Linux host without the package, the setup then ends with the generic message of `setup`,
-and the user has to find the package by hand.
+On a Linux host without the package, the setup then ends with the generic message of `setup`.
+The user has to find the package by hand.
 
 ### 3. The entry and the commands
 
@@ -127,29 +129,28 @@ That adds tools to depend on, to tell apart two cases that one message covers.
 The tests in `tests/bundled-plugins.bats` follow the three of `pass` and add the case of a tool that's missing.
 
 The case of a missing tool needs a PATH without the tool.
-The mock of `tests/bin` sits on the PATH of every test, next to the mock of OpenShell,
-so a helper in `tests/bundled-plugins.bats` replaces each directory of PATH
+The mock of `tests/bin` sits on the PATH of every test, next to the mock of OpenShell.
+For that, a helper in `tests/bundled-plugins.bats` replaces each directory of PATH
 that has the tool by links to its other entries.
-The test then holds on macOS too, where `/usr/bin` holds `security` next to the tools oshbx needs:
-to leave that directory out would take the tools with it.
+The test then holds on macOS too, where `/usr/bin` holds `security` next to the tools oshbx needs.
+To leave that directory out would take the tools with it.
 
 *Alternative:* a real keychain in CI.
 A Linux runner has no Secret Service, and `test-macos` runs on a push to `main` alone.
 
 ## Risks / Trade-offs
 
-- [This was planned without a keychain to run on] → The statuses
-  and the prompting forms come from the source of the two tools and from their man pages.
+- [This was planned without a keychain to run on] → Both tools' sources and man pages give the statuses and the prompts.
   A hand check on a Mac and on a Linux desktop is in the follow-up of the workflow.
   Where `security` gives another status for a missing entry, the hook says that the keychain can't show the entry.
   The setup still stops, without the command that adds the entry.
-- [The package of `secret-tool` has another name on a distribution
-  that isn't a Debian] → The message gives `libsecret-tools`, the name on Debian and Ubuntu, and the tool itself.
+- [The package of `secret-tool` has another name elsewhere] → The message gives `libsecret-tools`,
+  the Debian and Ubuntu name, and the tool itself.
   A user of another distribution finds the package by the tool.
 - [`pass` sorts between `keychain-macos` and `secret-service-linux`,
   and stops on a credential it lacks] → `README.md` says to link one plugin that gives credentials.
-- [A keychain that's unlocked gives its entries to any process of the user, without a prompt] → A property of both,
-  which oshbx doesn't change: it reads an entry once per `oshbx setup`.
+- [An unlocked keychain gives its entries to any process of the user,
+  without a prompt] → A property of both. oshbx doesn't change it: it reads an entry once per `oshbx setup`.
   The READMEs leave it out.
 - [`oshbx-anthropic-profile` edits `README.md` too] → It landed before this change, as commit `6f35cfb`.
   It brought the line on the examples of profiles and a line of `agents/claude/README.md`,

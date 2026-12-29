@@ -4,11 +4,13 @@
 
 ### Requirement: The lint steps
 
-The lint SHALL cover the shell code with shellcheck, shfmt and shellharden, the Dockerfiles with hadolint,
-the sandbox side as busybox ash with shellcheck, the POSIX side with `sh -n`,
-the options that macOS lacks with the `macos-gnu-flags` rule of arbitre, the workflow with actionlint,
-the formatting with editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl, the prose with vale,
-the typos with typos, the workflow's security with zizmor, and the `check-*` steps.
+The lint SHALL cover the shell code with shellcheck, shfmt and shellharden.
+It SHALL cover the Dockerfiles with hadolint, and the sandbox side as busybox ash with shellcheck.
+The POSIX side gets `sh -n`. arbitre checks the options
+that macOS lacks with its `macos-gnu-flags` rule. actionlint takes the workflow, and zizmor its security.
+The formatting gets editorconfig-checker, biome, yamlfmt, taplo, pkl and rumdl. vale checks the prose,
+and typos the typos.
+The `check-*` steps are covered too.
 
 #### Scenario: A shell error
 

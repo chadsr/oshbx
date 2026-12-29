@@ -36,8 +36,8 @@ The change builds on:
 
 **Goals:**
 
-- Integration tests of bats, one file per area, to run by hand and in CI,
-  that show oshbx works against the gateway a user gets from the package.
+- Integration tests of bats, one file per area, to run by hand and in CI.
+  They show oshbx works against the gateway a user gets from the package.
 - The sandbox images checked by bats on Docker and on Podman, where `tests/image.sh` names Docker alone.
 - A job that costs nothing on a pull request until a reviewer approves it.
 - The same job runs before the merge of the pull request that can break it, a bump of the package.
@@ -76,7 +76,8 @@ Upstream's rule is that a run never pairs two components of different commits, a
 
 - [`openshell-gateway` of the releases of `ai-openshell/openshell`] → It has no driver built in.
 - [Building `openshelld` from `ai-openshell/desktop` at a commit] → Upstream builds it in a Nix shell with cross
-  toolchains, so a cargo build on the runner is unproven and slow.
+  toolchains.
+  A cargo build on the runner is unproven and slow.
   The `openshell` command would also come from another build, the pin of mise.
 - [The artifact `openshelld-x86_64-unknown-linux-gnu` of a workflow of `desktop`] → It belongs to another repository,
   which asks for a token.
@@ -90,8 +91,8 @@ It reads the digest that GitHub lists for the asset with `gh api`, and checks it
 Then it runs `sudo apt-get install`.
 The release is `prereleases` while the pin is `pre`, and `v<pin>` after.
 
-- [Running the installer of the package] → One line, but it pipes `main` of another repository into a root shell,
-  where the digest is what protects the package.
+- [Running the installer of the package] → One line.
+  It pipes `main` of another repository into a root shell, where the digest is what protects the package.
 
 ### 3. The pin is one variable of the job, and renovate moves it
 
@@ -124,20 +125,21 @@ A pull request that bumps the package is the one where the real gateway can refu
 Its reviewer approves the job before the merge.
 The environment is created by hand with its reviewers: one that a workflow makes has no protection rule.
 
-- [The gate of macOS alone, off on every pull request] → The author of a pull request never sees macOS before the merge,
-  and a bump merges blind, so `main` turns red when the package breaks oshbx.
+- [The gate of macOS alone, off on every pull request] → The author of a pull request never sees macOS before the merge.
+  A bump merges blind, and `main` turns red when the package breaks oshbx.
 - [Every pull request, without an approval] → Minutes on each commit, and the contract changes in few pull requests.
-- [A label on the pull request of a bump] → A label isn't an approval, since anyone who can write adds it,
-  and the job starts at the next commit.
+- [A label on the pull request of a bump] → A label isn't an approval, since anyone who can write adds it.
+  The job also starts at the next commit.
 - [A schedule] → The pin changes by pull request alone.
 
 ### 5. `openshelld` runs in the background, as upstream runs it by hand
 
 The runner has no session of systemd for `systemctl --user`.
 The job starts `openshelld` with the arguments of the unit of the package,
-`--config /etc/openshell/gateway.toml --config-dir ~/.config/openshell/gateway.d`,
-and with the variables that upstream sets by hand: `OPENSHELL_COMPUTE_DRIVER`, which the matrix gives
-(decision 9), `OPENSHELL_SERVER_PORT=17670` and `OPENSHELL_LOCAL_TLS_DIR`.
+`--config /etc/openshell/gateway.toml --config-dir ~/.config/openshell/gateway.d`.
+It also sets the variables that upstream sets by hand.
+`OPENSHELL_COMPUTE_DRIVER` comes from the matrix (decision 9).
+The others are `OPENSHELL_SERVER_PORT=17670` and `OPENSHELL_LOCAL_TLS_DIR`.
 It waits for the port.
 Then it registers the gateway with `openshell gateway add https://127.0.0.1:17670 --local --name openshell`
 and sets `OPENSHELL_GATEWAY=openshell` for the integration tests.
@@ -195,24 +197,24 @@ The first `rebuild` of the run builds the image from the bundled base alone.
 - The plugins `first`, `second` and `once` are stub harnesses,
   as `stub_harness` in `tests/test_helper.bash` writes them.
   `first` persists `/sandbox/first-keep`, and the first two meet through the files `up-first` and `go-first`.
-- The plugin `stub` declares an extra checkout and brings `profile.yaml`,
-  a profile with an empty list of credentials and of endpoints, `id: oshbx-real-<file>-<number>`,
-  so that no test meets the provider of another.
+- The plugin `stub` declares an extra checkout.
+  It brings `profile.yaml`, a profile with an empty list of credentials and of endpoints,
+  `id: oshbx-real-<file>-<number>`.
+  That way no test meets the provider of another.
 - `config` has `plugins=<driver> first second once stub` and `harness=first`.
   The driver is the bundled plugin of the matrix (decision 9), which `plugins=` turns on like the others.
-- `oshbx setup` runs before the first `rebuild`,
-  because oshbx stops without a profile and the gateway has to know the provider of each profile
-  when oshbx creates a sandbox.
+- `oshbx setup` runs before the first `rebuild`. oshbx stops without a profile,
+  and the gateway has to know the provider of each profile when oshbx creates a sandbox.
 - The scratch folder is removed last, because its link is how the `openshell` command finds the gateway.
 
-*Alternatives:*
+The other ways are listed below.
 
-- [A script] → One run where a failure reports a line number instead of a scenario,
-  with each check written by hand and a trap that can only swallow what fails.
+- [A script] → One run where a failure reports a line number instead of a scenario.
+  Each check is written by hand, and a trap can only swallow what fails.
 - [One file for every area] → A failure in one area stops or muddles the rest, and the file grows with each area.
 - [A file of bats under `tests/`] → The suite runs it, and without a gateway it fails there or skips.
-- [One directory for both runs] → `bats --recursive integration` builds the images in `test-gateway` too, on each leg,
-  and the guard of the gateway would apply to files that don't need a gateway.
+- [One directory for both runs] → `bats --recursive integration` builds the images in `test-gateway` too, on each leg.
+  The guard of the gateway would also apply to files that don't need a gateway.
 
 ### 8. The jobs get bats from mise, and install five tools alone
 
@@ -250,18 +252,18 @@ and every command of the driver goes through `"$DRIVER"`.
 The one command that differs is the read of the registry (decision 10).
 
 The leg on `podman` gets a step before the daemon, with `if: matrix.driver == 'podman'`.
-It starts `podman system service --time=0` in the background, for the user of the runner,
-and waits up to 60 seconds for the socket, as the next step waits for the port.
+It starts `podman system service --time=0` in the background, for the user of the runner.
+Then it waits up to 60 seconds for the socket, as the next step waits for the port.
 `openshell-driver-podman` talks to the REST API of libpod over a Unix socket, and exits without one.
-For rootless Podman, the README of the package gives `systemctl --user enable --now podman.socket`,
-a session that the runner doesn't offer, as with the daemon (decision 5).
+For rootless Podman, the README of the package gives `systemctl --user enable --now podman.socket`.
+That is a session that the runner doesn't offer, as with the daemon (decision 5).
 `oshbx rebuild` builds the image with the `podman` of that user.
 The daemon has to see the same Podman.
 The image of `ubuntu-latest` has Podman.
 `gateway.toml` of the package has the table of the podman driver, with `sandbox_runtime_path`.
 
-- [Podman with root] → The daemon runs as the user of the runner, who can't read `/run/podman/podman.sock`,
-  and the image that `oshbx rebuild` builds is in the store of that user.
+- [Podman with root] → The daemon runs as the user of the runner, who can't read `/run/podman/podman.sock`.
+  The image that `oshbx rebuild` builds is in the store of that user.
 
 ### 10. The images are checked by bats on each driver, on every pull request
 
@@ -272,21 +274,23 @@ and its tests check the image.
 `teardown_file` removes the images and the containers of the file.
 
 - Every call goes through `"$DRIVER"` (decision 9), with two differences from the script.
-  It passes no `--progress=plain`, which oshbx doesn't pass either,
-  and it reads the registry for arm64 with `buildx imagetools inspect --raw` on Docker and `manifest inspect` on Podman:
+  It passes no `--progress=plain`, which oshbx doesn't pass either.
+  It reads the registry for arm64 with `buildx imagetools inspect --raw` on Docker and `manifest inspect` on Podman:
   the one place a file of `integration/` names a driver.
   The runner has skopeo, but a Mac with Docker Desktop doesn't.
-- `test-image` stays on every pull request, as it is, with a matrix over the drivers, `OPENSHELL_COMPUTE_DRIVER`,
+- `test-image` stays on every pull request, as it is.
+  The job has a matrix over the drivers, `OPENSHELL_COMPUTE_DRIVER`,
   the action for bats and the step for the API of Podman of decision 9.
   It runs `make test-image`.
 - In `tests/sandbox-image.bats`, the test that runs the script calls the function of the helper
   for arm64 through the mock Docker, with the same assertions.
 
-*Alternatives:*
+The other ways are listed below.
 
 - [The script, with `docker` read from a variable] → It stays a script that stops at its first error, in `tests/`.
 - [The images in `test-gateway`] → A Dockerfile that builds with Docker and not with Podman is found only
-  after an approval, so after its merge, and each leg builds the chain for nothing.
+  after an approval.
+  That is after its merge, and each leg builds the chain for nothing.
 - [The leg on `podman` behind the approval] → The leg waits for a reviewer on each pull request,
   and the break is found late.
 
@@ -295,30 +299,32 @@ and its tests check the image.
 - [The prerelease changes under the pin `pre`] → A run isn't reproducible until upstream tags a release.
   A red run after a new prerelease is a finding about oshbx, not flakiness.
   Move the pin to the first tag.
-- [The daemon of the package was never started with the drop-in and the variables of the job,
-  and the place of the certificate of the `openshell` command comes from the documents of upstream] → The keys,
-  the variables and the arguments of the unit are those of the package itself, which a check without a run reads
-  (task 1.2).
+- [The daemon of the package was never started with the drop-in and the variables of the job.
+  The place of the certificate of the `openshell` command comes from the documents of upstream.] → The package gives
+  them all.
+  The keys, the variables and the arguments are those of the package itself.
+  A check without a run reads them (task 1.2).
   The first run of the job shows the rest.
   A wrong key stops the daemon at its start, and its log is printed.
-- [Rootless Podman on the runner was never tried with `openshelld`:
-  its API and the pull of the image of the supervisor] → The leg on `podman` shows it in its first run,
-  and prints the log of the daemon as the other leg does.
+- [Rootless Podman on the runner was never tried with `openshelld`.
+  That covers its API and the pull of the image of the supervisor.] → The leg on `podman` shows it in its first run.
+  It prints the log of the daemon as the other leg does.
   Upstream installs this package on Ubuntu with rootless Podman in its own tests.
 - [The profile `oshbx-real` has its form from `ProviderTypeProfile` in the source of upstream,
-  where a credential and an endpoint are optional,
-  and not from a run] → The first run of the job shows whether `openshell profile lint` and `provider create` take it.
-- [`integration/` moves `XDG_STATE_HOME` to its scratch folder,
-  and the `openshell` command may look
-  for its certificate there] → Link `openshell` from the real folder of the state into the scratch one,
-  as the files do with the folder of the configuration.
+  where a credential and an endpoint are optional.
+  It doesn't come from a run.] → The first run of the job shows whether `openshell profile lint`
+  and `provider create` take it.
+- [`integration/` moves `XDG_STATE_HOME` to its scratch folder.
+  The `openshell` command may look for its certificate there.] → Link `openshell` from the real folder of the state into
+  the scratch one.
+  The files have such a link for the folder of the configuration.
 - [The image is built once per run, without the cache, before the first test] → The first run shows the time.
-- [The Dockerfiles of the base and of every layer use the syntax of BuildKit,
-  and no run has built them with Podman
-  or run the image on rootless Podman of the runner] → The leg on `podman` of `test-image` shows it.
+- [The Dockerfiles of the base and of every layer use the syntax of BuildKit.
+  Podman has not built them yet.
+  The image has not run on rootless Podman of the runner.] → The leg on `podman` of `test-image` shows it.
   A red leg is a finding about the layers, as a red run after a new prerelease is one about oshbx.
-- [Podman removes without `-f` the image of a container that never ran,
-  and the prune of oshbx relies on that refusal] → The test of the refusal runs on Docker alone and says why.
+- [Podman removes without `-f` the image of a container that never ran.
+  The prune of oshbx relies on that refusal.] → The test of the refusal runs on Docker alone and says why.
   The prune of oshbx needs another way to keep that image on Podman.
 - [Each leg of `test-image` has a runner of its own, on every pull request] → The legs run together,
   and the wall time is the same.
@@ -330,13 +336,13 @@ and its tests check the image.
   Then the job runs without a gate.
   Create it with its reviewers by hand, before the first pull request.
 - [An empty name for the environment,
-  and the approval of a pull request from a fork] → The documents of GitHub don't describe the first,
-  and don't mention the second for this gate.
+  and the approval of a pull request from a fork.] → The documents of GitHub don't describe the first.
+  For this gate, they don't mention the second either.
   The first runs show.
 - [A new commit cancels the run that waits] → The jobs of the new run wait for a new approval.
 - [The jobs aren't required checks] → A pull request can merge while they wait.
-- [The lint uses the `openshell` command of the pin of mise,
-  and this job the one of the package] → The lint checks the fragments of the policy with the version oshbx develops
+- [The lint uses the `openshell` command of the pin of mise.
+  This job the one of the package] → The lint checks the fragments of the policy with the version oshbx develops
   against.
   The job checks the pair that users install.
 
@@ -351,8 +357,8 @@ the manager of renovate and the environment of the two jobs, and put `tests/imag
 - Why did `openshell sandbox delete` fail on Podman at the end of each file of the first run?
   → The teardown retries the delete and prints what it said.
   A failure after the retries points at the driver of upstream.
-- Where does the `openshell` command of the package keep the certificate it needs for the gateway,
-  in the folder of the configuration or in the one of the state?
+- Where does the `openshell` command of the package keep the certificate it needs for the gateway?
+  Is that in the folder of the configuration or in the one of the state?
   → The first run of the job shows.
   If it's the state, the tests link it, as they link the configuration.
   The `openshell` command of 0.1.12 keeps the registration of a gateway in the folder of the configuration,

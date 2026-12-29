@@ -3,8 +3,8 @@
 ## Purpose
 
 Which interpreter each part of oshbx needs.
-The host side is bash, and the sandbox side and the image layers are POSIX sh,
-so that the same sandbox code runs on a base of any distribution.
+The host side is bash, and the sandbox side and the image layers are POSIX sh.
+That way the same sandbox code runs on a base of any distribution.
 
 ## Requirements
 
@@ -53,8 +53,8 @@ The lint SHALL read it as busybox ash as well as `sh`, and SHALL parse it with `
 
 ### Requirement: The image layers are POSIX sh
 
-The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh,
-since `/bin/sh` is ash on Alpine and may be dash on a base of the user's own.
+The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh.
+`/bin/sh` is ash on Alpine and may be dash on a base of the user's own.
 The lint SHALL parse the helper scripts with `sh -n`.
 
 #### Scenario: A bashism in a layer
@@ -78,7 +78,8 @@ Test files and mocks SHALL use `#!/usr/bin/env bash`, since bats needs bash.
 
 ### Requirement: Every executable says its interpreter
 
-Every executable file SHALL have a shebang.
+Every executable file SHALL have a shebang on its first line.
+The shebang says which shell runs the file.
 
 #### Scenario: An executable without one
 
@@ -87,11 +88,11 @@ Every executable file SHALL have a shebang.
 
 ### Requirement: What oshbx needs on the host
 
-The README SHALL state what oshbx needs on the host.
+The README SHALL state what the host needs.
 That's Linux on x86_64 or aarch64, with coreutils and findutils from GNU or busybox,
 or macOS on Apple Silicon with Docker Desktop.
-It's also bash 4.4 or newer, `flock` from util-linux, busybox or Homebrew, git 2.38 or newer, `jq`,
-the `openshell` command with its gateway, and with `plugins/docker` also Docker.
+It's also bash 4.4 or newer, `flock` from util-linux, busybox or Homebrew, git 2.38 or newer and `jq`.
+It also takes the `openshell` command with its gateway, and Docker with `plugins/docker`.
 A plugin that mounts needs `allow_driver_config = true` in the gateway.
 The README SHALL say that Intel Macs aren't supported.
 
@@ -118,8 +119,8 @@ and the tests SHALL run on such a host in CI.
 ### Requirement: The host side runs on macOS
 
 The host side SHALL run on macOS on Apple Silicon with the tools of macOS,
-with Docker Desktop as the compute driver of `plugins/docker`, needing nothing from Homebrew but `bash`,
-`flock` and `jq`.
+with Docker Desktop as the compute driver of `plugins/docker`.
+It needs nothing from Homebrew but `bash`, `flock` and `jq`.
 The tests SHALL run on such a host in CI.
 
 #### Scenario: Tested on macOS
@@ -135,8 +136,8 @@ The tests SHALL run on such a host in CI.
 
 ### Requirement: The lint reports the options that macOS lacks
 
-The lint SHALL report, in the host side and in the `run:` scripts of the jobs of the workflow that run on macOS,
-every option of a command that the tools of GNU answer and the tools of macOS refuse.
+The lint SHALL report every option of a command that the tools of GNU answer and the tools of macOS refuse.
+It SHALL do so in the host side and in the `run:` scripts of the jobs of the workflow that run on macOS.
 
 #### Scenario: A flag macOS lacks
 
@@ -156,13 +157,13 @@ every option of a command that the tools of GNU answer and the tools of macOS re
 ### Requirement: What a sandbox needs
 
 The README SHALL say that a sandbox needs `tar` and `gzip` for oshbx to save what the plugins persist or cache in it.
-When one is missing, the save SHALL fail as a save of that kind fails,
-and the message SHALL name it and the two ways out: add it to the image of the sandbox,
-or end what the plugin persists with a drop-in of the plugin that holds `persist` alone.
+When one is missing, the save SHALL fail as a save of that kind fails.
+The message SHALL name it and the two ways out.
+One is to add it to the image of the sandbox.
+The other is to end what the plugin persists with a drop-in of the plugin that holds `persist` alone.
 
 #### Scenario: A sandbox without tar
 
 - **WHEN** a plugin persists a directory, the sandbox has no `tar`, and a session ends
-- **THEN** the save fails, the message names `tar`,
-  says to add it to the image and that a `*.conf` drop-in of the plugin holding `persist` alone ends the persist,
-  and the last copy stays
+- **THEN** the save fails, the message names `tar` and says to add it to the image.
+  It also says that a `*.conf` drop-in of the plugin holding `persist` alone ends the persist, and the last copy stays

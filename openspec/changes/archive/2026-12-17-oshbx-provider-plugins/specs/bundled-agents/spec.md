@@ -4,8 +4,8 @@
 
 ### Requirement: The README of the Claude Code agent names its profile
 
-The README of the Claude Code agent SHALL name the plugin that brings the profile of the agent,
-the entry of `pass` that holds the key, and the header the key goes in.
+The README of the Claude Code agent SHALL name the plugin that brings the profile of the agent.
+It SHALL also name the entry of `pass` that holds the key, and the header the key goes in.
 
 #### Scenario: The names are there
 

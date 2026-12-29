@@ -69,8 +69,8 @@ The other keys may repeat.
 
 ### Requirement: The lines of a key that repeats
 
-oshbx SHALL run the lines of a key that repeats in the order of the files: the conf of the plugin,
-then its `*.conf` drop-ins in name order.
+oshbx SHALL run the lines of a key that repeats in the order of the files.
+The conf of the plugin comes first, then its `*.conf` drop-ins in name order.
 
 #### Scenario: Several commands
 
@@ -79,8 +79,8 @@ then its `*.conf` drop-ins in name order.
 
 ### Requirement: A line the conf refuses
 
-A key oshbx doesn't know, a missing value or an extra word SHALL stop oshbx before anything runs,
-which gives the plugin, the file and the line.
+A key oshbx doesn't know, a missing value or an extra word SHALL stop oshbx before anything runs.
+It gives the plugin, the file and the line.
 A key alone on a line is a missing value in a `plugin.conf`.
 
 #### Scenario: A key that isn't known
@@ -158,8 +158,8 @@ A path that isn't absolute after the expansion SHALL stop it the same way.
 `clean FN` and `after_push FN [ARG...]` SHALL name a function `oshbx_FN` of the plugin's `sandbox.sh`
 or of a `*.sh` drop-in of its drop-in directory.
 FN SHALL be the plugin's name, or that name,
-`_` and more. oshbx SHALL run them in the sandbox where it runs the hooks `push_clean` and `push_post`,
-with the arguments expanded on the host, where `$TARGET` and the other variables of a hook are set.
+`_` and more. oshbx SHALL run them in the sandbox where it runs the hooks `push_clean` and `push_post`.
+The arguments are expanded on the host, where `$TARGET` and the other variables of a hook are set.
 
 #### Scenario: The tools of a repository
 
@@ -231,9 +231,10 @@ Without HOSTDIR, oshbx SHALL warn that the sandbox runs without it and go on.
 The source of `copy` SHALL be a directory below the home directory of the user, after the expansion:
 never the home directory itself.
 It SHALL never be `~/.ssh`, `~/.gnupg`, `~/.aws` or `~/.password-store`,
-a configuration folder of OpenShell or of oshbx, the folder of the state of oshbx,
-nor a directory that contains one of them. oshbx SHALL follow a link in the path of the source before it checks,
-stop before anything runs, and print what it refuses, naming the source.
+a configuration folder of OpenShell or of oshbx.
+It SHALL never be the folder of the state of oshbx,
+nor a directory that contains one of them. oshbx SHALL follow a link in the path of the source before it checks.
+It SHALL stop before anything runs, and print what it refuses, naming the source.
 
 #### Scenario: The home directory
 
@@ -274,7 +275,8 @@ stop before anything runs, and print what it refuses, naming the source.
 ### Requirement: A path of the conf
 
 A path of `persist`, `cache`, `copy` and `mount` SHALL be absolute and canonical after the expansion:
-every segment of it is a name other than `.` or `..`, and none of them is empty.
+every segment of it is a name other than `.` or `..`.
+None of them is empty.
 The path ends without a slash.
 An `ENTRY` of `copy` SHALL be a name alone: no slash, `.` or `..`.
 Another form SHALL stop oshbx before anything runs, which prints the line.
@@ -330,8 +332,8 @@ another one SHALL stop oshbx before anything runs.
 
 ### Requirement: The lock descriptors of host code
 
-The hooks of a plugin run in the shell of oshbx,
-which holds the sync lock on descriptor 7 and a session its lock on descriptor 9.
+The hooks of a plugin run in the shell of oshbx.
+That shell has the sync lock on descriptor 7 and a session its lock on descriptor 9.
 A process a hook starts inherits both unless the hook closes them.
 The documentation of host code SHALL say so.
 
@@ -343,11 +345,11 @@ The documentation of host code SHALL say so.
 
 ### Requirement: A drop-in directory
 
-The `plugins/` of the configuration folder MAY hold `<name>.d/`, the drop-in directory of the plugin `<name>`:
-regular files named `*.conf`, `*.sh` or `*.yaml` that apply to that plugin in effect, after its own files.
+The `plugins/` of the configuration folder MAY hold `<name>.d/`, the drop-in directory of the plugin `<name>`.
+It holds regular files named `*.conf`, `*.sh` or `*.yaml` that apply to that plugin in effect, after its own files.
 A `*.yaml` holds network rules.
-A name that starts with `.` or `#`, or ends with `~`, is nothing; anything else SHALL stop oshbx, naming the plugin,
-the directory and the file.
+A name that starts with `.` or `#`, or ends with `~`, is nothing.
+Anything else SHALL stop oshbx, naming the plugin, the directory and the file.
 A drop-in directory SHALL turn nothing on, and do nothing for a plugin that is off.
 
 #### Scenario: A file that is no drop-in
@@ -421,8 +423,8 @@ Every refusal of the conf applies, naming the drop-in.
 ### Requirement: A drop-in can't take away what runs
 
 `clean`, `after_push` and `check_image` alone on a line SHALL stop oshbx, which gives the plugin,
-the drop-in and the line, and says to write the line to run instead:
-what a plugin runs is changed by a plugin that replaces it whole.
+the drop-in and the line.
+It says to write the line to run instead: what a plugin runs is changed by a plugin that replaces it whole.
 `persist`, `cache`, `mount`, `copy`, `instruct` and `diagnose` may be reset.
 
 #### Scenario: A key that runs something
@@ -458,8 +460,8 @@ It SHALL check each with `sh -n` while the plugins load.
 ### Requirement: Instruction lines
 
 `instruct TEXT...` SHALL add a line to what a harness tells its agent. oshbx SHALL gather the lines of every plugin
-that is on, in load order, each under a heading with the plugin's name, into one file, `oshbx-instructions.md`,
-which it writes whether or not a plugin has a line.
+that is on, in load order, each under a heading with the plugin's name.
+They go into one file, `oshbx-instructions.md`, which oshbx writes whether or not a plugin has a line.
 The text SHALL NOT hold `'''` or a control character but tab.
 
 #### Scenario: A plugin with a line
@@ -489,9 +491,10 @@ The text SHALL NOT hold `'''` or a control character but tab.
 
 A plugin SHALL be a directory with at least one of `plugin.conf`, `plugin.sh`, `sandbox.sh`, `image/`,
 `network.yaml` or `profile.yaml`.
-It MAY hold a `plugin.conf` with its declarations, a `plugin.sh` with its hooks,
-a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer,
-a `network.yaml` with network rules, a `README.md`, and a `profile.yaml`, a provider profile of OpenShell.
+It MAY hold a `plugin.conf` with its declarations,
+a `plugin.sh` with its hooks and a `sandbox.sh` with functions that run in the sandbox.
+It MAY also hold an `image/` directory with an image layer, a `network.yaml` with network rules and a `README.md`.
+It MAY hold a `profile.yaml` too, a provider profile of OpenShell.
 A drop-in directory, `<name>.d/` beside the plugins, is no plugin.
 
 #### Scenario: The smallest plugin
@@ -530,8 +533,8 @@ A harness SHALL register one command, SHALL NOT hold a `driver` line, and a line
 
 The hooks of every plugin that is on SHALL run as one list.
 The bundled plugins come first and those of the configuration folder after, in name order within each.
-What oshbx runs for the lines of a plugin's conf and drop-ins SHALL run in the phase of the hooks it replaces,
-with that plugin: its hook, then its lines.
+What oshbx runs for the lines of a plugin's conf and drop-ins SHALL run in the phase of the hooks it replaces.
+The hook of that plugin comes first, then its lines.
 The layers of the image chain SHALL go in that order too.
 While one runs, `OSHBX_PLUGIN` and `OSHBX_PLUGIN_DIR` SHALL name the plugin it belongs to.
 
@@ -614,7 +617,8 @@ It SHALL NOT upload or download by itself: `up` and `down` are not helpers a hoo
 Two helpers SHALL do what every bundled plugin needs.
 
 `oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network,
-with CMD the plugin of the hook when it's not given, and stop oshbx when it doesn't run.
+with CMD the plugin of the hook when it's not given.
+It SHALL stop oshbx when it doesn't run.
 
 #### Scenario: A tool of the layer
 
@@ -622,9 +626,9 @@ with CMD the plugin of the hook when it's not given, and stop oshbx when it does
 - **THEN** `<plugin> --version` ran in the final image, or oshbx stopped naming it
 
 `oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries `ENTRY...` of the host directory HOSTDIR,
-following links, into a staging directory NAME and upload it into SANDBOXDIR,
-where oshbx places it as `SANDBOXDIR/NAME`.
-Without an entry, the whole directory.
+following links, into a staging directory NAME.
+It SHALL then upload it into SANDBOXDIR, where oshbx places it as `SANDBOXDIR/NAME`.
+Without an entry, it copies the whole directory.
 Without HOSTDIR it SHALL do nothing.
 
 #### Scenario: A directory of the host
@@ -634,17 +638,19 @@ Without HOSTDIR it SHALL do nothing.
 
 ### Requirement: No isolation between plugins
 
-A plugin with a `plugin.sh` shares one shell with the core, with no isolation between plugins:
-it can break another plugin or the core with a global of the same name, and it reads what the user can read.
-A plugin without `plugin.sh` has no code of its own: oshbx does what its conf declares,
-which runs the command of a `driver` line or builds a layer on its daemon.
+A plugin with a `plugin.sh` shares one shell with the core, with no isolation between plugins.
+It can break another plugin or the core with a global of the same name.
+It reads what the user can read.
+A plugin without `plugin.sh` has no code of its own: oshbx does what its conf declares.
+That runs the command of a `driver` line or builds a layer on its daemon.
 The README SHALL say so, and give the bundled plugins that have a `plugin.sh`.
 
 #### Scenario: The README says so
 
 - **WHEN** a user reads the README's section on writing a plugin
 - **THEN** it states that a plugin with a `plugin.sh` shares one shell with the core and
-  that the core doesn't isolate plugins, and it gives the bundled plugins that have one
+  that the core doesn't isolate plugins.
+  It gives the bundled plugins that have one
 
 ### Requirement: A named compute driver
 
@@ -652,9 +658,9 @@ A driver plugin MAY name the compute driver it's for,
 with a `driver NAME` line of its conf. oshbx SHALL then provide
 that plugin with every driver hook it doesn't define itself,
 and a hook the plugin defines SHALL replace the one provided.
-The hooks provided SHALL run the compute driver as the command,
-name it in the driver configuration they pass to OpenShell and in what they say,
-and offer `compute_driver_diagnose QUESTION` to its `diagnose` hook.
+The hooks provided SHALL run the compute driver as the command.
+They SHALL name it in the driver configuration they pass to OpenShell and in what they say.
+They SHALL offer `compute_driver_diagnose QUESTION` to its `diagnose` hook.
 A hook MAY read `COMPUTE_DRIVER`.
 
 #### Scenario: A plugin without hooks
@@ -682,11 +688,13 @@ A hook MAY read `COMPUTE_DRIVER`.
 ### Requirement: Groups
 
 The groups SHALL be `harness` and `credential`.
-A plugin SHALL join the `harness` group by a `harness` line of its `plugin.conf`,
-and the `credential` group by a line of its `plugin.sh` that defines `<name>_credential()`,
-with or without the word `function` before the name, the name of the plugin with `-` as `_`.
+A plugin SHALL join the `harness` group by a `harness` line of its `plugin.conf`.
+It SHALL join the `credential` group by a line of its `plugin.sh` that defines `<name>_credential()`,
+with or without the word `function` before the name.
+The name is the plugin's, with `-` as `_`.
 Every other plugin is of no group. oshbx SHALL tell the group of a plugin from those lines alone,
-without sourcing the file, where it lists plugins and where a default is set.
+without sourcing the file.
+It does so where it lists plugins and where a default is set.
 
 #### Scenario: A harness the user wrote
 
@@ -708,8 +716,9 @@ without sourcing the file, where it lists plugins and where a default is set.
 
 ### Requirement: Removals come before installs
 
-In a push, oshbx SHALL run, for every plugin that is on and right after the upload, plugin by plugin in load order,
-the `push_clean` hook and the `clean` lines of each; then, plugin by plugin in the same order, the `push_post` hook,
+In a push, oshbx SHALL run the `push_clean` hook and the `clean` lines of each plugin that is on.
+It SHALL run them right after the upload, plugin by plugin in load order.
+Then, plugin by plugin in the same order, it SHALL run the `push_post` hook,
 the `copy` lines and the `after_push` lines of each.
 None runs for an extra checkout.
 A plugin removes in its clean-up what it installs after it.
@@ -727,11 +736,11 @@ A plugin removes in its clean-up what it installs after it.
 **Reason**: The declarations moved to `plugin.conf`.
 `plugin.sh` holds the hooks alone.
 
-**Migration**: None: nothing is released.
+**Migration**: None: nothing is released, and no user has to do a thing.
 
 ### Requirement: Declarations
 
 **Reason**: Same.
 The rules of a declaration now apply to the lines of the conf.
 
-**Migration**: None: nothing is released.
+**Migration**: None: nothing is released, and no user has to do a thing.

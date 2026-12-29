@@ -5,15 +5,16 @@
 OpenShell supports macOS on Apple Silicon, with Docker Desktop, and oshbx doesn't.
 The README names Linux as the only host and the tests assume it.
 The `claude` layer brings a binary for x86_64 alone.
-Since `oshbx-host-busybox`, the host side needs few options that the tools of macOS answer differently:
-the distance is a bash to refuse, two hash commands, one `stat`, one remedy and two npm packages.
+Since `oshbx-host-busybox`, the host side needs few options that the tools of macOS answer differently.
+The distance is a bash to refuse, two hash commands, one `stat`, one remedy and two npm packages.
 
 ## What Changes
 
-- **The host side runs on macOS on Apple Silicon**, with the tools of macOS, `bash`, `flock` and `jq` from Homebrew,
-  and Docker Desktop as the compute driver. oshbx stops with a message under a bash older than 4.4,
-  it hashes with `shasum` where there is no `sha256sum`, reads the mode of a directory the BSD way as well,
-  and the remedy of the gateway mentions the service of Homebrew next to the one of systemd.
+- **The host side runs on macOS on Apple Silicon**, with the tools of macOS and Docker Desktop as the compute driver.
+  Only `bash`, `flock` and `jq` come from Homebrew. oshbx stops with a message under a bash older than 4.4.
+  It hashes with `shasum` where there is no `sha256sum`.
+  It also reads the mode of a directory the BSD way.
+  The remedy of the gateway mentions the service of Homebrew next to the one of systemd.
 - **The image is built for the architecture of the Mac.**
   The `claude` layer installs the packages of arm64 as well and keeps the binary that runs,
   the one for the architecture of the build first.

@@ -2,7 +2,8 @@
 
 ## Purpose
 
-A pull can stop short when a signal or a power loss cuts it, when its write stops or when oshbx can't record its state.
+A pull can stop short when a signal or a power loss cuts it, or when its write stops.
+It can also stop short when oshbx can't record its state.
 A sandbox can also disappear before a pull.
 The work of the host is never lost and the next pull offers the work of the sandbox again.
 
@@ -42,7 +43,7 @@ never from text the earlier one wrote.
 ### Requirement: An unwritable index
 
 When git can't write its index, because a git command of the user or a stale lock holds it,
-the changes SHALL remain and oshbx SHALL not record the conflicts yet.
+the changes SHALL remain. oshbx SHALL not record the conflicts yet.
 The next pull SHALL record them and go on from where this one stopped.
 
 #### Scenario: A locked index
@@ -82,8 +83,8 @@ The old state remains and offers them again at the next pull, and oshbx says so.
 
 ### Requirement: oshbx puts back a write that stopped
 
-When `git apply` stops on an error or a signal kills it midway,
-oshbx SHALL put the files back as they were and keep the state, so that the next pull offers the work again.
+When `git apply` errors out or a signal kills it midway, oshbx SHALL put the files back as they were and keep the state.
+The next pull then offers the work again.
 
 #### Scenario: An error
 
@@ -98,8 +99,8 @@ oshbx SHALL put the files back as they were and keep the state, so that the next
 
 ### Requirement: Copies that oshbx can't put back
 
-When oshbx can't put a file back after a stopped write, its copy from before the pull SHALL stay in the scratch folder,
-which stays too, and oshbx SHALL name the files and the folder.
+When oshbx can't put a file back after a stopped write, the scratch folder SHALL stay,
+with its copy from before the pull. oshbx SHALL name the files and the folder.
 
 #### Scenario: Not put back
 
@@ -109,8 +110,8 @@ which stays too, and oshbx SHALL name the files and the folder.
 ### Requirement: What oshbx puts back
 
 A path the apply never reached SHALL not change. oshbx SHALL put a link back by what it points to. oshbx SHALL put a
-directory that was to become a file back as before, and the copy of the file in it SHALL complete a directory put back
-in part.
+directory that was to become a file back as before.
+The copy of the file in it SHALL complete a directory put back in part.
 
 #### Scenario: A file the apply stopped before
 
@@ -139,8 +140,8 @@ in part.
 
 ### Requirement: Signals while oshbx writes the files
 
-From the moment it puts the files back until the write ends, oshbx SHALL ignore INT, TERM and HUP,
-so that a signal can't cut the write short.
+From the moment it puts the files back until the write ends, oshbx SHALL ignore INT, TERM and HUP.
+That way a signal can't cut the write short.
 Then it SHALL handle them as it found them.
 
 #### Scenario: Handled as found
@@ -216,8 +217,9 @@ The message SHALL name the link and the way out.
 
 ### Requirement: oshbx doesn't write what it can't keep
 
-When oshbx can't keep an uncommitted file inside a directory the sandbox made a file,
-or a modified file where the sandbox made a directory, it SHALL name both paths and not apply anything.
+When oshbx can't keep an uncommitted file inside a directory the sandbox made a file, it SHALL name both paths.
+That is also the rule for a modified file where the sandbox made a directory.
+It SHALL not apply anything in either case.
 
 #### Scenario: A file inside a directory that became a file
 

@@ -1,0 +1,19 @@
+extends: metric
+message: "More than two sentences. A comment says why, not what."
+level: error
+scope: comment
+formula: sentences
+max: 2
+
+tests:
+  - name: fires
+    format: r
+    input: |
+      # One sentence is fine. Two are fine. Three are a paragraph.
+    want: |
+      1:3:oshbx.CommentSentences:More than two sentences. A comment says why, not what.
+  - name: clean
+    format: r
+    input: |
+      # Says why. In two sentences.
+    want: ""

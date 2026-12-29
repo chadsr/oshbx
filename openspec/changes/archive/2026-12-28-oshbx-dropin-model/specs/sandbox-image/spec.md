@@ -7,8 +7,8 @@
 oshbx SHALL build the sandbox image as a chain.
 The base comes first.
 Then a layer for the drop-in directory of the base when it holds an `image/` directory.
-Then, for every plugin that is on and has an `image/` directory, in load order, as `plugin-api` says, its layer,
-and right after it a layer for the drop-in directory of that plugin when it holds an `image/` directory.
+Then, for every plugin that is on and has an `image/` directory, in load order, as `plugin-api` says, its layer.
+Right after it comes a layer for the drop-in directory of that plugin when it holds an `image/` directory.
 The final tag SHALL be `oshbx-sandbox`.
 
 #### Scenario: Plugins in name order
@@ -31,12 +31,12 @@ The final tag SHALL be `oshbx-sandbox`.
 
 ### Requirement: A drop-in directory of the base
 
-The `bases/` of the configuration folder MAY hold `<base>.d/`, the drop-in directory of the base that `base=` names,
-or of `alpine` when `config` has no `base=` line: an `image/` directory with a `Dockerfile`,
-and `*.yaml` files with network rules.
+The `bases/` of the configuration folder MAY hold `<base>.d/`.
+That is the drop-in directory of the base that `base=` names, or of `alpine` when `config` has no `base=` line.
+It has an `image/` directory with a `Dockerfile`, and `*.yaml` files with network rules.
 It SHALL be no base: the bases oshbx names SHALL leave it out.
-A drop-in directory whose name is no base SHALL make oshbx warn once, naming the directory and the fix:
-rename it to `<base>.d` or remove it.
+A drop-in directory whose name is no base SHALL make oshbx warn once.
+The warning gives the directory and the fix: rename it to `<base>.d` or remove it.
 
 #### Scenario: Left out of the bases
 

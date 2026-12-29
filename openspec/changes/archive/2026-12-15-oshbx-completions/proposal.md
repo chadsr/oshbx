@@ -5,8 +5,8 @@
 oshbx has ten commands, three options that each belong to one place on the command line,
 and the agents that the user has linked.
 The usage line and the README alone list them, and neither follows the user to the prompt.
-Tab completion is how a shell user finds and spells such a command line, and bash,
-zsh and fish each load it from a script that a project bundles.
+Tab completion is how a shell user finds and spells such a command line.
+Bash, zsh and fish each load it from a script that a project bundles.
 The command line has a fixed form and a small vocabulary, so three short scripts cover it.
 
 ## What changes
@@ -17,8 +17,8 @@ The command line has a fixed form and a small vocabulary, so three short scripts
   `-v` and `--version` and the directories at the first word.
   It offers `--force` after `pull` and `--volumes` after `prune`.
   After that come the directories where `[dir]` goes, and nothing once a command is complete.
-- **The script reads the agents when it completes a word**, from the agents folder,
-  so an agent linked after the loading of the script completes too.
+- **The script reads the agents when it completes a word**, from the agents folder.
+  An agent linked after the loading of the script completes too.
 - **The README says how to load each script**, in one line per shell.
 - **A test file keeps the three scripts to the words oshbx accepts.**
   It runs the bash script on made-up command lines, and reads the other two as text, since CI lacks both zsh and fish.

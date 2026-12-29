@@ -75,12 +75,12 @@ and a bundled plugin would need a copy.
 
 ### 2. A name resolves as `base=` does
 
-The directory of a plugin is `plugins/<name>` of the configuration folder when that's a directory,
-and else the bundled `plugins/<name>`.
+The directory of a plugin is `plugins/<name>` of the configuration folder when that's a directory.
+Else it is the bundled `plugins/<name>`.
 A directory of the user's replaces a bundled plugin of the same name.
 
-The loader stops on an entry of the folder that is a link whose target is gone, and says where it points,
-as the base does.
+The loader stops on an entry of the folder that is a link whose target is gone.
+It says where it points, as the base does.
 Without that stop, oshbx would load the bundled plugin in silence.
 A name with no directory anywhere stops with the command that turns it off.
 
@@ -102,8 +102,8 @@ One branch more, for a file one line shorter.
 ### 4. `enable` takes a bundled name or a directory of the folder, and `disable` takes any name
 
 `enable` checks every name before it writes, as today.
-It checks the rule of a name, a name that's on already and an entry of the folder that is no directory,
-which it leaves and says how to remove.
+It checks the rule of a name, a name that's on already and an entry of the folder that is no directory.
+Such an entry is left alone, and the message says how to remove it.
 It also checks that the name is bundled or in the folder.
 The checks of a link are gone.
 A file in the folder and a link to nothing are one case now.
@@ -172,9 +172,8 @@ It fits `plugins` alone, and the next setting would go over the limit again.
 
 ## Risks / Trade-offs
 
-- [A fixture of a test that isn't in the line is off in silence,
-  and the test fails far from the cause.] -> `plugins_on` and `plugins_off`,
-  and every test that replaced `config` appends.
+- [A fixture of a test that isn't in the line is off in silence.] -> The test fails far from the cause.
+  The helpers `plugins_on` and `plugins_off` exist, and every test that replaced `config` appends.
   `make test` runs the suite as one.
 - [The completions fork `readlink -f` and `dirname` at each completion.] -> Two forks.
   The scripts fork a `grep` a plugin already.

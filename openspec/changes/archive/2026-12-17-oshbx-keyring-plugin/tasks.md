@@ -13,11 +13,11 @@ The tests go in `tests/bundled-plugins.bats`, next to those of `pass`.
       Any other command exits with 2, as the mock of `pass` does.
       Verify that `hk check tests/bin/security` and `hk check tests/bin/secret-tool` pass.
 - [x] 1.2 In `tests/bundled-plugins.bats`, add `credential_profile`,
-      which takes the plugins to link and does what `pass_profile` does: the profile `two`,
-      its credential `ZAI_CODING_PLAN_API_KEY` and `MOCK_PROFILES=import`.
+      which takes the plugins to link and does what `pass_profile` does.
+      That is the profile `two`, its credential `ZAI_CODING_PLAN_API_KEY` and `MOCK_PROFILES=import`.
       Make `pass_profile` call it with `pass`.
-      Add `without_tool`, which takes a tool and gives `oshbx` a PATH without it
-      (decision 5): a directory of PATH that has the tool stands in through links to its other entries.
+      Add `without_tool`, which takes a tool and gives `oshbx` a PATH without it (decision 5).
+      A directory of PATH that has the tool stands in through links to its other entries.
       That keeps the rest of `/usr/bin` on macOS, where `security` sits next to the tools oshbx needs.
       Verify that `bats --print-output-on-failure tests/bundled-plugins.bats` passes.
 
@@ -87,19 +87,18 @@ The tests go in `tests/bundled-plugins.bats`, next to those of `pass`.
 - [x] 3.3 In `plugins/secret-service-linux/README.md`, copy the README of `pass` with the tool of this plugin
       (decision 3).
       **Needs on the host:** a Linux host that runs a Secret Service in a desktop session.
-      The host has `secret-tool` on PATH too, the package `libsecret-tools` on Debian and Ubuntu,
-      and an entry of service `openshell` with username `NAME` for each credential.
-      Give `secret-tool lookup service openshell username NAME` as the read,
-      and `secret-tool store --label="openshell NAME" service openshell username NAME` as the command
-      that adds an entry.
+      The host has `secret-tool` on PATH too, the package `libsecret-tools` on Debian and Ubuntu.
+      It also has an entry of service `openshell` with username `NAME` for each credential.
+      Give `secret-tool lookup service openshell username NAME` as the read.
+      The command that adds an entry is `secret-tool store --label="openshell NAME" service openshell username NAME`.
       Say that `secret-tool store` reads the password from the terminal.
       Add a section "Set a credential" with the same commands for the two credentials, as in 2.3.
       It gives `secret-tool clear service openshell username NAME` too, which removes the entry.
       Say that `secret-tool store` asks for the password once.
       Say that running it again replaces the entry.
       Say to run the commands in a terminal of a desktop session, where a Secret Service answers.
-      Say that one message covers an entry that's missing and a host without a Secret Service, as over SSH,
-      because `secret-tool lookup` exits with 1 in both cases.
+      Say that one message covers an entry that's missing and a host without a Secret Service, as over SSH.
+      `secret-tool lookup` exits with 1 in both cases.
       Say the same about linking one plugin as in 2.3.
       Verify that `hk check plugins/secret-service-linux/README.md` passes.
 
@@ -110,8 +109,8 @@ The tests go in `tests/bundled-plugins.bats`, next to those of `pass`.
       In the sentence before the snippet, say to link one of the three plugins that give credentials.
       After the line of `pass insert` in the snippet,
       add the comment `# instead of pass: plugins/keychain-macos on macOS, or plugins/secret-service-linux on Linux`.
-      In the section "Uninstall" of `README.md`, after the line on the keys in `pass`,
-      add a line that says that the entries of `openshell` in the keychain and in the Secret Service stay in place.
+      In the section "Uninstall" of `README.md`, after the line on the keys in `pass`, add a line.
+      It says that the entries of `openshell` in the keychain and in the Secret Service remain in place.
       Verify that `hk check README.md` passes.
 - [x] 4.2 In `openspec/specs/bundled-plugins/spec.md`,
       make the Purpose end its list with
@@ -120,8 +119,8 @@ The tests go in `tests/bundled-plugins.bats`, next to those of `pass`.
       Verify that `hk check openspec/specs/bundled-plugins/spec.md` passes.
 - [x] 4.3 In `agents/claude/README.md`, change the sentence that says to add the key to `pass`.
       The sentence says that the key is `openshell/ANTHROPIC_API_KEY` in `pass`,
-      or an entry of account `ANTHROPIC_API_KEY` in the keychain or in the Secret Service,
-      and that the READMEs of the two plugins give the command that adds it.
+      or an entry of account `ANTHROPIC_API_KEY` in the keychain or in the Secret Service.
+      It also says that the READMEs of the two plugins give the command that adds it.
       Keep `openshell/ANTHROPIC_API_KEY`, which a test of `tests/bundled-agents.bats` looks for.
       `README.md` has no sentence on the key: its snippet covers `pass`, and task 4.1 adds the other two plugins to it.
       Verify that `hk check agents/claude/README.md` passes.

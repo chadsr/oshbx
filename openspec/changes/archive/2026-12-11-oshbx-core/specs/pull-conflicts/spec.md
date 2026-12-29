@@ -2,16 +2,17 @@
 
 ## Purpose
 
-A pull refuses to decide between the work of the host that the sandbox would undo and the lines both sides changed,
-and between the files that say what oshbx brings back.
+A pull refuses to decide between the work of the host that the sandbox would undo and the lines both sides changed.
+It also refuses to decide between the files that say what oshbx brings back.
+The requirements below cover how oshbx records such edits and how it waits for the user.
 The requirements below cover how oshbx records such edits and how it waits for the user.
 
 ## ADDED Requirements
 
 ### Requirement: A clash in a file
 
-When the host and the sandbox changed the same lines of a file, the file SHALL get conflict markers,
-and the index SHALL record the conflict as a merge leaves it.
+When the host and the sandbox changed the same lines of a file, the file SHALL get conflict markers.
+The index SHALL record the conflict as a merge leaves it.
 The pull counts as done.
 
 #### Scenario: Both edited the same lines
@@ -21,9 +22,9 @@ The pull counts as done.
 
 ### Requirement: Uncommitted work is never undone
 
-When the sandbox set a file back to its committed state, or deleted it,
-while the copy on the host had work that wasn't committed at the push,
-oshbx SHALL keep the host's version and list the file as `CONFLICT (undone)`.
+After the push, the sandbox may set a file back to its committed state or delete it.
+On the host, that file may hold work that wasn't committed at the push.
+Then oshbx SHALL keep the host's version and list the file as `CONFLICT (undone)`.
 The rest arrives.
 
 #### Scenario: Deleted there, edited here
@@ -49,8 +50,8 @@ The rest arrives.
 
 ### Requirement: Modes count as well
 
-oshbx SHALL keep an uncommitted change of mode the sandbox undid as the host had it and list it as a conflict,
-while the change of mode the agent made itself goes in.
+oshbx SHALL keep an uncommitted change of mode the sandbox undid as the host had it, and list it as a conflict.
+The change of mode the agent made itself goes in.
 
 #### Scenario: Modes
 
@@ -97,9 +98,9 @@ The message SHALL list the conflicts and the commands to resolve them.
 ### Requirement: Detection of a resolution
 
 A conflict recorded in the index SHALL count as resolved once its path is no longer unmerged.
-One that git couldn't record SHALL count as resolved once the file no longer contains the content oshbx wrote,
-unless the user keeps the version of the host: that file is no conflict that is pending,
-since the user has nothing left to do.
+One that git couldn't record SHALL count as resolved once the file no longer contains the content oshbx wrote.
+The user may instead keep the version of the host.
+That file is then not a pending conflict, since the user has nothing left to do.
 
 #### Scenario: Keep yours
 
@@ -113,11 +114,12 @@ since the user has nothing left to do.
 
 ### Requirement: An index oshbx leaves alone
 
-When git holds a merge of the user's own, or a conflicted file has a staged version that exists nowhere else,
-the conflict SHALL go into the file alone.
+When git holds a merge of the user's own, the conflict SHALL go into the file alone.
+The conflict SHALL also go into the file alone when a conflicted file has a staged version that exists nowhere else.
 The index isn't touched, and the message says `not in the index`.
-A file inside a submodule, or inside a repository left in the checkout, at any depth, is in no index of the host:
-its conflict SHALL go into the file alone, and the entry of the submodule SHALL stay in the index.
+A file inside a submodule, or inside a repository left in the checkout, at any depth, is in no index of the host.
+Its conflict SHALL go into the file alone.
+The entry of the submodule SHALL stay in the index.
 
 #### Scenario: A staged version of its own
 
@@ -139,8 +141,8 @@ its conflict SHALL go into the file alone, and the entry of the submodule SHALL 
 
 ### Requirement: How to resolve a conflict
 
-With each conflict oshbx SHALL print the commands to keep the version of the host or to take the version of the sandbox,
-for one file or for every file, together with the refs of each version.
+With each conflict oshbx SHALL print the commands to keep the version of the host or to take the version of the sandbox.
+The commands cover one file or every file, together with the refs of each version.
 
 #### Scenario: The hints
 

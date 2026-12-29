@@ -10,8 +10,9 @@ and a lock of its own.
 
 ### Requirement: Declaring an extra checkout
 
-A plugin SHALL declare extra checkouts in its `checkouts` hook, which prints one line per checkout with an id, a tab,
-the host directory, a tab, and the sandbox directory. oshbx captures the hook, which is never fatal.
+A plugin SHALL declare extra checkouts in its `checkouts` hook.
+The hook prints one line per checkout with an id, a tab, the host directory, a tab,
+and the sandbox directory. oshbx captures the hook, which is never fatal.
 
 #### Scenario: Syncing a declared checkout
 
@@ -20,10 +21,12 @@ the host directory, a tab, and the sandbox directory. oshbx captures the hook, w
 
 ### Requirement: Checks on lines
 
-oshbx SHALL leave out, with a warning, a line whose id doesn't match `^[A-Za-z0-9][A-Za-z0-9-]*$`,
-whose host directory isn't inside a git checkout, or whose sandbox directory isn't directly below `/sandbox/`,
-because a directory inside one the agent can move has no protection. oshbx SHALL also leave out a line that holds `.`
-or `..`, that overlaps the project, or whose sandbox directory is that of another checkout.
+oshbx SHALL leave out a line, with a warning, in these cases.
+The id doesn't match `^[A-Za-z0-9][A-Za-z0-9-]*$`, the host directory isn't inside a git checkout,
+or the sandbox directory isn't directly below `/sandbox/`.
+A directory inside one the agent can move has no protection. oshbx SHALL also leave out a line that holds `.` or `..`,
+or one that overlaps the project.
+A line whose sandbox directory is that of another checkout goes too.
 
 #### Scenario: A line that doesn't pass
 
@@ -100,8 +103,8 @@ leave the work in the sandbox and keep the state file. oshbx SHALL still pull th
 
 ### Requirement: No replacement while a host checkout is missing
 
-oshbx SHALL NOT replace a sandbox while the host checkout of one of its extra checkouts no longer exists,
-since it can't tell whether that checkout holds work that wasn't pulled.
+oshbx SHALL NOT replace a sandbox while the host checkout of one of its extra checkouts no longer exists.
+It can't tell whether that checkout holds work that wasn't pulled.
 
 #### Scenario: A replacement refused
 

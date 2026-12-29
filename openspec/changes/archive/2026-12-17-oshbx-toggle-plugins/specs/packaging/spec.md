@@ -32,4 +32,5 @@ The step after them SHALL give the folder of the tree, and say that a package co
 
 - **WHEN** the step after the subheadings is read
 - **THEN** it gives `/usr/share/oshbx` for a package and `~/.local/share/oshbx` for a tarball,
-  as the folder of the bundled profiles, and says to turn the bundled agents and plugins on with `oshbx plugins enable`
+  as the folder of the bundled profiles.
+  It also says to turn the bundled agents and plugins on with `oshbx plugins enable`.

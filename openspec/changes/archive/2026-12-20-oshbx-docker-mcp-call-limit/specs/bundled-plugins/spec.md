@@ -5,7 +5,8 @@
 ### Requirement: The limit of a call of docker-mcp
 
 The definition of `MCP_GATEWAY` SHALL limit a call of a tool to 300 seconds in each bundled harness,
-in the form of its harness, so that a call ends when the gateway is down or stuck.
+in the form of its harness.
+That way a call ends when the gateway is down or stuck.
 The README SHALL say the limit, and how a user sets another in a copy of the plugin.
 
 #### Scenario: The limit in OpenCode

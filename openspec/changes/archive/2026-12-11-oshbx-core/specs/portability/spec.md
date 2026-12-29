@@ -3,8 +3,8 @@
 ## Purpose
 
 Which interpreter each part of oshbx needs.
-The host side is bash, and the sandbox side and the image layers are POSIX sh,
-so that the same sandbox code runs on a base of any distribution.
+The host side is bash, and the sandbox side and the image layers are POSIX sh.
+That way the same sandbox code runs on a base of any distribution.
 
 ## ADDED Requirements
 
@@ -36,8 +36,8 @@ It SHALL parse under `sh -n` where `/bin/sh` is dash, and run under busybox ash,
 
 ### Requirement: The image layers are POSIX sh
 
-The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh,
-since `/bin/sh` is ash on Alpine and may be dash on a base of the user's own.
+The `RUN` lines and the helper scripts of a base or a layer SHALL be POSIX sh.
+`/bin/sh` is ash on Alpine and may be dash on a base of the user's own.
 
 #### Scenario: A bashism in a layer
 
@@ -55,7 +55,8 @@ Test files and mocks SHALL use `#!/usr/bin/env bash`, since bats needs bash.
 
 ### Requirement: Every executable says its interpreter
 
-Every executable file SHALL have a shebang.
+Every executable file SHALL have a shebang on its first line.
+That line says which shell or interpreter runs the file.
 
 #### Scenario: An executable without one
 
@@ -64,9 +65,10 @@ Every executable file SHALL have a shebang.
 
 ### Requirement: What oshbx needs on the host
 
-The README SHALL state what oshbx needs on the host: Linux with GNU coreutils and findutils, bash 4.4 or newer,
-util-linux for `flock`, git 2.38 or newer, `jq`, Docker, the `openshell` command with its gateway,
-and `allow_driver_config = true` in the configuration of the gateway.
+The README SHALL state what oshbx needs on the host.
+That is Linux with GNU coreutils and findutils, bash 4.4 or newer, util-linux for `flock`, git 2.38 or newer,
+`jq` and Docker.
+It also needs the `openshell` command with its gateway, and `allow_driver_config = true` in the gateway's configuration.
 
 #### Scenario: The requirements in the README
 

@@ -18,14 +18,14 @@ Its README SHALL say so, and say where the archive is, how big it gets and which
 #### Scenario: The README
 
 - **WHEN** someone reads the README of the mise plugin
-- **THEN** it says that the tools come back on the same platform, are installed again on another one,
-  and where the archive is, how big it gets and which file to remove
+- **THEN** it says that the tools come back on the same platform and are installed again on another one.
+  It also says where the archive is, how big it gets and which file to remove
 
 ### Requirement: The network rules of mise
 
 The README of `mise` SHALL say that a `*.yaml` file of `mise.d/` adds rules after those of its own `network.yaml`,
-as `sandbox-policy` says, and that the line `network` alone in a `*.conf` drop-in of
-that directory drops the rules of its own file.
+as `sandbox-policy` says.
+It SHALL also say that the line `network` alone in a `*.conf` drop-in of that directory drops the rules of its own file.
 It SHALL show how to change one: `mise.d/10-reset.conf` with `network` alone,
 and `mise.d/20-mine.yaml` holding the entries of the plugin's own file, which start with `mise_`.
 
@@ -33,8 +33,8 @@ and `mise.d/20-mine.yaml` holding the entries of the plugin's own file, which st
 
 - **WHEN** someone reads the README of the mise plugin
 - **THEN** it names `mise.d/`, says that a `*.yaml` file there adds rules and
-  that `network` alone drops the rules of its own file,
-  and shows `10-reset.conf` with `20-mine.yaml` holding the entries that start with `mise_`
+  that `network` alone drops the rules of its own file.
+  It also shows `10-reset.conf` with `20-mine.yaml` holding the entries that start with `mise_`
 
 ### Requirement: The instruction of docker-mcp
 
@@ -52,8 +52,9 @@ so that the lines come from the plugin and go when the plugin is turned off.
 
 The README of `docker-mcp` SHALL name the tools the gateway adds to itself
 (`mcp-find`, `mcp-add`, `mcp-remove`, `code-mode`, `mcp-exec`, `mcp-config-set`, `mcp-create-profile`,
-`mcp-activate-profile` and `find-tools`), say that its profile has no rule against them,
-and show `docker-mcp.d/gateway-tools.yaml`, a drop-in of the user's that denies them.
+`mcp-activate-profile` and `find-tools`).
+It SHALL say that its profile has no rule against them, and show `docker-mcp.d/gateway-tools.yaml`,
+a drop-in of the user's that denies them.
 It SHALL say that the entry gives the endpoint as the profile does,
 so that a change of the profile needs a change of the entry.
 
@@ -72,8 +73,8 @@ so that a change of the profile needs a change of the entry.
 ### Requirement: The gateway facts on the page
 
 The README of `docker-mcp` SHALL say that the gateway listens on every interface of the host
-unless it is told otherwise, so that the token matters,
-and that it makes a token and logs it when `MCP_GATEWAY_AUTH_TOKEN` isn't set.
+unless it is told otherwise, so that the token matters.
+It SHALL also say that it makes a token and logs it when `MCP_GATEWAY_AUTH_TOKEN` isn't set.
 It SHALL say to run the gateway with `--transport streaming --port 8811`, the port its profile names.
 
 #### Scenario: The two facts
@@ -85,8 +86,9 @@ It SHALL say to run the gateway with `--transport streaming --port 8811`, the po
 ### Requirement: The endpoint of the gateway
 
 The profile of `docker-mcp` SHALL name `host.openshell.internal` on port 8811 at the path `/mcp`, with protocol `mcp`,
-and SHALL NOT set `allowed_ips`: OpenShell lets an endpoint named by an exact host connect to private addresses and pins
-that host alias itself, whatever address the gateway has.
+and SHALL NOT set `allowed_ips`.
+OpenShell lets an endpoint named by an exact host connect to private addresses.
+It also pins that host alias itself, whatever address the gateway has.
 
 #### Scenario: The endpoint
 
@@ -109,9 +111,9 @@ the gateway runs without auth when no plugin has the value.
 
 The `docker` plugin SHALL hold `driver docker` in its `plugin.conf` and define in its `plugin.sh` what's Docker's alone:
 the build arguments of BuildKit and the question of its `diagnose` hook.
-Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker,
-manage the volumes a plugin mounts and their `--driver-config-json` mounts,
-and check the Docker daemon and sandbox image in `oshbx diagnose`.
+Through what oshbx provides for a named compute driver, it SHALL build local image chains with Docker.
+It SHALL manage the volumes a plugin mounts and their `--driver-config-json` mounts.
+It SHALL also check the Docker daemon and sandbox image in `oshbx diagnose`.
 
 #### Scenario: Optional Docker driver
 
@@ -161,9 +163,9 @@ A failure SHALL be a warning: the session starts without the tools.
 
 The `podman` plugin SHALL hold `driver podman` in its `plugin.conf` and define in its `plugin.sh` what's Podman's alone:
 the question of its `diagnose` hook.
-Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman,
-manage the volumes a plugin mounts and their `--driver-config-json` mounts keyed `podman`,
-and check Podman and the sandbox image in `oshbx diagnose`.
+Through what oshbx provides for a named compute driver, it SHALL build local image chains with Podman.
+It SHALL manage the volumes a plugin mounts and their `--driver-config-json` mounts keyed `podman`.
+It SHALL also check Podman and the sandbox image in `oshbx diagnose`.
 
 #### Scenario: Podman instead of Docker
 
@@ -285,9 +287,9 @@ With the plugin off, oshbx SHALL NOT give a sandbox a provider of the gateway.
 
 ### Requirement: The mount of docker-mcp
 
-The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only,
-and hold the instruction lines that tell the agent to save the files an MCP tool gives it under that directory,
-and that the user can't open it.
+The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/mcp-downloads` of the sandbox, read-only.
+It SHALL hold the instruction lines that tell the agent to save the files an MCP tool gives it under that directory.
+They also say that the user can't open it.
 
 #### Scenario: The mount
 
