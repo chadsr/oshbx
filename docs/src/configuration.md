@@ -40,8 +40,9 @@ It says `auto` for the one plugin of a group that's on, and `-` for the rest.
 | --- | --- |
 | `config` | The settings |
 | `plugins/<name>/` | A plugin, on when `config` names it |
-| `plugins/<name>.d/` | The drop-ins of that plugin: lines of conf, functions for the sandbox and network rules that add to its own |
+| `plugins/<name>.d/` | The drop-ins of that plugin, as [Drop-ins](writing-a-plugin.md#drop-ins) says |
 | `bases/<name>/` | A base image, with the policy of a sandbox |
+| `bases/<name>.d/` | The drop-ins of the base that `base=` names: a layer after the base, and network rules after the base's half of the policy |
 
 Harnesses and credential plugins are plugins too.
 `oshbx plugins` lists them all with their group.
@@ -57,6 +58,7 @@ They never change the directory of a plugin.
 Bundled plugins are off until you enable them.
 
 oshbx runs a bundled plugin without asking for trust.
+Its drop-ins ask for trust once, at `oshbx plugins enable NAME`, as [Trust](writing-a-plugin.md#trust) says.
 A plugin of your own asks for your trust at `oshbx plugins enable`, which shows what it asks for,
 and again when one of its files changes.
 A copy of the whole folder on another machine asks once for each plugin of the folder that's on.
@@ -161,6 +163,13 @@ The [page for plugin authors](writing-a-plugin.md#a-layer) covers the rules of a
 They form the half of the policy of a sandbox that doesn't depend on the enabled plugins.
 The base ends as a user with a fixed number, given by `USER 1000`, with `git` in it and `HOME=/sandbox`.
 `base=` in `config` selects the base.
+
+`bases/<name>.d/` extends a base as a [drop-in directory](writing-a-plugin.md#drop-ins) extends a plugin:
+an `image/` directory with a `Dockerfile` builds right after the base,
+and `*.yaml` files add network rules after the base's half of the policy.
+It is for the base that `base=` names, or `alpine` without one.
+A directory `bases/<other>.d` whose name is no base makes oshbx warn once, with the fix.
+As a base of your own, it builds without a question: oshbx asks for a plugin alone.
 
 `lib/oshbx/sandbox.AGENTS.md` holds the instructions of oshbx for every agent.
 They describe what kind of sandbox it runs in and what it can't do.

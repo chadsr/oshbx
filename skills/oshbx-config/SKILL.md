@@ -52,10 +52,13 @@ To add a line to the bundled `opencode`, write `~/.config/oshbx/plugins/opencode
 instruct Keep notes under /sandbox/notes
 ```
 
-oshbx doesn't ask for the file: a bundled plugin is trusted, and its drop-ins run without a question.
+Then run `oshbx plugins enable NAME`: oshbx shows the drop-ins and asks `Trust the drop-ins of NAME? [y/N]`.
+The user answers that question, and oshbx asks again when a drop-in changes.
 Show the file to the user before you write it.
 A `*.conf` drop-in has no `harness` or `driver` line.
 A key alone on a line, as `instruct`, drops every line of that key that came before.
+A `profile.yaml` in the directory is the profile of the plugin in place of its own,
+and an `image/` directory in it a layer after its own.
 
 ## The settings and their folder
 
@@ -86,14 +89,16 @@ With two or more on and none named, oshbx stops and says how to choose.
 | --- | --- |
 | `config` | The settings |
 | `plugins/<name>/` | A plugin, on when `config` names it. The directory may be a link to one elsewhere |
-| `plugins/<name>.d/` | The drop-ins of that plugin: `*.conf` lines, `*.sh` functions for the sandbox and `*.yaml` network rules, added after its own |
+| `plugins/<name>.d/` | The drop-ins of that plugin: `*.conf` lines, `*.sh` functions for the sandbox and `*.yaml` network rules, added after its own, and a layer, hooks of the host or a profile in place of its own |
 | `bases/<name>/` | A base image, with the policy of a sandbox |
+| `bases/<name>.d/` | The drop-ins of the base that `base=` names: a layer after the base, and network rules after the base's half of the policy |
 
 A plugin of the configuration folder runs with the rights of the user.
 `oshbx plugins enable NAME` shows what it asks for, and asks `Turn NAME on? [y/N]` before it writes `config`.
 The user answers that question.
 `--yes` fits a script or a request of the user. oshbx asks again when a file of the plugin changes after that.
-A bundled plugin runs without a question.
+A bundled plugin runs without a question, and its drop-ins are asked for once at `oshbx plugins enable NAME`.
+A base of your own and its drop-ins build without a question.
 
 | Elsewhere | Where |
 | --- | --- |
@@ -115,6 +120,7 @@ The default credential plugin says which store has the value, and `oshbx setup` 
 | `pass` | `pass insert openshell/VARIABLE` |
 | `keychain-macos` | A keychain item with the service `openshell` and the account `VARIABLE` |
 | `secret-service-linux` | A Secret Service entry with the service `openshell` and the username `VARIABLE` |
+| A file of the host, with no plugin | `credential VARIABLE ~/.config/mine/key` in the conf of a plugin, where the file is one line |
 
 The user stores the key, since the command prompts for it.
 A value never appears on a command line.

@@ -73,8 +73,10 @@ Without a limit, OpenCode and Claude Code can wait for hours on one call, and th
 
 A file of JSON gives the limit in milliseconds, and the file of Codex in seconds.
 
-To set another number, do as `An allowlist of your own` shows:
-copy its directory to `~/.config/oshbx/plugins/docker-mcp/`, and change the number in the three files under `image/`.
+To set another number, write a drop-in layer, as [Drop-ins](../writing-a-plugin.md#drop-ins) says:
+`~/.config/oshbx/plugins/docker-mcp.d/image/` with the file changed and a `Dockerfile` that starts with `ARG BASE`
+and `FROM ${BASE}`, copies the file with `USER root` to where the `Dockerfile` of the plugin does,
+and ends with `USER 1000`.
 
 ## The instruction line
 
@@ -139,8 +141,9 @@ The drop-in turns on with the plugin and goes off with it, and you don't need a 
 ## An allowlist of your own
 
 The profile lets every tool of the gateway through.
-To let some tools through alone, copy the directory of the plugin to `~/.config/oshbx/plugins/docker-mcp/`
-and add a `rules` entry to the endpoint in `profile.yaml` of the copy:
+To let some tools through alone, put a `profile.yaml` into the drop-in directory of the plugin,
+`~/.config/oshbx/plugins/docker-mcp.d/profile.yaml`:
+the content of the plugin's own with a `rules` entry added to the endpoint:
 
 ```yaml
     rules:
@@ -148,9 +151,12 @@ and add a `rules` entry to the endpoint in `profile.yaml` of the copy:
 ```
 
 Then OpenShell lets the calls of those tools through alone.
-The copy takes the place of the bundled plugin, so there is nothing to turn off,
-and `oshbx plugins enable docker-mcp` asks for your trust in the copy.
-The copy no longer follows the bundled plugin: a new oshbx can update the bundled one, and yours stays as it is.
+The drop-in is the profile of `docker-mcp` in place of its own, read whole and merged with nothing.
+It no longer follows the bundled plugin: when a new oshbx changes the profile, compare it with yours.
+`oshbx plugins enable docker-mcp` asks for your trust in the drop-ins.
+
+A copy of the directory of the plugin into `~/.config/oshbx/plugins/docker-mcp/`,
+with the same entry in its `profile.yaml`, works too.
 
 > [!CAUTION]
 > With the profile as it comes, the agent can call the management tools of the gateway, which start containers.

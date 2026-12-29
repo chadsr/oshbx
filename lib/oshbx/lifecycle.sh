@@ -32,19 +32,28 @@ resolve_base() {
   fi
 }
 
+# Add the layer in directory $1 to the chain, with a stage named after its directory.
+chain_layer() {
+  local name="${1%/*}"
+  [[ -d "$1" ]] || return 0
+  [[ -f "$1/Dockerfile" ]] ||
+    die "the layer of ${name##*/} has no Dockerfile: $1/Dockerfile (add one, or remove the image directory)"
+  CHAIN+=("layer/${name##*/}") CHAIN_DIRS+=("$1")
+}
+
 chain_stages() {
   local name
   resolve_base
   [[ -f "$BASE_DIR/Dockerfile" ]] || die "the base ${BASE} has no Dockerfile: ${BASE_DIR}/Dockerfile"
   CHAIN=("base/$BASE") CHAIN_DIRS=("$BASE_DIR")
+  chain_layer "$OSHBX_CFG/bases/$BASE.d/image"
   for name in "${OSHBX_PLUGINS[@]}"; do
-    [[ -d "${OSHBX_DIR[$name]}/image" ]] || continue
-    [[ -f "${OSHBX_DIR[$name]}/image/Dockerfile" ]] || die "the layer of ${name} has no Dockerfile:" \
-      "${OSHBX_DIR[$name]}/image/Dockerfile (add one, or remove the image directory)"
-    CHAIN+=("layer/$name") CHAIN_DIRS+=("${OSHBX_DIR[$name]}/image")
+    chain_layer "${OSHBX_DIR[$name]}/image"
+    chain_layer "$OSHBX_CFG/plugins/$name.d/image"
   done
 }
 
+# The bases oshbx can build on, in the configuration folder and bundled. A drop-in directory is no base.
 bases_there() {
   local d name there=""
   while IFS= read -r name; do
@@ -52,7 +61,7 @@ bases_there() {
     there+=" ${name}"
   done < <(
     for d in "$OSHBX_CFG"/bases/* "$OSHBX_ROOT"/bases/*; do
-      [[ -d "$d" ]] || continue
+      [[ -d "$d" && "$d" != *.d ]] || continue
       printf '%s\n' "${d##*/}"
     done | LC_ALL=C sort -u
   )
@@ -301,10 +310,11 @@ start_sandbox() {
   fi
 }
 
-# The network rules of the plugins on, in load order: the network.yaml of a plugin, then its *.yaml drop-ins in
-# name order. A drop-in with the line `network` alone leaves the plugin's own file out.
+# The base's drop-in rules, then each plugin's network.yaml and its *.yaml drop-ins.
 network_fragments() {
   local name f
+  while IFS= read -r f; do printf '%s\n' "$OSHBX_CFG/bases/$BASE.d/$f"; done \
+    < <(dropins_of "$OSHBX_CFG/bases/$BASE.d" yaml)
   for name in "${OSHBX_PLUGINS[@]}"; do
     if [[ -z "${OSHBX_NETWORK_RESET[$name]+x}" && -f "${OSHBX_DIR[$name]}/network.yaml" ]]; then
       printf '%s\n' "${OSHBX_DIR[$name]}/network.yaml"
@@ -460,8 +470,9 @@ preflight() {
   instructions_warn
   if [[ -z "$CFG_FROM" && -z "$CFG_TEMPLATE" ]]; then
     if ! driver_has driver_image_build; then
+      [[ ! -d "$OSHBX_CFG/bases/$BASE.d/image" ]] || has_layers=1
       for name in "${OSHBX_PLUGINS[@]}"; do
-        [[ ! -d "${OSHBX_DIR[$name]}/image" ]] || has_layers=1
+        [[ ! -d "${OSHBX_DIR[$name]}/image" && ! -d "$OSHBX_CFG/plugins/$name.d/image" ]] || has_layers=1
       done
       if [[ -n "$has_layers" ]]; then
         die "image layers require a driver plugin that builds images: run 'oshbx plugins enable $(driver_hint)'," \

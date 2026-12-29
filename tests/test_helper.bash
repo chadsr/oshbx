@@ -165,11 +165,20 @@ config_plugins() {
   mkdir -p -- "$OSHBX_CFG"
   mapfile -t names < <(printf '%s\n' "${!on[@]}" | LC_ALL=C sort)
   printf '%s\n' "${keep[@]}" "plugins=${names[*]-}" >"$file"
-  # A plugin of the configuration folder is trusted as oshbx plugins enable would, from its files as they are now.
+  # A plugin turned on here is trusted as oshbx plugins enable would, its drop-ins too.
   for name in "${names[@]}"; do
-    [[ -n "$name" && -d "$OSHBX_CFG/plugins/$name" ]] || continue
-    trust "$name" || true
+    [[ -n "$name" ]] || continue
+    [[ ! -d "$OSHBX_CFG/plugins/$name" ]] || trust "$name" || true
+    trust_dropins "$name"
   done
+}
+# The drop-ins of bundled plugin $1 while it is on, recorded as oshbx plugins enable NAME would.
+trust_dropins() {
+  local -a on=()
+  [[ -d "$OSHBX_CFG/plugins/$1.d" && ! -d "$OSHBX_CFG/plugins/$1" && -f "$OSHBX_CFG/config" ]] || return 0
+  read -r -a on <<<"$(sed -n 's/^plugins=\([^#]*\).*/\1/p' "$OSHBX_CFG/config")"
+  [[ " ${on[*]-} " == *" $1 "* ]] || return 0
+  trust "$1.d" || true
 }
 plugins_on() { config_plugins "$@"; }
 plugins_off() { config_plugins "${@/#/-}"; }
@@ -202,11 +211,12 @@ write_conf() {
   mkdir -p -- "$OSHBX_CFG/plugins/$1"
   cat >"$OSHBX_CFG/plugins/$1/plugin.conf"
 }
-# The drop-in FILE of plugin NAME, from stdin. A plugin that is on remains trusted, as its user agreed.
+# The drop-in FILE of plugin NAME, from stdin. A plugin that is on keeps its trust.
 write_drop_in() {
   mkdir -p -- "$OSHBX_CFG/plugins/$1.d"
   cat >"$OSHBX_CFG/plugins/$1.d/$2"
   [[ ! -f "$OSHBX_STATE_DIR/trust/$1" ]] || trust "$1" || true
+  trust_dropins "$1"
 }
 # The archive of directory $2 (mine's by default) for the project $1, where oshbx keeps what a plugin saves.
 archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}.tgz"; }
@@ -298,6 +308,24 @@ ready() {
   stub_harness a
   use_bundled base alpine
   use_bundled plugin docker
+}
+# A project with profile one, whose credential A_KEY mine gives from the file $KEY. $1: `required:`.
+credentialed() {
+  local vars="A_KEY" required="${1:-true}"
+  configured proj
+  {
+    echo 'id: one'
+    echo 'credentials:'
+    echo '  - name: api_key'
+    printf '    env_vars: [%s]\n' "${vars// /, }"
+    echo "    required: ${required}"
+  } >"$XDG_CONFIG_HOME/openshell/profiles/one.yaml"
+  sha256sum "$XDG_CONFIG_HOME"/openshell/profiles/*.yaml >"$OSHBX_STATE_DIR/profiles.sha256"
+  export KEY="$BATS_TEST_TMPDIR/key"
+  printf 'old\n' >"$KEY"
+  write_plugin mine <<'PLUGIN'
+mine_credential() { cat "$KEY"; }
+PLUGIN
 }
 assembled_policy() { echo "$OSHBX_TEST_SBOX/policy.yaml"; }
 state_of() { sed -n "s/^$2=//p" "$OSHBX_STATE_DIR/$(sb_name "$1").env"; }

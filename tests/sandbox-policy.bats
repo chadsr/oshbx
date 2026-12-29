@@ -46,6 +46,22 @@ linted_policy_is_created() {
   assert_failure
 }
 
+@test "sandbox-policy: The policy is assembled at each start (Rules of the base's drop-ins): the *.yaml drop-ins of the base come after its static half and before those of every plugin" {
+  local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
+  ready proj
+  plugins_on mise
+  mkdir -p -- "$OSHBX_CFG/bases/alpine.d"
+  rule alpine_d_tools >"$OSHBX_CFG/bases/alpine.d/10-tools.yaml"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_equal "$(
+    cat -- "$base"
+    printf 'network_policies:\n'
+    cat "$OSHBX_CFG/bases/alpine.d/10-tools.yaml" "$ROOT/plugins/mise/network.yaml"
+  )" "$(cat "$(assembled_policy)")"
+  linted_policy_is_created
+}
+
 @test "sandbox-policy: Form of a network fragment (A fragment of the mise plugin): each key of the mise plugin's network.yaml starts with mise_" {
   local f="$ROOT/plugins/mise/network.yaml" keys
   keys="$(grep -E '^  [A-Za-z0-9_-]+:' "$f")"
@@ -266,14 +282,12 @@ fragment_of() { write_drop_in "$1" "$2"; }
 }
 
 @test "sandbox-policy: A fragment that restricts an endpoint a profile allows (The tools of the gateway denied): oshbx assembles the drop-in that denies tools/call of mcp-add and refuses nothing" {
-  local d="$BATS_TEST_TMPDIR/proj" entry
+  local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   plugins_on docker-mcp
   MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
-  entry="$OSHBX_CFG/plugins/docker-mcp.d/gateway-tools.yaml"
-  mkdir -p -- "${entry%/*}"
   # The entry as a user writes it in a drop-in: the endpoint as the profile names it, with a deny list.
-  cat >"$entry" <<'YAML'
+  write_drop_in docker-mcp gateway-tools.yaml <<'YAML'
   docker_mcp_gateway_tools:
     name: The tools the gateway adds to itself
     binaries:

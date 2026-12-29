@@ -15,6 +15,8 @@ each line of its conf and of the `*.conf` drop-ins of its drop-in directory, and
 one line: `profile <id>`, `network rules of PATH`, `layer <file>`, `sandbox <function>`,
 `host command NAME` after a `driver` line, `file <name>` for a file of another kind that oshbx reads,
 and `host code` when it has a `plugin.sh`.
+An `image/`, a `profile.yaml` and a `*.plugin.sh` of its drop-in directory SHALL count the same,
+and each of their lines SHALL give the drop-in.
 A profile that allows every MCP method SHALL add `mcp: every tool`.
 
 #### Scenario: A harness
@@ -37,6 +39,12 @@ A profile that allows every MCP method SHALL add `mcp: every tool`.
 - **WHEN** the drop-in directory of `docker-mcp` holds `10-strict.conf` with a `diagnose` line and `20-tools.yaml`
 - **THEN** the wants give the two drop-ins,
   print that line and say `network rules of /home/me/.config/oshbx/plugins/docker-mcp.d/20-tools.yaml`
+
+#### Scenario: A layer, hooks and a profile of a drop-in
+
+- **WHEN** the drop-in directory of `docker-mcp` holds `image/Dockerfile`, `30-token.plugin.sh` and `profile.yaml`
+- **THEN** the wants say `layer image/Dockerfile`, `host code` and `profile` with the id of that file,
+  each naming the drop-in, and not the `profile.yaml` of the plugin
 
 ### Requirement: How the wants begin
 
@@ -75,6 +83,9 @@ For a copy of a bundled plugin it SHALL list, after the wants, the files that di
 When `oshbx plugins enable NAME...` turns on a plugin of the configuration folder,
 oshbx SHALL print its wants and ask `Turn NAME on? [y/N]` before it writes `config`.
 A bundled plugin SHALL be turned on without a question.
+When the drop-in directory of a bundled plugin has a drop-in,
+oshbx SHALL print the wants of the drop-ins and ask `Trust the drop-ins of NAME? [y/N]`.
+On yes it SHALL write their record.
 Every refusal of a plugin SHALL come before the question.
 With `--yes` it SHALL not ask.
 A plugin of the configuration folder that has the name of a bundled one SHALL be shown as replacing it,
@@ -89,6 +100,13 @@ with the files that differ.
 
 - **WHEN** the user runs `oshbx plugins enable mise`
 - **THEN** `config` names `mise`, and oshbx asked nothing
+
+#### Scenario: A bundled plugin with drop-ins
+
+- **WHEN** the user runs `oshbx plugins enable docker-mcp`, a bundled plugin whose drop-in directory has two drop-ins,
+  and answers yes
+- **THEN** the question was `Trust the drop-ins of docker-mcp? [y/N]`, oshbx printed the lines of the two drop-ins,
+  and the drop-ins are trusted
 
 #### Scenario: A script
 
@@ -132,6 +150,8 @@ A plugin of the configuration folder that the user refuses to trust SHALL stay a
 and `oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
 For one that stays on it SHALL say `oshbx plugins disable NAME`:
 the next command stops on it as "A command stops on a plugin that isn't trusted" says.
+The drop-ins of a bundled plugin that the user refuses SHALL be treated the same: no record is written,
+and for a plugin that stays on it SHALL say `oshbx plugins disable NAME`.
 Where no one can answer, the answer is no and oshbx names `oshbx plugins enable --yes NAME`.
 
 #### Scenario: Refused while off
@@ -145,6 +165,11 @@ Where no one can answer, the answer is no and oshbx names `oshbx plugins enable 
 - **THEN** `mine` stays on, its record is as it was, oshbx says `oshbx plugins disable mine`,
   and the next command stops on it
 
+#### Scenario: The drop-ins of a bundled plugin refused
+
+- **WHEN** `docker-mcp` is on with a drop-in that was never trusted, and the user answers no
+- **THEN** no record is written, oshbx says `oshbx plugins disable docker-mcp`, and the next command stops
+
 #### Scenario: No answer
 
 - **WHEN** `oshbx plugins enable mine` runs where no one can answer, without `--yes`
@@ -156,8 +181,10 @@ oshbx SHALL record, under `<state>/trust/NAME` and for each plugin of the config
 the wants it showed and a hash of every file of it that oshbx reads.
 Those are the conf with its drop-ins, the code, the profile, its network rules and the files of its image layer.
 A file oshbx doesn't read, as a `README.md`, doesn't count.
-A bundled plugin SHALL have no record.
-`oshbx plugins disable NAME` SHALL remove the record of NAME.
+For a bundled plugin whose drop-in directory holds a drop-in, oshbx SHALL record, under `<state>/trust/NAME.d`,
+the wants of the drop-ins and a hash of every drop-in and of every file of an `image/` among them.
+A bundled plugin without drop-ins SHALL have no record.
+`oshbx plugins disable NAME` SHALL remove the record of NAME and of its drop-ins.
 
 #### Scenario: A file changed
 
@@ -173,6 +200,12 @@ A bundled plugin SHALL have no record.
 
 - **WHEN** the `README.md` of a trusted plugin changes
 - **THEN** the hash oshbx computes is the one it recorded, and oshbx doesn't stop
+
+#### Scenario: The drop-ins of a bundled plugin
+
+- **WHEN** `docker-mcp`, a bundled plugin, is on with two drop-ins and the user agrees to trust them
+- **THEN** `<state>/trust/docker-mcp.d` holds the wants of the two drop-ins and their hashes,
+  and no record of `docker-mcp` is there
 
 #### Scenario: Turned off
 
@@ -193,7 +226,8 @@ A state folder it can't write to SHALL stop `oshbx plugins enable` before `confi
 
 Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop,
 before anything of the plugins runs,
-when a plugin of the configuration folder that is on has no record or a different hash.
+when a plugin of the configuration folder that is on has no record or a different hash,
+or when the drop-in directory of a bundled plugin that is on has a drop-in and has no record or a different hash.
 It SHALL give every such plugin, print the want lines added or removed since the record,
 and give the files that changed. and say to run `oshbx plugins enable` once with every name,
 or `oshbx plugins disable NAME` to turn one off.
@@ -203,6 +237,17 @@ It SHALL NOT ask there.
 
 - **WHEN** `oshbx` runs and `config` names `mine`, a plugin of the configuration folder that was never trusted
 - **THEN** oshbx stops with one line that names `mine` and says `oshbx plugins enable mine`
+
+#### Scenario: The drop-ins of a bundled plugin
+
+- **WHEN** `oshbx` runs and the drop-in directory of `docker-mcp`, on and bundled,
+  holds a drop-in that was never trusted
+- **THEN** oshbx stops with one line that gives the drop-ins of `docker-mcp` and says `oshbx plugins enable docker-mcp`
+
+#### Scenario: A drop-in of a bundled plugin changed
+
+- **WHEN** a drop-in of `docker-mcp` changed since it was trusted
+- **THEN** oshbx stops, names the file, and says to run `oshbx plugins enable docker-mcp`
 
 #### Scenario: Its code changed
 
@@ -228,11 +273,18 @@ It SHALL NOT ask there.
 
 `oshbx plugins enable NAME` of a plugin of the configuration folder that is on SHALL ask again
 when its hash differs from the record, and write the record again when the user agrees.
-When nothing changed, or for a bundled plugin, it SHALL say the plugin is on already.
+The same SHALL hold for the drop-ins of a bundled plugin that is on.
+When nothing changed, or for a bundled plugin without drop-ins, it SHALL say the plugin is on already.
 
 #### Scenario: Changed while on
 
 - **WHEN** the conf of `mine` gained a line while it is on, and `oshbx plugins enable mine` runs
+- **THEN** oshbx prints the line that was added and asks
+
+#### Scenario: The drop-ins changed while on
+
+- **WHEN** a drop-in of `docker-mcp` gained a line while it is on and trusted,
+  and `oshbx plugins enable docker-mcp` runs
 - **THEN** oshbx prints the line that was added and asks
 
 #### Scenario: Trusted already
