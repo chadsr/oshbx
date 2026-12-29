@@ -119,6 +119,22 @@ CONF
   refute_output --partial 'asks for'
 }
 
+@test "plugin-trust: Enable asks (A bundled plugin with drop-ins): the question comes after the lines of the two drop-ins, and a yes turns docker-mcp on with them trusted" {
+  write_drop_in docker-mcp 10-strict.conf <<'CONF'
+diagnose http://127.0.0.1:8811/strict nothing answers on the strict port
+CONF
+  printf 'network_policies:\n  docker_mcp_strict:\n    name: Stricter\n' | write_drop_in docker-mcp 20-tools.yaml
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker-mcp <<<"y"
+  assert_success
+  assert_output --partial 'the drop-ins of docker-mcp ask for:'
+  assert_output --partial '10-strict.conf: diagnose http://127.0.0.1:8811/strict nothing answers on the strict port'
+  assert_output --partial "network rules of $OSHBX_CFG/plugins/docker-mcp.d/20-tools.yaml"
+  assert_output --partial 'Trust the drop-ins of docker-mcp? [y/N]'
+  assert_file_contains "$OSHBX_CFG/config" 'plugins=docker-mcp'
+  assert_file_exists "$OSHBX_STATE_DIR/trust/docker-mcp.d"
+  assert_not_exists "$OSHBX_STATE_DIR/trust/docker-mcp"
+}
+
 @test "plugin-trust: Enable asks (A script): with --yes and no one to answer, config names mine and mine is trusted" {
   mine
   run bash -c 'cd -- "$1" && bash "$2" plugins enable --yes mine </dev/null' _ "$BATS_TEST_TMPDIR" "$OSHBX"
@@ -220,6 +236,30 @@ CONF
   assert_not_called 'openshell sandbox'
 }
 
+@test "plugin-trust: A plugin the user refuses (The drop-ins of a bundled plugin refused): no record is written, oshbx names oshbx plugins disable docker-mcp, and the next command stops" {
+  local d
+  repo
+  d="$PROJ"
+  # On, without a record.
+  mkdir -p -- "$OSHBX_CFG"
+  printf 'plugins=docker-mcp\n' >"$OSHBX_CFG/config"
+  mkdir -p -- "$OSHBX_CFG/plugins/docker-mcp.d"
+  printf 'instruct Nothing.\n' >"$OSHBX_CFG/plugins/docker-mcp.d/10-x.conf"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker-mcp <<<"n"
+  assert_failure
+  assert_equal 1 "$status"
+  assert_output --partial 'Trust the drop-ins of docker-mcp? [y/N]'
+  assert_output --partial '10-x.conf: instruct Nothing.'
+  assert_output --partial "run 'oshbx plugins disable docker-mcp'"
+  assert_not_exists "$OSHBX_STATE_DIR/trust/docker-mcp.d"
+  assert_file_contains "$OSHBX_CFG/config" 'plugins=docker-mcp'
+  forget_calls
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the drop-ins of docker-mcp are on and were never trusted: run 'oshbx plugins enable docker-mcp'"
+  assert_not_called 'openshell sandbox'
+}
+
 @test "plugin-trust: A plugin the user refuses (No answer): the answer is no, and oshbx names oshbx plugins enable --yes mine" {
   mine
   run bash -c 'cd -- "$1" && bash "$2" plugins enable mine </dev/null' _ "$BATS_TEST_TMPDIR" "$OSHBX"
@@ -264,6 +304,18 @@ CONF
   assert_line --regexp '^plugin +on +- +mine .*(changed)$'
 }
 
+@test "plugin-trust: The trust is recorded (A drop-in changed): a file of the image of a drop-in whose name holds a newline stops oshbx, since no hash could name it" {
+  local image="$OSHBX_CFG/plugins/docker-mcp.d/image"
+  mkdir -p -- "$image"
+  # shellcheck disable=SC2016
+  printf 'ARG BASE\nFROM ${BASE}\n' >"$image/Dockerfile"
+  : >"$image/setup"$'\n'"x.sh"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable --yes docker-mcp </dev/null
+  assert_failure
+  assert_output --partial 'newline'
+  assert_not_exists "$OSHBX_STATE_DIR/trust/docker-mcp.d"
+}
+
 @test "plugin-trust: The trust is recorded (A file oshbx doesn't read): a changed README changes no hash, and oshbx doesn't stop" {
   local d
   repo
@@ -285,6 +337,38 @@ CONF
   run oshbx "$BATS_TEST_TMPDIR" plugins disable mine
   assert_success
   assert_not_exists "$OSHBX_STATE_DIR/trust/mine"
+}
+
+@test "plugin-trust: The trust is recorded (The drop-ins of a bundled plugin): the record of docker-mcp.d holds the wants of the two drop-ins and their hashes, and docker-mcp has no record" {
+  write_drop_in docker-mcp 10-strict.conf <<'CONF'
+diagnose http://127.0.0.1:8811/strict nothing answers on the strict port
+CONF
+  printf 'network_policies:\n  docker_mcp_strict:\n    name: Stricter\n' | write_drop_in docker-mcp 20-tools.yaml
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable --yes docker-mcp </dev/null
+  assert_success
+  assert_equal 'drop-ins of docker-mcp
+10-strict.conf: diagnose http://127.0.0.1:8811/strict nothing answers on the strict port
+network rules of '"$OSHBX_CFG"'/plugins/docker-mcp.d/20-tools.yaml' "$(recorded_wants docker-mcp.d)"
+  run grep -c -E '^[0-9a-f]{64}  \.d/(10-strict\.conf|20-tools\.yaml)$' <(recorded_hashes docker-mcp.d)
+  assert_success
+  assert_output 2
+  assert_equal "$(hashes_now docker-mcp.d)" "$(recorded_hashes docker-mcp.d)"
+  assert_not_exists "$OSHBX_STATE_DIR/trust/docker-mcp"
+}
+
+@test "plugin-trust: The trust is recorded (The drop-ins of a bundled plugin): the record of docker-mcp.d goes once the last drop-in is gone" {
+  local d
+  repo
+  d="$PROJ"
+  write_drop_in docker-mcp 10-x.conf <<'CONF'
+instruct Nothing.
+CONF
+  oshbx "$BATS_TEST_TMPDIR" plugins enable --yes docker-mcp </dev/null >/dev/null
+  assert_file_exists "$OSHBX_STATE_DIR/trust/docker-mcp.d"
+  rm -- "$OSHBX_CFG/plugins/docker-mcp.d/10-x.conf"
+  run oshbx "$d" pull
+  assert_success
+  assert_not_exists "$OSHBX_STATE_DIR/trust/docker-mcp.d"
 }
 
 @test "plugin-trust: The record comes first (A state folder that can't be written): enable stops naming the cause, and config doesn't name mine" {
@@ -313,6 +397,41 @@ CONF
   assert_equal 1 "$status"
   assert_line "ERROR: the plugin mine is on and was never trusted: run 'oshbx plugins enable mine'"
   assert_equal 1 "${#lines[@]}"
+  assert_not_called 'openshell sandbox'
+}
+
+@test "plugin-trust: A command stops on a plugin that isn't trusted (The drop-ins of a bundled plugin): one line names the drop-ins of docker-mcp and says oshbx plugins enable docker-mcp" {
+  local d
+  repo
+  d="$PROJ"
+  mkdir -p -- "$OSHBX_CFG"
+  printf 'plugins=docker-mcp\n' >"$OSHBX_CFG/config"
+  mkdir -p -- "$OSHBX_CFG/plugins/docker-mcp.d"
+  printf 'instruct Nothing.\n' >"$OSHBX_CFG/plugins/docker-mcp.d/10-x.conf"
+  forget_calls
+  run oshbx "$d" pull
+  assert_failure
+  assert_equal 1 "$status"
+  assert_line "ERROR: the drop-ins of docker-mcp are on and were never trusted: run 'oshbx plugins enable docker-mcp'"
+  assert_equal 1 "${#lines[@]}"
+  assert_not_called 'openshell sandbox'
+}
+
+@test "plugin-trust: A command stops on a plugin that isn't trusted (A drop-in of a bundled plugin changed): oshbx stops, names the drop-in, and says to run oshbx plugins enable docker-mcp" {
+  local d
+  repo
+  d="$PROJ"
+  write_drop_in docker-mcp 10-x.conf <<'CONF'
+instruct Nothing.
+CONF
+  oshbx "$BATS_TEST_TMPDIR" plugins enable --yes docker-mcp </dev/null >/dev/null
+  echo 'instruct Ask first.' >>"$OSHBX_CFG/plugins/docker-mcp.d/10-x.conf"
+  forget_calls
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the drop-ins of docker-mcp changed since they were trusted: run 'oshbx plugins enable docker-mcp'"
+  assert_output --partial 'changed: .d/10-x.conf'
+  assert_output --partial '+ 10-x.conf: instruct Ask first.'
   assert_not_called 'openshell sandbox'
 }
 
@@ -359,6 +478,23 @@ CONF
   assert_not_called 'openshell sandbox'
 }
 
+@test "plugin-trust: A command stops on a plugin that isn't trusted (Several at once): the stop names the drop-ins of a bundled plugin and a plugin of the configuration folder each by their kind" {
+  local d
+  repo
+  d="$PROJ"
+  printf 'instruct Keep notes under /sandbox/notes-mine\n' | write_conf mine
+  write_drop_in docker-mcp 10-strict.conf <<'CONF'
+diagnose http://127.0.0.1:8811/strict nothing answers on the strict port
+CONF
+  printf 'plugins=mine docker-mcp\n' >"$OSHBX_CFG/config"
+  forget_calls
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial 'the drop-ins of docker-mcp and plugin mine are on and not trusted as they are:'
+  assert_output --partial "run 'oshbx plugins enable docker-mcp mine'"
+  assert_not_called 'openshell sandbox'
+}
+
 @test "plugin-trust: A command stops on a plugin that isn't trusted (A bundled plugin updated): no command stops for a bundled plugin whose files changed" {
   local root="$BATS_TEST_TMPDIR/root" entry
   mkdir -p -- "$root"
@@ -398,6 +534,21 @@ CONF
   assert_success
   assert_output --partial '+ instruct Keep the notes short'
   assert_output --partial 'Turn mine on? [y/N]'
+}
+
+@test "plugin-trust: A plugin that is on and changed (The drop-ins changed while on): oshbx prints the line the drop-in gained and asks again" {
+  write_drop_in docker-mcp 10-x.conf <<'CONF'
+instruct Nothing.
+CONF
+  oshbx "$BATS_TEST_TMPDIR" plugins enable --yes docker-mcp </dev/null >/dev/null
+  echo 'instruct Ask first.' >>"$OSHBX_CFG/plugins/docker-mcp.d/10-x.conf"
+  run oshbx "$BATS_TEST_TMPDIR" plugins enable docker-mcp <<<"y"
+  assert_success
+  assert_output --partial 'they changed since they were trusted:'
+  assert_output --partial '+ 10-x.conf: instruct Ask first.'
+  assert_output --partial 'Trust the drop-ins of docker-mcp? [y/N]'
+  assert_file_contains "$OSHBX_CFG/config" 'plugins=docker-mcp'
+  assert_equal "$(hashes_now docker-mcp.d)" "$(recorded_hashes docker-mcp.d)"
 }
 
 @test "plugin-trust: A plugin that is on and changed (Trusted already): nothing changed, and oshbx says mine is on already with status 0" {

@@ -3,24 +3,6 @@
 load 'test_helper'
 setup() { common_setup; }
 
-# $1 is the `required:` of the credential, `true` by default.
-credentialed() {
-  local vars="A_KEY" required="${1:-true}"
-  configured proj
-  {
-    echo 'id: one'
-    echo 'credentials:'
-    echo '  - name: api_key'
-    printf '    env_vars: [%s]\n' "${vars// /, }"
-    echo "    required: ${required}"
-  } >"$XDG_CONFIG_HOME/openshell/profiles/one.yaml"
-  sha256sum "$XDG_CONFIG_HOME"/openshell/profiles/*.yaml >"$OSHBX_STATE_DIR/profiles.sha256"
-  export KEY="$BATS_TEST_TMPDIR/key"
-  printf 'old\n' >"$KEY"
-  write_plugin mine <<'PLUGIN'
-mine_credential() { cat "$KEY"; }
-PLUGIN
-}
 sandboxes() {
   export MOCK_SANDBOX_LIST='{"sandboxes":[
   {"name":"up","annotations":{"oshbx-repo":"/up"},"phase":"Ready"},
@@ -132,6 +114,30 @@ PLUGIN
   run oshbx "$BATS_TEST_TMPDIR" setup
   assert_success
   assert_equal "$as_file" "$output"
+}
+
+@test "setup: The profiles (A profile replaced): the profile.yaml of the drop-in directory of a plugin that is on is linted and imported, and the plugin's own is not read" {
+  local name=anthropic of_drop_in="$OSHBX_CFG/plugins/anthropic.d/profile.yaml"
+  use_bundled plugin "$name"
+  write_drop_in "$name" profile.yaml <<'YAML'
+id: mine
+env_vars: [MINE_KEY]
+YAML
+  write_plugin pass <<'PLUGIN'
+pass_credential() { echo from-pass; }
+PLUGIN
+  export MOCK_PROFILES=import
+  forget_calls
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_success
+  assert_output --partial '==> profile import: mine'
+  assert_output --partial '==> provider create: mine'
+  assert_file_contains "$MOCK_LOG" '^  MINE_KEY=from-pass$'
+  # Not read: the profile names ANTHROPIC_API_KEY alone.
+  run grep ANTHROPIC_API_KEY "$MOCK_LOG"
+  assert_failure
+  run cmp -- "$OSHBX_TEST_SBOX/profile-import-mine.yaml" "$of_drop_in"
+  assert_success
 }
 
 @test "setup: The profiles (The plugin is off): oshbx setup asks OpenShell nothing about the profile of a plugin that is off" {
@@ -315,6 +321,67 @@ PLUGIN
   assert_output --partial "ERROR: the credential hook of plugin mine gave an empty value for A_KEY: a credential is one line that isn't empty"
   assert_not_called 'openshell provider'
   assert_not_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "setup: The credential hook (A line of the conf gives it): where two plugins name the credential, the file of the first in load order gives the value, and no credential plugin is asked" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed
+  mkdir -p -- "$HOME/.config/mine" "$HOME/.config/other"
+  printf 'from-the-file\n' >"$HOME/.config/mine/key"
+  printf 'from-the-other\n' >"$HOME/.config/other/key"
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "the hook ran" >>"$MOCK_LOG"; cat "$KEY"; }
+PLUGIN
+  printf 'credential A_KEY ~/.config/mine/key\n' >"$OSHBX_CFG/plugins/mine/plugin.conf"
+  write_plugin other </dev/null
+  printf 'credential A_KEY ~/.config/other/key\n' >"$OSHBX_CFG/plugins/other/plugin.conf"
+  trust mine
+  trust other
+  export MOCK_PROFILES=known
+  forget_calls
+  run oshbx "$d" setup
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^  A_KEY=from-the-file$'
+  run grep 'the hook ran' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "setup: The credential hook (The file isn't there): for an optional credential the setup goes on as when the hook gives no value, and says that the credential is optional" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed false
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "the hook ran" >>"$MOCK_LOG"; return 1; }
+PLUGIN
+  printf 'credential A_KEY ~/.config/mine/key\n' >"$OSHBX_CFG/plugins/mine/plugin.conf"
+  trust mine
+  export MOCK_PROFILES=known
+  forget_calls
+  run oshbx "$d" setup
+  assert_success
+  assert_line '==> no A_KEY for profile one: the credential is optional'
+  run grep 'the hook ran' "$MOCK_LOG"
+  assert_failure
+  assert_file_exists "$OSHBX_STATE_DIR/profiles.sha256"
+}
+
+@test "setup: The credential hook (More than one line): the setup stops, names the credential and the path, and asks no credential plugin for it" {
+  local d="$BATS_TEST_TMPDIR/proj" key="$HOME/.config/mine/key"
+  credentialed
+  mkdir -p -- "$HOME/.config/mine"
+  printf 'one\ntwo\n' >"$key"
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "the hook ran" >>"$MOCK_LOG"; cat "$KEY"; }
+PLUGIN
+  printf 'credential A_KEY ~/.config/mine/key\n' >"$OSHBX_CFG/plugins/mine/plugin.conf"
+  trust mine
+  export MOCK_PROFILES=known
+  forget_calls
+  run oshbx "$d" setup
+  assert_equal 1 "$status"
+  assert_output --partial "ERROR: the file of the credential A_KEY, $key, gives more than one line: a credential is one line that isn't empty"
+  assert_not_called 'openshell provider'
+  run grep 'the hook ran' "$MOCK_LOG"
+  assert_failure
 }
 
 @test "setup: An optional credential (An optional credential without a value): the setup goes on, the provider gets a value that isn't empty, and the output says that the credential is optional" {

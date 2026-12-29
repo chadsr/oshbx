@@ -43,6 +43,7 @@ Elsewhere `#` is a character of the value, and quotes never group words.
 | `cache DIR` | Like `persist`, for what a tool installs. The archive is for one platform alone | The same as `persist` |
 | `mount VOLUME DIR [ro]` | The named volume at `DIR`, readonly with `ro`. It needs a driver plugin | A form other than two words, or three with `ro`. A volume name other than a letter or digit, then letters, digits, `.`, `_`, and `-` |
 | `copy HOSTDIR SANDBOXDIR [ENTRY...]` | At each push, the entries `ENTRY...` of the host directory `HOSTDIR`, or the whole directory, copied into `SANDBOXDIR` | A source outside the home directory, or in a refused one. An `ENTRY` with a slash, `.` or `..` |
+| `credential VAR PATH` | At `oshbx setup`, the one line of the host file `PATH` is the value of the credential `VAR`. No credential plugin is asked for it | A file outside the home directory, or in a refused one. A file that is there and is no regular file |
 | `clean FN` | Before the copies of a push, `oshbx_FN` runs in the sandbox | An `FN` other than the name of the plugin, or that name, `_` and more. A function that the sandbox files don't define |
 | `after_push FN [ARG...]` | After the copies of a push, `oshbx_FN` runs there with `ARG...` | The same as `clean` |
 | `check_image CMD` | After a build, `CMD --version` runs in the final image with no network. A failure stops oshbx | Two words |
@@ -150,8 +151,7 @@ Write in `network.yaml` the entries that go under `network_policies:` in a polic
     binaries: [{path: /usr/local/bin/mine}]
 ```
 
-Each key appears once, across all the fragments together.
-No `network_middlewares:` in a fragment.
+Each key appears once across all the fragments together, and no fragment has `network_middlewares:`.
 A fragment leaves `read_only` alone, and oshbx lints the assembled policy with `openshell policy lint` before a build.
 
 ### Drop-ins
@@ -159,12 +159,12 @@ A fragment leaves `read_only` alone, and oshbx lints the assembled policy with `
 A released plugin changes with a drop-in and never with an edit.
 The drop-in directory is `plugins/<name>.d/` beside the plugin, and its files apply to that plugin alone, in name order.
 
-A drop-in ends in `.conf` for lines of conf, `.sh` for functions of the sandbox in POSIX sh,
-or `.yaml` for network rules.
-Anything else in the directory stops oshbx, and a drop-in directory turns nothing on.
+A drop-in ends in `.conf` (conf lines), `.sh` (sandbox functions), `.plugin.sh` (host hooks) or `.yaml` (network rules).
+In it, `image/` is a layer after the plugin's, `profile.yaml` the profile in its place, and anything else stops oshbx.
+A drop-in directory turns nothing on.
 A `*.conf` drop-in has no `harness` or `driver` line.
 A key that may repeat, alone on a line, resets it: every line of that key read before is dropped.
-`persist`, `cache`, `mount` and `copy` may be reset, and `instruct` and `diagnose` too.
+`persist`, `cache`, `mount`, `copy` and `credential` may be reset, and `instruct` and `diagnose` too.
 `clean`, `after_push` and `check_image` alone stop oshbx.
 
 ## One plugin in full
@@ -187,13 +187,13 @@ A line of the user's goes into a drop-in, as `instruct Ask before you delete a n
 
 1. `oshbx plugins wants NAME` prints the wants of the plugin, and refuses a bad conf with status 1.
    Run it and show its output to the user.
-2. `oshbx plugins enable NAME` belongs to the user, who answers its question.
+2. `oshbx plugins enable NAME` belongs to the user, who answers its question, for the drop-ins of a bundled plugin too.
    It runs with the rights of the user, and `--yes` fits a script or a request of the user alone.
 3. `oshbx diagnose` checks the host, the gateway, the profiles, and the plugins.
    A plugin with a `profile.yaml` reaches OpenShell with `oshbx setup`.
 4. With a layer, `oshbx rebuild DIR` builds the image again without the cache.
 5. `oshbx push DIR` sends the working tree and runs the hooks of a push.
 
-oshbx records what it showed the user under the state folder, in `trust/NAME`.
+oshbx records what it showed the user under `<state>/trust/NAME`, or `NAME.d` for the drop-ins of a bundled plugin.
 When a file of the plugin changes after that, the next command stops before anything of the plugins runs.
 The user runs `oshbx plugins enable NAME` again, or `oshbx plugins disable NAME`.

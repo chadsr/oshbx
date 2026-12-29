@@ -149,6 +149,7 @@ Elsewhere `#` is a character of the value: `instruct Ask in #dev before you chan
 | `cache DIR` | Like `persist`, for what a tool installs: the archive is for one platform alone and a sandbox that lacks it starts without a warning that stops anything |
 | `mount VOLUME DIR [ro]` | The named volume at `DIR`, readonly with `ro`. It needs a driver plugin. |
 | `copy HOSTDIR SANDBOXDIR [ENTRY...]` | At each push, the entries `ENTRY...` of the host directory `HOSTDIR`, or the whole directory, copied into `SANDBOXDIR` |
+| `credential VAR PATH` | At `oshbx setup`, the one line of the host file `PATH` is the value of the credential `VAR`, and no credential plugin is asked for it |
 | `clean FN` | Before the copies of a push, `oshbx_FN` of the `sandbox.sh` of the plugin runs in the sandbox |
 | `after_push FN [ARG...]` | After the copies of a push, `oshbx_FN` runs there with `ARG...` |
 | `check_image CMD` | After a build, `CMD --version` runs in the final image with no network. A failure stops oshbx. |
@@ -161,7 +162,8 @@ then its `*.conf` drop-ins in name order.
 ### Values the conf expands
 
 Before oshbx uses a value, it expands `$NAME`, `${NAME}` and `${NAME:-default}`. oshbx leaves every other form as it is.
-A `~` expands at the start of the value and at the start of the default.
+A `~` expands at the start of the value,
+at the start of the path of a `credential` line and at the start of the default.
 A variable that isn't set makes the value empty, as the shell does.
 `$$` is a literal `$`.
 A quote and a backtick are characters of the value, and quotes never group words:
@@ -208,6 +210,9 @@ The error gives the plugin, the file and the line, and ends with `oshbx plugins 
   and any directory that contains one of them. oshbx follows a link in the path before it checks,
   and prints what it refuses, naming the source.
 
+- A file of `credential` outside your home directory, after the expansion, or one that is there and is no regular file.
+  The refused places are those of `copy`, and a link is followed the same way.
+
 - A `clean` or `after_push` line whose `FN` isn't the plugin's name, or that name, `_` and more,
   and no function `oshbx_FN` of that name in the `sandbox.sh` of the plugin or in a `*.sh` drop-in.
 
@@ -252,6 +257,7 @@ The check talks to the host alone, never to a machine on the internet.
 
 A change of yours to a bundled plugin, or to a plugin you follow from elsewhere, goes into a drop-in directory.
 That is `plugins/<name>.d/` in the configuration folder, beside the plugin.
+A base extends the same way, with `bases/<base>.d/`, as [A base of your own](configuration.md#a-base-of-your-own) says.
 Its files apply to that plugin alone, after its own files.
 They apply in name order.
 Nobody edits the directory of a plugin someone else releases.
@@ -260,9 +266,12 @@ Nobody edits the directory of a plugin someone else releases.
 | --- | --- |
 | `*.conf` | Lines in the grammar of `plugin.conf`. A line adds to those of the conf. |
 | `*.sh` | Functions for the sandbox, in POSIX sh, sent after the `sandbox.sh` of the plugin. A function defined again replaces the one before. |
+| `*.plugin.sh` | Hooks of the host, in bash, read right after the `plugin.sh` of the plugin. A hook defined again replaces the one before. |
 | `*.yaml` | Network rules, added after those of the `network.yaml` of the plugin. |
+| `image/` | A layer with a `Dockerfile`, built right after the [layer](#a-layer) of the plugin. |
+| `profile.yaml` | The profile of the plugin in place of its own. oshbx reads it whole and merges nothing. |
 
-A drop-in ends in `.conf`, `.sh` or `.yaml`.
+A drop-in ends in `.conf`, `.sh`, `.yaml` or `.plugin.sh`, or is a directory `image` or a file `profile.yaml`.
 A name that starts with `.` or `#`, or ends with `~`, is nothing.
 Anything else in the directory stops oshbx, which gives the plugin, the directory and the file.
 A drop-in directory turns nothing on, and does nothing for a plugin that is off.
@@ -277,7 +286,7 @@ since a plugin that starts sessions is a plugin of its own.
 A `description` line replaces the one of the conf.
 A key that may repeat, alone on a line, resets it: every line of that key read before is dropped.
 `network` alone resets the network rules of the plugin, as [Network rules](#network-rules) says.
-`persist`, `cache`, `mount`, `copy`, `instruct` and `diagnose` may be reset.
+`persist`, `cache`, `mount`, `copy`, `credential`, `instruct` and `diagnose` may be reset.
 `clean`, `after_push` and `check_image` alone stop oshbx, which says to write the line to run instead:
 what a plugin runs is changed by a plugin that replaces it whole.
 Every refusal of the conf applies to a drop-in, and the error gives the drop-in.
@@ -285,12 +294,24 @@ Every refusal of the conf applies to a drop-in, and the error gives the drop-in.
 ```text
 plugins/docker-mcp.d/10-no-mount.conf     mount
 plugins/docker-mcp.d/20-tools.yaml        (network rules)
+plugins/docker-mcp.d/30-token.plugin.sh   docker_mcp_session_pre() { ... }
+plugins/docker-mcp.d/image/Dockerfile     (a layer)
+plugins/docker-mcp.d/profile.yaml         (the profile, in place of the plugin's)
 plugins/claude.d/10-notes.conf            instruct Keep notes under /sandbox/notes
 ```
 
 A `*.sh` drop-in follows the rule of `sandbox.sh`:
 POSIX sh that defines functions `oshbx_<name>_*` and nothing that runs while it's read. oshbx checks each with `sh -n`
 while the plugins load, and a syntax error stops oshbx, which gives the plugin, the drop-in and what `sh` said.
+
+A `*.plugin.sh` drop-in follows the rule of `plugin.sh`:
+bash that defines the hooks of the plugin and nothing that runs while it's read. oshbx reads it right
+after the `plugin.sh` of the plugin, in name order, and a hook defined again replaces the one before.
+It checks each with `bash -n` while the plugins load, and a syntax error stops oshbx the same way.
+
+A `profile.yaml` in a drop-in directory is the profile of the plugin in place of its own,
+and gives one to a plugin that has none. oshbx reads it whole and merges nothing, since it cuts no YAML.
+It stops following the profile of the plugin: when a new release changes that one, compare it with yours.
 
 ## A copy of the host
 
@@ -299,6 +320,18 @@ into `SANDBOXDIR`, and every entry of `HOSTDIR` when none is named.
 It runs in the place of `push_post`, after every clean-up of every plugin.
 Without `HOSTDIR`, oshbx warns that the sandbox runs without it and goes on,
 and `oshbx diagnose` prints a note that says the same.
+
+## A credential from a file
+
+`credential VAR PATH` gives a credential without a credential plugin: at `oshbx setup`,
+the one line of the host file `PATH` is the value of `VAR`.
+No credential plugin is asked for it, and the setup works without one on.
+Where the plugins that are on name `VAR` in more than one line, the first in load order counts.
+A file that isn't there or is empty is no value.
+The setup then goes on for an optional credential, as when a plugin gives none.
+For any other it stops.
+A file with more than one line, or one that oshbx can't read, stops the setup.
+The error prints the credential and the file.
 
 ## Variables
 
@@ -521,7 +554,16 @@ What it saved for the plugin stays, and comes back when the plugin is turned on 
 
 ## Trust
 
+A base of your own, `bases/<name>/`, and its drop-in directory build without a question: oshbx asks for a plugin alone.
+
 A bundled plugin is trusted with oshbx: it came with it.
+Its drop-in directory isn't, since a drop-in may copy a directory of the host in,
+open a host and widen what an agent may call.
+When `oshbx plugins enable NAME` finds drop-ins there,
+it shows their lines and asks `Trust the drop-ins of NAME? [y/N]`, and records them under `<state>/trust/NAME.d`,
+as it records a plugin of the configuration folder.
+When one of them changes, the next command stops, as for a plugin.
+After oshbx was updated, a plugin with drop-ins that is on asks once.
 
 A plugin of the configuration folder is your own or someone else's, and it runs with your rights.
 For that reason `oshbx plugins enable NAME` shows what it asks for, its wants,

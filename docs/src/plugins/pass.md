@@ -26,3 +26,11 @@ It never enters a sandbox.
 
 A plugin of yours that gives a credential defines `<name>_credential` in the same way.
 With two or more credential plugins on, `oshbx plugins credential default NAME` says which one `oshbx setup` asks.
+
+## A file instead of `pass`
+
+A store that isn't a plugin gives a credential with a `credential VAR PATH` line in the conf of a plugin,
+as `credential ANTHROPIC_API_KEY ~/.config/mine/anthropic.key`:
+`oshbx setup` takes the one line of the file and doesn't ask a credential plugin for it.
+The setup then doesn't need a credential plugin on.
+[Writing a plugin](../writing-a-plugin.md#a-credential-from-a-file) says what the line may read.

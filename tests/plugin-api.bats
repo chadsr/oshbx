@@ -574,6 +574,18 @@ SANDBOX
   assert_output --partial "a copy may not read $HOME/.ssh, nor a directory that contains it: $HOME/.config/mine resolves to $HOME/.ssh"
 }
 
+@test "plugin-api: What a copy may read (A link to a secret store): a file whose link has a relative target in the secret store is refused, with the path as resolved" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$HOME/.config/mine" "$HOME/.ssh"
+  : >"$HOME/.ssh/key"
+  ln -s -- ../../.ssh/key "$HOME/.config/mine/key"
+  printf 'copy ~/.config/mine/key /sandbox/key\n' | conf_plugin mine
+  run oshbx "$d" pull
+  assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'copy ~/.config/mine/key /sandbox/key'
+  assert_output --partial "resolves to $HOME/.ssh/key"
+}
+
 @test "plugin-api: What a copy may read (The configuration of OpenShell): a conf that copies the folder of OpenShell is refused, wherever XDG_CONFIG_HOME points" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
@@ -596,6 +608,80 @@ CONF
   assert_refused mine "$OSHBX_CFG/plugins/mine.d/10-copy.conf" 'copy ~/.ssh /sandbox/.ssh'
   assert_output --partial "resolves to $HOME/.ssh"
   assert_output --partial '10-copy.conf'
+}
+
+@test "plugin-api: A credential file (A file that gives the credential): credential VAR PATH gives the provider the line of the file, and no credential plugin is asked for it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  credentialed
+  mkdir -p -- "$HOME/.config/mine"
+  printf 'from-the-file\n' >"$HOME/.config/mine/key"
+  write_plugin mine <<'PLUGIN'
+mine_credential() { echo "the hook ran" >>"$MOCK_LOG"; cat "$KEY"; }
+PLUGIN
+  printf 'credential A_KEY ~/.config/mine/key\n' >"$OSHBX_CFG/plugins/mine/plugin.conf"
+  trust mine
+  export MOCK_PROFILES=known
+  forget_calls
+  run oshbx "$d" setup
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^  A_KEY=from-the-file$'
+  run grep 'the hook ran' "$MOCK_LOG"
+  assert_failure
+}
+
+@test "plugin-api: A credential file (A secret store): a credential line that names a file under ~/.ssh stops oshbx, which prints the line" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$HOME/.ssh"
+  : >"$HOME/.ssh/key"
+  printf 'credential A_KEY ~/.ssh/key\n' | conf_plugin mine
+  run oshbx "$d" pull
+  assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'credential A_KEY ~/.ssh/key'
+}
+
+@test "plugin-api: A credential file (A secret store): a file reached through a link to the secret store stops oshbx, which names the path as resolved" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$HOME/.config" "$HOME/.ssh"
+  : >"$HOME/.ssh/key"
+  ln -s -- "$HOME/.ssh" "$HOME/.config/mine"
+  printf 'credential A_KEY ~/.config/mine/key\n' | conf_plugin mine
+  run oshbx "$d" pull
+  assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'credential A_KEY ~/.config/mine/key'
+  assert_output --partial "a credential may not read $HOME/.ssh, nor a directory that contains it: $HOME/.config/mine/key resolves to $HOME/.ssh/key"
+}
+
+@test "plugin-api: A credential file (A link to a file outside the home): the link is followed before the check, and the line is refused" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$HOME/.config/mine"
+  ln -s -- /etc/profile "$HOME/.config/mine/key"
+  printf 'credential A_KEY ~/.config/mine/key\n' | conf_plugin mine
+  run oshbx "$d" pull
+  assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'credential A_KEY ~/.config/mine/key'
+  assert_output --partial 'resolves to /etc/profile'
+}
+
+@test "plugin-api: A credential file (A link to a file outside the home): a link with a relative target is followed before the check too, and the line is refused" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  # $HOME is $BATS_TEST_TMPDIR/home.
+  mkdir -p -- "$HOME/.config/mine" "$BATS_TEST_TMPDIR/outside"
+  : >"$BATS_TEST_TMPDIR/outside/profile"
+  ln -s -- ../../../outside/profile "$HOME/.config/mine/key"
+  printf 'credential A_KEY ~/.config/mine/key\n' | conf_plugin mine
+  run oshbx "$d" pull
+  assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'credential A_KEY ~/.config/mine/key'
+  assert_output --partial "resolves to $BATS_TEST_TMPDIR/outside/profile"
+}
+
+@test "plugin-api: A credential file (A directory): a credential line that names a directory stops oshbx, which prints the line" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  mkdir -p -- "$HOME/.config/mine"
+  printf 'credential A_KEY ~/.config/mine\n' | conf_plugin mine
+  run oshbx "$d" pull
+  assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'credential A_KEY ~/.config/mine'
 }
 
 @test "plugin-api: A path of the conf (A parent directory): a path with .. stops oshbx before anything runs, which prints the line" {
@@ -737,7 +823,8 @@ NOTE
   run oshbx "$d" pull
   assert_failure
   assert_output --partial "the plugin docker-mcp: $OSHBX_CFG/plugins/docker-mcp.d/README.md is no drop-in"
-  assert_output --partial 'a drop-in is a regular file that ends in .conf, .sh or .yaml'
+  assert_output --partial 'a drop-in is a regular file that ends in .conf, .sh, .yaml or .plugin.sh, a directory image,'
+  assert_output --partial 'or a profile.yaml'
 }
 
 @test "plugin-api: A drop-in directory (A plugin that is off): nothing of the drop-ins of a plugin that is off is read, and no warning comes" {
@@ -775,14 +862,33 @@ CONF
   assert_success
 }
 
-@test "plugin-api: A drop-in directory (A directory in it): a directory in a drop-in directory stops oshbx, which names it" {
+@test "plugin-api: A drop-in directory (A directory in it): an image/ directory in it builds as a layer right after the layer of the plugin" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  harness_with_layer
+  use_bundled plugin docker-mcp
+  : >"$OSHBX_CFG/plugins/docker-mcp/image/docker-mcp-marker"
+  mkdir -p -- "$OSHBX_CFG/plugins/docker-mcp.d/image"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/docker-mcp.d/image/Dockerfile"
+  : >"$OSHBX_CFG/plugins/docker-mcp.d/image/docker-mcp.d-marker"
+  # Trusted again, as its user agrees.
+  trust docker-mcp
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  run oshbx "$d" rebuild
+  assert_success
+  run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
+  assert_output "$(printf 'docker build context: a-marker\ndocker build context: docker-mcp-marker\ndocker build context: docker-mcp.d-marker')"
+}
+
+@test "plugin-api: A drop-in directory (Another directory in it): a directory in it other than image stops oshbx, which names it" {
   local d="$BATS_TEST_TMPDIR/proj"
   project proj a
   use_bundled plugin docker-mcp
-  mkdir -p -- "$OSHBX_CFG/plugins/docker-mcp.d/image"
+  mkdir -p -- "$OSHBX_CFG/plugins/docker-mcp.d/layers"
   run oshbx "$d" pull
   assert_failure
-  assert_output --partial "the plugin docker-mcp: $OSHBX_CFG/plugins/docker-mcp.d/image is no drop-in"
+  assert_output --partial "the plugin docker-mcp: $OSHBX_CFG/plugins/docker-mcp.d/layers is no drop-in"
 }
 
 @test "plugin-api: A drop-in directory that names no plugin (A name that is no plugin): oshbx warns once, naming the directory and the fix, and the overview says it" {
@@ -956,6 +1062,73 @@ SANDBOX
   assert_output --partial "$(sh -n "$OSHBX_CFG/plugins/claude.d/20-mine.sh" 2>&1)"
   assert_output --partial "run 'oshbx plugins disable claude' to turn it off"
   assert_not_called '^openshell sandbox '
+}
+
+@test "plugin-api: A host drop-in (A hook added): a hook that a *.plugin.sh drop-in defines runs before every session, after the hook of the plugin before it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  harness_binary a 'true'
+  use_bundled plugin docker-mcp
+  write_drop_in docker 20-note.plugin.sh <<'HOOK'
+docker_session_pre() { echo "hook of $OSHBX_PLUGIN in $OSHBX_PLUGIN_DIR" >>"$MOCK_LOG"; }
+HOOK
+  write_drop_in docker-mcp 30-token.plugin.sh <<'HOOK'
+docker_mcp_session_pre() { echo "hook of $OSHBX_PLUGIN in $OSHBX_PLUGIN_DIR" >>"$MOCK_LOG"; }
+HOOK
+  MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  run grep '^hook of ' "$MOCK_LOG"
+  assert_output "hook of docker in $OSHBX_CFG/plugins/docker
+hook of docker-mcp in $OSHBX_CFG/plugins/docker-mcp"
+}
+
+@test "plugin-api: A host drop-in (A drop-in that doesn't parse): a syntax error stops oshbx before anything runs, which names the plugin, the drop-in and what bash said" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  use_bundled plugin docker
+  write_drop_in docker 20-mine.plugin.sh <<'HOOK'
+docker_diagnose() { echo "unterminated
+HOOK
+  run oshbx "$d" pull
+  assert_failure
+  assert_output --partial "the plugin docker: the drop-in $OSHBX_CFG/plugins/docker.d/20-mine.plugin.sh doesn't parse:"
+  assert_output --partial "$(bash -n "$OSHBX_CFG/plugins/docker.d/20-mine.plugin.sh" 2>&1)"
+  assert_output --partial "run 'oshbx plugins disable docker' to turn it off"
+  assert_not_called '^openshell sandbox '
+}
+
+@test "plugin-api: A profile drop-in (A profile replaced): the profile.yaml of the drop-in directory is the profile of the plugin, and the wants name it without every tool" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  use_bundled plugin docker-mcp
+  write_drop_in docker-mcp profile.yaml <<'YAML'
+id: mcp-gateway
+env_vars: [MINE_TOKEN]
+YAML
+  run oshbx "$BATS_TEST_TMPDIR" plugins wants docker-mcp
+  assert_success
+  assert_output --partial 'profile.yaml: profile mcp-gateway'
+  refute_output --partial 'mcp: every tool'
+}
+
+@test "plugin-api: A profile drop-in (A profile given): a plugin without a profile.yaml gets the one of its drop-in directory" {
+  write_plugin mine </dev/null
+  write_drop_in mine profile.yaml <<'YAML'
+id: mine
+env_vars: [MINE_KEY]
+YAML
+  write_plugin pass <<'PLUGIN'
+pass_credential() { echo from-pass; }
+PLUGIN
+  export MOCK_PROFILES=import
+  run oshbx "$BATS_TEST_TMPDIR" setup
+  assert_success
+  assert_output --partial '==> profile import: mine'
+  assert_file_contains "$MOCK_LOG" '^  MINE_KEY=from-pass$'
+  run oshbx "$BATS_TEST_TMPDIR" plugins wants mine
+  assert_output --partial 'profile.yaml: profile mine'
 }
 
 @test "plugin-api: Instruction lines (A plugin with a line): the file holds the heading of the plugin and its line under it" {

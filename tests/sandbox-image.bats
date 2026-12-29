@@ -52,6 +52,40 @@ built_once() {
   assert_matches "${lines[3]}" ' --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox '
 }
 
+@test "sandbox-image: The chain of layers (A layer of the base's drop-ins): the image/ of bases/<base>.d builds right after the base" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_off a
+  stub_harness claude
+  write_plugin pass </dev/null
+  with_layer plugin claude
+  with_layer base alpine.d
+  run oshbx "$d" rebuild
+  assert_success
+  assert_output --partial '==> image build: layer alpine.d'
+  run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
+  assert_output "$(printf 'docker build context: alpine.d-marker\ndocker build context: claude-marker')"
+  run builds
+  assert_equal 3 "${#lines[@]}"
+  assert_equal oshbx-sandbox "$(tag_of "${lines[2]}")"
+}
+
+@test "sandbox-image: The chain of layers (A layer of a plugin's drop-ins): the image/ of the drop-in directory of a plugin builds right after the layer of the plugin" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_off a
+  stub_harness claude
+  write_plugin mise </dev/null
+  with_layer plugin claude
+  with_layer plugin claude.d
+  trust claude
+  with_layer plugin mise
+  run oshbx "$d" rebuild
+  assert_success
+  run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
+  assert_output "$(printf 'docker build context: claude-marker\ndocker build context: claude.d-marker\ndocker build context: mise-marker')"
+}
+
 @test "sandbox-image: Form of a layer (The tag is passed on): each layer's build receives the tag of the stage before it as BASE" {
   local d="$BATS_TEST_TMPDIR/proj" base t1 t2
   four_stages
@@ -146,6 +180,62 @@ built_once() {
   assert_output --partial "base= in $OSHBX_CFG/config"
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-image: A drop-in directory of the base (Left out of the bases): a bases/<base>.d is no base, and the remedy for a misspelt base names the bases alone" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  with_layer base alpine.d
+  printf 'base=alpin\n' >>"$OSHBX_CFG/config"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "the bases there are alpine."
+}
+
+@test "sandbox-image: A drop-in directory of the base (A name that is no base): oshbx warns once that a bases/*.d names no base, and says to rename it or remove it" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  mkdir -p -- "$OSHBX_CFG/bases/debuan.d"
+  : >"$OSHBX_CFG/bases/debuan.d/debuan.d-marker"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_line --regexp '^WARNING: bases/debuan\.d names no base: rename it to <base>\.d or remove it$'
+  run grep -c 'names no base' <<<"$output"
+  assert_success
+  assert_output 1
+  assert_not_called 'docker build context: debuan.d-marker'
+}
+
+@test "sandbox-image: A drop-in directory of the base (No Dockerfile): an image/ without a Dockerfile stops oshbx before anything runs, which names the directory and the fix" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  mkdir -p -- "$OSHBX_CFG/bases/alpine.d/image"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "the layer of alpine.d has no Dockerfile: $OSHBX_CFG/bases/alpine.d/image/Dockerfile (add one, or remove the image directory)"
+  assert_not_called '^docker build --'
+}
+
+@test "sandbox-image: A drop-in directory of the base (A file changed): a changed file of the layer of <base>.d builds the chain again at the next start" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  with_layer base alpine.d
+  with_layer plugin a
+  harness_binary a 'true'
+  run oshbx "$d"
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build context: alpine.d-marker$'
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  refute_output --partial 'image build'
+  printf 'x' >>"$OSHBX_CFG/bases/alpine.d/image/alpine.d-marker"
+  edited "$d"
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_output --partial '==> image build: oshbx-sandbox'
+  assert_output --partial "==> sandbox layout, image, mount or policy changed: replacing $(sb_name "$d")"
 }
 
 @test "sandbox-image: The inputs of an image (The label): oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {

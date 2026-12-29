@@ -138,7 +138,7 @@ declare -A OSHBX_PERSIST_BY=() OSHBX_ONCE=() OSHBX_DRIVER_CMD=() OSHBX_NETWORK_R
 declare -A CFG_DEFAULT=() GROUP_NOUN=([harness]=harness [credential]='credential plugin')
 declare -A GROUP_PLURAL=([harness]=harnesses [credential]='credential plugins')
 OSHBX_PLUGINS=() OSHBX_NO_HARNESS=() OSHBX_SANDBOX_SH=() OSHBX_MOUNTS=() OSHBX_PERSIST=() CFG_PLUGINS=()
-OSHBX_CACHE=() OSHBX_PLUGIN_SH=() OSHBX_KEEP=() OSHBX_MOUNT_DECL=() OSHBX_COPY=() OSHBX_CLEAN=()
+OSHBX_CACHE=() OSHBX_PLUGIN_SH=() OSHBX_KEEP=() OSHBX_MOUNT_DECL=() OSHBX_COPY=() OSHBX_CREDENTIAL=() OSHBX_CLEAN=()
 OSHBX_AFTER_PUSH=() OSHBX_CHECK_IMAGE=() OSHBX_DIAGNOSE=() OSHBX_INSTRUCT=()
 declare -A OSHBX_CACHE_BY=()
 # shellcheck disable=SC2034  # the globals below are written here and read in the libraries

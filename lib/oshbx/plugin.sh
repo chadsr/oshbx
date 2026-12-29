@@ -2,24 +2,29 @@
 # The globals this file fills are read by the other libraries and by the entry point.
 # shellcheck disable=SC2004,SC2034,SC2094,SC2153
 
-# Loads every plugin that is on, reading the conf and the drop-ins of each. The checks and the trust
-# come next, and the plugin.sh of each last.
+# Loads every plugin that is on: conf and drop-ins, checks, trust, then each plugin.sh with its *.plugin.sh.
 load_plugins() {
-  local name
+  local name f
+  local -a host_files=()
   OSHBX_PLUGINS=() OSHBX_NO_HARNESS=() OSHBX_SANDBOX_SH=()
   OSHBX_PLUGIN_GROUP=() OSHBX_DIR=() OSHBX_HARNESS_CMD=() OSHBX_ONCE=() OSHBX_DRIVER_CMD=()
-  OSHBX_KEEP=() OSHBX_MOUNT_DECL=() OSHBX_COPY=() OSHBX_CLEAN=() OSHBX_AFTER_PUSH=() OSHBX_CHECK_IMAGE=()
+  OSHBX_KEEP=() OSHBX_MOUNT_DECL=() OSHBX_COPY=() OSHBX_CREDENTIAL=() OSHBX_CLEAN=() OSHBX_AFTER_PUSH=()
+  OSHBX_CHECK_IMAGE=()
   OSHBX_DIAGNOSE=() OSHBX_INSTRUCT=()
   while IFS= read -r name; do load_plugin "$name"; done < <(plugins_enabled)
   conf_check
   trust_check
   dropin_orphans_warn
   for name in "${OSHBX_PLUGINS[@]}"; do
-    [[ -f "${OSHBX_DIR[$name]}/plugin.sh" ]] || continue
+    host_files=()
+    [[ ! -f "${OSHBX_DIR[$name]}/plugin.sh" ]] || host_files=("${OSHBX_DIR[$name]}/plugin.sh")
+    while IFS= read -r f; do host_files+=("$OSHBX_CFG/plugins/$name.d/$f"); done < <(plugin_dropins "$name" pluginsh)
+    ((${#host_files[@]})) || continue
     OSHBX_PLUGIN=$name OSHBX_PLUGIN_DIR=${OSHBX_DIR[$name]}
-    # Without the directive below, shellcheck cannot know the file and loops on this source.
-    # shellcheck source=/dev/null
-    source "${OSHBX_DIR[$name]}/plugin.sh"
+    for f in "${host_files[@]}"; do
+      # shellcheck source=/dev/null
+      source "$f"
+    done
   done
   bind_driver
 }
@@ -45,6 +50,13 @@ plugin_dir() {
 }
 
 plugin_bundled() { [[ "${OSHBX_DIR[$1]}" == "$OSHBX_ROOT/plugins/$1" ]]; }
+
+# The profile of plugin $1: the profile.yaml of its drop-in directory when it holds one, and else its own.
+plugin_profile_file() {
+  local f="$OSHBX_CFG/plugins/$1.d/profile.yaml"
+  [[ -f "$f" ]] || f="$(plugin_dir "$1")/profile.yaml"
+  echo "$f"
+}
 
 # True when the directory has one of the six files that make a plugin.
 plugin_there() {
@@ -112,6 +124,14 @@ plugin_prepare() {
     fi
     OSHBX_PLUGIN_SH+=("$f")
   done < <(plugin_dropins "$name" sh)
+  # Host code, as plugin.sh: bash parses it.
+  while IFS= read -r sh; do
+    f="$OSHBX_CFG/plugins/$name.d/$sh"
+    if ! out="$(bash -n "$f" 2>&1)"; then
+      die "the plugin ${name}: the drop-in ${f} doesn't parse: ${out}" \
+        "run 'oshbx plugins disable ${name}' to turn it off"
+    fi
+  done < <(plugin_dropins "$name" pluginsh)
 }
 
 # Read the conf of plugin $1 and then its *.conf drop-ins, in name order. Run it after plugin_prepare.
@@ -142,10 +162,9 @@ plugins_of() {
   done < <(plugins_enabled)
 }
 
-# The files of the drop-in directory of plugin $1 with the suffix $2 (conf, sh, yaml), or every drop-in with
-# `all`, in name order. A name that starts with . or #, or ends with ~, is nothing.
-plugin_dropins() {
-  local LC_ALL=C dir="$OSHBX_CFG/plugins/$1.d" f
+# The drop-ins of directory $1 with suffix $2 (conf, sh, pluginsh, yaml), or all with `all`, in name order.
+dropins_of() {
+  local LC_ALL=C dir="$1" f
   [[ -d "$dir" ]] || return 0
   for f in "$dir"/*; do
     [[ -e "$f" || -L "$f" ]] || continue
@@ -154,19 +173,32 @@ plugin_dropins() {
     case "$f" in
     .* | \#* | *~) continue ;;
     esac
-    [[ "$2" == all || "$f" == *."$2" ]] && printf '%s\n' "$f"
+    case "$2:$f" in
+    sh:*.plugin.sh | yaml:profile.yaml) continue ;;
+    all:* | conf:*.conf | sh:*.sh | pluginsh:*.plugin.sh | yaml:*.yaml) printf '%s\n' "$f" ;;
+    esac
   done
 }
 
-# Stop unless every drop-in of plugin $1 is a regular file named *.conf, *.sh or *.yaml.
+# The drop-ins of the drop-in directory of plugin $1.
+plugin_dropins() { dropins_of "$OSHBX_CFG/plugins/$1.d" "$2"; }
+
+# Stop unless each drop-in of plugin $1 is of a known kind, with no newline in a name under image/.
 plugin_dropins_check() {
-  local f p
+  local f p image
   local -a drops=()
+  for image in "$OSHBX_PLUGIN_DIR/image" "$OSHBX_CFG/plugins/$1.d/image"; do
+    [[ ! -d "$image" || -z "$(find -L "$image" -name $'*\n*' -print -quit)" ]] ||
+      die "the plugin $1: a file under ${image} has a newline in its name, which no hash can name" "Rename the file"
+  done
   mapfile -t drops < <(plugin_dropins "$1" all)
   for f in "${drops[@]}"; do
     p="$OSHBX_CFG/plugins/$1.d/$f"
-    [[ -f "$p" && ("$f" == *.conf || "$f" == *.sh || "$f" == *.yaml) ]] ||
-      die "the plugin $1: ${p} is no drop-in: a drop-in is a regular file that ends in .conf, .sh or .yaml"
+    [[ "$f" != image || ! -d "$p" ]] || continue
+    # *.plugin.sh and profile.yaml end in .sh and .yaml too.
+    case "$f" in *.conf | *.sh | *.yaml) [[ -f "$p" ]] && continue ;; esac
+    die "the plugin $1: ${p} is no drop-in: a drop-in is a regular file that ends in .conf, .sh, .yaml or" \
+      ".plugin.sh, a directory image, or a profile.yaml"
   done
 }
 
@@ -184,10 +216,16 @@ dropin_orphans() {
 }
 
 dropin_orphans_warn() {
-  local d
+  local d name
   while IFS= read -r d; do
     echo "WARNING: plugins/${d} names no plugin: rename it to <plugin>.d or remove it" >&2
   done < <(dropin_orphans)
+  for d in "$OSHBX_CFG"/bases/*.d; do
+    [[ -d "$d" ]] || continue
+    name=${d##*/}
+    [[ -d "${d%.d}" || -d "$OSHBX_ROOT/bases/${name%.d}" ]] ||
+      echo "WARNING: bases/${name} names no base: rename it to <base>.d or remove it" >&2
+  done
 }
 
 # Reads the KEY VALUE lines of a conf or of a conf drop-in, never sourcing it. CONF_FILE, CONF_DROPIN and
@@ -218,7 +256,8 @@ conf_key() {
     OSHBX_NETWORK_RESET[$OSHBX_PLUGIN]=x
     return
   fi
-  local known=" description harness driver persist cache mount copy clean after_push check_image instruct diagnose "
+  local known=" description harness driver persist cache mount copy credential clean after_push check_image "
+  known+="instruct diagnose "
   case "$known" in
   *" $key "*) ;;
   *) conf_refuse "oshbx doesn't know the key ${key}" ;;
@@ -228,7 +267,7 @@ conf_key() {
   fi
   if [[ -z "$raw" ]]; then
     if [[ -n "$CONF_DROPIN" ]]; then
-      local resettable=" persist cache mount copy instruct diagnose " runs=" clean after_push check_image "
+      local resettable=" persist cache mount copy credential instruct diagnose " runs=" clean after_push check_image "
       case "$resettable" in
       *" $key "*)
         conf_reset "$key"; return
@@ -277,13 +316,22 @@ conf_key() {
     read -r -a words <<<"$value"
     ((${#words[@]} >= 2)) || conf_refuse "the form is: copy HOSTDIR SANDBOXDIR [ENTRY...]"
     conf_path "${words[0]}" || conf_refuse "$CONF_WHY"
-    conf_copy_src "${words[0]}" || conf_refuse "$CONF_WHY"
+    conf_home_src copy "${words[0]}" || conf_refuse "$CONF_WHY"
     conf_path "${words[1]}" || conf_refuse "$CONF_WHY"
     for e in "${words[@]:2}"; do
       [[ "$e" != */* && "$e" != . && "$e" != .. ]] ||
         conf_refuse "not a name of an entry: '${e}' (a name alone: no slash, . or ..)"
     done
     OSHBX_COPY+=("$OSHBX_PLUGIN"$'\t'"${words[0]}"$'\t'"${words[1]}"$'\t'"${words[*]:2}")
+    ;;
+  credential)
+    read -r -a words <<<"$value"
+    [[ ${#words[@]} == 2 ]] || conf_refuse "the form is: credential VAR PATH"
+    # A ~ at the start of the path is seen here alone.
+    conf_expand 'words[1]' "${words[1]}" || conf_refuse "$CONF_WHY"
+    conf_path "${words[1]}" || conf_refuse "$CONF_WHY"
+    conf_home_src credential "${words[1]}" || conf_refuse "$CONF_WHY"
+    OSHBX_CREDENTIAL+=("$OSHBX_PLUGIN"$'\t'"${words[0]}"$'\t'"${words[1]}")
     ;;
   clean | after_push)
     conf_expand _ "$raw" || conf_refuse "$CONF_WHY"
@@ -457,9 +505,15 @@ conf_fn() {
 }
 
 # The path $1 with every link of it followed, as far as the path exists.
+# A link at the end resolves to its target, there or gone.
 conf_resolve() {
-  local p=$1 rest="" up
-  while [[ ! -e "$p" ]]; do
+  local p=$1 rest="" up i=0
+  while ((i++ < 40)) && [[ -L "$p" ]]; do
+    up="$(readlink -- "$p")"
+    [[ "$up" == /* ]] || up="${p%/*}/$up"
+    p=$up
+  done
+  while [[ ! -d "$p" ]]; do
     rest="/${p##*/}$rest"
     p=${p%/*}
     p=${p:-/}
@@ -469,22 +523,24 @@ conf_resolve() {
   echo "${up}${rest}"
 }
 
-# True when SRC, the source of a copy line, is below the home directory and isn't one oshbx refuses.
-conf_copy_src() {
-  local src=$1 real home refused r
+# True when SRC, of a copy or a credential line, is below the home directory and in no refused place.
+conf_home_src() {
+  local key=$1 src=$2 thing="a directory" real home refused r
+  [[ "$key" != credential ]] || thing="a regular file"
   real="$(conf_resolve "$src")"
   home="$(cd -P -- "$HOME" 2>/dev/null && pwd -P)" || home=$HOME
-  CONF_WHY="a copy may read a directory below the home directory alone: ${src} resolves to ${real}"
+  CONF_WHY="a ${key} may read ${thing} below the home directory alone: ${src} resolves to ${real}"
   [[ "$real" == "$home"/* ]] || return 1
   # shellcheck disable=SC2206  # each path is one word
   local -a refused_paths=("$HOME/.ssh" "$HOME/.gnupg" "$HOME/.aws" "$HOME/.password-store" "$OPENSHELL_CFG"
     "$OSHBX_CFG" "$STATE_DIR")
   for refused in "${refused_paths[@]}"; do
     r="$(conf_resolve "$refused")"
-    CONF_WHY="a copy may not read ${refused}, nor a directory that contains it: ${src} resolves to ${real}"
+    CONF_WHY="a ${key} may not read ${refused}, nor a directory that contains it: ${src} resolves to ${real}"
     [[ "$real" != "$r" && "$real" != "$r"/* && "$r" != "$real"/* ]] || return 1
   done
-  return 0
+  CONF_WHY="a credential reads a regular file alone: ${src} is no regular file"
+  [[ "$key" != credential || ! -e "$src" || -f "$src" ]]
 }
 
 # A key alone in a drop-in: every line of that key read before for the plugin is dropped.
@@ -500,6 +556,7 @@ conf_reset() {
     ;;
   mount) conf_reset_arr OSHBX_MOUNT_DECL "$name" ;;
   copy) conf_reset_arr OSHBX_COPY "$name" ;;
+  credential) conf_reset_arr OSHBX_CREDENTIAL "$name" ;;
   instruct) conf_reset_arr OSHBX_INSTRUCT "$name" ;;
   diagnose) conf_reset_arr OSHBX_DIAGNOSE "$name" ;;
   esac
@@ -602,9 +659,9 @@ plugin_confs() {
   while IFS= read -r f; do echo "$OSHBX_CFG/plugins/$name.d/$f"; done < <(plugin_dropins "$name" conf)
 }
 
-# The files of plugin NAME at DIR that oshbx reads, relative to DIR, a drop-in as .d/FILE. Sorted.
+# The files oshbx reads of plugin NAME at DIR, relative to DIR, its drop-ins as .d/FILE. Sorted.
 plugin_files() {
-  local name=$1 dir=$2 f
+  local name=$1 dir=$2 f image="$OSHBX_CFG/plugins/$1.d/image"
   for f in plugin.conf plugin.sh sandbox.sh profile.yaml network.yaml; do
     [[ ! -f "$dir/$f" ]] || printf '%s\n' "$f"
   done
@@ -612,21 +669,28 @@ plugin_files() {
     while IFS= read -r f; do printf '%s\n' "${f#"$dir"/}"; done < <(find -L "$dir/image" -type f)
   fi
   while IFS= read -r f; do printf '.d/%s\n' "$f"; done < <(plugin_dropins "$name" all)
+  if [[ -d "$image" ]]; then
+    while IFS= read -r f; do printf '.d/image/%s\n' "${f#"$image"/}"; done < <(find -L "$image" -type f)
+  fi
 }
 
-# The wants of plugin NAME at DIR, read with grep and never by sourcing, one to a line.
-# Says why on stderr and returns 1 when a conf line is refused.
+# The wants of plugin NAME at DIR, read with grep and never sourced. With ALONE, of its drop-ins alone.
 plugin_wants() {
-  local name=$1 dir=$2 f line key value expanded fn
+  local name=$1 dir=$2 alone=${3:-} f line key value expanded fn
+  local drop="$OSHBX_CFG/plugins/$name.d" profile pfx
   local -a confs=() shell_files=()
   mapfile -t confs < <(plugin_confs "$name" "$dir")
-  value="$(grep -hE '^[[:space:]]*description[[:space:]]+' "${confs[@]}" 2>/dev/null </dev/null | tail -n 1 |
-    sed -E 's/^[[:space:]]*description[[:space:]]+//')"
-  printf '%s' "$name"
-  [[ -z "$value" ]] || printf ': %s' "$value"
-  echo
+  if [[ -n "$alone" ]]; then
+    echo "drop-ins of $name"
+  else
+    value="$(grep -hE '^[[:space:]]*description[[:space:]]+' "${confs[@]}" 2>/dev/null </dev/null | tail -n 1 |
+      sed -E 's/^[[:space:]]*description[[:space:]]+//')"
+    printf '%s' "$name"
+    [[ -z "$value" ]] || printf ': %s' "$value"
+    echo
+  fi
   for f in "${confs[@]}"; do
-    [[ -f "$f" ]] || continue
+    [[ -f "$f" && (-z "$alone" || "$f" != "$dir/plugin.conf") ]] || continue
     while IFS= read -r line || [[ -n "$line" ]]; do
       line="${line#"${line%%[![:space:]]*}"}"
       [[ -z "$line" || "$line" == \#* ]] && continue
@@ -642,8 +706,8 @@ plugin_wants() {
       [[ "$key" != driver ]] || printf 'host command %s\n' "$expanded"
     done <"$f"
   done
-  [[ ! -f "$dir/plugin.sh" ]] || echo "host code"
-  shell_files=("$dir/sandbox.sh")
+  [[ -n "$alone" || ! -f "$dir/plugin.sh" ]] || echo "host code"
+  [[ -n "$alone" ]] || shell_files=("$dir/sandbox.sh")
   while IFS= read -r f; do shell_files+=("$OSHBX_CFG/plugins/$name.d/$f"); done < <(plugin_dropins "$name" sh)
   for f in "${shell_files[@]}"; do
     [[ -f "$f" ]] || continue
@@ -652,14 +716,21 @@ plugin_wants() {
         if [[ "$f" == "$dir/sandbox.sh" ]]; then echo "sandbox $fn"; else echo "${f##*/}: sandbox $fn"; fi
       done
   done
-  if [[ -d "$dir/image" ]]; then
+  if [[ -z "$alone" && -d "$dir/image" ]]; then
     while IFS= read -r f; do printf 'layer %s\n' "${f#"$dir"/}"; done < <(find -L "$dir/image" -type f | LC_ALL=C sort)
   fi
-  [[ ! -f "$dir/network.yaml" ]] || echo "network rules of $dir/network.yaml"
+  [[ -n "$alone" || ! -f "$dir/network.yaml" ]] || echo "network rules of $dir/network.yaml"
   while IFS= read -r f; do echo "network rules of $OSHBX_CFG/plugins/$name.d/$f"; done < <(plugin_dropins "$name" yaml)
-  if [[ -f "$dir/profile.yaml" ]]; then
-    echo "profile $(awk '/^id:/{print $2; exit}' "$dir/profile.yaml")"
-    grep -qE '^[[:space:]]*allow_all_known_mcp_methods:[[:space:]]*true' "$dir/profile.yaml" && echo "mcp: every tool"
+  if [[ -d "$drop/image" ]]; then
+    while IFS= read -r f; do echo "image: layer image/${f#"$drop/image/"}"; done \
+      < <(find -L "$drop/image" -type f | LC_ALL=C sort)
+  fi
+  while IFS= read -r f; do echo "${f}: host code"; done < <(plugin_dropins "$name" pluginsh)
+  profile="$dir/profile.yaml" pfx=""
+  [[ ! -f "$drop/profile.yaml" ]] || { profile="$drop/profile.yaml" pfx="profile.yaml: "; }
+  if [[ -f "$profile" && (-z "$alone" || -n "$pfx") ]]; then
+    echo "${pfx}profile $(awk '/^id:/{print $2; exit}' "$profile")"
+    grep -qE '^[[:space:]]*allow_all_known_mcp_methods:[[:space:]]*true' "$profile" && echo "${pfx}mcp: every tool"
   fi
   return 0
 }
@@ -674,12 +745,13 @@ copy_diff() {
       else if (index($3, b) == 1) print substr($3, length(b) + 1) "/" $4 }' || true
 }
 
-# One sha256sum line per file oshbx reads of plugin $1 of the configuration folder.
+# One sha256sum line per file oshbx reads of plugin $1, or of the drop-ins alone for $1.d.
 trust_hashes() {
-  local name=$1 f out
+  local name=${1%.d} f out
   local -a files=() args=()
   mapfile -t files < <(plugin_files "$name" "$OSHBX_CFG/plugins/$name" | LC_ALL=C sort)
   for f in "${files[@]}"; do
+    [[ "$1" != *.d || "$f" == .d/* ]] || continue
     if [[ "$f" == .d/* ]]; then args+=("$name.d/${f#.d/}"); else args+=("$name/$f"); fi
   done
   ((${#args[@]})) || return 0
@@ -700,28 +772,34 @@ trust_record_part() {
   if [[ "${2:-}" == wants ]]; then awk '/^--$/{f = 1; next} !f' "$rec"; else awk 'f; /^--$/{f = 1}' "$rec"; fi
 }
 
-# Writes the record of plugin $1 of the configuration folder. The wants shown come first, and the hash of
-# each file follows a separator line.
+# The wants behind record $1: those of plugin NAME, or of the drop-ins alone of NAME.d.
+trust_wants() {
+  local name=${1%.d} alone=""
+  [[ "$1" != *.d ]] || alone=alone
+  plugin_wants "$name" "$OSHBX_CFG/plugins/$name" "${alone:+"$alone"}"
+}
+
+# Writes the record of plugin $1, or of the drop-ins of bundled plugin $1.d: the wants, then the hashes.
 # Returns 1, saying why on stderr, when it can't.
 trust_record() {
-  local name=$1 rec="$STATE_DIR/trust/$1" err
+  local rec="$STATE_DIR/trust/$1" err
   err="$({
     mkdir -p -- "$STATE_DIR/trust" &&
       {
-        plugin_wants "$name" "$OSHBX_CFG/plugins/$name"
+        trust_wants "$1"
         echo --
-        trust_hashes "$name"
+        trust_hashes "$1"
       } >"$rec.tmp" &&
       mv -f -- "$rec.tmp" "$rec"
   } 2>&1)" || {
-    echo "cannot record the trust of ${name}: ${err:-the state folder cannot be written}" >&2
+    echo "cannot record the trust of ${1}: ${err:-the state folder cannot be written}" >&2
     return 1
   }
 }
 
-trust_forget() { rm -f -- "$STATE_DIR/trust/$1"; }
+trust_forget() { rm -f -- "$STATE_DIR/trust/$1" "$STATE_DIR/trust/$1.d"; }
 
-# Prints untrusted, changed or trusted for plugin $1 of the configuration folder.
+# Prints untrusted, changed or trusted for plugin $1 of the configuration folder, or for $1.d.
 trust_state() {
   local rec="$STATE_DIR/trust/$1"
   [[ -f "$rec" ]] || {
@@ -731,9 +809,9 @@ trust_state() {
   if [[ "$(trust_record_part "$1")" == "$(trust_hashes "$1")" ]]; then echo trusted; else echo changed; fi
 }
 
-# The want lines added (+) and removed (-) since the record of plugin $1, and the files that differ.
+# The want lines added (+) and removed (-) since the record of plugin $1 or of $1.d, and the files that differ.
 trust_diff() {
-  diff -u <(trust_record_part "$1" wants) <(plugin_wants "$1" "$OSHBX_CFG/plugins/$1") | tail -n +3 |
+  diff -u <(trust_record_part "$1" wants) <(trust_wants "$1") | tail -n +3 |
     sed -n -e 's/^+/+ /p' -e 's/^-/- /p' || true
   diff -u <(trust_record_part "$1") <(trust_hashes "$1") | tail -n +3 | awk '
     /^-/ { old[$2] = 1 }
@@ -744,27 +822,56 @@ trust_diff() {
     }' || true
 }
 
-# Stops when a plugin of the configuration folder that is on has no record or another hash than its record.
+# The noun for records $@: plugin NAME, the drop-ins of NAME.d, or the plugins when all are plugins'.
+trust_noun() {
+  local name dropins=0
+  local -a nouns=()
+  for name in "$@"; do
+    if [[ "$name" == *.d ]]; then
+      nouns+=("drop-ins of ${name%.d}")
+      dropins=1
+    else nouns+=("plugin $name"); fi
+  done
+  if ((${#} > 1)) && ((dropins == 0)); then
+    echo "the plugins $(and_words "$@")"
+  else
+    echo "the $(and_words "${nouns[@]}")"
+  fi
+}
+
+# Stops when a plugin of the configuration folder that is on has no record or another hash than its record, and
+# when the drop-in directory of a bundled plugin that is on has a drop-in in it and no record, or another hash.
 trust_check() {
-  local name state
-  local -a bad=() changed=() sorted=() msg=()
+  local name state be=is it=it was=was
+  local -a bad=() changed=() sorted=() msg=() plugins=()
   for name in "${OSHBX_PLUGINS[@]}"; do
-    plugin_bundled "$name" && continue
+    if plugin_bundled "$name"; then
+      if [[ -z "$(plugin_dropins "$name" all)" ]]; then
+        trust_forget "$name" || true
+        continue
+      fi
+      name="$name.d"
+    fi
     state="$(trust_state "$name")"
     [[ "$state" == trusted ]] || bad+=("$name")
     [[ "$state" != changed ]] || changed+=("$name")
   done
   ((${#bad[@]})) || return 0
   mapfile -t sorted < <(printf '%s\n' "${bad[@]}" | LC_ALL=C sort)
-  if ((${#sorted[@]} == 1)) && ((${#changed[@]} == 0)); then
-    msg=("the plugin ${sorted[0]} is on and was never trusted: run 'oshbx plugins enable ${sorted[0]}'")
-  elif ((${#sorted[@]} == 1)); then
-    msg=("the plugin ${sorted[0]} changed since it was trusted: run 'oshbx plugins enable ${sorted[0]}'")
+  for name in "${sorted[@]}"; do plugins+=("${name%.d}"); done
+  if ((${#sorted[@]} > 1)); then
+    msg=("$(trust_noun "${sorted[@]}") are on and not trusted as they are:" "run 'oshbx plugins enable ${plugins[*]}'")
   else
-    msg=("the plugins $(and_words "${sorted[@]}") are on and not trusted as they are:"
-      "run 'oshbx plugins enable ${sorted[*]}'")
+    [[ "${sorted[0]}" != *.d ]] || {
+      be=are it=they was=were
+    }
+    if ((${#changed[@]} == 0)); then
+      msg=("$(trust_noun "${sorted[0]}") $be on and $was never trusted: run 'oshbx plugins enable ${plugins[0]}'")
+    else
+      msg=("$(trust_noun "${sorted[0]}") changed since $it $was trusted: run 'oshbx plugins enable ${plugins[0]}'")
+    fi
   fi
-  for name in "${changed[@]}"; do msg+=($'\n  '"${name}:"$'\n'"$(trust_diff "$name" | sed 's/^/    /')"); done
+  for name in "${changed[@]}"; do msg+=($'\n  '"${name%.d}:"$'\n'"$(trust_diff "$name" | sed 's/^/    /')"); done
   ((${#changed[@]} == 0)) || msg+=($'\n'"to turn one off instead: run 'oshbx plugins disable NAME'")
   die "${msg[*]}"
 }
@@ -822,7 +929,11 @@ plugin_list() {
     [[ ! -f "$path/plugin.sh" ]] || tier=code
     trust=-
     if [[ "$on" == on ]]; then
-      if [[ "$path" == "$OSHBX_ROOT/plugins/$name" ]]; then trust=trusted; else trust="$(trust_state "$name")"; fi
+      if [[ "$path" != "$OSHBX_ROOT/plugins/$name" ]]; then
+        trust="$(trust_state "$name")"
+      elif ((${#drops[@]})); then
+        trust="$(trust_state "$name.d")"
+      else trust=trusted; fi
     fi
     key="${on_rank}${rank}${def_rank}${name}"
     keys+=("$key"$'\t'"$label"$'\t'"$on"$'\t'"$mark"$'\t'"$name"$'\t'"$from"$'\t'"$tier"$'\t'"$trust")
@@ -885,10 +996,10 @@ driver_conflict() {
   done
 }
 
-# Turn on each plugin named: a bundled one at once, one of the configuration folder once the user agrees.
+# Turn on each plugin named, a bundled one with its drop-ins once the user agrees. Lists hold record names.
 enable_plugins() {
-  local name dir answer yes=${PLUGINS_YES:-0} new_driver=""
-  local -a already=() plain=() ask=() agreed=() refused=() names=("${CFG_PLUGINS[@]}") left=() valid=()
+  local name rec dir answer yes=${PLUGINS_YES:-0} new_driver="" subject changed question
+  local -a already=() plain=() ask=() agreed=() refused=() names=("${CFG_PLUGINS[@]}") left=() valid=() dropins=()
   # Every refusal comes before any question.
   for name in "$@"; do
     plugin_name_ok "$name"
@@ -921,43 +1032,63 @@ enable_plugins() {
       driver_conflict "$name"
       new_driver=$name
     fi
+    mapfile -t dropins < <(plugin_dropins "$name" all)
     if [[ ! -d "$OSHBX_CFG/plugins/$name" ]]; then
-      if is_on "$name"; then already+=("$name"); else plain+=("$name"); fi
+      if ((${#dropins[@]})); then
+        if is_on "$name" && [[ "$(trust_state "$name.d")" == trusted ]]; then
+          already+=("$name.d")
+        else ask+=("$name.d"); fi
+      elif is_on "$name"; then already+=("$name"); else plain+=("$name"); fi
     elif is_on "$name" && [[ "$(trust_state "$name")" == trusted ]]; then already+=("$name"); else ask+=("$name"); fi
   done
-  for name in "${ask[@]}"; do
+  for rec in "${ask[@]}"; do
+    name=${rec%.d}
+    if [[ "$rec" == *.d ]]; then
+      subject="the drop-ins of ${name} ask" changed="they changed since they were trusted:"
+      question="Trust the drop-ins of ${name}? [y/N]"
+    else
+      subject="the plugin ${name} asks" changed="it changed since it was trusted:" question="Turn ${name} on? [y/N]"
+    fi
     answer=yes
     if ((yes == 0)); then
-      echo "the plugin ${name} asks for:"
-      if is_on "$name" && [[ "$(trust_state "$name")" == changed ]]; then
-        echo "it changed since it was trusted:"
-        trust_diff "$name"
+      echo "${subject} for:"
+      if is_on "$name" && [[ "$(trust_state "$rec")" == changed ]]; then
+        echo "$changed"
+        trust_diff "$rec"
       else
-        plugin_wants "$name" "$OSHBX_CFG/plugins/$name" || die "the plugin ${name}: a conf line is refused"
-        [[ ! -d "$OSHBX_ROOT/plugins/$name" ]] ||
+        trust_wants "$rec" || die "the plugin ${name}: a conf line is refused"
+        [[ "$rec" == *.d || ! -d "$OSHBX_ROOT/plugins/$name" ]] ||
           echo "replaces the bundled ${name}; files that differ: $(copy_diff "$name" | paste -sd' ' -)"
       fi
-      printf 'Turn %s on? [y/N] ' "$name"
+      printf '%s ' "$question"
       answer=""
       IFS= read -r answer || echo "no answer: run 'oshbx plugins enable --yes ${name}'"
     fi
     case "$answer" in
-    y | yes) agreed+=("$name") ;;
+    y | yes) agreed+=("$rec") ;;
     *) refused+=("$name") ;;
     esac
   done
   # The record is written before config. A state folder that can't be written stops the command here,
   # before config changes.
-  for name in "${agreed[@]}"; do trust_record "$name" || exit 1; done
+  for rec in "${agreed[@]}"; do trust_record "$rec" || exit 1; done
   if ((${#plain[@]} || ${#agreed[@]})); then
     for name in "${names[@]}"; do
       if [[ "$name" =~ ^[a-z][a-z0-9-]*$ ]]; then valid+=("$name"); else left+=("$name"); fi
     done
-    config_set plugins "$(printf '%s\n' "${valid[@]}" "${plain[@]}" "${agreed[@]}" | LC_ALL=C sort -u | paste -sd' ' -)"
+    config_set plugins "$(printf '%s\n' "${valid[@]}" "${plain[@]}" "${agreed[@]%.d}" |
+      LC_ALL=C sort -u | paste -sd' ' -)"
     ((${#left[@]})) && log "left out of plugins=, as it is no name: ${left[*]}"
   fi
-  for name in "${plain[@]}" "${agreed[@]}"; do log "enabled ${name}"; done
-  for name in "${already[@]}"; do log "${name} is on already"; done
+  for rec in "${plain[@]}" "${agreed[@]}"; do
+    name=${rec%.d}
+    if [[ "$rec" == *.d ]] && is_on "$name"; then log "trusted the drop-ins of ${name}"; else log "enabled ${name}"; fi
+  done
+  for rec in "${already[@]}"; do
+    if [[ "$rec" == *.d ]]; then
+      log "${rec%.d} is on already, its drop-ins are trusted"
+    else log "${rec} is on already"; fi
+  done
   for name in "${refused[@]}"; do
     if is_on "$name"; then
       echo "${name} stays on as it was, and the next command stops on it: run 'oshbx plugins disable ${name}'"
@@ -992,7 +1123,7 @@ provider_remove() {
 # Turns off each plugin named: out of config and its record removed, and OpenShell forgets its provider
 # and its profile.
 disable_plugins() {
-  local name entry group
+  local name entry profile group
   local -a keep=() left=() confs=()
   for name in "$@"; do plugin_name_ok "$name"; done
   config_check
@@ -1011,13 +1142,14 @@ disable_plugins() {
       [[ "${CFG_DEFAULT[$group]-}" != "$name" ]] || config_set "$group" ""
     done
     entry="$(plugin_dir "$name")"
-    [[ ! -f "$entry/profile.yaml" ]] || provider_remove "$name" "$entry/profile.yaml"
+    profile="$(plugin_profile_file "$name")"
+    [[ ! -f "$profile" ]] || provider_remove "$name" "$profile"
     mapfile -t confs < <(plugin_confs "$name" "$entry")
     if ((${#confs[@]})) && grep -qE '^[[:space:]]*(persist|cache)[[:space:]]' "${confs[@]}"; then
       echo "what oshbx saved for ${name} stays and comes back when ${name} is turned on again"
     fi
-    if [[ -s "$STATE_DIR/profiles.sha256" ]] && grep -qF "  $entry/" "$STATE_DIR/profiles.sha256"; then
-      grep -v -F "  $entry/" "$STATE_DIR/profiles.sha256" >"$STATE_DIR/profiles.sha256.tmp" || true
+    if [[ -s "$STATE_DIR/profiles.sha256" ]] && grep -qF "  $profile" "$STATE_DIR/profiles.sha256"; then
+      grep -v -F "  $profile" "$STATE_DIR/profiles.sha256" >"$STATE_DIR/profiles.sha256.tmp" || true
       mv -f -- "$STATE_DIR/profiles.sha256.tmp" "$STATE_DIR/profiles.sha256"
     fi
   done

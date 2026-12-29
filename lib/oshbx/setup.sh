@@ -72,22 +72,23 @@ profile_optional() {
   ' "$1"
 }
 
-# Fill PROFILE_FILES: the *.yaml of the profiles folder, sorted, then the profile.yaml of each enabled plugin.
+# Fill PROFILE_FILES: the *.yaml of the profiles folder, sorted, then the profile of each enabled plugin.
 profile_files() {
-  local name
+  local name profile
   PROFILE_FILES=()
   mapfile -t PROFILE_FILES < <(find -H "$PROFILES_DIR" -maxdepth 1 -name '*.yaml' 2>/dev/null | sort)
   for name in "${OSHBX_PLUGINS[@]}"; do
-    [[ -f "${OSHBX_DIR[$name]}/profile.yaml" ]] || continue
-    PROFILE_FILES+=("${OSHBX_DIR[$name]}/profile.yaml")
+    profile="$(plugin_profile_file "$name")"
+    [[ -f "$profile" ]] || continue
+    PROFILE_FILES+=("$profile")
   done
 }
 
-# Print the enabled plugin whose profile.yaml is $1, if any.
+# Print the enabled plugin whose profile is $1, if any.
 profile_plugin() {
   local name
   for name in "${OSHBX_PLUGINS[@]}"; do
-    [[ "${OSHBX_DIR[$name]}/profile.yaml" != "$1" ]] || {
+    [[ "$(plugin_profile_file "$name")" != "$1" ]] || {
       echo "$name"; return
     }
   done
@@ -159,9 +160,35 @@ profiles_current() {
 }
 
 # Returns 0 with the value, 1 when the plugin has none, 2 after the hook's own error, 3 on any other status.
-# Each status but 0 prints why first.
+# Each status but 0 prints why first. A credential line of the conf gives the value before the hook is asked.
 credential() {
-  local name v rc=0 given=""
+  local name v rc=0 given="" e file
+  local -a lines=()
+  for e in "${OSHBX_CREDENTIAL[@]}"; do
+    [[ "${e#*$'\t'}" == "$1"$'\t'* ]] || continue
+    file=${e##*$'\t'}
+    # A file that isn't there or is empty is no value.
+    [[ -e "$file" ]] || {
+      echo "ERROR: the file of the credential $1, ${file}, isn't there" >&2
+      return 1
+    }
+    { mapfile -t lines <"$file"; } 2>/dev/null ||
+      {
+        echo "ERROR: the file of the credential $1, ${file}, can't be read" >&2; return 2
+      }
+    ((${#lines[@]} <= 1)) || given="more than one line"
+    [[ -z "$given" ]] || {
+      echo "ERROR: the file of the credential $1, ${file}, gives ${given}: a credential is one line" \
+        "that isn't empty" >&2
+      return 2
+    }
+    [[ -n "${lines[0]-}" ]] || {
+      echo "ERROR: the file of the credential $1, ${file}, is empty" >&2
+      return 1
+    }
+    printf '%s\n' "${lines[0]}"
+    return 0
+  done
   if ! name="$(pick credential 2>&1)"; then
     echo "ERROR: ${name#ERROR: }" >&2
     return 1
