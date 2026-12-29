@@ -111,7 +111,7 @@ CLOSING='a check failed: fix it, then run oshbx diagnose again'
   assert_success
   assert_line 'ok    compute driver of the gateway: not checked, the gateway does not say which one it runs'
   refute_output --partial 'FAIL'
-  # Names alone answer nothing either.
+  # Names alone don't answer it either.
   unset MOCK_GATEWAY_INFO_FAIL
   export MOCK_GATEWAY_DRIVER='docker podman'
   run oshbx "$d" diagnose

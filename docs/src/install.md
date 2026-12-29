@@ -40,7 +40,8 @@ Each release has a Debian package, a Fedora package, and a tarball.
 
 ### Debian package
 
-For Debian and Ubuntu:
+For Debian and Ubuntu, use the package.
+Install it with `apt`, as shown below.
 
 ```sh
 sudo apt install ./oshbx_X.Y.Z-1_all.deb

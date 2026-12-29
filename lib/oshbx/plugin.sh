@@ -77,7 +77,7 @@ load_plugin() {
 }
 
 # What loading a plugin and the words of plugins both need before its conf: the checks on the name and the
-# directory, then OSHBX_PLUGIN, OSHBX_DIR, OSHBX_PLUGIN_GROUP and OSHBX_PLUGIN_SH, the shell files of the sandbox.
+# directory. Then OSHBX_PLUGIN, OSHBX_DIR, OSHBX_PLUGIN_GROUP and OSHBX_PLUGIN_SH, the shell files of the sandbox.
 plugin_prepare() {
   local name=$1 dir="$OSHBX_CFG/plugins/$1" sh f out
   plugin_name_ok "$name"
@@ -364,13 +364,12 @@ conf_key() {
   esac
 }
 
-# Expands STRING into the variable $1: $NAME, ${NAME}, ${NAME:-default} and a ~ at its start.
-# A $ in another form makes it return 1.
-# Never eval: a quote, a backtick and $( are characters of the value. A $ in another form returns 1 with CONF_WHY.
+# Expands STRING into the variable $1: $NAME, ${NAME}, ${NAME:-default} and a ~ at its start, and returns 1
+# with CONF_WHY for a $ in another form. Never eval: a quote, a backtick and $( are characters of the value.
 conf_expand() {
   local __var=$1 __s=$2 __out="" __i=0 __n __c __rest __name __inner __def __depth __j
   CONF_DEPTH=${CONF_DEPTH:-0}
-  # shellcheck disable=SC2088  # the patterns compare a literal tilde
+  # shellcheck disable=SC2088  # the patterns match a plain "~"
   case "$__s" in
   "~" | "~ "* | "~/ "*) __s="$HOME${__s:1}" ;;
   "~/"*) __s="$HOME/${__s:2}" ;;
@@ -839,8 +838,8 @@ trust_noun() {
   fi
 }
 
-# Stops when a plugin of the configuration folder that is on has no record or another hash than its record, and
-# when the drop-in directory of a bundled plugin that is on has a drop-in in it and no record, or another hash.
+# Stops when a plugin of the configuration folder that is on has no record or another hash than its record.
+# Also when the drop-in directory of a bundled plugin that is on has a drop-in and no record, or another hash.
 trust_check() {
   local name state be=is it=it was=was
   local -a bad=() changed=() sorted=() msg=() plugins=()
@@ -959,8 +958,8 @@ plugin_list() {
   done < <(dropin_orphans)
 }
 
-# Set KEY=VALUE in config, in place of its line and with the comment at its end kept. A second KEY= line goes.
-# Writing in place keeps the other lines, a link to it and its mode.
+# Set KEY=VALUE in config, in place of its line and with the comment at its end kept, dropping a second
+# KEY= line. Writing in place keeps the other lines, a link to it and its mode.
 config_set() {
   local file="$OSHBX_CFG/config" key=$1 value=$2 line comment written=0
   local -a lines=()
@@ -1000,7 +999,7 @@ driver_conflict() {
 enable_plugins() {
   local name rec dir answer yes=${PLUGINS_YES:-0} new_driver="" subject changed question
   local -a already=() plain=() ask=() agreed=() refused=() names=("${CFG_PLUGINS[@]}") left=() valid=() dropins=()
-  # Every refusal comes before any question.
+  # All the refusals come first, and the questions come at the end.
   for name in "$@"; do
     plugin_name_ok "$name"
     local reserved=" enable disable wants harness credential default "
@@ -1312,8 +1311,8 @@ oshbx_copy_in() {
 # Fragments do nothing but define functions. sandbox.sh enables set -e and dispatches.
 sandbox_text() { cat "${OSHBX_SANDBOX_SH[@]}" "$SANDBOX_LIB"; }
 
-# Runs hook $2 of plugin $1 when the plugin defines it. Call sites must not run inside if/|| so a failing hook
-# aborts under set -e, as inline code would. The ERR trap of oshbx then prints the plugin and the hook.
+# Runs hook $2 of plugin $1 when the plugin defines it. Call sites must not run inside if/||: a failing hook
+# aborts under set -e, and the ERR trap of oshbx prints both.
 run_hook_one() {
   local name=$1 hook=$2
   shift 2
@@ -1333,8 +1332,8 @@ run_hook() {
   for name in "$@"; do run_hook_one "$name" "$hook"; done
 }
 
-# Runs, plugin by plugin in load order, hook $1 of each plugin and then the lines of each KEY:RUNNER pair
-# that follows, a pair for a key of its conf. Its hook runs first, then its lines in the order of the pairs.
+# Runs hook $1 of each plugin in load order, then the lines of each KEY:RUNNER pair that follows it, one per
+# conf key. Its hook runs first, then its lines in the order of the pairs.
 plugin_phase() {
   local hook=$1 name spec
   shift

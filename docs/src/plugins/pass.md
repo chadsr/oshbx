@@ -29,8 +29,8 @@ With two or more credential plugins on, `oshbx plugins credential default NAME` 
 
 ## A file instead of `pass`
 
-A store that isn't a plugin gives a credential with a `credential VAR PATH` line in the conf of a plugin,
-as `credential ANTHROPIC_API_KEY ~/.config/mine/anthropic.key`:
-`oshbx setup` takes the one line of the file and doesn't ask a credential plugin for it.
+A store that isn't a plugin gives a credential with a `credential VAR PATH` line in a plugin's conf,
+as `credential ANTHROPIC_API_KEY ~/.config/mine/anthropic.key`.
+`oshbx setup` then takes the one line of the file and doesn't ask a credential plugin for it.
 The setup then doesn't need a credential plugin on.
 [Writing a plugin](../writing-a-plugin.md#a-credential-from-a-file) says what the line may read.

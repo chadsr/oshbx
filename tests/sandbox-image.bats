@@ -606,7 +606,7 @@ PLUGIN
 
 @test "sandbox-image: A layer builds on every base (An image of one architecture): the image run fails on an image pinned by digest that has no linux/arm64, before any build" {
   local ref
-  # shellcheck source=../integration/image/test_helper.bash
+  # shellcheck source=../integration/image/test_helper.bash  # the helper of the image suite
   source "$ROOT/integration/image/test_helper.bash"
   export DRIVER=docker # the mock answers under this name, whatever the machine runs
   # Every pinned image has linux/arm64.
@@ -626,7 +626,7 @@ PLUGIN
 }
 
 @test "sandbox-image: The fixed lists of MCP servers (A helper bats loads): its tables are global" {
-  # shellcheck source=../integration/image/test_helper.bash
+  # shellcheck source=../integration/image/test_helper.bash  # the helper of the image suite
   source "$ROOT/integration/image/test_helper.bash"
   [[ "$(rows)" == $'claude\ncodex\nopencode' ]] ||
     fail "a table of the helper is local to the function that loaded it"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bats
 load 'test_helper'
+bats_require_minimum_version 1.5.0
 setup() { common_setup; }
 
 # A plugin of the configuration folder with a conf alone: what it asks for is plain to read.
@@ -307,7 +308,7 @@ CONF
 @test "plugin-trust: The trust is recorded (A drop-in changed): a file of the image of a drop-in whose name holds a newline stops oshbx, since no hash could name it" {
   local image="$OSHBX_CFG/plugins/docker-mcp.d/image"
   mkdir -p -- "$image"
-  # shellcheck disable=SC2016
+  # shellcheck disable=SC2016  # ${BASE} is filled in by docker, not by bash
   printf 'ARG BASE\nFROM ${BASE}\n' >"$image/Dockerfile"
   : >"$image/setup"$'\n'"x.sh"
   run oshbx "$BATS_TEST_TMPDIR" plugins enable --yes docker-mcp </dev/null

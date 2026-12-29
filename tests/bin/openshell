@@ -3,6 +3,10 @@
 set -euo pipefail
 root="${OSHBX_TEST_ROOT:?}"
 sbox="${OSHBX_TEST_SBOX:?}"
+# The directory of sandbox $1 that the gateway keeps under $XDG_RUNTIME_DIR/os-s, named by the id of the sandbox.
+runtime_dir() {
+  printf '%s/os-s/s/%s\n' "${XDG_RUNTIME_DIR:-}" "$(cat "$sbox/$1.id" 2>/dev/null || echo "${MOCK_SANDBOX_ID:-}")"
+}
 
 not_found() {
   echo "Error:   × code: 'Some requested entity was not found', message: \"sandbox not found\"" >&2
@@ -74,6 +78,7 @@ case "$cmd $sub" in
     exit 0
   fi
   echo "Name: $1"
+  echo "Id: $(cat "$sbox/$1.id" 2>/dev/null || echo "${MOCK_SANDBOX_ID:-}")"
   echo "Phase: $phase"
   ;;
 "provider get") [[ -e "$sbox/provider-$1" ]] ;;
@@ -87,6 +92,12 @@ case "$cmd $sub" in
   }
   ;;
 "sandbox start")
+  # Like the gateway: the directory of the sandbox under $XDG_RUNTIME_DIR/os-s must exist.
+  if [[ -n "${MOCK_SANDBOX_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR:-}/os-s" && ! -d "$(runtime_dir "$1")" ]]; then
+    echo "Error: stage Docker sandbox bundle: Docker responded with status code 404:" \
+      "Could not find the file / in container" >&2
+    exit 1
+  fi
   rm -f -- "$sbox/$1.stopped"
   [[ -z "${MOCK_SANDBOX_START_FAIL:-}" && ! -e "$sbox/$1.error" ]] || {
     [[ -z "${MOCK_SANDBOX_START_FAIL:-}" || "$MOCK_SANDBOX_START_FAIL" == 1 ]] ||
@@ -99,7 +110,7 @@ case "$cmd $sub" in
     echo "Error: mock openshell: cannot delete $1" >&2
     exit 1
   }
-  rm -f -- "$sbox/$1" "$sbox/$1.stopped" "$sbox/$1.error" "$sbox/$1.annotations"
+  rm -f -- "$sbox/$1" "$sbox/$1.stopped" "$sbox/$1.error" "$sbox/$1.annotations" "$sbox/$1.id"
   rm -rf -- "$root"
   mkdir -p -- "$root"
   ;;
@@ -195,6 +206,8 @@ case "$cmd $sub" in
   [[ -z "${MOCK_SANDBOX_CREATE_WAIT:-}" ]] || sleep 2
   touch "$sbox/$name"
   printf '%s\n' "${notes[@]}" >"$sbox/$name.annotations"
+  printf '%s\n' "${MOCK_SANDBOX_ID:-}" >"$sbox/$name.id"
+  [[ ! -d "${XDG_RUNTIME_DIR:-}/os-s" ]] || mkdir -p -- "${XDG_RUNTIME_DIR}/os-s/s" "$(runtime_dir "$name")"
   ;;
 "sandbox exec")
   wd=()

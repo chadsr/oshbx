@@ -73,10 +73,10 @@ Without a limit, OpenCode and Claude Code can wait for hours on one call, and th
 
 A file of JSON gives the limit in milliseconds, and the file of Codex in seconds.
 
-To set another number, write a drop-in layer, as [Drop-ins](../writing-a-plugin.md#drop-ins) says:
-`~/.config/oshbx/plugins/docker-mcp.d/image/` with the file changed and a `Dockerfile` that starts with `ARG BASE`
-and `FROM ${BASE}`, copies the file with `USER root` to where the `Dockerfile` of the plugin does,
-and ends with `USER 1000`.
+To set another number, write a drop-in layer, as [Drop-ins](../writing-a-plugin.md#drop-ins) says.
+Use `~/.config/oshbx/plugins/docker-mcp.d/image/` with the file changed.
+Its `Dockerfile` starts with `ARG BASE` and `FROM ${BASE}`.
+It copies the file with `USER root` to where the `Dockerfile` of the plugin does, and ends with `USER 1000`.
 
 ## The instruction line
 
@@ -107,8 +107,8 @@ start it with `docker mcp feature disable dynamic-tools` and the gateway lists n
 To deny the nine tools whatever the gateway lists,
 write `docker-mcp.d/gateway-tools.yaml` in the `plugins` directory of the oshbx config.
 A `*.yaml` file there holds entries that go under `network_policies:`,
-two spaces in. oshbx joins them to the network rules of the sandbox after the ones of the plugin,
-and OpenShell refuses a call that a deny rule matches, whatever the profile allows:
+two spaces in. oshbx joins them to the network rules of the sandbox after the ones of the plugin.
+OpenShell refuses a call that a deny rule matches, whatever the profile allows:
 
 ```yaml
   docker_mcp_gateway_tools:
@@ -132,7 +132,8 @@ and OpenShell refuses a call that a deny rule matches, whatever the profile allo
 ```
 
 The entry gives the endpoint as `profile.yaml` does, with the same host and port, the same path, the same protocol,
-enforcement and revisions, and the three binaries as `path` lines, and no `allowed_ips`.
+enforcement and revisions.
+The binaries of the entry go in as `path` lines, without `allowed_ips`.
 OpenShell applies a deny rule to the binaries the entry lists, and a change of the profile needs a change of the entry.
 After you copy the entry, compare it with the profile when a new oshbx changes the profile.
 
@@ -142,8 +143,8 @@ The drop-in turns on with the plugin and goes off with it, and you don't need a 
 
 The profile lets every tool of the gateway through.
 To let some tools through alone, put a `profile.yaml` into the drop-in directory of the plugin,
-`~/.config/oshbx/plugins/docker-mcp.d/profile.yaml`:
-the content of the plugin's own with a `rules` entry added to the endpoint:
+`~/.config/oshbx/plugins/docker-mcp.d/profile.yaml`.
+The content is the plugin's own with a `rules` entry added to the endpoint:
 
 ```yaml
     rules:
@@ -193,5 +194,5 @@ Read these two facts of the gateway before you run it:
 pass insert openshell/MCP_GATEWAY_AUTH_TOKEN
 ```
 
-When the line says `ok` and a session reports the server as unavailable,
-the token in the store is probably the wrong one for the gateway: the gateway answers `401` to it.
+The line can say `ok` while a session reports the server as unavailable.
+The token in the store is then probably the wrong one for the gateway, which answers `401` to it.

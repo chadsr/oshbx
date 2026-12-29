@@ -59,9 +59,8 @@ A package on another host, such as a registry of your own, needs a rule of your 
 
 ### Rules of your own
 
-Write a `*.yaml` file in `npm.d/`, in the `plugins` directory of the oshbx config:
-oshbx adds its entries to the policy after the ones of the plugin's own `network.yaml`,
-and each key in it starts with `npm_`.
+Write a `*.yaml` file in `npm.d/`, in the `plugins` directory of the oshbx config. oshbx adds its entries to the policy
+after the ones of the plugin's own `network.yaml`, and each key in it starts with `npm_`.
 [Network rules](../writing-a-plugin.md#network-rules) says the form.
 
 To change an entry of the plugin, drop the entries of its file and write your own.
@@ -91,8 +90,8 @@ Copy what you want to keep.
 
 ## The layer
 
-`node` comes from the images of Node.js on Docker Hub, pinned by digest: one for musl and one for glibc,
-and the layer takes the one for the base.
+`node` comes from the images of Node.js on Docker Hub, pinned by digest.
+One image is for musl and one for glibc, and the layer takes the one for the base.
 `npm` is JavaScript, the same on both.
 The layer runs on the alpine base and on a base with glibc of your own.
 After the build of the image, `npm --version` runs in it without a network.

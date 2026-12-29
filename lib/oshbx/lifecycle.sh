@@ -141,7 +141,7 @@ create_sandbox() {
   step create_cut openshell sandbox create --detach "${source_args[@]}" "${providers[@]}" --policy "$POLICY" \
     "${driver_args[@]}" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
     --annotation "oshbx-sync=$synced" || {
-      # The gateway takes a driver's configuration only when its owner allows it.
+      # The gateway takes the configuration of a driver only if its owner says so.
       mapfile -t mounting < <(printf '%s\n' "${OSHBX_MOUNT_BY[@]}" | LC_ALL=C sort -u)
       if ((${#mounting[@]})); then
         verb=mount
@@ -172,17 +172,26 @@ create_cut() {
       "If 'oshbx ls' names it, delete it with 'openshell sandbox delete ${SANDBOX_NAME}'" >&2
 }
 
+# True when the checkout has a tree or a head unlike the last sync, a stash or a branch not merged into HEAD.
+# Prints the stashes and those branches for the caller to put in UNSYNCED, since in_checkout runs in a subshell.
 unsynced() {
   local have
   [[ -n "$(state base_tree)" ]] || return 1
   have="$(rsh unsynced "$TARGET" 2>/dev/null)" || return 0
+  tail -n +3 <<<"$have"
   [[ "$have" != "$(state base_tree)"$'\n'"$(state host_head)" ]]
+}
+
+# The end of a message that keeps a sandbox: what it holds that 'oshbx pull' doesn't bring.
+unsynced_note() {
+  [[ -n "${UNSYNCED:-}" ]] || return 0
+  echo " A stash or a branch not merged, which 'oshbx pull' doesn't bring: ${UNSYNCED//$'\n'/; }"
 }
 
 # True when the project checkout or an extra checkout has unsynced work or cannot be read.
 holds_work() {
   local st dir sdir rc
-  unsynced && return 0
+  UNSYNCED="$(unsynced)" && return 0
   for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
     [[ -f "$st" ]] || continue
     rc=0
@@ -191,7 +200,7 @@ holds_work() {
     ((rc != 2)) || continue
     ((rc == 0)) || return 0
     rc=0
-    in_checkout "$(state dir "$st")" "$st" "$sdir" unsynced || rc=$?
+    UNSYNCED="$(in_checkout "$(state dir "$st")" "$st" "$sdir" unsynced)" || rc=$?
     ((rc == 1)) || return 0
   done
   return 1
@@ -201,9 +210,13 @@ recreate_sandbox() {
   local st dir sdir rc
   if [[ ! -f "$STATE" ]]; then
     unknown_sandbox deleted
-  elif unsynced; then
+  elif UNSYNCED="$(unsynced)"; then
+    # A pull starts the sandbox too, so it can't be the way out of a sandbox that doesn't start.
+    [[ "$1" != "sandbox does not start" ]] ||
+      die "${SANDBOX_NAME} does not start: its work can't be read and nothing was deleted." \
+        "Run 'oshbx diagnose' for why it doesn't start, or 'oshbx discard ${TOP}' to drop its work"
     die "${SANDBOX_NAME} holds unsynced work or is unreadable: nothing was deleted." \
-      "Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop it"
+      "Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop it.$(unsynced_note)"
   fi
   # Check all extra checkouts too, including ones no longer declared by plugins.
   for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
@@ -216,13 +229,13 @@ recreate_sandbox() {
       die "${st##*/} has no sandbox directory: nothing was deleted." \
         "Delete the file to drop what the sandbox holds of that checkout, or pull with the version that wrote it"
     rc=0
-    in_checkout "$dir" "$st" "$sdir" unsynced || rc=$?
+    UNSYNCED="$(in_checkout "$dir" "$st" "$sdir" unsynced)" || rc=$?
     if ((rc == 2)); then
       die "the host checkout ${dir} of ${st##*/} has disappeared: nothing was deleted." \
         "Restore it and run 'oshbx pull ${TOP}', or run 'oshbx discard ${TOP}' to drop the work"
     fi
     ((rc == 1)) || die "the checkout of ${st##*/} in ${SANDBOX_NAME} holds unsynced work or is unreadable:" \
-      "nothing was deleted. Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop the work"
+      "nothing was deleted. Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop the work.$(unsynced_note)"
   done
   log "$1: replacing ${SANDBOX_NAME}"
   osx sandbox delete "$SANDBOX_NAME" >/dev/null || return 1
@@ -293,6 +306,15 @@ harness_runs() {
 session_runs() { [[ -n "$(running_harnesses)" ]]; }
 others_run() { [[ -n "$(running_harnesses "$SESSION_LOCK")" ]]; }
 
+# OpenShell 0.1.14 doesn't remake $XDG_RUNTIME_DIR/os-s/s/<id> at a start. Drop this once a release does.
+sandbox_runtime_dir() {
+  local rt="${XDG_RUNTIME_DIR:-}/os-s" id
+  [[ -d "$rt" ]] || return 0
+  id="$(awk '/Id:/{print $2; exit}' <<<"$1")"
+  [[ "$id" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || return 0
+  [[ -d "$rt/s/$id" ]] || { mkdir -p -- "$rt/s" && mkdir -m 0711 -- "$rt/s/$id"; } 2>/dev/null || true
+}
+
 # Start a sandbox unless it is Ready. Returns 2 if it is missing.
 start_sandbox() {
   local info out phase
@@ -300,8 +322,9 @@ start_sandbox() {
   SANDBOX_UP=1
   phase="$(awk '/Phase:/{print $NF; exit}' <<<"$info")"
   [[ "$phase" == Ready ]] && return 0
-  # OpenShell requires stopping a sandbox in Error before starting it.
+  # OpenShell requires a stop first. A sandbox in Error can't start again.
   [[ "$phase" != Error ]] || stop_sandbox
+  sandbox_runtime_dir "$info"
   log "sandbox start: ${SANDBOX_NAME}"
   if ! out="$(osx sandbox start "$SANDBOX_NAME" 2>&1)"; then
     echo "ERROR: sandbox ${SANDBOX_NAME} does not start" >&2
@@ -385,7 +408,7 @@ assemble_policy() {
     any=x
     ! grep -q '^network_middlewares:' "$f" || die "${f} declares network middlewares, which a fragment cannot do." \
       "Take its network_middlewares line out"
-    # Reject a policy key that two fragments define, before their YAML is concatenated.
+    # Reject a policy key that two fragments define. Check it before the merge of their YAML.
     while IFS= read -r line; do
       [[ "$line" =~ ^"  "([a-z0-9_-]+): ]] || continue
       key="${BASH_REMATCH[1]}"

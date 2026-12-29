@@ -56,9 +56,8 @@ A dependency on another host, such as a Git repository on a forge of your own, n
 
 ### Rules of your own
 
-Write a `*.yaml` file in `uv.d/`, in the `plugins` directory of the oshbx config:
-oshbx adds its entries to the policy after the ones of the plugin's own `network.yaml`,
-and each key in it starts with `uv_`.
+Write a `*.yaml` file in `uv.d/`, in the `plugins` directory of the oshbx config. oshbx adds its entries to the policy
+after the ones of the plugin's own `network.yaml`, and each key in it starts with `uv_`.
 [Network rules](../writing-a-plugin.md#network-rules) says the form.
 
 To change an entry of the plugin, drop the entries of its file and write your own.
@@ -91,7 +90,8 @@ Copy what you want to keep.
 
 ## The layer
 
-The binary comes from the images of uv on `ghcr.io`, one built for musl and one for glibc,
-and the layer takes the one for the base, so it runs on the alpine base and on a base with glibc of your own.
+The binary comes from the images of uv on `ghcr.io`, one built for musl and one for glibc.
+The layer takes the one for the base.
+It then runs on the alpine base and on a base with glibc of your own.
 Renovate pins the digest of the index of each image.
 After the build of the image, `uv --version` runs in it without a network.

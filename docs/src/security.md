@@ -48,9 +48,10 @@ The thick arrows are everything that goes in or out of it.
   The sandbox works with a placeholder for each key.
 - **The merge never writes under `.git`** of your repository, nor through a link of yours.
 
-OpenShell provides the sandbox itself,
-and its [security best practices](https://docs.nvidia.com/openshell/latest/security/best-practices) say how it isolates
-a sandbox.
+OpenShell provides the sandbox itself.
+Its [security best practices](https://docs.nvidia.com/openshell/latest/security/best-practices) say how it isolates a
+sandbox.
+That page has the details.
 
 ## What it doesn't protect you from
 

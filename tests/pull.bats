@@ -238,6 +238,32 @@ mid_git() {
   assert_equal "$(git -C "$(sb "$d")" rev-parse HEAD:b)" "$(git -C "$d" rev-parse :b)"
 }
 
+@test "pull: The commits of the sandbox fast-forward the branch (A rebase in progress on the host): no reset moves the HEAD of the rebase" {
+  local d="$BATS_TEST_TMPDIR/proj" head
+  project proj a b
+  git -C "$d" checkout -q --detach
+  oshbx "$d" push
+  head="$(git -C "$d" rev-parse HEAD)"
+  git -C "$d" checkout -q -b side "$head~1"
+  echo side >"$d/a"
+  git -C "$d" add a
+  git -C "$d" commit -qm side
+  run git -C "$d" rebase -q "$head"
+  assert_failure
+  printf 'a\nside\n' >"$d/a"
+  git -C "$d" add a
+  echo agent >>"$(sb "$d")/b"
+  git -C "$(sb "$d")" commit -qam "agent: b"
+  run oshbx "$d" pull
+  assert_success
+  assert_output --partial 'a rebase is in progress'
+  assert_output --partial "git merge oshbx-sync/$(sb_name "$d")"
+  run git -C "$d" rev-parse -q --verify REBASE_HEAD
+  assert_success
+  assert_equal "$head" "$(git -C "$d" rev-parse HEAD)"
+  assert_equal "$(git -C "$(sb "$d")" rev-parse HEAD)" "$(git -C "$d" rev-parse "refs/oshbx-sync/$(sb_name "$d")")"
+}
+
 @test "pull: Commits that cannot fast-forward wait on a ref (A merge in progress on the host): no reset ends the merge of the host, and the commits are kept under the ref" {
   local d="$BATS_TEST_TMPDIR/proj" head
   project proj a
@@ -252,7 +278,7 @@ mid_git() {
   git -C "$(sb "$d")" commit -qam "agent: a"
   run oshbx "$d" pull
   assert_success
-  assert_output --partial 'a merge is in progress'
+  assert_output --partial 'a merge or a rebase is in progress'
   assert_output --partial "git merge oshbx-sync/$(sb_name "$d")"
   assert_file_exists "$d/.git/MERGE_HEAD"
   assert_equal "$head" "$(git -C "$d" rev-parse HEAD)"
@@ -274,6 +300,23 @@ mid_git() {
   assert_failure
   assert_file_contains "$d/a" agent
   assert_equal ' M a' "$(git -C "$d" status --porcelain)"
+}
+
+@test "pull: Commits that cannot fast-forward wait on a ref (The hint before the merge): the message says to commit the applied changes" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  project proj a
+  git -C "$d" checkout -q -b side
+  echo side >>"$d/side"
+  git -C "$d" add side
+  git -C "$d" commit -qm side
+  git -C "$d" checkout -q main
+  git -C "$d" merge -q --no-ff --no-commit side
+  echo agent >>"$(sb "$d")/a"
+  git -C "$(sb "$d")" commit -qam "agent: a"
+  run oshbx "$d" pull
+  assert_success
+  assert_output --partial "Commits kept in oshbx-sync/$(sb_name "$d")"
+  assert_output --partial "git merge oshbx-sync/$(sb_name "$d") once the changes applied here are committed"
 }
 
 @test "pull: The host's commits are kept (Parked commits): the next pull goes on from the same base, and the branch keeps its own commits" {

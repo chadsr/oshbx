@@ -24,8 +24,8 @@ Run `mise install` inside the sandbox to see why.
 
 The tools go under `/sandbox/.local/share/mise/installs`, and `plugin.conf` caches that directory.
 At the end of a session, and at each pull, oshbx saves it to the machine as one archive.
-A replacement sandbox starts with the tools of the cache when its platform is the same,
-and the push runs `mise install` again for what the repository added since.
+A replacement sandbox starts with the tools of the cache when its platform is the same.
+The push runs `mise install` again for what the repository added since.
 On a machine with another processor or another libc, the cache of this one isn't used:
 the first push installs the tools again.
 
@@ -44,9 +44,8 @@ They include its registry, GitHub releases, PyPI, nodejs.org, and more.
 ### Rules of your own
 
 A tool that downloads from a host the plugin doesn't name needs a rule of your own.
-Write a `*.yaml` file in `mise.d/`, in the `plugins` directory of the oshbx config:
-oshbx adds its entries to the policy after the ones of the plugin's own `network.yaml`,
-and each key in it starts with `mise_`.
+Write a `*.yaml` file in `mise.d/`, in the `plugins` directory of the oshbx config. oshbx adds its entries to the policy
+after the ones of the plugin's own `network.yaml`, and each key in it starts with `mise_`.
 [Network rules](../writing-a-plugin.md#network-rules) says the form.
 
 To change an entry of the plugin, drop the entries of its file and write your own.

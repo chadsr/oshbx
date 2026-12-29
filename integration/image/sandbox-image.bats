@@ -54,7 +54,7 @@ setup_file() {
 
 @test "sandbox-image: A layer adds a harness or a tool: the configuration of a harness is under /etc and belongs to root" {
   # Covers "(Root-owned configuration)" and both scenarios of "The bundled configuration stands over the
-  # configuration of the user": each file is where the agent reads it, and belongs to root.
+  # configuration of the user." In each, the file is where the agent reads it, and belongs to root.
   run "$DRIVER" run --rm --network none "$TAG" sh -c '
     for d in /etc/opencode /etc/opencode/mcp /etc/opencode/opencode.json /etc/opencode/opencode.jsonc \
       /etc/opencode/sandbox.AGENTS.md /etc/opencode/oshbx-instructions.md /etc/opencode/ask /etc/claude-code \
@@ -192,6 +192,7 @@ setup_file() {
 @test "sandbox-image: the fixed list of MCP servers has no server where no plugin adds one" {
   # A list without a server, as "The fixed list of MCP servers" wants. That each layer ran its list script shows
   # "the policies of OpenCode end with the rules of github" below.
+
   # A call of the driver that fails must fail the check too.
   set -o pipefail
   local row

@@ -1,7 +1,7 @@
 # Conflicts
 
-A conflict comes back from a pull when you and the agent changed the same file differently: you on the host,
-and the agent in the sandbox.
+A conflict comes back from a pull when you and the agent changed the same file differently.
+You changed it on the host, and the agent in the sandbox.
 The file comes back with both versions between conflict markers, and oshbx prints a `CONFLICT` line for each one.
 The stages of the conflict go into the index, so `git status` shows the file as unmerged.
 

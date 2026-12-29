@@ -659,7 +659,7 @@ PLUGIN
   printf 'credential A_KEY ~/.config/mine/key\n' | conf_plugin mine
   run oshbx "$d" pull
   assert_refused mine "$OSHBX_CFG/plugins/mine/plugin.conf" 'credential A_KEY ~/.config/mine/key'
-  assert_output --partial 'resolves to /etc/profile'
+  assert_output --partial "resolves to $(cd -P /etc && pwd -P)/profile"
 }
 
 @test "plugin-api: A credential file (A link to a file outside the home): a link with a relative target is followed before the check too, and the line is refused" {

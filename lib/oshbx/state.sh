@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Directories the plugins persist and cache, saved as archives at a pull and restored into a new sandbox.
 # An entry is STATE_DIR/<sandbox>.state<DIR>.tgz for a persisted directory and <DIR>.<platform>.tgz for a
-# cache, with the hash of the last save beside it in <entry>.hash.
+# cache, with its hash in <entry>.hash.
 
 # The platform the sandbox reports, read once per command.
 state_platform() {
@@ -17,8 +17,9 @@ state_entry() {
   else printf '%s\n' "$STATE_DIR/$SANDBOX_NAME.state$2.tgz"; fi
 }
 
-# Save what the plugins persist and cache to the host. A failed save of a persisted directory returns 1, so the
-# sandbox is kept. With the word `discard` the warnings are one line and quote no command, since the user gives up.
+# Save what the plugins persist and cache to the host, returning 1 and keeping the sandbox when a persisted
+# directory fails. With the word `discard` the warnings are one line and quote no command, since the user
+# gives up.
 state_save() {
   local mode=${1:-} probed
   local -a dirs=("${OSHBX_PERSIST[@]}") kinds=() lines=()
@@ -128,8 +129,8 @@ state_archive() (
   log "saved ${SANDBOX_NAME}:${dir} to ${entry} ($(du -h -- "$entry" | cut -f1))${note}"
 )
 
-# Put one saved archive into the new sandbox. A cache that fails to arrive is dropped with a warning; for a
-# persisted directory the sandbox is removed and oshbx stops, the archive staying for the next run.
+# Put one saved archive into the new sandbox. A cache that fails is dropped with a warning, but a persisted
+# directory that fails removes the sandbox and stops oshbx, its archive kept.
 state_restore_one() {
   local kind=$1 dir=$2 entry=$3 members="" probed
   local -a fields=()

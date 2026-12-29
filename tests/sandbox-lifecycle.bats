@@ -348,6 +348,50 @@ base_tree=" "$(cat "$OSHBX_STATE_DIR/$name.env")"
   assert_equal "$state" "$(cat "$OSHBX_STATE_DIR/$(sb_name "$d").env")"
 }
 
+@test "sandbox-lifecycle: The runtime directory of a sandbox (The directory is gone): oshbx makes it before the start, and the sandbox starts" {
+  local d="$BATS_TEST_TMPDIR/proj" n
+  mkdir -p -- "$XDG_RUNTIME_DIR/os-s"
+  ready proj a
+  n="$(sb_name "$d")"
+  oshbx "$d" push
+  rm -rf -- "$XDG_RUNTIME_DIR/os-s/s"
+  touch "$OSHBX_TEST_SBOX/$n.stopped"
+  export MOCK_SANDBOX_RUNTIME_DIR=1
+  run oshbx "$d" pull
+  assert_success
+  assert_dir_exists "$XDG_RUNTIME_DIR/os-s/s/$(cat "$OSHBX_TEST_SBOX/$n.id")"
+}
+
+@test "sandbox-lifecycle: The runtime directory of a sandbox (OpenShell keeps no runtime state there): oshbx makes nothing" {
+  local d="$BATS_TEST_TMPDIR/proj" n
+  ready proj a
+  n="$(sb_name "$d")"
+  oshbx "$d" push
+  touch "$OSHBX_TEST_SBOX/$n.stopped"
+  export MOCK_SANDBOX_RUNTIME_DIR=1
+  run oshbx "$d" pull
+  assert_success
+  run ls -A "$XDG_RUNTIME_DIR"
+  assert_output ''
+}
+
+@test "sandbox-lifecycle: The runtime directory of a sandbox (The directory exists): oshbx changes nothing in it" {
+  local d="$BATS_TEST_TMPDIR/proj" n dir
+  mkdir -p -- "$XDG_RUNTIME_DIR/os-s"
+  ready proj a
+  n="$(sb_name "$d")"
+  oshbx "$d" push
+  dir="$XDG_RUNTIME_DIR/os-s/s/$(cat "$OSHBX_TEST_SBOX/$n.id")"
+  echo kept >"$dir/supervisor"
+  chmod 0700 "$dir"
+  touch "$OSHBX_TEST_SBOX/$n.stopped"
+  export MOCK_SANDBOX_RUNTIME_DIR=1
+  run oshbx "$d" pull
+  assert_success
+  assert_equal kept "$(cat "$dir/supervisor")"
+  assert_equal 700 "$(file_mode "$dir")"
+}
+
 @test "sandbox-lifecycle: The layout marker (A stale marker): the sandbox is pulled and replaced" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
@@ -565,7 +609,8 @@ PLUGIN
   git -C "$d" commit -qm a
   oshbx "$d" push
   echo agent >>"$(sb "$d")/a"
-  export MOCK_SANDBOX_START_FAIL=boom
+  echo stale >"$OSHBX_TEST_ROOT/.oshbx-layout"
+  export MOCK_EXEC_FAIL=unsynced
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'holds unsynced work or is unreadable: nothing was deleted.'
@@ -613,6 +658,55 @@ PLUGIN
   assert_output --partial "'oshbx discard $d' to drop the work"
   assert_not_called 'openshell sandbox delete'
   assert_file_exists "$st"
+}
+
+@test "sandbox-lifecycle: Not replaced with unsynced work (A stash): nothing is deleted, and the message names the stash" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  oshbx "$d" push
+  echo agent >>"$(sb "$d")/a"
+  git -C "$(sb "$d")" stash -q
+  echo stale >"$OSHBX_TEST_ROOT/.oshbx-layout"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'holds unsynced work or is unreadable: nothing was deleted.'
+  assert_output --partial 'stash@{0}'
+  assert_output --partial "'oshbx pull' doesn't bring"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Not replaced with unsynced work (A branch not merged): nothing is deleted, and the message names the branch" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a
+  oshbx "$d" push
+  git -C "$(sb "$d")" checkout -qb feature
+  echo agent >>"$(sb "$d")/a"
+  git -C "$(sb "$d")" commit -qam "agent: a"
+  git -C "$(sb "$d")" checkout -q main
+  echo stale >"$OSHBX_TEST_ROOT/.oshbx-layout"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'holds unsynced work or is unreadable: nothing was deleted.'
+  assert_output --partial 'feature'
+  assert_output --partial "'oshbx pull' doesn't bring"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: The ways out when the sandbox doesn't start (It doesn't start): nothing is deleted, and the message gives diagnose and discard, not pull" {
+  local d="$BATS_TEST_TMPDIR/proj" n
+  ready proj a
+  n="$(sb_name "$d")"
+  oshbx "$d" push
+  echo agent >>"$(sb "$d")/a"
+  export MOCK_SANDBOX_START_FAIL=boom
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "$n does not start: its work can't be read and nothing was deleted."
+  assert_output --partial "Run 'oshbx diagnose'"
+  assert_output --partial "oshbx discard $d"
+  refute_output --partial 'oshbx pull'
+  assert_not_called 'openshell sandbox delete'
+  assert_file_exists "$OSHBX_TEST_SBOX/$n" "$OSHBX_STATE_DIR/$n.env"
 }
 
 @test "sandbox-lifecycle: A pull before a replacement (The pull fails): the sandbox is not replaced" {
@@ -733,6 +827,23 @@ PLUGIN
   assert_file_not_contains "$d/a" agent
   assert_not_exists "$OSHBX_STATE_DIR/$name.conflicts"
   assert_not_exists "$OSHBX_STATE_DIR/$name.mine-a.env"
+}
+
+@test "sandbox-lifecycle: Discard keeps the commits (The commits of the sandbox): the ref is a commit whose parent is the last commit of the sandbox" {
+  local d="$BATS_TEST_TMPDIR/proj" name head ref
+  project proj a
+  echo agent >>"$(sb "$d")/a"
+  git -C "$(sb "$d")" commit -qam "agent: a"
+  head="$(git -C "$(sb "$d")" rev-parse HEAD)"
+  echo more >>"$(sb "$d")/a"
+  name="$(sb_name "$d")"
+  run oshbx "$d" discard
+  assert_success
+  ref="$(git -C "$d" for-each-ref --format='%(refname)' "refs/oshbx-sync/$name.discarded-*")"
+  assert_equal 'commit' "$(git -C "$d" cat-file -t "$ref")"
+  assert_equal "$head" "$(git -C "$d" rev-parse "$ref^")"
+  assert_equal 'agent: a' "$(git -C "$d" log -1 --format=%s "$ref^")"
+  assert_equal "$(printf 'a\nagent\nmore')" "$(git -C "$d" show "$ref:a")"
 }
 
 @test "sandbox-lifecycle: Discard keeps a copy first (No push): nothing is kept, and oshbx says the next session starts it from the working tree" {
@@ -1123,6 +1234,22 @@ PLUGIN
   assert_output --partial "==> pruned: $name ($d)"
 }
 
+@test "sandbox-lifecycle: Prune (Unsynced work): a stash keeps the sandbox, and the message names it" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  project proj a
+  name="$(sb_name "$d")"
+  echo agent >>"$(sb "$d")/a"
+  git -C "$(sb "$d")" stash -q
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: it holds unsynced work or cannot be read"
+  assert_output --partial 'stash@{0}'
+  assert_output --partial "'oshbx pull' doesn't bring"
+  assert_not_called 'openshell sandbox delete'
+  assert_file_exists "$OSHBX_STATE_DIR/$name.env"
+}
+
 @test "sandbox-lifecycle: Prune (Unsynced work): work in an extra checkout keeps the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj" name
   ready proj a
@@ -1135,6 +1262,23 @@ PLUGIN
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
   assert_output --partial "skipped: $name: it holds unsynced work or cannot be read"
+  assert_not_called 'openshell sandbox delete'
+}
+
+@test "sandbox-lifecycle: Prune (Unsynced work): a stash in an extra checkout keeps the sandbox, and the message names it" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj a
+  declared_store
+  oshbx "$d" push
+  name="$(sb_name "$d")"
+  echo agent >>"$OSHBX_TEST_ROOT/mine-one/s.md"
+  git -C "$OSHBX_TEST_ROOT/mine-one" stash -q
+  listed proj "$d"
+  run oshbx "$BATS_TEST_TMPDIR" prune
+  assert_success
+  assert_output --partial "skipped: $name: it holds unsynced work or cannot be read"
+  assert_output --partial 'stash@{0}'
+  assert_output --partial "'oshbx pull' doesn't bring"
   assert_not_called 'openshell sandbox delete'
 }
 

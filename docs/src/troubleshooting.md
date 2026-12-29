@@ -26,7 +26,7 @@ Run `oshbx diagnose` when the problem isn't here.
 | `two driver plugins are on: <a> and <b> both hold a driver line` | Turn one off: `oshbx plugins disable <a>`. |
 | `the gateway runs <driver>, and plugins/<name> is for <driver>` | Set `compute_driver` in `gateway.toml` to the driver of the plugin, or switch plugins as the message says. The [installation guides of OpenShell](https://docs.nvidia.com/openshell/latest/about/installation) say how to check the file and to restart the gateway. |
 | `NOTE: <plugin> mounts a volume, and that needs allow_driver_config = true` | Set `allow_driver_config = true` in `gateway.toml`, or turn the plugin off. See [Volumes](configuration.md#volumes). The [installation guides of OpenShell](https://docs.nvidia.com/openshell/latest/about/installation) say how to check the file and to restart the gateway. |
-| `ERROR: sandbox <name> does not start` | Run `oshbx diagnose` to see what fails. |
+| `ERROR: sandbox <name> does not start` | Run `oshbx diagnose` to see what fails. Before each start, oshbx makes the directory that OpenShell keeps for the sandbox under `$XDG_RUNTIME_DIR/os-s`, which a reboot removes. |
 | `not joining: … a session of <harness> runs on <name>` | End the session that runs, then start yours again. A session that joins never rebuilds the image nor replaces the sandbox. |
 
 ## The session and its pull

@@ -75,7 +75,7 @@ if [[ "${1:-}" == completion ]]; then
   esac
   exit 0
 fi
-# Before any directory is taken: help is a command, whatever lies in the repository.
+# Help is a command, whatever lies in the repository. It comes before the choice of a directory.
 if [[ "${1:-}" == help ]]; then
   ((${#} == 1)) || usage "${USAGE[12]}"
   for i in "${!USAGE[@]}"; do
@@ -123,13 +123,14 @@ PLUGINS_YES=0
 BASE="" BASE_DIR="" POLICY=""
 INPUTS="" MARKER=""
 CHAIN=() CHAIN_DIRS=() CHAIN_HASHES=()
-# Exposed to credential hooks during oshbx setup.
+# Credential hooks read it during oshbx setup.
 PROFILE_ID=""
-# Extra checkouts as tab-separated "plugin\tid\thost\tsandbox" entries.
+# The extra checkouts, one entry each: "plugin\tid\thost\tsandbox" with tabs between the fields.
 CHECKOUTS=()
 # Absolute paths named by the `with` flag, for the project checkout alone.
 WITH=()
 GONE=""
+UNSYNCED=""
 # Set once the sandbox is known to exist. The EXIT trap then stops it.
 SANDBOX_UP=""
 STEP_PID=""
@@ -146,7 +147,8 @@ OSHBX_DRIVER="" OSHBX_PLUGIN_SANDBOX="" OSHBX_HOOK=""
 # Set while a hook runs, so the ERR trap can name it. set -E hands the trap to the functions a hook calls.
 trap '[[ -z "$OSHBX_HOOK" ]] || echo "ERROR: the ${OSHBX_HOOK#* } hook of ${OSHBX_HOOK%% *} failed" >&2' ERR
 set -E
-# Directories oshbx syncs into: the checkout of the project and the extra checkouts, plain directories of the sandbox.
+# The directories oshbx syncs into.
+# Each is a plain directory of the sandbox: the checkout of the project, or an extra checkout.
 OSHBX_SYNCED=()
 
 log() { printf '==> %s\n' "$*"; }
@@ -154,14 +156,14 @@ die() {
   echo "ERROR: $*" >&2
   exit 1
 }
-# Strip control characters, C1 included, regardless of locale.
+# Strip control characters, C1 too. This holds in any locale.
 clean() { LC_ALL=C sed -e $'s/\t/ /g' -e 's/[[:cntrl:]]/?/g' -e $'s/\302[\200-\237]/?/g'; }
 is_id() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
 # A wildcard in a value of the `with` flag, or in oshbx.with, turns it into a pattern.
 is_pattern() { [[ "$1" == *'*'* || "$1" == *'?'* || "$1" == *"["* ]]; }
 version() {
-  # Rewritten by git archive through .gitattributes. Checkouts keep the placeholder.
-  # shellcheck disable=SC2016  # git expands the placeholder itself
+  # shellcheck disable=SC2016  # git fills in the placeholder
+  # git archive rewrites it. A checkout keeps it as is.
   local v='$Format:%(describe)$' root="$OSHBX_ROOT"
   if [[ "$v" == '$'Format:* ]]; then
     [[ -e "$root/.git" ]] || {
@@ -194,8 +196,8 @@ work_dir() {
     TMPDIR="$(cd -- "$t" 2>/dev/null && pwd)" || die "TMPDIR names no directory: ${t}"
     # shellcheck disable=SC2174  # the mode applies to the leaf alone
     mkdir -p -m 700 -- "${TMPDIR}/oshbx"
-    # mktemp protects only the leaf. Its parent must belong to the user and be writable by the user alone.
-    # BSD stat takes -f %Lp. GNU and busybox stat take -c %a.
+    # mktemp protects only the leaf, so its parent must belong to the user and be writable by the user alone.
+    # BSD stat takes -f %Lp, GNU and busybox stat -c %a.
     [[ -O "${TMPDIR}/oshbx" && "$(
       stat -c %a -- "${TMPDIR}/oshbx" 2>/dev/null || stat -f %Lp -- "${TMPDIR}/oshbx"
     )" =~ ^[0-7][0145][0145]$ ]] ||
@@ -339,8 +341,8 @@ down() {
   [[ "$dst" == /* ]] || dst="$PWD/$dst"
   osx sandbox download "$SANDBOX_NAME" "$src" "$dst" "$@"
 }
-# Run a command in the sandbox and write what it prints to file $1 as it is: the stream of a save. Through a
-# pipe, which keeps the cap on stderr in the subshell away from the stream. stderr is cleaned as rsh does.
+# Run a command in the sandbox and write what it prints to file $1 as it is: the stream of a save. A pipe
+# keeps the cap on stderr in the subshell away from the stream, and stderr is cleaned as rsh does.
 sx_to() {
   local file=$1 rc=0
   shift
@@ -423,7 +425,7 @@ list_sandboxes() {
   done < <(jq -r "$filter" <<<"$list")
 }
 
-# OpenShell restarts the sandboxes that ran before at boot. Stop any without active sessions.
+# At boot, OpenShell restarts the sandboxes that ran before. Stop the ones that lack an active session.
 halt() {
   local list name i failed=0
   mkdir -p -- "$STATE_DIR" 2>/dev/null || true
@@ -583,8 +585,8 @@ fi
 [[ "${1:-}" != -* ]] || usage "${USAGE[1]}"
 ((${#} <= 1)) || usage "${USAGE[0]}"
 if [[ -n "${1:-}" && ! -d "$1" ]]; then
-  # A plugin that starts sessions and is off, or one that is on and doesn't start a session, says so before
-  # the word is taken for a directory.
+  # A plugin that starts sessions and is off, or is on and starts none, says so before the word is taken for
+  # a directory.
   word=$1
   if [[ -d "$(plugin_dir "$word")" && "$(plugin_group "$(plugin_dir "$word")")" == harness ]]; then
     echo "ERROR: ${word} is a harness that is off: run 'oshbx plugins enable ${word}'" >&2
