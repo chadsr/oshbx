@@ -11,21 +11,21 @@ Facts behind the approach:
   Today a plugin declares by calling `oshbx_harness`, `oshbx_persist`, `oshbx_mount` or `oshbx_driver` while it loads,
   and its hooks (`<plugin>_<hook>`) run from `run_hook`.
   Whatever a plugin gets is known only to someone who reads its code.
-- The host is macOS or Linux with the tools that come with it: no YAML parser,
-  `sha256sum` is a function over `shasum` on macOS, and `jq` is the one dependency.
+- The host is macOS or Linux with the tools that come with it.
+  It lacks a YAML parser: `sha256sum` is a function over `shasum` on macOS, and `jq` is the one dependency.
   That stays so: `yq`, the YAML tool, is another program with the same name on Debian and Ubuntu (decision 11).
   A plugin file has to be something oshbx can read with bash.
 - The only transport that works on every driver is `openshell sandbox exec`, `upload` and `download`
   (`sx`, `up`, `down`).
   `rsh` sends the sandbox library as text on every call and passes stdout through `clean`, which rewrites bytes:
   an archive can't travel through it.
-  `sandbox exec` streams a command's stdout as it is and returns the remote exit status,
-  so a stream through `sx` is the one way out that doesn't need space in the sandbox.
+  `sandbox exec` streams a command's stdout as it is and returns the remote exit status.
+  That makes a stream through `sx` the one way out that doesn't need space in the sandbox.
 - `state.sh` saves each persisted directory as a plain copy with `down`,
   and copies it at every pull whether or not it changed.
   Links are lost and modes become `0600`/`0700`.
-  Measured on the mise directory of this repository's sandbox
-  (1.1 GB, 20,692 files, 90 links): `tar | gzip -1` gives 349 MB in 16 s and unpacks in 9 s.
+  Measured on the mise directory of this repository's sandbox (1.1 GB, 20,692 files, 90 links).
+  `tar | gzip -1` gives 349 MB in 16 s and unpacks in 9 s.
   The raw tar takes 1 s, and `mise install` with nothing to do takes 2.2 s.
   One `mise install` that adds one tool makes every alias link under `installs/` and every shim again.
   A fresh sandbox currently downloads all of it again.
@@ -77,44 +77,47 @@ A line whose first non-blank character is `#` is a comment, and a `#` elsewhere 
 so a sentence may contain a channel.
 Blank lines are nothing.
 A `plugin.conf` doesn't give a format or a version: nothing read them.
-A key oshbx doesn't know stops it, which is the check a format number gave,
-and a registry brings a `needs` line for what a version line would say.
-Each line is split into a key and words, and every value goes through `conf_expand`,
-which walks the string with parameter expansion and replaces, and never with `eval`: `$NAME`,
-`${NAME}` and `${NAME:-default}`, with a `~` expanded at the start of the value and at the start of the default.
+A key oshbx doesn't know stops it, which is the check a format number gave.
+A registry brings a `needs` line for what a version line would say.
+Each line is split into a key and words, and every value goes through `conf_expand`.
+That walks the string with parameter expansion and replaces, and never with `eval`: `$NAME`,
+`${NAME}` and `${NAME:-default}`.
+A `~` is expanded at the start of the value and at the start of the default.
 A variable that isn't set gives an empty value.
 `$$` is a literal `$`.
-A `$` in another form stops oshbx with the value and the form; a quote and a backtick are characters,
-because nothing is evaluated and a sentence has apostrophes,
-and a refusal that meets one says that a value isn't quoted.
+A `$` in another form stops oshbx with the value and the form.
+A quote and a backtick are characters, because nothing is evaluated and a sentence has apostrophes.
+A refusal that meets one says that a value isn't quoted.
 
-The reader checks each key's arity (the table in the spec "The keys of the conf";
-`driver` and `check_image` take their value like every key, so a key alone on a line means one thing),
-that `description`, `harness` and `driver` are there once at most in a `plugin.conf`,
-that `persist` and `cache` name a directory below `/sandbox`,
-that the paths are canonical and that no persisted or cached directory contains or sits in another persisted,
-cached or mounted one, and what `copy` and `diagnose` may reach (decision 9).
+The reader checks each key's arity (the table in the spec "The keys of the conf").
+`driver` and `check_image` take their value like every key, so a key alone on a line means one thing.
+It checks that `description`, `harness` and `driver` are there once at most in a `plugin.conf`,
+and that `persist` and `cache` name a directory below `/sandbox`.
+It also checks that the paths are canonical and that no persisted or cached directory contains
+or sits in another persisted, cached or mounted one.
+The check includes what `copy` and `diagnose` may reach (decision 9).
 It refuses before anything runs, naming the plugin, the file and the line.
 The `plugins` command greps a conf and parses nothing, so a conf that is refused can always be turned off.
 
 The result is one array per key that repeats
 (`OSHBX_CLEAN`, `OSHBX_AFTER_PUSH`, `OSHBX_CHECK_IMAGE`, `OSHBX_DIAGNOSE`, `OSHBX_INSTRUCT`, `OSHBX_NETWORK_RESET`,
-plus `OSHBX_COPY`), in load order: plugin by plugin in the order of decision 4, and in file order within a plugin.
+plus `OSHBX_COPY`).
+They are in load order: plugin by plugin in the order of decision 4, and in file order within a plugin.
 `OSHBX_PERSIST`, `OSHBX_CACHE`, `OSHBX_MOUNTS` and `OSHBX_DRIVER` keep their names
 and fill from the conf instead of from calls.
 Every place that runs something of a plugin walks the array of its key.
 
-The arguments of `after_push` are the exception: `$TARGET` isn't known when the plugins load,
-so those words are expanded by the same `conf_expand` at the moment the command runs, in `sync.sh`,
+The arguments of `after_push` are the exception: `$TARGET` isn't known when the plugins load.
+Those words are expanded by the same `conf_expand` at the moment the command runs, in `sync.sh`,
 where the variables of a hook are set.
 
 *Why not:* sourcing the conf (what this change removes: the file would be code again).
 YAML or TOML (no parser on a plain macOS host, and none is added).
 JSON (`jq` is there, but nobody writes a JSON file by hand for five lines).
 A quoted grammar (quoting is what makes a value able to mean two things, and the keys don't need it).
-A `format 1` first line and a `version` key
-(nothing reads a format number but the reader that would stop on an unknown key anyway,
-and a version oshbx compares nothing against).
+A `format 1` first line and a `version` key (nothing reads a format number but the reader that would stop on an unknown
+key anyway.
+A version oshbx compares nothing against).
 
 ### 2. Two tiers, and `plugin.sh` holds hooks alone
 
@@ -137,8 +140,8 @@ Two of its lines make the host act.
 `driver NAME` runs docker or podman there, and a layer's `RUN` runs on the host's daemon.
 The wants say `host command docker` for the first, and the page on writing a plugin says the second.
 `oshbx_runs` and `oshbx_copy_in` stay as they are for the plugins that keep hooks.
-`oshbx_copy_in` serves the `copy` lines too, with one rule so that the destination is the one the spec names:
-the entries are staged under a directory named after `SANDBOXDIR` and uploaded to the parent of `SANDBOXDIR`,
+`oshbx_copy_in` serves the `copy` lines too, with one rule so that the destination is the one the spec names.
+The entries are staged under a directory named after `SANDBOXDIR` and uploaded to the parent of `SANDBOXDIR`,
 because OpenShell puts an uploaded directory at `DEST/<its name>`.
 A line without an entry stages every entry of `HOSTDIR` the same way.
 
@@ -155,25 +158,26 @@ The `plugins/` folder of the configuration may hold `<name>.d/` beside its plugi
 It is the drop-in directory of the plugin `<name>`, whoever provides it.
 That is the bundled directory, or a directory of the configuration folder that replaces the bundled one
 (that rule doesn't change).
-Its drop-ins are regular files named `*.conf`, `*.sh` or `*.yaml`, applied in name order after the plugin's own file;
-a name that starts with `.` or `#`, or ends with `~`, is ignored, and anything else stops oshbx naming the plugin,
+Its drop-ins are regular files named `*.conf`, `*.sh` or `*.yaml`, applied in name order after the plugin's own file.
+A name that starts with `.` or `#`, or ends with `~`, is ignored, and anything else stops oshbx naming the plugin,
 the directory and the file.
 A drop-in directory turns nothing on.
 For a plugin that is off it is never read.
 For a name that is no plugin oshbx warns once, naming the directory and the fix
-(rename it to `<plugin>.d`, or remove it), and the overview says it too, or a misspelt name would be missed.
+(rename it to `<plugin>.d`, or remove it).
+The overview says it too, or a misspelt name would be missed.
 A drop-in never runs code on the host: a `plugin.sh` is "anything else."
 
 - A `*.conf` drop-in goes through the same `conf_load`.
   Its lines add to the plugin's.
-  A key that may repeat, alone on a line, resets it: the array of that key is emptied,
-  as an empty assignment in a systemd drop-in resets the setting.
+  A key that may repeat, alone on a line, resets it.
+  The array of that key is emptied, as an empty assignment in a systemd drop-in resets the setting.
   In a `plugin.conf` a key alone stays the "missing value" error.
   `harness` and `driver` are refused in a drop-in: it adds and never changes what the plugin is.
   A group never depends on a drop-in, and a harness of one's own is a plugin of one's own.
   A `description` line in a drop-in replaces the one of the plugin.
-  A bare `clean`, `after_push` or `check_image` stops oshbx: a drop-in can't take away what runs,
-  since what a clean-up leaves behind is what a planted file needs.
+  A bare `clean`, `after_push` or `check_image` stops oshbx.
+  A drop-in can't take away what runs, since what a clean-up leaves behind is what a planted file needs.
   The error says to write the line to run instead.
   `persist`, `cache`, `mount`, `copy`, `instruct` and `diagnose` may be reset.
 - A `*.sh` drop-in follows the rule of `sandbox.sh`
@@ -191,24 +195,24 @@ A drop-in never runs code on the host: a `plugin.sh` is "anything else."
 
 A user's change is one small file.
 It is a line for the agent.
-It is also one more path removed, one more host for the sandbox, the end of the mount of docker-mcp,
-or a network rule of their own.
+It is also one more path removed, one more host for the sandbox, the end of the mount of docker-mcp.
+Or a network rule of their own.
 Nothing of the released plugin is copied, and an update of it arrives untouched.
 
 *Why not:* a per-file overlay of the plugin's tree.
 A profile, a policy and a layer are each one file.
-None has a line to merge, and a directory
-that mixes a user's files with a released plugin's makes "which one is in effect" a question for every file.
+None has a line to merge.
+A directory that mixes a user's files with a released plugin's makes "which one is in effect" a question for every file.
 A `KEY !` line (a bare key is the form readers of `systemd.unit(5)` know).
-Conf drop-ins alone (sandbox code is where half of a plugin lives,
-users often ask for a clean-up that removes one more path, and network rules are what a user wants to add).
+Conf drop-ins alone (sandbox code is where half of a plugin lives).
+Users often ask for a clean-up that removes one more path, and network rules are what a user wants to add.
 A drop-in that replaces `harness` (the group and the completions would depend on every drop-in).
 
 ### 4. Bundled first, then the configuration folder, name order within each
 
 `plugins_enabled` sorts by two keys, then by the name.
-The first is 0 for a name whose bundled directory loads and 1 for a name that loads from the configuration folder
-(including a replacement of a bundled plugin).
+The first is 0 for a name whose bundled directory loads and 1 for a name that loads from the configuration folder.
+That includes a replacement of a bundled plugin.
 `load_plugins` iterates that list, so hooks, lines, layers, `check_image` and `diagnose` all follow it.
 The overview prints in another order (on first, by group), which is a display matter.
 
@@ -225,29 +229,31 @@ The order of the `plugins=` line (a line oshbx rewrites sorted).
 ### 5. Trust: the record and its check at load
 
 **The files that count** (`plugin_files DIR DROPIN`): one function prints the files of a plugin that oshbx reads,
-relative to its directory: `plugin.conf`, `plugin.sh`, `sandbox.sh`, `profile.yaml` and `network.yaml` when they exist,
+relative to its directory.
+It prints `plugin.conf`, `plugin.sh`, `sandbox.sh`, `profile.yaml` and `network.yaml` when they exist,
 every file under `image/`, and every drop-in of its drop-in directory as `.d/<file>`, sorted.
-The check of `load_plugin` that a directory contains something oshbx knows takes the list from it and from nowhere else,
-as do the hash of the record and the wants.
+The check of `load_plugin` that a directory contains something oshbx knows takes the list from it and from nowhere else.
+The hash of the record and the wants use that list too.
 A `README.md` or a `.git` isn't read, so it isn't hashed.
 A new kind of file is added in that one function.
 
 **Wants** (`plugin_wants DIR NAME`): one text a user reads.
-It starts with the name and its description when the plugin has a conf,
-then each line of the conf and of the conf drop-ins as written, with what it expands to when that differs
-(`copy ${CLAUDE_CONFIG_DIR:-$HOME/.claude} ... -> /home/me/.claude`)
-and `host command docker` after a `driver` line, then one line per file of `plugin_files` that gives something:
-`profile <id>` for a `profile.yaml`, followed by `mcp: every tool` when its endpoint allows every MCP method,
-`network rules of <path>` for a `network.yaml` and for each `*.yaml` drop-in, with the path of the file,
-`layer <file>` for each file under `image/`,
-`sandbox <function>` for each `oshbx_*` function of a `sandbox.sh` or of a `*.sh` drop-in,
-`host code` when there is a `plugin.sh`, and `file <name>` for a kind the function doesn't know,
-so that nothing is left unlisted.
-Read with `grep` over the conf and the names of the functions, never by sourcing, and with no line per host:
-oshbx would have to read the hosts out of the YAML itself (decision 11).
+It starts with the name and its description when the plugin has a conf.
+Next come the lines of the conf and of the conf drop-ins as written, with what each expands to when that differs
+(`copy ${CLAUDE_CONFIG_DIR:-$HOME/.claude} ... -> /home/me/.claude`).
+`host command docker` follows a `driver` line.
+Then comes one line per file of `plugin_files` that gives something: `profile <id>` for a `profile.yaml`,
+followed by `mcp: every tool` when its endpoint allows every MCP method.
+`network rules of <path>` is for a `network.yaml` and for each `*.yaml` drop-in, with the path of the file,
+and `layer <file>` for each file under `image/`.
+Each `oshbx_*` function of a `sandbox.sh` or of a `*.sh` drop-in gives `sandbox <function>`.
+`host code` comes when there is a `plugin.sh`, and `file <name>` for a kind the function doesn't know.
+That way nothing is left unlisted.
+Read with `grep` over the conf and the names of the functions, never by sourcing,
+and with no line per host. oshbx would have to read the hosts out of the YAML itself (decision 11).
 The lines are compared as written, so a variable that changes value on the host is not a change of the plugin.
-`oshbx plugins wants NAME...` prints them for any plugin, on or off, bundled or not, asks nothing,
-and exits with status 1 for a name that is no plugin or a plugin whose conf oshbx refuses.
+`oshbx plugins wants NAME...` prints them for any plugin, on or off, bundled or not, and asks nothing.
+It exits with status 1 for a name that is no plugin or a plugin whose conf oshbx refuses.
 For a directory of the configuration folder that replaces a bundled plugin,
 it lists the files that differ from the bundled one.
 
@@ -259,8 +265,8 @@ one plugin after another.
 A drop-in never runs code on the host, so it is never asked about either.
 
 **Record**: one file per plugin of the configuration folder, `STATE_DIR/trust/NAME`, holding the wants shown,
-a separator, and one `sha256sum` line per file `plugin_files` names, for both tiers: a profile,
-a network policy and a layer give as much as code.
+a separator, and one `sha256sum` line per file `plugin_files` names, for both tiers.
+A profile, a network policy and a layer give as much as code.
 `prune` and `forget_state` match `*.env`, `*.state` and sandbox names only.
 The folder remains after them.
 `plugins disable` removes the file.
@@ -269,35 +275,38 @@ The folder remains after them.
 The first reads the conf and checks the trust of every plugin of the configuration folder that is on.
 With no record, or with a hash that differs, the command stops.
 The second sources the `plugin.sh` files.
-The stop reports every plugin that fails in one message: one line, `oshbx plugins enable` with every name,
-and `oshbx plugins disable NAME` to turn one off; then, per plugin,
-the wants lines added (`+`) and removed (`-`) since the record, and the files that changed, are missing or were added.
+The stop reports every plugin that fails in one message.
+It has one line, `oshbx plugins enable` with every name, and `oshbx plugins disable NAME` to turn one off.
+Then, per plugin, come the wants lines added (`+`) and removed (`-`) since the record, and the files that changed,
+are missing or were added.
 It never asks.
 
-**Enable**: `oshbx plugins enable [--yes] NAME...` loads each conf
-(a refusal stops it there, before any question),
-turns a bundled plugin on without a question,
-and for a plugin of the configuration folder prints the wants
-and `replaces the bundled NAME` with the lines of `diff -rq` when a bundled one has the name.
+**Enable**: `oshbx plugins enable [--yes] NAME...` loads each conf (a refusal stops it there, before any question).
+It turns a bundled plugin on without a question.
+For a plugin of the configuration folder it prints the wants and `replaces the bundled NAME`,
+with the lines of `diff -rq` when a bundled one has the name.
 It asks `Turn NAME on? [y/N]` on stdin, records each plugin agreed on,
 and then writes `config` once with the names agreed on.
 A state folder that can't be written stops it before `config` changes, naming the cause.
 `y` and `yes` answer yes and anything else no; where no one can answer
 (stdin at its end), oshbx names `oshbx plugins enable --yes NAME`.
 Several names are asked one by one, and a refusal stops nothing else.
-A plugin the user refuses stays as it was, off or on; one that stays on keeps its record,
-`enable` itself says `oshbx plugins disable NAME`, and the next command stops with the same name.
+A plugin the user refuses stays as it was, off or on.
+One that stays on keeps its record, `enable` itself says `oshbx plugins disable NAME`,
+and the next command stops with the same name.
 When there is a refusal the command exits with status 1.
 A plugin that is on and matches its record says `on already`.
 One that is on and changed is asked again.
-A `driver` line on a second plugin, a directory with none of the six files, or a name that is a word of the command
-(`enable`, `disable`, `wants`, `harness`, `credential`, `default`) is refused before the prompt.
+A `driver` line on a second plugin, or a directory with none of the six files, is refused before the prompt.
+A name that is a word of the command is refused there too
+(`enable`, `disable`, `wants`, `harness`, `credential`, `default`).
 The usage names `plugins enable --yes`.
 The option goes before the names and nowhere else.
 
 **Tests**: `config_plugins` ends by calling a helper, `trust`,
-for every name it leaves on that loads from the configuration folder: a subshell with `OSHBX_ROOT`,
-`OSHBX_CFG` and `STATE_DIR` set sources `lib/oshbx/plugin.sh` and calls `trust_record NAME`.
+for every name it leaves on that loads from the configuration folder.
+It is a subshell with `OSHBX_ROOT`, `OSHBX_CFG` and `STATE_DIR` set that sources `lib/oshbx/plugin.sh`
+and calls `trust_record NAME`.
 For that to work, the trust functions of `plugin.sh` read those three globals and `sha256sum` alone.
 A fixture that changes such a plugin after turning it on calls `trust NAME` again, which is what a user does.
 `integration/gateway/test_helper.bash` writes `plugins=` by hand in `world()`, so `world()` ends with `trust` too.
@@ -310,7 +319,7 @@ A bundled plugin can do nothing oshbx itself doesn't.
 The record in the configuration folder
 (trust would be copied with a dotfiles repository, and the user would be asked about nothing).
 An environment variable that skips the check
-(a way around a trust in the code that enforces it, and the other tests would then never run with a trusted plugin).
+(a way around a trust in the code that enforces it. The other tests would then never run with a trusted plugin).
 `--yes` alone (it refuses the broken fixtures the tests of refusals need).
 Hashing the wants only for a data plugin (a profile or a policy is a want that changes when its file changes).
 Hashing every file of the directory (a `README.md` would ask again for nothing,
@@ -326,8 +335,8 @@ The sandbox library (`lib/oshbx/sandbox.sh`) gets four commands in place of `per
   `sockets` counts what tar leaves out.
   `hash` is the `cksum` of the sorted listing (`LC_ALL=C sort`) of every file as `cksum` prints it
   (`crc size path`, which gives the size too) and of every link as `path -> target`, from `readlink`.
-  The hash doesn't depend on time: one `mise install` makes every alias link again,
-  and a hash over mtimes would save 349 MB at the end of a session that didn't change anything.
+  The hash doesn't depend on time: one `mise install` makes every alias link again.
+  A hash over mtimes would save 349 MB at the end of a session that didn't change anything.
   No `stat` either, which keeps the probe the same on macOS, where the tests run it.
   `shortcut:` a change of mode alone is not a change, add the mode to the listing when a plugin needs it.
 - `pack DIR`: `tar -C "${DIR%/*}" -cf - -- "${DIR##*/}" | gzip -1` on stdout, with no other output.
@@ -337,8 +346,8 @@ The sandbox library (`lib/oshbx/sandbox.sh`) gets four commands in place of `per
   The host checks the result either way.
 - `unpack ARCHIVE DIR`: `mkdir -p` of the parent, `umask 0`, `tar -C "${DIR%/*}" -xzf ARCHIVE -p`,
   then the archive is removed.
-  GNU tar, bsdtar and busybox tar all apply the umask of the extracting user
-  (busybox even with `-p`), which would turn a `0755` tool into `0700` under the `077` of a sandbox.
+  GNU tar, bsdtar and busybox tar all apply the umask of the extracting user (busybox even with `-p`).
+  That would turn a `0755` tool into `0700` under the `077` of a sandbox.
 - `platform`: `<arch>-<libc>`, with `x86_64` or `aarch64` from `uname -m`, `musl` when `/lib/ld-musl-*.so.1` exists,
   `glibc` when `ld-linux-*` does under `/lib` or under `/lib/<triplet>/`
   (where Debian and Ubuntu keep it), else `other`.
@@ -370,19 +379,20 @@ Everything is under `<sandbox>.state/`, which `prune --state` and `discard --sta
 ```
 
 `oshbx discard --state [dir]` is the way out of a copy that can't be restored.
-`discard` forgets the sandbox and keeps its tree under a git ref, and it saves what the sandbox contains first;
-when a save fails there it prints one line, `the last copy stays`, and goes on.
-With `--state` it skips that save and removes `<sandbox>.state` whole, every saved directory of that sandbox,
-and says so, as `prune --state` does for a sandbox whose repository is gone.
+`discard` forgets the sandbox and keeps its tree under a git ref.
+It saves what the sandbox contains first; when a save fails there it prints one line, `the last copy stays`,
+and goes on.
+With `--state` it skips that save and removes `<sandbox>.state` whole, every saved directory of that sandbox.
+It says so, as `prune --state` does for a sandbox whose repository is gone.
 A warning that names it lets the user choose between the two copies.
-The `<dir>` of every such message is the directory of the repository,
-which is the one that has the session or the one given on the command line.
+The `<dir>` of every such message is the directory of the repository.
+That is the one that has the session or the one given on the command line.
 The command can then be run as it is printed.
 The error of a restore that fails also prints the path of the archive:
 removing that file alone starts without that directory.
 
-`sx_to FILE CMD...` is a sibling of `rsh` in the entry point: the same call with the stderr capped as `rsh` caps it,
-the stdout of the sandbox into FILE untouched by `clean`.
+`sx_to FILE CMD...` is a sibling of `rsh` in the entry point: the same call with the stderr capped as `rsh` caps it.
+The stdout of the sandbox goes into FILE untouched by `clean`.
 The limit of `rsh` (`ulimit -f 2048` in the subshell) stays on the capture of stderr alone: on the file too,
 it would end a save at 2 MiB.
 A fresh sandbox has no `/sandbox/.oshbx-sync`, and the upload of a file doesn't make it,
@@ -392,9 +402,9 @@ An archive is written beside the last one and renamed, so it is whole or absent,
 (`umask 077`, as today).
 The host gives the directory and the size of the archive when it saves one.
 
-A restore puts the archive back with the modes, links and FIFOs it holds,
-so the probe of the restored tree gives the hash in `<entry>.hash`,
-and a session that doesn't change anything leads to no save and no stream.
+A restore puts the archive back with the modes, links and FIFOs it holds.
+The probe of the restored tree then gives the hash in `<entry>.hash`.
+A session that doesn't change anything leads to no save and no stream.
 
 *Why not:* `down` of the directory (today's way: links and modes lost).
 A tarball written under `/tmp` in the sandbox and then `down`
@@ -427,28 +437,31 @@ A sandbox without `tar` or `gzip` can't save, and the message says to add the mi
 
 `plugins/mise/plugin.conf`: `cache /sandbox/.local/share/mise/installs`, `after_push mise $TARGET`, `check_image mise`.
 The cache holds `installs/`, where mise puts the tools.
-The first `mise install` of a new sandbox makes the shims again, since they aren't cached,
-together with the alias links of `installs/`, whose targets are the same.
+The first `mise install` of a new sandbox makes the shims again, since they aren't cached.
+It makes the alias links of `installs/` again as well, whose targets are the same.
 That leaves the hash unchanged, and the session that follows saves nothing.
 `oshbx_mise` in `plugins/mise/sandbox.sh` gets the check that `mise_push_post` does on the host today
 (one of `mise.toml`, `.mise.toml`, `.mise/config.toml`, `.config/mise.toml` in the directory)
 and returns when there is none.
 A replacement sandbox starts with the tools of the repository.
 `mise install` finds them and has nothing to do.
-The cache is per sandbox and platform, so a tool built for another libc is never restored,
-which matters because mise treats a present `installs/<tool>/<version>` as installed without checking the platform.
-The page of mise says where the archive is, that it grows with the tools of the repository
-(about 350 MB for the tools of this repository's sandbox),
-and which file to remove to drop it: `oshbx discard --state <dir>` would give up every saved directory of that sandbox,
+The cache is per sandbox and platform, so a tool built for another libc is never restored.
+That matters because mise treats a present `installs/<tool>/<version>` as installed without checking the platform.
+The page of mise says where the archive is.
+It says that the archive grows with the tools of the repository
+(about 350 MB for the tools of this repository's sandbox).
+It also says which file to remove to drop it.
+`oshbx discard --state <dir>` would give up every saved directory of that sandbox,
 the sessions of its harnesses included.
 The page also shows the two drop-ins that change its network rules.
 One is a `*.yaml` of `mise.d/` that adds a rule.
 The other is `10-reset.conf` of `mise.d/` with `network` alone, followed by `20-mine.yaml`,
-a copy of the entries of the plugin's own file that the user keeps (their keys start with `mise_`).
+a copy of the entries of the plugin's own file that the user keeps.
+Their keys start with `mise_`.
 
-*Why not:* a copy of the host's installs (built for the host's platform); the download cache alone
-(the install step would run again);
-a size cap (the tools are what the repository's config lists, and a save gives the size).
+*Why not:* a copy of the host's installs (built for the host's platform).
+The download cache alone (the install step would run again).
+A size cap (the tools are what the repository's config lists, and a save gives the size).
 
 ### 9. Refusals of the conf
 
@@ -457,11 +470,11 @@ a size cap (the tools are what the repository's config lists, and a save gives t
   A `..` in `persist` would write the archive outside `<sandbox>.state/`.
 - `persist` and `cache`: below `/sandbox`, and never `/sandbox` itself.
   A directory is never both, and never twice for one directory (the second plugin is named with the first).
-  It is never one in another, nor in a directory a conf mounts nor one that contains it
-  (an archive would be put back over the volume): the two lines are named.
+  It is never one in another, nor in a directory a conf mounts.
+  Nor is it one that contains it (an archive would be put back over the volume): the two lines are named.
 - `copy`: after the expansion, the source is a directory below the home directory.
-  It is never `~` itself, and never one of `~/.ssh`, `~/.gnupg`, `~/.aws` and `~/.password-store`,
-  the configuration folder of OpenShell
+  It is never `~` itself, and never one of `~/.ssh`, `~/.gnupg`, `~/.aws` and `~/.password-store`.
+  It is also never the configuration folder of OpenShell
   (`$XDG_CONFIG_HOME/openshell`, wherever that is), the configuration folder of oshbx or the folder of its state.
   It is never outside the home directory, and never a directory that contains one of them
   (the whole `~/.config` contains OpenShell's).
@@ -473,8 +486,9 @@ a size cap (the tools are what the repository's config lists, and a save gives t
   `169.254/16`, or IPv6 `::1`, `fe80::/10`, `fc00::/7`.
   A name is refused: what it resolves to isn't the plugin's to say.
 - `clean FN`, `after_push FN`: `oshbx_FN` in the `sandbox.sh` of the plugin
-  or in a `*.sh` drop-in of its drop-in directory; `FN` is the plugin's name
-  (`-` as `_`) or that name, `_` and more, so that a plugin `open` can't call `oshbx_opencode_clean`.
+  or in a `*.sh` drop-in of its drop-in directory.
+  `FN` is the plugin's name (`-` as `_`) or that name, `_` and more,
+  so that a plugin `open` can't call `oshbx_opencode_clean`.
   The function must exist.
 - `instruct TEXT`: the text can't hold `'''`, which would end the string Codex embeds it in.
   It can't hold a control character either, tab excepted.
@@ -486,8 +500,9 @@ The rule is on the source; what a copy brings is bounded by the wants, which sho
 `clean` is strict (a failed removal would leave a planted file in place) and its error says to run the command again
 or `oshbx plugins disable NAME`.
 `after_push` prints what the sandbox said and warns.
-A missing `copy` source warns at the push, and `oshbx diagnose` notes it too:
-a user who expected a configuration to arrive is told why it didn't, where they look and when it happens.
+A missing `copy` source warns at the push.
+`oshbx diagnose` notes it too: a user who expected a configuration to arrive is told why it didn't,
+where they look and when it happens.
 `oshbx_copy_in` keeps its silence for the hooks that call it.
 
 ### 10. Instruction lines: `instruct`, and one file per harness layer
@@ -502,17 +517,17 @@ The file is empty when no plugin has a line.
 It is written before the staging directory is hashed, and the label `oshbx.inputs` changes with it.
 A changed line builds a new image, and the sandbox under the old image is replaced.
 When plugins that are on have lines and no layer of a harness is staged
-(`from=`, `template=`, or a harness without `image/`),
-oshbx warns once that no agent gets the lines, naming what skips the layer,
-the file of that harness on the host where such lines go
-(`/home/me/.config/opencode/AGENTS.md` for OpenCode),
-and the drop-in that would end the lines (`<name>.d/10-no-instruct.conf` with `instruct` alone).
+(`from=`, `template=`, or a harness without `image/`), oshbx warns once.
+The warning says that no agent gets the lines.
+It also says what skips the layer, the file of that harness on the host where such lines go
+(`/home/me/.config/opencode/AGENTS.md` for OpenCode).
+The drop-in that would end the lines is named too (`<name>.d/10-no-instruct.conf` with `instruct` alone).
 
-Each bundled harness delivers the file its own way, in its Dockerfile:
+Each bundled harness delivers the file its own way, in its Dockerfile.
 OpenCode copies it to `/etc/opencode/`
-and lists `/etc/opencode/oshbx-instructions.md` in the `instructions` of `opencode.jsonc`, after `sandbox.AGENTS.md`;
-Claude Code gets `/etc/claude-code/CLAUDE.md` as the text of oshbx followed by the file
-(the `COPY` of the link to `sandbox.AGENTS.md` becomes a concatenation of the two staged files);
+and lists `/etc/opencode/oshbx-instructions.md` in the `instructions` of `opencode.jsonc`, after `sandbox.AGENTS.md`.
+Claude Code gets `/etc/claude-code/CLAUDE.md` as the text of oshbx followed by the file.
+The `COPY` of the link to `sandbox.AGENTS.md` becomes a concatenation of the two staged files.
 Codex gets the same concatenation inside the literal string of `/etc/codex/requirements.toml`,
 where its Dockerfile already embeds `sandbox.AGENTS.md`.
 A harness without a layer doesn't deliver the lines.
@@ -520,16 +535,17 @@ The page on writing a plugin says so.
 
 `docker-mcp` brings `instruct Save the files that an MCP tool gives you under /mnt/mcp-downloads.`,
 which its page and the page of OpenCode used to hand to the user because `docker-mcp` sorts before `opencode`
-and couldn't write into its layer, and a second line,
-`instruct The user can't open /mnt/mcp-downloads: to show them a file, copy it into the checkout.`,
-because agents kept pointing the user at a directory only the sandbox has.
+and couldn't write into its layer.
+It also brings a second line,
+`instruct The user can't open /mnt/mcp-downloads: to show them a file, copy it into the checkout.`, because agents kept
+pointing the user at a directory only the sandbox has.
 The text of oshbx states the rule for every path: the user is on the host and sees only the checkout.
 It names none: a path belongs to the plugin that mounts it, which may be off.
 
 *Why not:* a key per harness (`claude_line`, `opencode_line`, `codex_line`:
-three grammars in every plugin that has something to say); a hook
-(code on the host for a line of text);
-appending in the sandbox at each session (the agent can edit a file in its HOME, and `/etc` is root's).
+three grammars in every plugin that has something to say).
+A hook (code on the host for a line of text).
+Appending in the sandbox at each session (the agent can edit a file in its HOME, and `/etc` is root's).
 
 ### 11. docker-mcp and network rules: an open default, drop-ins of the user's, and no YAML reader
 
@@ -543,12 +559,14 @@ and `oshbx plugins wants docker-mcp` shows them at any time.
 The profile names `host.openshell.internal`, port 8811, path `/mcp`, protocol `mcp`, enforcement `enforce`,
 and sets no `allowed_ips`.
 OpenShell lets an endpoint with an exact host connect to private addresses without it, and pins that host alias itself,
-per driver; a pin on the bridge of Docker (`172.17.0.1/32`, what the profile had) works on one machine out of many.
-Port 8811 is a requirement the page states: the gateway's default transport is stdio,
+per driver.
+A pin on the bridge of Docker (`172.17.0.1/32`, what the profile had) works on one machine out of many.
+Port 8811 is a requirement the page states.
+The gateway's default transport is stdio,
 and 8811 is the port it falls back to for a TCP transport started without `--port`.
 The page says to run it with `--transport streaming --port 8811`.
-It also gives two facts a user needs: the gateway listens on every interface of the host unless `--host` says otherwise,
-and the token guards the port.
+It also gives two facts a user needs.
+The gateway listens on every interface of the host unless `--host` says otherwise, and the token guards the port.
 The gateway makes a token and logs it when `MCP_GATEWAY_AUTH_TOKEN` isn't set.
 
 **A user who wants the gateway's own tools gone writes a drop-in.**
@@ -556,8 +574,8 @@ OpenShell concatenates the rules of a provider and those of the sandbox's policy
 and a matching deny applies over any allow. the documented way to restrict a vendor profile's endpoint is a policy entry
 of one's own with the same endpoint and binaries.
 The README of `docker-mcp` shows `docker-mcp.d/gateway-tools.yaml`, a drop-in of the plugin in the configuration folder.
-Its entry gives the host, port, path and protocol of the profile, its enforcement and its three binaries,
-and a `deny_rules` list of `tools/call` for the nine tools the gateway adds to itself
+Its entry gives the host, port, path and protocol of the profile, its enforcement and its three binaries.
+It also gives a `deny_rules` list of `tools/call` for the nine tools the gateway adds to itself
 (`mcp-find`, `mcp-add`, `mcp-remove`, `code-mode`, `mcp-exec`, `mcp-config-set`, `mcp-create-profile`,
 `mcp-activate-profile`, `find-tools`).
 It turns on with the plugin and goes off with it, and it doesn't need a plugin of the user's.
@@ -565,21 +583,21 @@ It is a file a dotfiles repository keeps. oshbx assembles it as any fragment and
 `openshell policy lint` and a call through the gateway are the check, in CI,
 where the gateway's image runs without a pin.
 The CI test also runs the entry without its `binaries`,
-to learn whether OpenShell scopes a deny that overlaps a provider's endpoint without them; the page keeps the three,
-which the spec gives.
+to learn whether OpenShell scopes a deny that overlaps a provider's endpoint without them.
+The page keeps the three, which the spec gives.
 The README also gives the gateway's own switch, `docker mcp feature disable dynamic-tools`.
-An allowlist still needs the profile, which is one file: that stays a copy of the plugin that replaces it whole,
-and the page says that the copy stops following upstream.
+An allowlist still needs the profile, which is one file.
+That stays a copy of the plugin that replaces it whole, and the page says that the copy stops following upstream.
 
 **Network rules are the same for every plugin.**
 A `*.yaml` drop-in is one more network fragment of the plugin, assembled after its `network.yaml` in name order.
 `network` alone in a `*.conf` drop-in leaves the plugin's own file out and keeps the `*.yaml` drop-ins.
-Replacing or removing one entry alone isn't possible:
-an entry declared in two fragments is what the existing check already refuses
+Replacing or removing one entry alone isn't possible.
+An entry declared in two fragments is what the existing check already refuses
 (`the key X is in two network fragments: A and B. Rename it in one of them`),
 and the list of fragments now holds the drop-ins.
-To change one entry, a user resets the rules and writes the file they want,
-which is what a profile or an image layer has always asked for.
+To change one entry, a user resets the rules and writes the file they want.
+A profile or an image layer has always asked for that.
 
 **No YAML reader, and none added.** oshbx joins the files of a plugin's rules and cuts no YAML.
 `openshell policy lint` judges the result.
@@ -590,31 +608,30 @@ A private copy fetched by oshbx, or a binary vendored in the package, is a chang
 The hand-rolled reads that exist remain as they are, and the design adds none.
 They are the `id` of a profile (`awk`) and the `resource_version` rewrite before `openshell profile update`
 (`grep` and `sed`).
-The others are the duplicate-key check
-(a regex over keys indented by two spaces)
-and the two greps that keep `network_policies` out of the base and `network_middlewares` out of a fragment.
+The others are the duplicate-key check (a regex over keys indented by two spaces) and the two greps.
+Those greps keep `network_policies` out of the base and `network_middlewares` out of a fragment.
 `openshell policy lint` and `openshell profile lint` stay the authority on whether a file is valid.
 
 **The risk of a copied entry, at its size.**
 The entry gives the endpoint as the profile does.
 It stops matching only when the bundled profile changes its host, port, path, protocol or enforcement,
-which no release has done, and which would break every installation at once, drop-in or not.
-The page says that the entry follows the profile,
-and a unit test extracts the entry from the page and compares it with the bundled profile,
-so the two never drift apart in a release.
+which no release has done.
+That would break every installation at once, drop-in or not.
+The page says that the entry follows the profile.
+A unit test extracts the entry from the page and compares it with the bundled profile.
+That way the two never drift apart in a release.
 A cleaner fix belongs to OpenShell: let a policy entry name the endpoint of a profile by id.
 That is a suggestion to raise there, not something oshbx can build.
 
 *Why not:* deny rules in the bundled profile.
-The management tools are what some users turn the gateway on for,
-and a default that hides them is the "why doesn't it work" this default exists to avoid. a drop-in
-that merges into the profile (it's a plugin's own file, and YAML isn't merged line by line);
-a replace of one network entry by a drop-in
-(it takes a YAML reader on the host, and reset covers it),
-a new OpenShell feature (the composition exists), and `yq` (the name clash above).
-A warning at assembly when a deny entry matches no endpoint and a renderer of the entry from the profile
-(a feature for one page alone, unnecessary with the unit test)
-are refused as well, since both would take a YAML parser on the host.
+The management tools are what some users turn the gateway on for.
+A default that hides them is the "why doesn't it work" this default exists to avoid.
+A drop-in that merges into the profile (it's a plugin's own file, and YAML isn't merged line by line).
+A replace of one network entry by a drop-in (it takes a YAML reader on the host, and reset covers it).
+A new OpenShell feature (the composition exists) and `yq` (the name clash above).
+A warning at assembly when a deny entry matches no endpoint is refused as well.
+A renderer of the entry from the profile is refused too (a feature for one page alone, unnecessary with the unit test).
+Both would take a YAML parser on the host.
 
 ### 12. The plugins that convert
 
@@ -636,8 +653,8 @@ The brace lists of the hooks become plain words in the POSIX `sandbox.sh` of eac
 The mise warning becomes the generic warning of a failed `after_push`, which prints what the sandbox said.
 `oshbx_mise` prints the hint to run `mise install` inside the sandbox when the install fails.
 The hint remains in the plugin.
-`oshbx_codex_trust`, when it can't trust the directory,
-says that Codex will ask at each session whether to trust it and how to trust it by hand.
+`oshbx_codex_trust`, when it can't trust the directory, says that Codex will ask at each session whether to trust it.
+It also says how to trust it by hand.
 The warning of the failed `after_push` contains that.
 
 ### 13. Smaller changes in the same code
@@ -646,22 +663,24 @@ Each is a problem found while using the tool today, in a file this change touche
 Each has its test.
 
 - `plugins`: `config_set` replaces a line where it is and keeps its comment above and at its end
-  (the lines are rebuilt without the key, in place), and leaves out a word that is no name and says so.
+  (the lines are rebuilt without the key, in place).
+  It leaves out a word that is no name and says so.
   `wants NAME...` prints the wants.
-  `disable` drops the name from `GROUP=` lines, `default` included, removes the record of the trust,
-  deletes from OpenShell the provider and then the profile of a plugin that brings one (it says what it removed,
-  and that the saved state of the plugin stays and comes back when it is turned on again.
+  `disable` drops the name from `GROUP=` lines, `default` included, and removes the record of the trust.
+  It deletes from OpenShell the provider and then the profile of a plugin that brings one (it says what it removed.
+  It also says that the saved state of the plugin stays and comes back when it is turned on again.
   A failure warns with the two commands), and removes from `profiles.sha256` the lines of the profiles of the plugin,
   writing nothing when it holds none.
   The next session then doesn't stop for `oshbx setup`.
   `plugins GROUP default NAME` checks the group before it checks that the plugin is on.
   `enable` refuses a directory with none of the six files, and a name that is a word of the command,
-  before the question, and the stop on such a directory gives `oshbx plugins disable NAME`.
+  before the question.
+  The stop on such a directory gives `oshbx plugins disable NAME`.
   A stop on a name of the `plugins=` line that is not allowed says to edit that line of `config` and gives its path.
   `on already` is said for a plugin that is on and trusted alone.
-  The overview sorts on first, the default first in its group, then by group,
-  computes the widths of its columns from the longest value, doesn't give a line to a drop-in directory,
-  to a directory that is no plugin or to a word that is no name.
+  The overview sorts on first, the default first in its group, then by group.
+  It computes the widths of its columns from the longest value.
+  A drop-in directory, a directory that is no plugin and a word that is no name don't get a line.
   It says when the plugin of a drop-in directory doesn't exist and when it left a word out.
   It gives the two last columns in its header and ends each line with the tier, the trust
   (`trusted`, `changed`, `untrusted`, `-`) and `+ N drop-ins`.
@@ -678,24 +697,26 @@ Each has its test.
 - `plugin_group` accepts `function` before `<name>_credential()`.
 - `compute_driver_mounts_json` builds its JSON with `jq`, so a target with a backslash or a quote is sent as it is.
 - `diagnose` ends with the line `a check failed`.
-  It runs `pick harness` and `pick credential` as a session does and reports what each stops on,
-  with a failure when a profile that is on gives a credential it needs and no credential plugin is on
-  (docker-mcp alone, whose credential is optional, passes).
-  for each `copy` line of a plugin that is on whose source is missing, a note that never makes it fail;
-  the messages print plugin names, never `<placeholder>`.
+  It runs `pick harness` and `pick credential` as a session does and reports what each stops on.
+  It reports a failure when a profile that is on gives a credential it needs
+  and no credential plugin is on. docker-mcp alone, whose credential is optional, passes.
+  For each `copy` line of a plugin that is on whose source is missing, it gives a note that never makes it fail.
+  The messages print plugin names, never `<placeholder>`.
 - In the entry point, a first word that is neither a command, a harness nor a directory says so and prints the usage.
   `help` is a command, and it prints the usage to stdout even in a repository with a directory of that name.
   `oshbx codex` with `codex` off says so and gives `oshbx plugins enable codex`
   (unless a directory of that name is there, which gets a session in it, as today).
   A plugin that is no harness says it doesn't start a session.
-  `discard` saves first, `discard --state [dir]` skips that save and removes every saved directory of the sandbox;
-  the usage has a line per command, `-v` in the first line, and the line of the command first when its words are wrong.
+  `discard` saves first.
+  `discard --state [dir]` skips that save and removes every saved directory of the sandbox.
+  The usage has a line per command, `-v` in the first line, and the line of the command first when its words are wrong.
 - For the completions, the bash script tests `${#before[@]}` before it reads the last word.
-  `discard --state` is among the words that take a directory. after `plugins enable` `--yes` at the first place
-  and the plugins that are off (the completions hash nothing), after `disable` those that are on,
-  after `wants` every plugin, after `GROUP default` every plugin of the group; a harness comes with its description,
-  the `description` line of its conf, in zsh and fish; `--state` has a text of its own;
-  the text of `plugins` says "the plugins," the one of `discard` what it does.
+  `discard --state` is among the words that take a directory.
+  After `plugins enable` come `--yes` at the first place and the plugins that are off
+  (the completions hash nothing), and after `disable` those that are on.
+  `wants` gets every plugin, and `GROUP default` every plugin of the group.
+  A harness comes with its description, the `description` line of its conf, in zsh and fish.
+  `--state` has a text of its own; the text of `plugins` says "the plugins," the one of `discard` what it does.
 - `halt` opens the lock of a sandbox in the braced form, as `sync_lock` does.
   When it can't, it warns with the remedy and goes on to the next sandbox.
 - `forget_state` skips `<sandbox>.sync.lock`:
@@ -715,8 +736,8 @@ Each has its test.
 ### 14. The registry path this leaves open
 
 A plugin is a directory with a `plugin.conf`.
-The wants and the hash of the files that `plugin_files` lists are computed from those files without running them,
-and they are everything a user must agree to.
+The wants and the hash of the files that `plugin_files` lists are computed from those files without running them.
+They are everything a user must agree to.
 A registry then doesn't need a new format.
 An entry is a git URL whose root holds the files.
 To install is a fetch plus `plugins enable`, and an update is safe to the degree trust is: a changed file asks again.
@@ -731,20 +752,20 @@ The next two points are decided now so that nothing moves later, and built with 
   A directory of the configuration folder replaces it.
   Until then the place doesn't exist and `plugin_dir` knows two.
   Its drop-in directory stays in the configuration folder, beside the others.
-- An imported plugin gets the question and the record, as a plugin of the configuration folder does:
-  it comes from someone else, and the user reads what it asks for before it runs.
+- An imported plugin gets the question and the record, as a plugin of the configuration folder does.
+  It comes from someone else, and the user reads what it asks for before it runs.
   Nothing else of the trust changes, and the record may gain a source then (the git URL).
 
 ## Risks / Trade-offs
 
-- [Trust is a question for the plugins of the configuration folder,
-  asked before a sandbox exists] -> A plugin with `plugin.sh` runs as the user once trusted, as today;
-  a bundled one is trusted with oshbx, whose code runs unasked as well.
+- [Trust is a question for the plugins of the configuration folder.
+  It is asked before a sandbox exists] -> A plugin with `plugin.sh` runs as the user once trusted, as today.
+  A bundled one is trusted with oshbx, whose code runs unasked as well.
   The wants of a bundled plugin are shown when asked for alone, by `oshbx plugins wants NAME`,
   and the overview gives the tier.
   Host sandboxing stays a non-goal.
-- [A drop-in changes what a plugin does] -> For a plugin of the configuration folder it is hashed with the plugin
-  and printed in its wants, before the plugin is turned on and after any change.
+- [A drop-in changes what a plugin does] -> For a plugin of the configuration folder it is hashed with the plugin.
+  It is printed in its wants as well, before the plugin is turned on and after any change.
   For any plugin the overview says how many there are and `wants` shows them.
   A drop-in never changes what a plugin is, and it doesn't run code on the host.
 - [A stream can end early or be corrupted on the way] -> The host lists the archive
@@ -763,8 +784,9 @@ The next two points are decided now so that nothing moves later, and built with 
   A tool that only changes modes between two saves loses them at the next replacement.
   When the content changes, everything is saved.
 - [A link inside a copy source is followed] -> As the hooks' `oshbx_copy_in` follows it today.
-  The refused directories are refused as sources, and a link under a source that leads into one isn't detected:
-  what a copy brings is bounded by the wants, which show the line.
+  The refused directories are refused as sources.
+  A link under a source that leads into one isn't detected: what a copy brings is bounded by the wants,
+  which show the line.
 - [The cache contains what the agent left] -> The agent of the session can write the tools directory,
   as any persisted directory.
   Saved state is data, as untrusted as what the agent prints.
@@ -776,17 +798,19 @@ The next two points are decided now so that nothing moves later, and built with 
   each under the heading of its plugin.
   A changed line replaces the sandbox with the image.
 - [A network drop-in adds and resets, it doesn't edit] -> To change one entry of a plugin's rules,
-  a user drops them all and writes the file they want, as for a profile or an image layer.
+  a user drops them all.
+  They write the file they want, as for a profile or an image layer.
   An entry declared twice is refused with both files named, so nothing is shadowed by accident.
 - [A deny entry of the user's goes stale] -> Only when the bundled profile changes its host, port, path,
-  protocol or enforcement: no release has, and it would break every installation at once.
+  protocol or enforcement: no release has.
+  It would break every installation at once.
   The page of docker-mcp says that the entry follows the profile, and a unit test compares the two.
   A way to name a profile's endpoint by id is a suggestion for OpenShell.
 - [The hand-rolled YAML reads stay] -> `yq` is refused as a dependency because of its name clash (decision 11).
   The reads that exist are covered by tests and by `openshell profile lint`, and the design adds none.
   The wants give the file of the network rules, not each host.
-- [The gateway test needs the gateway's image,
-  a docker socket and egress] -> It runs in CI alone and fails before its first test where the image can't run,
+- [The gateway test needs the gateway's image, a docker socket and egress] -> It runs in CI alone.
+  It fails before its first test where the image can't run,
   as the other gateway files do where no gateway is registered.
   The CI runner also installs zsh and fish, and the completion tests run under the three shells there.
 - [About 310 fixture call sites and 139 `write_plugin` fixtures change] -> The helpers change once
@@ -797,9 +821,8 @@ The next two points are decided now so that nothing moves later, and built with 
 ## Open Questions
 
 - The label for a libc that is neither musl nor glibc
-  (`other` today):
-  it can be split later without changing a saved entry's name,
-  since an entry is restored only on the token the sandbox reports.
+  (`other` today): it can be split later without changing a saved entry's name.
+  That is because an entry is restored only on the token the sandbox reports.
 - Whether to refuse a link inside a copy source whose target is a refused directory.
   It would take a walk of the links at every push.
   Until a plugin needs it, the conf, the wants and the tasks are unchanged.

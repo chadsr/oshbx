@@ -10,8 +10,9 @@ and a lock of its own.
 
 ### Requirement: Declaring an extra checkout
 
-A plugin SHALL declare extra checkouts in its `checkouts` hook, which prints one line per checkout with an id, a tab,
-the host directory, a tab, and the sandbox directory. oshbx captures the hook, which is never fatal.
+A plugin SHALL declare extra checkouts in its `checkouts` hook.
+The hook prints one line per checkout with an id, a tab, the host directory, a tab,
+and the sandbox directory. oshbx captures the hook, which is never fatal.
 
 #### Scenario: Syncing a declared checkout
 
@@ -21,9 +22,10 @@ the host directory, a tab, and the sandbox directory. oshbx captures the hook, w
 ### Requirement: Checks on lines
 
 oshbx SHALL leave out, with a warning, a line whose id doesn't match `^[A-Za-z0-9][A-Za-z0-9-]*$`,
-whose host directory isn't inside a git checkout, or whose sandbox directory isn't directly below `/sandbox/`,
-because a directory inside one the agent can move has no protection. oshbx SHALL also leave out a line that holds `.`
-or `..`, that overlaps the project, or whose sandbox directory is that of another checkout.
+or whose host directory isn't inside a git checkout.
+It SHALL leave out a line whose sandbox directory isn't directly below `/sandbox/` too.
+A directory inside one the agent can move has no protection. oshbx SHALL also leave out a line that holds `.` or `..`,
+overlaps the project, or whose sandbox directory is that of another checkout.
 
 #### Scenario: A line that doesn't pass
 
@@ -100,8 +102,8 @@ leave the work in the sandbox and keep the state file. oshbx SHALL still pull th
 
 ### Requirement: No replacement while a host checkout is missing
 
-oshbx SHALL NOT replace a sandbox while the host checkout of one of its extra checkouts no longer exists,
-since it can't tell whether that checkout holds work that wasn't pulled.
+oshbx SHALL NOT replace a sandbox while the host checkout of one of its extra checkouts no longer exists.
+It can't tell then whether that checkout holds work that wasn't pulled.
 
 #### Scenario: A replacement refused
 
@@ -111,7 +113,8 @@ since it can't tell whether that checkout holds work that wasn't pulled.
 ### Requirement: A pull from the directory of a checkout
 
 `oshbx pull` run in a directory on the host that sandboxes sync as an extra checkout SHALL pull
-that checkout from the sandboxes that sync it, one after the other.
+that checkout from the sandboxes that sync it.
+It pulls from them one after the other.
 It SHALL pull that checkout alone: the project checkout of those sandboxes SHALL NOT be pulled.
 A directory with a state file of its own SHALL be pulled from its sandbox too, as for any repository.
 
@@ -158,7 +161,8 @@ The messages of that pull SHALL give the project of the sandbox, where its `oshb
 ### Requirement: The other commands in that directory
 
 `oshbx push`, `stop`, `rebuild` and `discard` run in the directory of an extra checkout SHALL act on a sandbox of the
-directory's own alone, as in any repository.
+directory's own alone.
+They act the same way in any repository.
 
 #### Scenario: Stop in the directory of a checkout
 

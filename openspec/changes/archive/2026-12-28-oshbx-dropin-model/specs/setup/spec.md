@@ -5,7 +5,8 @@
 ### Requirement: The profiles
 
 The profiles SHALL be every `*.yaml` in `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/`
-and the `profile.yaml` of each plugin that is on, which is the file of its drop-in directory when it holds one.
+and the `profile.yaml` of each plugin that is on.
+That file is the one of its drop-in directory when it holds one.
 With none, oshbx SHALL stop, give the directory and say to turn on a plugin that brings one. oshbx SHALL read an `id:`
 or `env_vars:` value that YAML quotes without its quotes. oshbx SHALL read `env_vars:` as an inline list and
 as a block list, which `openshell profile export` writes.
@@ -55,7 +56,8 @@ as a block list, which `openshell profile export` writes.
 ### Requirement: The credential hook
 
 For each credential a profile's `env_vars` names, oshbx SHALL first take the value that a `credential` line gives,
-as `plugin-api` says: where several lines of the plugins that are on name it, the first in load order counts.
+as `plugin-api` says.
+Where several lines of the plugins that are on name it, the first in load order counts.
 When no line names it, oshbx SHALL ask the `credential` hook of the default credential plugin alone and take its status.
 Exit 0 gives the value.
 Exit 1 means the plugin has no value for it.
@@ -89,8 +91,9 @@ One that oshbx can't read, or that has more than one line, SHALL stop the setup 
 #### Scenario: No plugin gives it
 
 - **WHEN** the `credential` hook of the default plugin exits with 1
-- **THEN** the setup stops and gives the credential, the profile and the plugin, and says to store the value;
-  when another credential plugin is off, it also says to turn it on and make it the default
+- **THEN** the setup stops and gives the credential, the profile and the plugin.
+  It says to store the value.
+  When another credential plugin is off, it also says to turn it on and make it the default
 
 #### Scenario: A hook stops on it
 

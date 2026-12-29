@@ -92,8 +92,8 @@ It SHALL never appear in the arguments of a command.
 
 ### Requirement: Providers follow their credential
 
-`oshbx setup` SHALL create a missing provider and update an existing one,
-so that the stored copy follows a rotated credential.
+`oshbx setup` SHALL create a missing provider and update an existing one.
+That way the stored copy follows a rotated credential.
 
 #### Scenario: A rotated key
 
@@ -125,7 +125,8 @@ A stopped sandbox gets the update when it starts.
 
 oshbx SHALL store a checksum of the profiles in `profiles.sha256` of the state folder.
 A session SHALL stop, before oshbx replaces the sandbox,
-when a profile changed or a new one arrived since the last setup, or when there was none.
+when a profile changed or a new one arrived since the last setup.
+It SHALL also stop when a setup never ran before.
 
 #### Scenario: A new profile
 

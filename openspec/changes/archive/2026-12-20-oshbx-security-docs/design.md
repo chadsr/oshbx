@@ -77,8 +77,8 @@ It writes each script once and does nothing on the next runs.
 `.gitignore` gets the two paths.
 
 *Alternative:* commit the scripts.
-The check of large files, biome and the check of line length each need an exception,
-and each update of Mermaid puts 2.7 MB more in the history.
+The check of large files, biome and the check of line length each need an exception.
+Each update of Mermaid also puts 2.7 MB more in the history.
 
 ### 4. The `docs` step checks the built site
 

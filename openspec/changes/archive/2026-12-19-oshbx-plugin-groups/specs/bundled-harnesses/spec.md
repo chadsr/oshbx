@@ -3,8 +3,8 @@
 ## Purpose
 
 OpenCode and Claude Code are the harnesses bundled with oshbx: the plugins that run an agent in the sandbox.
-This document covers what each brings into the sandbox, what it persists across sandboxes,
-what it copies in from the host and what it tells the agent about how work returns.
+This document covers what each brings into the sandbox and what it persists across sandboxes.
+It also covers what each copies in from the host, and what it tells the agent about how work returns.
 
 ## ADDED Requirements
 
@@ -79,9 +79,10 @@ They hold the sessions and the prompt history of OpenCode, along with its plans.
 ### Requirement: What OpenCode removes
 
 In `push_clean` the OpenCode harness SHALL remove what the agent may have planted in the sandbox,
-`/sandbox/.opencode/plan` excepted: plugins and configurations under `/sandbox/.config/opencode`
-and `/sandbox/.opencode`, an `opencode.json` or `opencode.jsonc` in its HOME,
-`AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
+`/sandbox/.opencode/plan` excepted.
+That covers plugins and configurations under `/sandbox/.config/opencode` and `/sandbox/.opencode`.
+It also covers an `opencode.json` or `opencode.jsonc` in its HOME.
+Also covered are `AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
 
 #### Scenario: Planted before the push
 
@@ -128,8 +129,8 @@ it commits on the branch it started from, or leaves its edits uncommitted.
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that it runs in a snapshot,
 so that edits the user makes now and gitignored files are absent.
-It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox,
-and that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
+It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox.
+A change to `.gitignore` or `.gitattributes` comes back as a conflict, and it says that too.
 
 #### Scenario: The limits are there
 
@@ -140,7 +141,8 @@ and that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
 ### Requirement: Instructions on the checkout that stays in place
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL say that the checkout, and every other directory oshbx syncs into,
-stays where it's, so that the user gets the request for a rename or a move of the repository.
+stays where it's.
+That way the user gets the request for a rename or a move of the repository.
 
 #### Scenario: The checkout can't move
 
@@ -149,10 +151,11 @@ stays where it's, so that the user gets the request for a rename or a move of th
 
 ### Requirement: Instructions on the limits of the agent
 
-`/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that there is no root and no sudo,
-so it installs into user space; that an HTTP 403 is the egress proxy,
-so it gives the host and asks instead of trying other mirrors or disabling TLS verification;
-and that API keys are placeholders, never printed, and never asked for.
+`/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that there is no root and no sudo.
+The agent installs into user space.
+It SHALL also tell it that an HTTP 403 is the egress proxy.
+The agent then gives the host and asks rather than trying other mirrors or disabling TLS verification.
+Last, the file SHALL say that API keys are placeholders, never printed, and never asked for.
 
 #### Scenario: The refusals are there
 
@@ -179,8 +182,8 @@ and an `image_built` SHALL run `claude --version`.
 
 ### Requirement: Claude Code follows its documentation
 
-The way the Claude Code harness installs its binary on each base, where it keeps its configuration and its state,
-and the endpoints it needs SHALL follow the documentation of Claude Code.
+The Claude Code harness SHALL follow the documentation of Claude Code in the way it installs its binary on each base.
+Where it keeps its configuration and its state, and the endpoints it needs, SHALL follow it too.
 
 #### Scenario: Its state persists
 
@@ -214,8 +217,8 @@ what it copies in from the host, and what it removes.
 
 ### Requirement: The README of the Claude Code harness names its profile
 
-The README of the Claude Code harness SHALL name the plugin that brings the profile of the harness,
-the entry of `pass` that holds the key, and the header the key goes in.
+The README of the Claude Code harness SHALL name the plugin that brings the profile of the harness.
+It SHALL name the entry of `pass` that holds the key, and the header the key goes in.
 
 #### Scenario: The names are there
 

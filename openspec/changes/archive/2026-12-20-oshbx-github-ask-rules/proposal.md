@@ -5,14 +5,14 @@
 With the `github` plugin on, an agent acts on GitHub as the user: it pushes, and it changes pull requests and issues.
 Inside the sandbox each bundled harness acts without asking.
 A push or a pull request is then done before the user reads the diff that the pull brings back.
-The merge is where the user reviews the work of the agent,
-and a write on GitHub is the one thing the agent does that never passes through it.
+The merge is where the user reviews the work of the agent.
+A write on GitHub is the one thing the agent does that never passes through it.
 
 ## What Changes
 
 - **The github plugin asks before a write on GitHub.**
-  With the plugin on, each bundled harness asks the user before the agent runs `git push`
-  or one of the 30 commands of `gh` that write on GitHub, as `gh pr create` and `gh repo fork`.
+  With the plugin on, each bundled harness asks the user before the agent runs `git push`.
+  It also asks before one of the 30 commands of `gh` that write on GitHub, as `gh pr create` and `gh repo fork`.
   The list is the same in each harness, and a read of `gh` never asks.
 - **The rules live in the plugin alone.**
   The plugin has one file for each harness under `image/`,
@@ -21,15 +21,15 @@ and a write on GitHub is the one thing the agent does that never passes through 
 - **A place where a plugin adds a rule that asks.**
   Each bundled harness has a directory of its own where a plugin adds such a rule, one file for each plugin.
   Claude Code reads the directory itself.
-  Codex and OpenCode keep the rule in a file of oshbx that a plugin can't write, and the script of each writes it there:
-  `requirements.toml` for Codex and `opencode.json` for OpenCode.
+  Codex and OpenCode keep the rule in a file of oshbx that a plugin can't write.
+  The script of each writes it there: `requirements.toml` for Codex and `opencode.json` for OpenCode.
   In every harness the rule asks, and the configuration of the host or of a project can't lift it.
 - **The scripts that exist take the rules.**
-  The script of Codex and the script of OpenCode append the rules of plugins to the file each writes already,
-  and the fixed list of MCP servers stays as it is.
+  The script of Codex and the script of OpenCode append the rules of plugins to the file each writes already.
+  Each file has its fixed list of MCP servers as before.
 - **The pins move to the latest release.**
-  OpenCode goes from 2.5.1 to 2.6.4 and Claude Code from 2.1.347 to 2.1.353,
-  so that the rules run on the builds they were read in.
+  OpenCode moves to 2.6.4, and Claude Code to 2.1.353.
+  That way the rules run on the builds they were read in.
   Codex is at its latest, 0.179.0.
 - **BREAKING:** with the `github` plugin on,
   a session stops on `git push` and on a command of the list until the user answers.

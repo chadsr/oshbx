@@ -29,9 +29,10 @@ The suite is red from 1.1 until 3.2 has run.
 - [x] 2.1 Create `plugins/codex/plugin.sh` by design 3 and design 6: `oshbx_harness codex`, the volume,
       `codex_push_clean`, `codex_push_post` with the copy and the trust, and `codex_image_built`.
       Verify that the plugin cases pass and that `hk check plugins/codex/plugin.sh` passes.
-- [x] 2.2 Create `plugins/codex/image/`: `package.json` and its lock file by design 2,
-      `Dockerfile` and the wrapper `codex` by design 1, decision 7 and decision 9, `managed_config.toml` by decision 4,
-      `profile.sh`, and `sandbox.AGENTS.md` as a link to `../../../lib/oshbx/sandbox.AGENTS.md`.
+- [x] 2.2 Create `plugins/codex/image/`.
+      Put in `package.json` and its lock file by design 2, and `managed_config.toml` by decision 4.
+      `Dockerfile` and the wrapper `codex` follow design 1, decision 7 and decision 9.
+      `profile.sh` goes in, and `sandbox.AGENTS.md` as a link to `../../../lib/oshbx/sandbox.AGENTS.md`.
       Verify that the layer cases pass and that `hk check plugins/codex/image` passes.
 - [x] 2.3 Create `plugins/codex/network.yaml` by decision 8.
       Add `codex` to `.styles/config/vocabularies/oshbx/accept.txt` when `vale` flags it.

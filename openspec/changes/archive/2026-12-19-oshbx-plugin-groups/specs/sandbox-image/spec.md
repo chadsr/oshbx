@@ -53,8 +53,8 @@ It doesn't need a commit or a harness command.
 
 ### Requirement: Checks before the first use
 
-After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access,
-and then the `image_built` hook of every plugin that defines one.
+After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access.
+Then it SHALL run the `image_built` hook of every plugin that defines one.
 When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
 The next start then builds the image again.
 
@@ -71,7 +71,8 @@ The next start then builds the image again.
 Its scenario was named for the agents-first order.
 
 **Migration**: None.
-`The chain of layers` replaces it.
+Users have nothing to do.
+The requirement `The chain of layers` replaces it.
 
 ### Requirement: A layer adds one thing
 
@@ -85,4 +86,5 @@ Its scenario was named for the agents-first order.
 **Reason**: Its scenario was named for an agent, a word that now means the AI at work alone.
 
 **Migration**: None.
-`Rebuild on a changed input` replaces it.
+Users have nothing to do.
+The requirement `Rebuild on a changed input` replaces it.

@@ -2,8 +2,8 @@
 
 ## Purpose
 
-What the README and the documentation of oshbx must hold and link,
-so that a user reads one short page and finds the rest on GitHub or on the documentation site.
+What the README and the documentation of oshbx must hold and link.
+A user then reads one short page and finds the rest on GitHub or on the documentation site.
 
 ## Requirements
 
@@ -21,15 +21,16 @@ No page under `docs/` SHALL link to the README at the root.
 
 ### Requirement: The README points to the docs
 
-The README SHALL link to the docs, and SHALL keep what the other specs require of it: the ways to install,
-the needs of the host, `allow_driver_config = true`, and the cautions on sessions and on plugins.
+The README SHALL link to the docs, and SHALL keep what the other specs require of it.
+Those are the ways to install, the needs of the host, `allow_driver_config = true`,
+and the cautions on sessions and on plugins.
 The README SHALL NOT hold the table of the bundled plugins, nor the list of the hooks.
 
 #### Scenario: The README stays short
 
 - **WHEN** someone reads the README
-- **THEN** it says what oshbx does, what it needs, how to install it and how to start a session,
-  and it links to the docs for everything else
+- **THEN** it says what oshbx does, what it needs, how to install it and how to start a session.
+  It links to the docs for everything else
 
 #### Scenario: No table twice
 
@@ -51,8 +52,8 @@ Code blocks and tables are excluded.
 Every bundled plugin SHALL have one page under `docs/src/plugins/`, listed in the sidebar,
 that holds its documentation in full.
 A harness is a plugin, so its page is there with the others.
-The `README.md` in its directory SHALL be readable where oshbx is installed, without `docs/`:
-it SHALL say what the plugin adds and how to turn it on, and it SHALL NOT hold a relative link to `docs/`.
+The `README.md` in its directory SHALL be readable where oshbx is installed, without `docs/`.
+It SHALL say what the plugin adds and how to turn it on, and it SHALL NOT hold a relative link to `docs/`.
 
 #### Scenario: A new plugin
 
@@ -98,8 +99,9 @@ A push to the main branch that changes `docs/` SHALL publish the site on GitHub 
 ### Requirement: The README says what oshbx decides
 
 The README SHALL have a section right after the features that lists, in plain words for someone new to OpenShell,
-what oshbx decides, from the sandbox and the network to where the agent writes, the keys, the telemetry,
-and whether the agent asks before it acts.
+what oshbx decides.
+The list goes from the sandbox and the network to where the agent writes.
+It covers the keys, the telemetry, and whether the agent asks before it acts too.
 Each item SHALL be one line.
 
 #### Scenario: A new user reads the list
@@ -116,15 +118,15 @@ and it SHALL link to the page of the docs on security.
 #### Scenario: The section stays short
 
 - **WHEN** someone reads the section on security of the README
-- **THEN** it says that the agent doesn't ask before it acts, that agents on one repository share a sandbox,
-  that plugins run on the machine and that a host opened is open to the agent,
-  and it links to the page of the docs on security
+- **THEN** it says that the agent doesn't ask before it acts and that agents on one repository share a sandbox.
+  It says that plugins run on the machine and that a host opened is open to the agent.
+  The section links to the page of the docs on security too.
 
 ### Requirement: The page on security
 
 `docs/` SHALL have a page on security, listed in the sidebar.
-It SHALL hold an overview diagram of the boundaries, with your machine, the sandbox and what lies outside them,
-and it SHALL say what protects the machine, what it doesn't, and where to report a vulnerability.
+It SHALL hold an overview diagram of the boundaries, with your machine, the sandbox and what lies outside them.
+It SHALL say what protects the machine, what it doesn't, and where to report a vulnerability.
 
 #### Scenario: One picture of the boundaries
 

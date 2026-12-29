@@ -2,10 +2,11 @@
 
 ## Why
 
-The agents and plugins that come with oshbx stay off until the user copies
-or links each directory into the configuration folder by hand, as five lines of the README's setup say.
-At the prompt, the user can't see what exists, what's on and what's off,
-and each remedy for "nothing is on" tells the user to put a directory somewhere.
+The agents and plugins that come with oshbx are off until the user copies
+or links each directory into the configuration folder by hand.
+The setup of the README says so in five lines.
+At the prompt, the user can't see what exists, what's on and what's off.
+Each remedy for "nothing is on" tells the user to put a directory somewhere.
 `oshbx plugins`, with its `enable` and `disable`,
 makes the bundled ones manageable from one place and prints the menu where the user needs it.
 The completions say what each command does, in the shells that can show it.
@@ -47,9 +48,10 @@ None.
 
 ### Modified Capabilities
 
-- `configuration`: a bundled one is off until `oshbx plugins enable` links it; `plugins` with `enable` and `disable`,
-  what each takes and what it does; they alone write to the configuration folder; with no agent on,
-  oshbx says to run `oshbx plugins enable`.
+- `configuration`: a bundled one is off until `oshbx plugins enable` links it.
+  The spec also covers `plugins` with `enable` and `disable`, what each takes and what it does.
+  They alone write to the configuration folder.
+  With no agent on, oshbx says to run `oshbx plugins enable`.
 - `command-interface`: the command set gains `plugins [enable|disable NAME...]`, with the words it takes.
 - `plugin-api`: `plugin.sh` isn't sourced for `plugins` either.
 - `shell-completion`: the scripts offer `plugins`,

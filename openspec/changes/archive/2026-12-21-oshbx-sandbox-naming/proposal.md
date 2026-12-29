@@ -6,8 +6,8 @@ A sandbox's name has room for five characters of the name of its directory.
 The rest is a hash of eight hex digits and the prefix of the tool's former name, `osbox`, which no code looks for.
 A user can read those five characters, in `oshbx ls` as in what `openshell` prints.
 Telling the repository of a sandbox is the one thing that name is for.
-The gateway takes 19 characters, not 18,
-and eight hex digits are more than a small fleet needs to tell two directories with the same name apart.
+The gateway takes 19 characters rather than 18.
+A small fleet needs fewer than eight hex digits to tell two directories with the same name apart.
 
 ## What Changes
 

@@ -7,8 +7,8 @@
 Before it builds the layer of a harness, oshbx SHALL write `oshbx-instructions.md` into its staging directory,
 made of the `instruct` lines of every plugin that is on, as `plugin-api` says.
 The file SHALL be among the files the label `oshbx.inputs` hashes.
-When plugins that are on have `instruct` lines and no layer of a harness is built, oshbx SHALL warn once,
-naming what skips the layer, where such lines go on the host, and the drop-in that would end them.
+When plugins that are on have `instruct` lines and no layer of a harness is built, oshbx SHALL warn once.
+The warning gives what skips the layer, where such lines go on the host, and the drop-in that would end them.
 
 #### Scenario: A line changed
 
@@ -43,8 +43,8 @@ The final tag SHALL be `oshbx-sandbox`.
 
 ### Requirement: Checks before the first use
 
-After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access,
-then the `image_built` hook of every plugin that defines one, and then the `check_image` line of each conf.
+After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access.
+It SHALL then run the `image_built` hook of every plugin that defines one, and then the `check_image` line of each conf.
 When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
 The next start then builds the image again.
 

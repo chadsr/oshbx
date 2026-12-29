@@ -29,7 +29,7 @@ The facts behind the approach:
 `oshbx_persist /sandbox/.opencode/plan plan` adds one line to the plugin and nothing to the core.
 The volume is part of the layout marker, and `oshbx prune` treats it as `-data` and `-state`.
 
-Alternatives:
+The other ways are listed below.
 
 - Persist `/sandbox/.opencode` whole.
   Then what the agent plants there, a `plugin.json` for one, is still there in the next session,
@@ -54,7 +54,7 @@ Alternatives:
 - Busybox 1.38.0 ran this line and removed everything next to `plan`,
   and a file and a subdirectory of `plan` were still there.
 
-Alternative:
+The other way is listed below.
 
 - Remove `.opencode` too when it's empty, with `rmdir`.
   It keeps one test assertion as it is and adds a command that fails on the mount of `plan`.
@@ -62,7 +62,8 @@ Alternative:
 ## Risks / trade-offs
 
 - [The runtime creates `/sandbox/.opencode` as the parent of a mount point,
-  owned by root] → Then the agent can't write next to `plan` at all, and the guard skips the removal.
+  owned by root] → The agent then can't write next to `plan`.
+  The guard skips the removal.
   A start in a real sandbox shows whether the agent can write in `plan` itself.
 
 ## Migration plan

@@ -16,8 +16,8 @@ A path a push sent is ignored in the sandbox too, so a pull SHALL bring nothing 
 
 #### Scenario: A submodule is there
 
-- **WHEN** the agent added a file the host ignores,
-  and the host's checkout contains a submodule whose name starts with the name of that file's directory
+- **WHEN** the agent added a file the host ignores
+- **AND** the host's checkout contains a submodule whose name starts with the name of that file's directory
 - **THEN** the file is listed and not pulled, and the rest of the pull goes through
 
 #### Scenario: Committed in the sandbox

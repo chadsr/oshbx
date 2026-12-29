@@ -17,9 +17,9 @@ and those of `origin` in `tests/push.bats`.
       Each endpoint, `api.github.com` and `github.com`, has `port: 443`, `protocol: rest`,
       `access: read-write` and `enforcement: enforce`, and `api.github.com` has `allow_encoded_slash: true` too.
       `binaries` is `[/usr/bin/gh, /usr/bin/git]`.
-      The planning couldn't lint the profile, so before the rest is built,
-      run `openshell profile lint -f plugins/github/profile.yaml` on a gateway
-      and change in this file what the lint rejects.
+      The planning couldn't lint the profile.
+      Before the rest is built, run `openshell profile lint -f plugins/github/profile.yaml` on a gateway.
+      Change in this file what the lint rejects.
       Verify that the lint passes.
 - [x] 1.2 In `plugins/github/image/Dockerfile`, write the layer on the model of `agents/opencode/image/Dockerfile`
       (decision 6).
@@ -47,21 +47,22 @@ and those of `origin` in `tests/push.bats`.
       Give `pass_entry` the name of the entry as its second argument, `ZAI_CODING_PLAN_API_KEY` by default.
       Verify that `bats --print-output-on-failure tests/bundled-plugins.bats` passes.
 - [x] 1.5 In `tests/bundled-plugins.bats`,
-      add a test for each scenario of the requirements "The GitHub layer"
-      and "Git takes its token from `gh`" in the form of those of `mise`.
+      add a test per scenario of the requirements "The GitHub layer" and "Git takes its token from `gh`."
+      The tests take the form of those of `mise`.
       "A base without apk" needs a build: it's a check of the follow-up.
-      "The check" uses `ready proj`, `github_on` and `agent_binary a 'true'`: the session succeeds,
-      `gh --version` ran in the final image with no network after its build,
-      and the layer sets `GH_NO_UPDATE_NOTIFIER=1`, which `image/profile.sh` marks readonly.
-      "A push" uses `ready proj a`, `github_on` and `agent_binary gh true`: the push succeeds,
-      and the log has `gh auth setup-git` and `git config --global` with each of the two `insteadOf` lines.
+      "The check" uses `ready proj`, `github_on` and `agent_binary a 'true'`.
+      The session succeeds, and `gh --version` ran in the final image with no network after its build.
+      `image/profile.sh` marks the `GH_NO_UPDATE_NOTIFIER=1` of the layer readonly.
+      "A push" uses `ready proj a`, `github_on` and `agent_binary gh true`.
+      The push succeeds, and the log has `gh auth setup-git`
+      and `git config --global` with each of the two `insteadOf` lines.
       "It fails" is the same without `gh` on PATH: the push succeeds with the warning,
       and the log has no `git config --global`.
       "The plugin is off" is `ready proj a` alone: the log has neither `gh auth` nor `git config --global`.
       Verify that `bats --print-output-on-failure tests/bundled-plugins.bats` passes.
 - [x] 1.6 In `tests/bundled-plugins.bats`,
-      add a test for each scenario of the requirement "The profile of GitHub comes with the plugin" in the form of those
-      of `pass`.
+      add a test per scenario of the requirement "The profile of GitHub comes with the plugin."
+      The tests take the form of those of `pass`.
       "The plugin is on" uses `pass_profile`, then links `github` and gives `pass` the entry `GH_TOKEN`,
       with `MOCK_PROFILES=import` and `MOCK_PASS_TOKEN=t0k3n`.
       The setup succeeds with `==> profile import: github` and `==> provider create: github`.
@@ -100,12 +101,12 @@ and those of `origin` in `tests/push.bats`.
       Say that OpenShell keeps the provider `github` and its token,
       and that removing the provider in OpenShell drops the token too.
       Say that a user who needs another host,
-      a read-only profile or another binary copies the directory of the plugin to `~/.config/oshbx/plugins/github/`
-      and changes the copy.
+      a read-only profile or another binary copies the plugin directory to `~/.config/oshbx/plugins/github/`.
+      That user then changes the copy.
       Verify that `hk check plugins/github/README.md` passes.
 - [x] 1.8 In `README.md`, add a row for `github` to the table of the bundled plugins,
-      after the rows of the plugins that give credentials: `gh` and `git` on GitHub as the user,
-      with the token kept by OpenShell.
+      after the plugins that give credentials.
+      The row says `gh` and `git` on GitHub as the user, with the token kept by OpenShell.
       Change of the apply: the snippet of setup stays a plain example, with no comment of its own.
       The table has a column `Secret` with the variable a plugin requires, `GH_TOKEN` here, and nothing where none is.
       Verify that `hk check README.md` passes.
@@ -121,19 +122,21 @@ and those of `origin` in `tests/push.bats`.
       Remove `origin` of the checkout whether or not the host has one, and add it when the host has one.
       A host without `origin` isn't an error.
       Verify that `hk check lib/oshbx/sync.sh` passes.
-- [x] 2.2 In `tests/push.bats`, add a test
-      for each scenario of the requirement "The origin goes along" in the form of the test of the git identity.
-      "The host has an origin" gives the project an `origin`,
-      then adds another `origin` and a push URL to the checkout in the sandbox: after the push,
-      `git -C "$(sb "$d")" remote get-url origin` and `remote get-url --push origin` give the URL of the host.
-      "The host has none" adds an `origin` to the checkout in the sandbox: after the push,
-      `git -C "$(sb "$d")" remote` doesn't print a remote.
+- [x] 2.2 In `tests/push.bats`, add a test per scenario of the requirement "The origin goes along."
+      It takes the form of the test of the git identity.
+      "The host has an origin" gives the project an `origin`.
+      It then adds another `origin` and a push URL to the checkout in the sandbox.
+      After the push, `git -C "$(sb "$d")" remote get-url origin`
+      and `remote get-url --push origin` give the URL of the host.
+      "The host has none" adds an `origin` to the checkout in the sandbox.
+      After the push, `git -C "$(sb "$d")" remote` doesn't print a remote.
       "A password in the URL" gives the project the URL `https://one:t0k3n@github.com/one/two.git`.
       After the push, the checkout has `https://github.com/one/two.git`.
       `t0k3n` isn't in any file of the `.git` of the checkout.
       Verify that `bats --print-output-on-failure tests/push.bats` passes.
-- [x] 2.3 In `docs/reference.md`, after the sentence on the git identity in the section on push,
-      say that `origin` of the checkout is the repository as on the host, without the user and the password of its URL.
+- [x] 2.3 In `docs/reference.md`, after the sentence on the git identity in the section on push, add a sentence.
+      It says that `origin` of the checkout is the repository as on the host,
+      without the user and the password of its URL.
       Verify that `hk check docs/reference.md` passes.
 
 ## 3. Checks
@@ -153,6 +156,6 @@ and those of `origin` in `tests/push.bats`.
 - Turn the plugin off, run `oshbx setup` and a session.
   Check that the sandbox is replaced and that `openshell sandbox provider list` doesn't list `github`.
   Check that OpenShell still has the provider `github`.
-  Find the command of OpenShell that removes a provider,
-  and write it into the section "Turn it off" of the README in place of the sentence about removing the provider.
+  Find the command of OpenShell that removes a provider.
+  Write it into the section "Turn it off" of the README, in place of the sentence about removing the provider.
 - Archive the change once the tasks are complete.

@@ -25,9 +25,9 @@ Apply the change after `oshbx-openshelld-ci` and `oshbx-local-state` are archive
       Replace the comment: 12 characters, a `-` and 6 hex digits are the 19 the gateway takes.
       In `tests/test_helper.bash`, add `sb_base DIR`, the name of the directory cleaned as `oshbx` cleans it
       (`repo` when nothing is left).
-      Make `sb_name` print its first 12 characters without a `-` at the end, a `-`,
-      and the first 6 hex digits of the hash of the path,
-      and make `sb` and `made_sandbox` take the path of the checkout from it.
+      Make `sb_name` print its first 12 characters, then a `-`, and then the first 6 hex digits of the hash of the path.
+      The 12 characters end without a `-`.
+      Have `sb` and `made_sandbox` take the path of the checkout from it.
       Verify that the six cases pass with the rest of the suite (`make test`), and that `hk check oshbx lib` passes.
 
 - [x] 1.3 In `tests/sandbox-lifecycle.bats`, add `Name of a sandbox (A name with other characters): push, a session,
@@ -57,15 +57,17 @@ Apply the change after `oshbx-openshelld-ci` and `oshbx-local-state` are archive
 ## 3. The files of the state home
 
 - [x] 3.1 In `tests/sandbox-lifecycle.bats`,
-      add `Prune forgets a sandbox that no longer exists (A file that isn't a sandbox's)`:
-      the state home holds `notes.env`, `notes.sync.lock`, `app-123456.codex-x.env` and the directory `notes.state`.
+      add `Prune forgets a sandbox that no longer exists (A file that isn't a sandbox's)`.
+      The state home holds `notes.env`, `notes.sync.lock`, `app-123456.codex-x.env` and the directory `notes.state`.
       `oshbx prune --state` leaves the four and doesn't say it forgot anything.
       Verify that `bats --print-output-on-failure tests/sandbox-lifecycle.bats` fails on the cases of a sandbox that's
-      gone and of a pull with an extra checkout, which the globs on the prefix no longer find.
+      gone.
+      It also fails on the case of a pull with an extra checkout, which the globs on the prefix no longer find.
 - [x] 3.2 In `oshbx`, define `SANDBOX_NAME_PATTERN` next to the name: `[a-z0-9-]{1,12}-[0-9a-f]{6}`.
-      In `lib/oshbx/sync.sh`, make `prune` and `checkout_holders` glob `*` instead of the prefix,
-      and check each candidate against the pattern: the state files and the directories of the saved state in `prune`,
-      and the state files of the extra checkouts in `checkout_holders`.
+      In `lib/oshbx/sync.sh`, make `prune` and `checkout_holders` glob `*` instead of the prefix.
+      Each candidate is checked against the pattern.
+      `prune` checks the state files and the directories of the saved state.
+      `checkout_holders` takes the state files of the extra checkouts.
       Verify that
       `bats --print-output-on-failure tests/sandbox-lifecycle.bats tests/extra-checkouts.bats tests/pull.bats tests/pull-recovery.bats tests/pull-conflicts.bats`
       passes, and that `hk check oshbx lib` passes.
@@ -73,7 +75,7 @@ Apply the change after `oshbx-openshelld-ci` and `oshbx-local-state` are archive
 ## 4. The integration tests
 
 - [x] 4.1 In `integration/gateway/sandbox-lifecycle.bats`,
-      put the repository of the file in the directory `oshbx-_sandbox-lifecycle`, a dash next to an underscore:
+      put the repository of the file in the directory `oshbx-_sandbox-lifecycle`, a dash next to a `_`:
       `world` in its helper takes the directory.
       Add the case `A dash next to other characters` of `Name of a sandbox`:
       the gateway lists the sandbox with its name of 19 characters.
@@ -94,7 +96,7 @@ Apply the change after `oshbx-openshelld-ci` and `oshbx-local-state` are archive
       Verify that `vale` passes on the four files.
 - [x] 5.2 Verify that the old style is gone from the code, the tests, the documentation and the changes.
       This command exits with status 1 (the brackets keep it from matching this line):
-      `grep -rnE '\bosb([-]|$)|[5] of the basenam[e]|[8] of the hash of its path|named with 1[8]' oshbx lib tests plugins docs/src README.md openspec/changes`
+      `grep -rnE '\bosb([-]|$)|[5] of the basenam[e]|[8] of the hash of its path|named with 1[8]' oshbx lib tests plugins docs/src README.md openspec/changes`.
       The main spec says the old name until the archive syncs the delta.
 
 ## 6. The whole

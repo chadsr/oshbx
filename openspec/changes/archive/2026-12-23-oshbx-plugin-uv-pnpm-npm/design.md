@@ -8,10 +8,11 @@ What sets the approach:
 - **What the model gives.**
   `oshbx-plugin-model` brings the three keys this change uses.
   `after_push FN ARGS` runs `oshbx_FN` in the sandbox where the hooks `push_clean` and `push_post` run,
-  after the upload; when it fails, oshbx prints what the sandbox said, warns, and goes on.
-  `cache DIR` saves a directory as `<sandbox>.state<DIR>.<platform>.tgz` when its hash changes,
-  at the end of a pull that started the sandbox,
-  and puts it into each new sandbox of the same platform before its first session.
+  after the upload.
+  When it fails, oshbx prints what the sandbox said, warns, and goes on.
+  `cache DIR` saves a directory as `<sandbox>.state<DIR>.<platform>.tgz` when its hash changes.
+  That happens at the end of a pull that started the sandbox.
+  It puts the archive into each new sandbox of the same platform before its first session.
   `check_image CMD` runs `CMD --version` in the final image, with no network.
 - **mise is the template.**
   Its `plugin.conf` and its `sandbox.sh`, with its tests and its page, show each of the three.
@@ -55,8 +56,8 @@ What sets the approach:
 - A venv or `node_modules` copied from the host.
 - A cache shared between sandboxes, deduplication, or a cap on a cache.
 - A Node of `.nvmrc`, `.node-version` or `engines`.
-  Each plugin honors what its tool honors itself and parses nothing: the layers bring one Node,
-  and a `use-node-version` of pnpm works as on the host (decision 8).
+  Each plugin honors what its tool honors itself and parses nothing.
+  The layers bring one Node, and a `use-node-version` of pnpm works as on the host (decision 8).
 - An instruction line for the agent, and a variable for an install (open question 1).
 
 ## Decisions
@@ -112,8 +113,8 @@ The page of each plugin says to open the session where the lockfile is.
 *Why not rely on the ignore files of the host:* the install goes into the checkout,
 and `prepare` cleans what git doesn't ignore.
 A repository that ignores `.venv` in its `.gitignore` is fine without the line.
-One that ignores it through a global file of the host loses the install at each push without the line,
-and the pull would bring it back.
+One that ignores it through a global file of the host loses the install at each push without the line.
+The pull would bring it back.
 The line is the idiom of `prepare`.
 Each plugin has its own line, since the sandbox text of a plugin is self-contained.
 
@@ -140,13 +141,13 @@ No command passes `--ignore-scripts`, so `preinstall`,
 unless the repository allowlists them.
 The plugin leaves that as it is.
 The scripts run in the sandbox, under the policy, as the agent does.
-One that downloads from a host outside the rules of the plugin fails, and under npm that fails the whole install;
-the way out is a `*.yaml` drop-in for the host (decision 8), or a `*.sh` drop-in that replaces the function.
+One that downloads from a host outside the rules of the plugin fails, and under npm that fails the whole install.
+The way out is a `*.yaml` drop-in for the host (decision 8), or a `*.sh` drop-in that replaces the function.
 
 ### 5. A failure is the warning of the core
 
-The function returns 1 after one line on stderr. oshbx prints that line with its own warning, and the push goes on:
-the session starts without the dependencies, as it starts without the tools when mise fails.
+The function returns 1 after one line on stderr. oshbx prints that line with its own warning, and the push goes on.
+The session starts without the dependencies, as it starts without the tools when mise fails.
 For a wheel or a package that lacks the platform, the text is the error of the tool, which gives the tag.
 
 ### 6. Each cache is a `cache` line, one directory a tool and two for uv
@@ -174,8 +175,8 @@ A save comes at the end of a session that changed the cache, about 16 seconds an
 An install with nothing to do must leave the cache as it was.
 Then the hash of the model saves nothing, and a test of the gateway suite checks it for each plugin.
 
-*Why `_cacache` and not all of `.npm`:* npm writes a log under `_logs` at each run,
-so all of `.npm` changes at every install and would be saved at the end of each session.
+*Why `_cacache` and not all of `.npm`:* npm writes a log under `_logs` at each run.
+All of `.npm` changes at every install and would be saved at the end of each session.
 The line is the directory of what npm downloads, and the logs remain beside it, outside the cache.
 
 ### 7. The layers: one binary a libc, and Node.js for the two of JavaScript
@@ -188,15 +189,18 @@ The line is the directory of what npm downloads, and the logs remain beside it, 
 - **pnpm** is the way `codex` is: `package.json` names the four executables of pnpm, exactly,
   and `npm ci --ignore-scripts` runs in the alpine image of node and in the glibc one.
   The final stage copies the executable that runs to `/usr/local/bin/pnpm`, and `node` to `/usr/local/bin/node`.
-- **npm** takes `node`, `npm` and `npx` from the two images of node: `node` for the libc of the base,
-  as `openspec` does, and the files of npm from one stage alone, since they are JavaScript.
+- **npm** takes `node`, `npm` and `npx` from the two images of node.
+  `node` is for the libc of the base, as `openspec` does.
+  The files of npm come from one stage alone, since they are JavaScript.
 
-*Why `node` at `/usr/local/bin/node` and not one of the plugin's own:* the scripts of the packages
-and the session itself need `node` on the PATH of a non-login shell.
+*Why `node` at `/usr/local/bin/node` and not one of the plugin's own?*
+The scripts of the packages and the session itself need `node` on the PATH of a non-login shell.
 The consequence is in decision 8.
 
-*Why the same two digests as `openspec`:* three layers write the same `/usr/local/bin/node`;
-the layer last in name order overwrites the others, and with one digest they are the same file.
+*Why the same two digests as `openspec`?*
+In all, three layers write the same `/usr/local/bin/node`.
+The layer last in name order overwrites the others.
+With one digest, they are the same file.
 
 *Why not `apk add`, as `github` does:* no version is pinned, and there is nothing for a base with glibc.
 
@@ -228,8 +232,9 @@ as the page of mise does.
 ### 9. What CI checks, so no task needs Docker by hand
 
 - `integration/image/sandbox-image.bats`:
-  the three tools run in the final image on the alpine base and on the `trixie-slim` image of node; `uv cache dir`,
-  `uv python dir`, `pnpm store path` and `npm config get cache` print a path below a directory the conf caches.
+  the three tools run in the final image on the alpine base and on the `trixie-slim` image of node.
+  `uv cache dir`, `uv python dir`, `pnpm store path`
+  and `npm config get cache` print a path below a directory the conf caches.
 - `integration/gateway/state.bats`: for each plugin,
   a real install in a sandbox and a later one that leaves the hash of each archive as it was.
   It also runs a replacement sandbox whose push saves nothing.
@@ -250,8 +255,9 @@ as the page of mise does.
   One that needs another host fails, and a drop-in adds the host.
 - [A cache grows with no cap] → A non-goal of the model.
   The README says how big it gets.
-- [A tool that rewrites its cache at an install with nothing to do saves at each session] → npm does,
-  with a log at each run: its line caches `_cacache` alone.
+- [A tool that rewrites its cache at an install with nothing to do.] → It saves at each session. npm does,
+  with a log at each run.
+  Its line caches `_cacache` alone.
   The test of each cache in the gateway suite fails on any other, since the pull then saves.
 - [The image of `from=` or `template=` may have no tool] → The warning names it.
   The layers aren't built there.

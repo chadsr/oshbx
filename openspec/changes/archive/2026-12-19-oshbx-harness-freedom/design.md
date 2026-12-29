@@ -46,8 +46,9 @@ Managed settings apply over the `settings.json` a push copies in,
 so a `sandbox.enabled` or a `defaultMode` on the host changes nothing in the sandbox.
 
 *Alternative:* `oshbx claude` runs `claude --dangerously-skip-permissions`.
-That covers the mode and the warning, but the sandbox of Claude Code would still follow the configuration of the host,
-and one setting of the agent would live in a second place.
+That covers the mode and the warning.
+The sandbox of Claude Code, though, would still follow the configuration of the host.
+One setting of the agent would be in a second place.
 
 ### 2. OpenCode gets two permissions and loses its policies
 
@@ -117,8 +118,8 @@ To replace it, the plugin sorts after the harness by name.
   `opencode.json` and `managed-settings.d/` are the user's.
 - `docker-mcp`, a plugin oshbx bundles,
   copies an `opencode.json` to `/etc/opencode/opencode.json` when the user turns it on.
-  A plugin of the user with a file of that name then replaces it,
-  or the layer of `docker-mcp` replaces the file of the user, by name order.
+  A plugin of the user with a file of that name then replaces it, by name order.
+  The layer of `docker-mcp` can replace a file of the user in the same way.
   The README of OpenCode says so.
 
 ## Risks / Trade-offs
@@ -127,8 +128,8 @@ To replace it, the plugin sorts after the harness by name.
   A session in the image has not confirmed that none asks.
 - [A `.env` file in the checkout is readable without a question.] → It is what `--with` asks for,
   and the agent could read every other file already.
-- [An MCP server from the configuration of the host
-  or of a repository now runs in OpenCode.] → The network policy of OpenShell still confines what it reaches,
+- [An MCP server from the host or a repository now runs in OpenCode.
+  That is new with this change.] → The network policy of OpenShell still confines what it reaches,
   as for any other tool.
 - [An `ask` or `deny` rule in the `settings.json` of the host still asks in `bypassPermissions`.] →
   That is the configuration of the user.

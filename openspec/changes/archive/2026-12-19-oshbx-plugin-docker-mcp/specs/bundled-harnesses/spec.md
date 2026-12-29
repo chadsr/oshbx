@@ -4,8 +4,8 @@
 
 ### Requirement: The fixed list of MCP servers
 
-The plugin of each bundled harness SHALL hold a script
-that writes the fixed list of MCP servers from the files of a directory of its own under `/etc`.
+The plugin of each bundled harness SHALL come with a script.
+It writes the fixed list of MCP servers from the files of a directory of its own under `/etc`.
 The file name is the name of the server.
 The layer of the harness SHALL run the script.
 For Claude Code the directory is `/etc/claude-code/mcp` and the file is `/etc/claude-code/managed-mcp.json`.
@@ -130,10 +130,10 @@ Each README SHALL say what fails without each setting oshbx sets.
 ### Requirement: A layer extends or overrides the bundled configuration
 
 The README of each bundled harness SHALL give the place where a layer of the user adds configuration
-that extends the bundled one, and SHALL say how a later layer overrides the bundled one. oshbx SHALL put nothing of its
-own in that place.
-To add an MCP server, a plugin adds a file to the directory of the fixed list and runs each script of the fixed list
-that the layers before it installed.
+that extends the bundled one.
+It SHALL also say how a later layer overrides the bundled one. oshbx SHALL put nothing of its own in that place.
+To add an MCP server, a plugin adds a file to the directory of the fixed list.
+It also runs each script of the fixed list that the layers before it installed.
 It never writes the file the harness reads.
 Each README SHALL say how a plugin adds an MCP server.
 

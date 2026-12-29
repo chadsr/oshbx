@@ -8,9 +8,9 @@ Deleting them by hand, one `openshell sandbox delete` at a time, leaves their st
 
 ## What changes
 
-- **`oshbx prune`** deletes every stopped sandbox of oshbx that no session or command uses and whose checkouts are
-  as the last push or pull left them,
-  with its state and the volumes of its checkouts. oshbx skips a sandbox that holds unsynced work,
+- **`oshbx prune`** deletes every stopped sandbox of oshbx that no session or command uses.
+  Its checkouts must be as the last push or pull left them.
+  The delete takes the sandbox's state and the volumes of its checkouts. oshbx skips a sandbox that holds unsynced work,
   that it can't read or that has no state file.
   It prints the name of each with the command that deals with it.
 - **Sandboxes that no longer exist** have their state removed, with the volumes of their checkouts.

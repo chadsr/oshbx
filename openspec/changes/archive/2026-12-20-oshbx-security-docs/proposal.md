@@ -3,8 +3,8 @@
 ## Why
 
 A user who is new to OpenShell can't tell from the README what oshbx decides for them.
-The README has the tagline, three features and the needs of the host, and the cautions are in two places,
-without a picture of the boundaries.
+The README has the tagline, three features and the needs of the host.
+The cautions are in two places, without a picture of the boundaries.
 What the sandbox protects a machine from, and where to report a vulnerability, aren't in it either.
 
 ## What Changes

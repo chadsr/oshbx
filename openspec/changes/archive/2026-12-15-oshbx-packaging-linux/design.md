@@ -16,15 +16,16 @@ The change builds on:
   `command-interface` requires a release archive to report its tag,
   and its test makes that archive from an annotated tag.
 - **CI has conventions to keep.**
-  `hk check --all` lints the shell, YAML and workflow files;
-  the tools are pinned in a mise configuration with a lock file; the actions are pinned by commit,
-  and the container of the busybox job by its digest.
+  `hk check --all` lints the shell, YAML and workflow files.
+  A mise configuration with a lock file pins the tools.
+  The actions are pinned by commit, and the container of the busybox job by its digest.
   Renovate moves a pin 7 days after its release at the earliest.
 - **No tag and no release workflow exist.**
   The OpenShell CLI is installed by its own install script, and no distribution packages it.
 - **The completion scripts are three files that no shell finds on its own.**
   `shell-completion` makes `completions/` hold a script each for bash, zsh and fish,
-  and each reads the agents folder of the user at every word, so none depends on where it lies.
+  and each reads the agents folder of the user at every word.
+  None depends on where it lies.
   A checkout has the user source or link them.
   A package can put them at the paths the shells search.
 
@@ -94,15 +95,16 @@ The packages would move between jobs as workflow artifacts, and YAML logic escap
 
 Each image step runs as root, since neither image names a user.
 The workflow creates `dist/` before them.
-The steps after them only read from that folder or write a file into it,
-so what they write as root is in the way of nothing.
+The steps after them only read from that folder or write a file into it.
+What they write as root is in the way of nothing.
 
 ### 5. A package is tested by installing it
 
-The deb is installed on the runner and the rpm in the step that runs the Fedora image, each with bash-completion,
-zsh and fish beside it, and `packaging/stage.sh check` runs in the same place.
-An install proves what a file list cannot: that the dependencies resolve,
-and that the entry point runs from the installed tree and prints the version of its tag.
+The deb is installed on the runner, the rpm in the step that runs the Fedora image.
+Each comes with bash-completion, zsh and fish beside it.
+`packaging/stage.sh check` runs in the same place.
+An install proves what a file list cannot: that the dependencies resolve.
+It also proves that the entry point runs from the installed tree and prints the version of its tag.
 It also proves that each shell finds its completion script where the package put it.
 The entry point loads its libraries before it reads its arguments,
 so `oshbx --version` is enough to show they were found.
@@ -142,12 +144,12 @@ The packages depend on bash, git and `jq` with the versions the README names.
 ### 9. nFPM and Fedora run as steps of the workflow, and Renovate follows them
 
 Each workflow runs `ghcr.io/goreleaser/nfpm` and the Fedora image with `uses: docker://`,
-at the tag of the current release and at its digest, as the `test-busybox` job names its container,
-passing the arguments of nFPM as the `args` of the step.
-The `github-actions` manager of Renovate, which the repository already has,
-follows every `docker://` reference and moves the tag and the digest together on its own,
-under the rule that waits 7 days after a release.
-The workflow doesn't install a tool on the runner for it, and the files of tools stay as they are.
+as the `test-busybox` job names its container.
+Both are at the tag of the current release and at its digest.
+The arguments of nFPM are passed as the `args` of the step.
+The `github-actions` manager of Renovate, which the repository already has, follows every `docker://` reference.
+It moves the tag and the digest together on its own, under the rule that waits 7 days after a release.
+The files of tools stay as they are, and the workflow installs nothing on the runner for it.
 *Alternative: the tag alone.*
 Renovate follows it the same way, but a tag can be pushed over, and the repository pins its images by digest.
 *Alternative: pinning nFPM in the mise configuration.*
@@ -161,7 +163,8 @@ Each package links `completions/oshbx.bash`,
 `completions/_oshbx` and `completions/oshbx.fish` to `/usr/share/bash-completion/completions/oshbx`,
 `/usr/share/zsh/site-functions/_oshbx` and `/usr/share/fish/vendor_completions.d/oshbx.fish`.
 These are the directories that bash-completion, zsh and fish search by default on a Debian derivative,
-on Fedora and on Arch alike, so the external PKGBUILD can install the same way.
+on Fedora and on Arch alike.
+The external PKGBUILD can install the same way.
 The bash script takes the name of the command,
 since bash-completion loads a script by that name the first time the command is completed.
 The links keep the tree the one copy, as `/usr/bin/oshbx` does.
@@ -176,19 +179,19 @@ The packages do not depend on the shells or on bash-completion: where a shell is
 
 - [The attesting and the publishing run only on a real tag] → The pull request job covers the build and the install.
   The first tag shows the rest: a failed run is re-run, and the upload replaces what a first attempt left.
-- [The packages are not what a distribution would accept] → A Debian changelog with its `copyright` file,
-  and a spec file, can be added for a submission to Debian or Fedora, and this change doesn't stand in their way.
-- [Renovate proposes no bump for one of the images,
-  or moves its tag without its digest] → Its first run after the change shows whether it follows both, digest included.
+- [The packages are not what a distribution would accept] → For a submission,
+  add a Debian changelog with `copyright` and a spec file.
+  This change leaves that open.
+- [Renovate proposes no bump for one of the images, or moves its tag without its digest] → Its next run shows both.
   An image it leaves alone is updated by hand and named here.
 - [The image steps run as root and own what they write] → What they write goes into `dist/` alone, as decision 4 says.
 - [The deb is installed on an Ubuntu runner alone] → Every Debian derivative shares apt,
   and the dependency metadata is the same everywhere.
-- [A shell on a distribution does not search the directory of its link] → The pull request job runs the shells of Ubuntu
-  and of Fedora after each install, so it shows.
+- [A shell on a distribution does not search the directory of its link] → CI runs both shells after each install.
+  A missing directory shows there.
   Debian's zsh has a directory of its own, `/usr/share/zsh/vendor-completions`, for the deb alone if needed.
-- [The maintainer address is public in the package metadata] → Both formats require one,
-  and the address to publish under is chosen when the configuration is written.
+- [The maintainer address is public in the package metadata] → Both formats require one.
+  The address to publish under is chosen when the configuration is written.
 - [A re-run makes a second attestation per package] → A verification accepts either,
   and the bundle on the release is replaced.
 

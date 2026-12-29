@@ -45,10 +45,11 @@
   - OpenCode reads `opencode.json` and `opencode.jsonc` of `/etc/opencode`, and no third file.
     The second is the bundled configuration, and the first is what `mcp-list` writes.
     Their `policies` are statements of `action`, `resource` and `effect`, with `allow` or `deny`.
-    A policy that loads earlier takes precedence over a later one,
-    and the system file loads before the files of the host and of a project.
+    A policy that loads earlier takes precedence over a later one.
+    The system file loads before the files of the host and of a project.
     A statement with the action `experimental.tool.auto` and the effect `deny` makes OpenCode ask
-    for a fresh decision each time, which no "Allow always" satisfies (`packages/core/src/managed-policy.ts`).
+    for a fresh decision each time.
+    "Allow always" doesn't satisfy it (`packages/core/src/managed-policy.ts`).
     A trailing `*` matches the command alone (`packages/core/src/util/wildcard.ts`).
 - **The order of the layers.** oshbx builds them in name order: `claude`, `codex`, `docker-mcp`, `github`, …,
   `opencode`.
@@ -56,8 +57,8 @@
   `codex` sorts before `github` and `opencode` after it,
   and each of the two puts the file of `github` where the script of that harness reads it.
 - **The versions.**
-  The change targets the latest release of each harness and moves each pin that is behind.
-  OpenCode goes from 2.5.1 to 2.6.4 and Claude Code from 2.1.347 to 2.1.353.
+  The change targets the latest release of each harness, and moves each pin that is behind.
+  OpenCode goes to 2.6.4, and Claude Code to 2.1.353.
   Codex is at its latest, 0.179.0.
   The facts of this design come from the source and the documentation at those releases.
   The files it reads in OpenCode are the same at 2.5.1 and 2.6.4.
@@ -105,16 +106,16 @@ A user who turns it on wants a pull request made, under a checkpoint.
 
 The same list asks in each harness.
 Reads of `gh` never ask, and a session that reads on GitHub runs without a question.
-Claude Code and OpenCode still ask for a command of the list with a redirect or a variable, where Codex lets it run,
-as the risk below says.
+Claude Code and OpenCode still ask for a command of the list with a redirect or a variable.
+Codex lets it run, as the risk below says.
 `gh api` asks before a request that reads too, because it reaches every write of the REST API.
-A command with its flags ahead of the verb, as `gh --repo owner/name pr create`, doesn't ask,
-because the rule matches the first word alone.
+A command with its flags ahead of the verb, as `gh --repo owner/name pr create`, doesn't ask.
+That is because the rule matches the first word alone.
 
 *Alternative:* all of `gh` asks, and OpenCode allows each read.
-Claude Code lets a rule that asks win over an `allow` and has no pattern of exception,
-and Codex takes the most restrictive rule that matches and rejects `allow` in `requirements.toml`,
-so in the two `gh` would ask as a whole, a read too.
+Claude Code lets a rule that asks win over an `allow`, and has no pattern of exception.
+Codex takes the most restrictive rule that matches, and rejects `allow` in `requirements.toml`.
+In the two, `gh` would ask as a whole, a read too.
 In OpenCode the reads need a list of 86 commands that follows each release of `gh`.
 At 2.106.0 `gh` has 99 commands that write on GitHub and 22 that write to the machine.
 
@@ -140,8 +141,8 @@ Claude Code applies the file itself, and oshbx doesn't add a script for it.
 
 The script reads the `*.toml` files of `/etc/codex/ask`, each holding tables `[[rules.prefix_rules]]` alone.
 Codex stops at its start on a file it can't read, and the script stops the build when a file has another table.
-It writes the tables at the end of `requirements.toml`, under their own marker,
-after the identities of the fixed list and in the place of what an earlier run wrote.
+It writes the tables at the end of `requirements.toml`, under their own marker.
+They come after the identities of the fixed list, in the place of what an earlier run wrote.
 The rule has a `pattern` of tokens and the decision `prompt-user`, which asks for a fresh decision each time.
 After the scripts, the layer of a plugin that adds a rule reads the configuration back, as the layer of Codex does.
 `codex app-server --print-startup-config` loads `requirements.toml` and exits with status 1 on a file Codex can't read.
@@ -171,10 +172,10 @@ That copy of the bundled configuration goes stale when oshbx changes its file.
 
 ### 7. The statement of OpenCode asks each time
 
-A statement with `experimental.tool.auto` and `deny` makes OpenCode ask for a fresh decision each time,
-in the place where the configuration of the host or of a project can't lift it.
-It's the only form that does both: `policies` take `allow` and `deny` alone,
-and a rule of `permissions` sits below the rules of an agent.
+A statement with `experimental.tool.auto` and `deny` makes OpenCode ask for a fresh decision each time.
+The configuration of the host or of a project can't lift it there.
+It's the only form that does both: `policies` take `allow` and `deny` alone.
+A rule of `permissions` comes below the rules of an agent.
 
 ### 8. The tests read files and run the scripts of Codex and of OpenCode on a copy
 
@@ -199,24 +200,27 @@ The rules would run on builds that nobody read them in.
 
 ## Risks / Trade-offs
 
-- [A harness releases a newer build before the merge] → The follow-up runs on the pins of the tree at that time,
-  and a difference shows there.
-- [Codex stops at its start on a file it can't read] → The layer of a plugin
-  that adds a rule reads the configuration back with `codex app-server --print-startup-config`.
+- [A harness releases a newer build before the merge] → The follow-up runs on the pins of the tree at that time.
+  A difference between the builds shows there.
+- [Codex stops at its start on an unreadable file] → The layer of a plugin
+  that adds a rule reads the configuration back.
+  It uses `codex app-server --print-startup-config`.
   The script stops the build when a file has a table other than `[[rules.prefix_rules]]`.
 - [A rule matches the first words of a command] → `git -C dir push`, `env git push`,
   `/usr/bin/gh pr create` or a script that wraps `gh` pass.
   The token is the limit here too.
-- [`experimental.tool.auto` has `experimental` in its name] → The follow-up runs the rule on 2.6.4.
+- [`experimental.tool.auto` has `experimental` in its name] → The follow-up runs the rule on the 2.6.4 build.
   A rename in a later version shows in the image test of that version, since OpenCode reads the file at each start.
 - [The permissions page of OpenCode shows a `policies` entry with `permissions` in it] → The schema takes a statement
-  alone, which is the form the fixed list writes already.
+  alone.
+  That is the form the fixed list writes already.
 - [`plugins/codex/README.md` says Codex puts a command it flags to the user] → The source of Codex approves a shell
-  command up front when nothing restricts its filesystem, as `danger-full-access` does.
-  The follow-up tries `rm -rf` in a session, and where Codex doesn't ask,
-  it makes the README and its page say that a rule of a plugin is what asks.
-- [A question stops a session that nobody attends] → A session that writes on GitHub is one that somebody attends,
-  and one that only reads never sees a question.
+  command up front.
+  That is so when nothing restricts its filesystem, as `danger-full-access` does.
+  The follow-up tries `rm -rf` in a session.
+  Where Codex runs it without a question, the README and its page say that a rule of a plugin is what asks.
+- [A question stops a session that nobody attends] → A session that writes on GitHub is one that somebody attends.
+  One that only reads never sees a question.
 - [A write that the list doesn't name runs without a question] → The list has the writes that a session runs most,
   as `gh pr create` and `gh repo fork`.
   A command goes into the list of the tests and the three files follow.
@@ -228,5 +232,5 @@ The rules would run on builds that nobody read them in.
 - [The agent plants a rule in its HOME] → Each harness removes what the agent may have planted at every push.
   The files of this change are under `/etc` and belong to root, and the rules of Codex sit in `requirements.toml`,
   above every rule the agent may plant.
-- [Turning the plugin on or off replaces the sandbox] → As for any layer, the image changes,
-  and the next start replaces the sandbox after its pull.
+- [Turning the plugin on or off replaces the sandbox] → As for any layer, the image changes.
+  The next start replaces the sandbox after its pull.

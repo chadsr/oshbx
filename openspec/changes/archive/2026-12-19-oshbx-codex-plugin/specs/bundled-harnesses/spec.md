@@ -33,8 +33,10 @@ and an `image_built` SHALL run `codex --version`.
 
 ### Requirement: Codex follows its documentation
 
-The way the Codex harness installs its binary on each base, where it keeps its configuration and its state,
-the variable it reads the key from, and the endpoints it needs SHALL follow the documentation of Codex.
+The Codex harness SHALL follow the documentation of Codex.
+That covers how it installs its binary on each base.
+It also covers where it keeps its configuration and its state, the variable it reads the key from,
+and the endpoints it needs.
 
 #### Scenario: The key goes to the API
 
@@ -43,8 +45,8 @@ the variable it reads the key from, and the endpoints it needs SHALL follow the 
 
 ### Requirement: The README of the Codex harness gives its profile
 
-The README of the Codex harness SHALL name the plugin that brings the profile of the harness,
-the entry of `pass` that holds the key, and the header the key goes in.
+The README of the Codex harness SHALL give the plugin that brings the profile of the harness.
+It SHALL also give the entry of `pass` that holds the key, and the header the key goes in.
 
 #### Scenario: The names are there
 

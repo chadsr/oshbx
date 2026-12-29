@@ -4,10 +4,10 @@
 
 ### Requirement: Bringing the sandbox up to date
 
-Before the push, a session SHALL check that the profiles are as `oshbx setup` left them,
-that the gateway runs the compute driver of the plugin that is on, when the plugin declares one,
-that the command of that compute driver is there, that the image is current, and that the sandbox exists, runs,
-and matches its layout marker.
+Before the push, a session SHALL check that the profiles are as `oshbx setup` left them.
+It SHALL check that the gateway runs the compute driver of the plugin that is on, when the plugin declares one.
+The command of that compute driver must be there, and the image must be current.
+Its sandbox must exist and run, and must match its layout marker.
 
 #### Scenario: A profile changed
 

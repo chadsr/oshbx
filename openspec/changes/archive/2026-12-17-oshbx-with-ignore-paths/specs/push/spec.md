@@ -46,8 +46,8 @@ and at no other time.
 
 A push SHALL send each path that git ignores and that `--with` names on that command or `oshbx.with` names
 for the repository.
-Each SHALL go in at its path in the repository, as the tree goes in: a link as a link,
-and a repository below an ignored directory as plain files, without its `.git`.
+Each SHALL go in at its path in the repository, as the tree goes in: a link as a link.
+A repository below an ignored directory goes in as plain files, without its `.git`.
 
 #### Scenario: A file
 

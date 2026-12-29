@@ -4,8 +4,8 @@
 
 ### Requirement: A run against the real gateway
 
-The repository SHALL hold `integration/gateway/` outside `tests/`, with one file of bats per area,
-that runs oshbx against the real `openshelld` gateway on a scratch repository, on Docker and on Podman.
+The repository SHALL hold `integration/gateway/` outside `tests/`, with one file of bats per area.
+It runs oshbx against the real `openshelld` gateway on a scratch repository, on Docker and on Podman.
 The files and their assertions SHALL be the same on each driver.
 Each file SHALL fail before its first test without a registered gateway or without the driver it runs on.
 Each test SHALL have a scratch folder, a provider and a sandbox of its own, depend on no other test,
@@ -31,8 +31,9 @@ and remove what it made.
 #### Scenario: It removes what it made
 
 - **WHEN** a test ends, by success or by failure
-- **THEN** `openshell sandbox list` has no sandbox of the test, the `volume ls` of the driver has no volume of it,
-  its scratch folder is gone, and `openshell provider get` fails for the provider of the test
+- **THEN** `openshell sandbox list` has no sandbox of the test.
+  The `volume ls` of the driver has no volume of it, and its scratch folder is gone.
+  `openshell provider get` fails for the provider of the test
 
 #### Scenario: Not in the suite
 
@@ -77,7 +78,8 @@ They SHALL fail without the driver, and SHALL remove the images and the containe
 CI SHALL run the integration tests in a job of its own, once per driver: Docker and Podman.
 The job SHALL run on a push to `main` and by `workflow_dispatch`.
 On a pull request SHALL it wait for the approval of a reviewer of the environment `heavy-tests` before it runs,
-as the job for macOS does, and it SHALL not wait for that job.
+as the job for macOS does.
+It SHALL not wait for that job.
 
 #### Scenario: A push to `main`
 
@@ -140,8 +142,9 @@ Renovate SHALL move the pin to each new tag of the releases of that repository.
 
 ### Requirement: Every external tool is a mock
 
-Every external tool that a test of the suite makes oshbx call, the `openshell` command, Docker, `pass`,
-`openspec` and `mise`, SHALL be a mock that stands first on PATH and logs its calls.
+Every external tool that a test of the suite makes oshbx call SHALL be a mock.
+It stands first on PATH and logs its calls.
+That covers the `openshell` command, Docker, `pass`, `openspec` and `mise`.
 No test of the suite SHALL run a real one.
 
 #### Scenario: The mocks come first

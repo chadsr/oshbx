@@ -23,9 +23,10 @@ The other tests of `tests/portability.bats` check the lint step and the README.
 
 ## 4. CI
 
-- [x] 4.1 Add the `test-busybox` job to `.github/workflows/ci.yml`: the `alpine` base in a container, bash,
-      git and mise from `apk`, bats, `jq` and the bats libraries from the lock file by mise,
-      then `bats --print-output-on-failure tests` through `mise exec` with `OSHBX_TEST_BUSYBOX=1`.
+- [x] 4.1 Add the `test-busybox` job to `.github/workflows/ci.yml`: the `alpine` base in a container, with bash,
+      git and mise from `apk`.
+      It gets bats, `jq` and the bats libraries from the lock file by mise.
+      The job then runs `bats --print-output-on-failure tests` through `mise exec` with `OSHBX_TEST_BUSYBOX=1`.
       Verify that the job passes on a pull request.
 
 ## 5. Docs and specs

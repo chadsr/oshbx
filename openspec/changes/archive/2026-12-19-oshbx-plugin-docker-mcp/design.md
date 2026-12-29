@@ -2,7 +2,8 @@
 
 ## Context
 
-Motivation is in proposal.md.
+The motivation is in proposal.md.
+That file tells what led to the change.
 
 Constraints on the approach:
 
@@ -15,11 +16,11 @@ Constraints on the approach:
 - **What each harness offers for a fixed list.**
   Claude Code 2.1.347 reads `/etc/claude-code/managed-mcp.json`, in the format of a `.mcp.json`,
   and with that file present it loads its servers alone.
-  OpenCode 2.5.1 evaluates the `policies` of `/etc/opencode` over every other configuration:
-  `mcp.use` with `deny` on `*` and `allow` on a name leaves that server alone,
-  and a denied server is removed however it was configured.
-  Codex 0.179.0 has `[mcp_servers.<name>] identity = { url = … }` in `/etc/codex/requirements.toml`: its docs say so,
-  and its source matches a server by URL or by command.
+  OpenCode 2.5.1 evaluates the `policies` of `/etc/opencode` over every other configuration.
+  `mcp.use` with `deny` on `*` and `allow` on a name leaves that server alone.
+  A denied server is removed however it was configured.
+  Codex 0.179.0 has `[mcp_servers.<name>] identity = { url = … }` in `/etc/codex/requirements.toml`.
+  Its docs say so, and its source matches a server by URL or by command.
   The binary reads three files under `/etc/codex`, and each is TOML: `config.toml`,
   `managed_config.toml` and `requirements.toml`.
   Its plugins are stored under `CODEX_HOME`, the directory of the agent.
@@ -221,19 +222,21 @@ bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"
 ```
 
 - **Each script runs once more after the last fragment of its harness arrives.**
-  An MCP plugin that builds before a harness plugin leaves its fragments for the script of that layer,
-  and an MCP plugin that builds after it runs every script it finds.
-  With `docker-mcp` on and nothing else, the layer of `claude` writes an empty list,
-  the layer of `docker-mcp` adds its server to it,
-  and the layer of `opencode` finds the fragment of `docker-mcp` and writes its own list.
+  An MCP plugin that builds before a harness plugin leaves its fragments for the script of that layer.
+  One that builds after it runs every script it finds.
+  With `docker-mcp` on and nothing else, the layer of `claude` writes an empty list.
+  That of `docker-mcp` adds its server to it.
+  The layer of `opencode` finds the fragment of `docker-mcp` and writes its own list.
 - **The list is always there.**
   The layer of the harness runs its script, with no fragment or with many.
   The agent of a sandbox without an MCP plugin can't add a server either.
   The cost is in proposal.md, as two breaking changes.
-- **The plugin of the harness holds the script:** it's the one that knows the format of its harness,
-  and its layer is the last that is sure to run.
-- **Why not a core `oshbx_mcp` declaration:** the plugin API has no hook for a build,
-  and a script in the base would tie oshbx to the format of each harness.
+- **The plugin of the harness has the script.**
+  It's the one that knows the format of its harness.
+  Its layer is the last that is sure to run.
+- **Why not a core `oshbx_mcp` declaration.**
+  The plugin API has no hook for a build.
+  A script in the base would tie oshbx to the format of each harness.
 - **A fragment for each harness:** the formats differ.
   OpenCode takes `type: remote` and `{env:NAME}`, and Claude Code takes `type: http` and `${NAME}`.
   A translation in `sh` is a parser of JSON, and the base has none.
@@ -243,8 +246,8 @@ bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"
   which keeps every key that Codex knows for a server, such as `startup_timeout_sec` or `enabled_tools`.
   It also spares the image a parser of JSON.
 - **A fragment of JSON for Codex, translated by the script,** was the other option.
-  It needs `jq` in the layer of Codex and a translation for each key,
-  and the keys of Codex alone have no place in a file of JSON.
+  It needs `jq` in the layer of Codex and a translation for each key.
+  The keys of Codex alone have no place in a file of JSON.
   `requirements.toml` would still need its script.
 - **Why two files for Codex.**
   The configuration of Codex defines a server.
@@ -256,12 +259,13 @@ bearer_token_env_var = "MCP_GATEWAY_AUTH_TOKEN"
   where a table may come.
 - **`[mcp_servers]` alone** is the list of Codex with no server.
   From the docs of Codex, an empty table disables every server.
-- **The build of Codex checks the definition:** the `RUN` that reads the configuration back comes after the script,
-  and fails on a key that Codex doesn't know.
+- **The build of Codex checks the definition.**
+  The `RUN` that reads the configuration back comes after the script.
+  It fails on a key that Codex doesn't know.
   `requirements.toml` is read without that check, and the image test covers its part with `codex mcp list`.
 - **One file for the deny and the allows:** the order between the two files of `/etc/opencode` isn't documented.
-  Within one file the order is the order of the array: `deny` on `*`, then `allow` on each name,
-  as in the docs of OpenCode and in the local setup that worked.
+  Within one file the order is the order of the array: `deny` on `*`, then `allow` on each name.
+  The docs of OpenCode and the local setup that worked have it too.
   `opencode.jsonc` remains free of `policies`.
 - **Why `opencode.json` and not a third file:** OpenCode reads two files in a directory,
   `opencode.json` and `opencode.jsonc`.
@@ -339,8 +343,8 @@ and adds to the endpoint:
 
 With tool-specific allow rules, OpenShell limits `tools/call` to those names.
 A user who wants the old behaviour copies the old endpoint block as it is.
-The endpoint with every tool allowed and the one with an allowlist each passed `openshell policy lint` offline,
-and the profile itself lints only on a machine with a gateway.
+The endpoint with every tool allowed and the one with an allowlist each passed `openshell policy lint` offline.
+As for the profile itself, it lints only on a machine with a gateway.
 
 ### 4. The token comes from the credential store, and the plugin has no credential hook
 
@@ -386,8 +390,9 @@ The awk reads `env_vars` as `profile_vars` does, inline and block, and follows `
   `==> no MCP_GATEWAY_AUTH_TOKEN for profile mcp-gateway: the credential is optional`.
   Capturing the error output of the hook would keep the first line from printing, for a few lines of code more.
   The line helps whoever runs the gateway with auth.
-- **Why not a dummy value in the store, with `required: true`:** the setup would stop and ask for a token,
-  a remedy for a problem that a gateway without auth doesn't have.
+- **Why not a dummy value in the store, with `required: true`.**
+  The setup would stop and ask for a token.
+  That is a remedy for a problem that a gateway without auth doesn't have.
   That isn't optional.
 - **Why not omit `--credential`:** what each harness makes of an absent variable isn't known.
 - **The delta modifies `The credential hook`:** `oshbx-plugin-groups` is archived,
@@ -445,7 +450,8 @@ Beyond MCP, for another change:
   and `"update": "disable"` in `/etc/opencode/opencode.jsonc` is the fix.
 - **Claude Code:** `DISABLE_AUTOUPDATER` doesn't block `claude update`, and `DISABLE_UPDATES` does.
   The bundled configuration doesn't pin the plugins, the marketplaces, the sideload flags, the hooks,
-  the models or `apiKeyHelper`, and `--bare`, `--agent` and `--add-dir` are still available to the agent.
+  the models or `apiKeyHelper`.
+  `--bare`, `--agent` and `--add-dir` are still available to the agent.
 - **Codex:** `managed_config.toml` holds defaults that a user can change during a run,
   and enforcement belongs in `requirements.toml`.
   `in_app_updates = false` covers the desktop app alone.
@@ -475,8 +481,8 @@ The test builds three chains on the base:
 
 1. the bundled plugins: each list has `MCP_GATEWAY`;
 2. the harness plugins alone: each list is empty;
-3. the bundled plugins and a second plugin for MCP, which the test writes from the lines the README gives:
-   each list has `MCP_GATEWAY` and the server of that plugin.
+3. the bundled plugins and a second plugin for MCP, which the test writes from the lines the README gives.
+   Each list has `MCP_GATEWAY` and the server of that plugin.
    For Codex that server is one of stdio, with a `command` and no URL, so that the `identity` by command runs in CI.
 
 In each final image, and for each row, the test checks that:
@@ -506,10 +512,10 @@ By hand, the Purpose of `bundled-plugins` gets the plugin,
 since a delta ignores the Purpose of a capability that exists.
 
 `oshbx-codex-plugin` is archived too, and `plugins/codex` is in the tree.
-This change gives Codex its script, its row and its fragment: the parity test finds every harness in the tree,
-and a commit with Codex and without its script would fail it.
-Its README says that the fixed list writes into `managed_config.toml` and `requirements.toml` of its layer,
-and that a layer which replaces one of them runs the script after that.
+This change gives Codex its script, its row and its fragment.
+The parity test finds every harness in the tree, and a commit with Codex and without its script would fail it.
+Its README says that the fixed list writes into `managed_config.toml` and `requirements.toml` of its layer.
+A layer which replaces one of them runs the script after that.
 
 ## Risks / Trade-offs
 
@@ -520,8 +526,8 @@ and that a layer which replaces one of them runs the script after that.
 - **`opencode.json` belongs to the list.**
   A layer that put other settings there loses them to the script. → It replaces `opencode.jsonc` as a whole,
   and the README of OpenCode says so.
-- **A fragment that passes the check and is still invalid** makes the file of its list unreadable,
-  and OpenCode may skip the file and the deny with it. → The parity test reads each list back through its harness,
+- **A fragment that passes the check and is still invalid** makes the file of its list unreadable.
+  OpenCode may skip the file and the deny with it. → The parity test reads each list back through its harness,
   and a fragment that isn't an object ends the build.
 - **`opencode mcp list` can print an empty list** in a location it hasn't seen
   (issue #54192). → The test repeats the call until a server it expects shows, and reads the file for the empty list.

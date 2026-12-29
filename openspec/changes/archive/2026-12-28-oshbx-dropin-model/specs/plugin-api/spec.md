@@ -4,15 +4,15 @@
 
 ### Requirement: A drop-in directory
 
-The `plugins/` of the configuration folder MAY hold `<name>.d/`, the drop-in directory of the plugin `<name>`: `*.conf`,
-`*.sh` and `*.yaml` files, a `*.plugin.sh` file, an `image/` directory and a `profile.yaml`,
-that apply to that plugin in effect, after its own files.
+The `plugins/` of the configuration folder MAY hold `<name>.d/`, the drop-in directory of the plugin `<name>`.
+It MAY hold `*.conf`, `*.sh` and `*.yaml` files, a `*.plugin.sh` file, an `image/` directory and a `profile.yaml`.
+Those apply to that plugin in effect, after its own files.
 A `*.yaml` has network rules, as `sandbox-policy` says.
 `profile.yaml` is a profile, as `A profile drop-in` says.
 `*.plugin.sh` defines hooks of the host, as `A host drop-in` says.
 `image/` is a layer, as `sandbox-image` says.
-A name that starts with `.` or `#`, or ends with `~`, is nothing; anything else SHALL stop oshbx, naming the plugin,
-the directory and the file.
+A name that starts with `.` or `#`, or ends with `~`, is nothing.
+Anything else SHALL stop oshbx, naming the plugin, the directory and the file.
 A directory other than `image` SHALL stop oshbx the same way.
 A drop-in directory SHALL turn nothing on, and do nothing for a plugin that is off.
 
@@ -44,9 +44,9 @@ A drop-in directory SHALL turn nothing on, and do nothing for a plugin that is o
 
 ### Requirement: A drop-in can't take away what runs
 
-`clean`, `after_push` and `check_image` alone on a line SHALL stop oshbx, which gives the plugin,
-the drop-in and the line, and says to write the line to run instead:
-what a plugin runs is changed by a plugin that replaces it whole.
+`clean`, `after_push` and `check_image` alone on a line SHALL stop oshbx.
+The stop gives the plugin, the drop-in and the line, and says to write the line to run instead.
+Only a plugin that replaces it whole changes what a plugin runs.
 `persist`, `cache`, `mount`, `copy`, `credential`, `instruct` and `diagnose` may be reset.
 
 #### Scenario: A key that runs something
@@ -70,7 +70,8 @@ The other keys may repeat.
 ### Requirement: A path of the conf
 
 A path of `persist`, `cache`, `copy`, `credential` and `mount` SHALL be absolute and canonical after the expansion:
-every segment of it is a name other than `.` or `..`, and none of them is empty.
+every segment of it is a name other than `.` or `..`.
+None of them is empty.
 The path ends without a slash.
 An `ENTRY` of `copy` SHALL be a name alone: no slash, `.` or `..`.
 Another form SHALL stop oshbx before anything runs, which prints the line.
@@ -91,8 +92,8 @@ Another form SHALL stop oshbx before anything runs, which prints the line.
 
 A `*.plugin.sh` of a drop-in directory SHALL follow the rule of `plugin.sh`:
 bash that defines the hooks of the plugin and does nothing else. oshbx SHALL source it
-after the `plugin.sh` of the plugin, in name order, where it sources that file,
-and a hook it defines again SHALL replace the one before.
+after the `plugin.sh` of the plugin, in name order, where it sources that file.
+A hook it defines again SHALL replace the one before.
 It SHALL check each with `bash -n` while the plugins load.
 
 #### Scenario: A hook added
@@ -125,9 +126,9 @@ whole and merge nothing: it cuts no YAML.
 ### Requirement: A credential file
 
 `credential VAR PATH` SHALL say that the value of the credential VAR is in the file PATH, which oshbx reads itself.
-PATH SHALL be a regular file below the home directory of the user, after the expansion and following links:
-never the home directory itself, nor a file below `~/.ssh`, `~/.gnupg`, `~/.aws` or `~/.password-store`,
-a configuration folder of OpenShell or of oshbx, or the folder of the state of oshbx.
+PATH SHALL be a regular file below the home directory of the user, after the expansion and following links.
+It SHALL never be the home directory itself, nor a file below `~/.ssh`, `~/.gnupg`, `~/.aws` or `~/.password-store`.
+It SHALL also never be below a configuration folder of OpenShell or of oshbx, or below the folder of the state of oshbx.
 Another path SHALL stop oshbx before anything runs, which prints the line.
 
 #### Scenario: A file that gives the credential

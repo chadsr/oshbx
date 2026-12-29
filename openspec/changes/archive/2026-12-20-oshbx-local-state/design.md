@@ -14,11 +14,11 @@ These are the facts the decisions stand on.
 - **What the gateway does with it.**
   Every compute driver refuses the configuration of a driver from a caller
   until `allow_driver_config = true` is in the configuration of the gateway.
-  With resource admission on, which is its default, a caller gets volumes with a label, `tmpfs` and GPUs,
-  and the gateway still refuses a path of the host.
+  With resource admission on, which is its default, a caller gets volumes with a label, `tmpfs` and GPUs.
+  The gateway still refuses a path of the host.
   The switch is the decision of the one who runs the gateway.
-  On a gateway that one person uses, the caller is oshbx, which runs as that person already,
-  and the agent in the sandbox gains nothing from the switch. oshbx can't read it,
+  On a gateway that one person uses, the caller is oshbx, which runs as that person already.
+  The agent in the sandbox gains nothing from the switch. oshbx can't read it,
   since `gateway_driver` reads the compute drivers alone.
   The first command that creates a sandbox is then the first to fail.
 - **The driverless mode.**
@@ -74,7 +74,7 @@ These are the facts the decisions stand on.
 Each pull downloads every persisted directory from the sandbox into the state home.
 Before the first session starts in a sandbox that oshbx created, the copy goes back up.
 
-**Alternatives:**
+The other ways are listed below.
 
 - **The volumes as they are.**
   A driver plugin that manages volumes has to be on, with the daemon of Docker or Podman on the host.
@@ -120,7 +120,8 @@ The modes are set because the logins of the agents are in the copy, under the ho
 ### 5. A pull never replaces a copy with nothing
 
 Before the download, one call into the sandbox tells of each declared directory whether it's a directory,
-a link or gone, and how many files it contains.
+a link or gone.
+It also tells how many files it contains.
 A link, a missing directory or an empty one keeps the copy.
 The message names `oshbx rebuild <dir>` as the way to get the copy into the sandbox again.
 A directory that oshbx never saved stays as it is, since there is nothing to keep.
@@ -159,8 +160,9 @@ What goes with the persisted volumes:
 
 The marker keeps the hash of the mounts, so a plugin turned on that mounts a volume still replaces the sandbox.
 
-A refused creation prints the remedy, whatever OpenShell said: allow the configuration of the driver in the gateway,
-or turn off the plugin that mounts.
+A refused creation prints the remedy, whatever OpenShell said.
+The remedy has two parts.
+The user allows the configuration of the driver in the gateway, or turns off the plugin that mounts.
 
 **Alternative:** print the remedy when the error names `allow_driver_config`.
 It breaks when OpenShell rewords the error.
@@ -192,12 +194,13 @@ The usage of `oshbx` and the three completion scripts offer `--state`.
 - `README.md`: `allow_driver_config = true` leaves the requirement on Docker or Podman.
   One sentence says that a plugin which mounts a volume needs it, with a link to the page that explains it.
 - `docs/src/security.md`: the diagram shows the copy of the state on the machine.
-  The page says that the agent's state is as untrusted as anything the agent prints, that logins are plain files there,
-  and that what the agent reads can leave with its state.
+  The page says that the agent's state is as untrusted as anything the agent prints.
+  It says that logins are plain files there, and that what the agent reads can leave with its state.
 - `docs/src/writing-a-plugin.md` gives `oshbx_persist DIR`.
   It says which volumes a hook finds, and it lists the hooks that went.
-- The pages of `docker`, `podman` and `docker-mcp`: the first two manage the volumes a plugin mounts,
-  and the third says that a copy of the downloads can leave in the saved state.
+- The pages of `docker`, `podman` and `docker-mcp`.
+  The first two manage the volumes a plugin mounts.
+  One says that a copy of the downloads can leave in the saved state, the one on `docker-mcp`.
 - The pages and the READMEs of `claude`, `codex` and `opencode`: where the state of the harness is saved.
 - `docs/src/configuration.md`, `install.md`, `uninstall.md`, `commands.md` and `troubleshooting.md`:
   the section on volumes becomes one on the saved state, and `prune --volumes` becomes `prune --state`.
@@ -206,8 +209,8 @@ The usage of `oshbx` and the three completion scripts offer `--state`.
 
 - **[Each pull copies the whole state]** → oshbx doesn't copy incrementally.
   The copy takes about two seconds for 250 MB on one machine.
-  Both functions, the save and the restore, are the only places that know how the state moves,
-  so another mechanism can replace the copy behind them.
+  Both functions, the save and the restore, are the only places that know how the state moves.
+  Another mechanism can replace the copy behind them.
 - **[The state is durable at pulls alone]** → A machine that stops between two pulls loses what the agents wrote since.
   That is the trade of the tree too, and the page on sessions says so.
 - **[A daemon may write into its directory of state during a download]** → The copy may contain a file half written.
@@ -215,14 +218,14 @@ The usage of `oshbx` and the three completion scripts offer `--state`.
 - **[The copy contains the logins of the agents in plain files]** → Each file gets the mode `0600`
   and each directory `0700`.
   The page on security says it, and `oshbx prune --state` removes the copy.
-- **[A stopped sandbox keeps its workspace, by the documentation of OpenShell]** → The saves happen at pulls alone,
-  so a case in `integration/` stops a sandbox and starts it again.
+- **[A stopped sandbox keeps its workspace, by the documentation of OpenShell]** → The saves happen at pulls alone.
+  A case in `integration/` stops a sandbox and starts it again.
   It checks that the login of the agent is still there.
 - **[A driver plugin of the user has hooks of its own]** → One may assume
   that `driver_volumes_prepare` made the persisted volumes.
   `docs/src/writing-a-plugin.md` says which volumes a hook finds.
-- **[The agent can delete or move its copy of the tree]** → The next pull reports the checkout as gone,
-  and the edits of that session are lost.
+- **[The agent can delete or move its copy of the tree]** → The next pull reports the checkout as gone.
+  Those edits are lost.
   The page on sessions says so.
 - **[The gateway can be on another machine]** → The state crosses the network at each pull, as the tree does.
 - **[The mock of `openshell` may differ from the command on a link, a socket or a mode]** → The cases in `integration/`

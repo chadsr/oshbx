@@ -14,10 +14,11 @@ See proposal.md, “Why”.
 - **Plugins today.**
   A directory under `~/.config/openshell/plugins/`, usually a link that `oshbx plugins enable` makes to the tree.
   `load_plugin()` accepts it when it contains one of four files: `plugin.sh`, `image/`, `network.yaml` or `sandbox.sh`.
-- **What OpenShell does with a profile.**
-  A profile declares a credential and doesn't contain its value: `env_vars` gives the variable,
-  `auth_style` and `header_name` say where its value goes,
-  and `endpoints` with `binaries` say which binary may reach which host and path.
+- **What OpenShell does with a profile.** - **What OpenShell does with a profile.**
+  A profile declares a credential and doesn't contain its value.
+  `env_vars` gives the variable.
+  `auth_style` and `header_name` say where its value goes.
+  `endpoints` with `binaries` say which binary may reach which host and path.
   The provider stores the value: `oshbx setup` passes it as `--credential NAME`,
   through the environment and never on a command line.
   A process of the sandbox sees a placeholder.
@@ -29,17 +30,17 @@ See proposal.md, “Why”.
   When two attached profiles give one variable, they collide: the variable is absent from the sandbox.
 - **Where the new profiles come from.**
   OpenShell publishes `providers/openai.yaml` in its repository.
-  OpenCode 2.5.1, the version of the bundled agent,
-  names the variable of each of its providers in `packages/ai/src/providers/` and in the catalog of models.dev,
-  and sends the key as a Bearer token in the `Authorization` header.
+  OpenCode 2.5.1, the version of the bundled agent, gives the variable of each of its providers.
+  Each is in `packages/ai/src/providers/` and in the catalog of models.dev.
+  It sends the key as a Bearer token in the `Authorization` header.
   The variable of each new profile is the one OpenCode reads for that provider.
   The Console of OpenCode serves its models and every plan of Go from `https://opencode.ai/inference`,
   under `OPENCODE_API_KEY`.
 - **The constraints of the core.**
   The core refers to no tool (`plugin-api`), and its messages don't either.
   The line of usage is asserted word for word.
-  The mock of OpenShell accepts any profile, and the CLI 0.1.12 lints one only against an active gateway,
-  which wasn't at hand here.
+  The mock of OpenShell accepts any profile.
+  The CLI 0.1.12 lints one only against an active gateway, which wasn't at hand here.
 
 ## Goals / Non-Goals
 
@@ -80,8 +81,9 @@ For that reason, the provider of OpenCode is `opencode-console`:
 the Console is what OpenCode calls the service that serves its models and the plans of Go.
 
 *Alternative: a third kind, `providers/`, and `oshbx providers`.*
-The loader, the overview, the enable and the disable, five completions and three capabilities would learn a new word,
-for an act that is the same one.
+*Alternative: a third kind, `providers/`, and `oshbx providers`.*
+The loader, the overview, the enable and the disable would learn a new word.
+Learning it would also fall to five completions and three capabilities, for an act that is the same one.
 
 *Alternative: an agent brings the profiles of its providers.*
 Nobody could turn `opencode` on without a key of Z.ai.
@@ -108,8 +110,8 @@ both files and the way to keep one:
 `two profiles have the id ID: FILE and FILE; delete a file of the folder, or run 'oshbx plugins disable NAME' for the one of a plugin`.
 
 A user who copied `anthropic.yaml` has two once the plugin is on.
-OpenShell keeps one alone, silently, and a profile imported from a file is updated from that file:
-the user wouldn't know which one is in use.
+OpenShell keeps one alone, silently, and a profile imported from a file is updated from that file.
+The user wouldn't know which one is in use.
 
 *Alternative: the profile of the plugin takes precedence, or the one of the folder.* Both are silent.
 
@@ -153,8 +155,8 @@ the profile fails closed.
 The models of the Console are under `/inference/<family>/` and the plans of Go under `/inference/go/`,
 so `/inference/**` covers both.
 They read one variable.
-The Console documents one Bearer token in the `Authorization` header for every endpoint of its API,
-and a plan of Go covers the API keys of the workspace.
+The Console documents one Bearer token in the `Authorization` header for every endpoint of its API.
+A plan of Go covers the API keys of the workspace.
 Which plan answers is a matter of the account, not of the profile.
 
 **The placement follows the client.**
@@ -181,8 +183,8 @@ It opens with the three bullets of each bundled plugin:
 - **Needs in the sandbox:** the agent binary the profile is for.
 - **Declares:** the `profile.yaml`, with its variable and the host and path it's for.
 
-That's all. oshbx hands a secret to OpenShell for a binary, and what the client does with it is the client's:
-the README says nothing of the models, the settings or the limits of OpenCode.
+That's all. oshbx hands a secret to OpenShell for a binary, and what the client does with it is the client's.
+The README says nothing of the models, the settings or the limits of OpenCode.
 The sources of each profile are in “Context”, for whoever maintains them.
 
 ### 8. The READMEs of the credential stores point to the plugins, not to every variable
@@ -196,22 +198,23 @@ A list of six in two files is a third place to forget.
 
 - `tests/setup.bats`: “An example to copy” loops over the bundled provider plugins by name,
   with the plugin linked and nothing in the folder.
-  The scenarios of the delta follow, from “A profile of a plugin” and “The plugin is off” to “A copy and the plugin”
-  and “No profile”.
-- `tests/bundled-plugins.bats`: “The profile matches the binary” moves here from `tests/bundled-agents.bats`
-  and becomes a loop over a table with a row per plugin, by name and not by a glob:
+  The scenarios of the delta follow.
+  They run from “A profile of a plugin” and “The plugin is off” to “A copy and the plugin” and “No profile”.
+- `tests/bundled-plugins.bats`: “The profile matches the binary” moves here from `tests/bundled-agents.bats`.
+  It becomes a loop over a table with a row per plugin, by name and not by a glob.
   `oshbx-github-plugin` plans a `profile.yaml` next to a layer and a hook, which is no provider plugin.
   The `id` is the name of the plugin, and the row gives the variable, the placement, the host, the path and the binary.
   “Nothing else” checks that each directory contains `profile.yaml` and `README.md` alone.
   “Any two on together” collects the variables and checks that none is in two profiles.
   One more test checks that no bundled plugin is named as a bundled agent.
-- `tests/plugin-api.bats`: the smallest plugin is a `profile.yaml`,
-  the message of a plugin without any of the five files lists the five, and a plugin named as an agent stops `oshbx`.
+- `tests/plugin-api.bats`: the smallest plugin is a `profile.yaml`.
+  The message of a plugin without any of the five files lists the five.
+  A plugin named as an agent stops `oshbx`.
 
 ## Risks / Trade-offs
 
-- [The new profiles were never linted by a gateway: the mock accepts any file,
-  and the CLI lints only against an active gateway.] → `oshbx setup` lints before it imports.
+- [The new profiles were never linted by a gateway: the mock accepts any file] → `oshbx setup` lints before it imports.
+  The CLI alone lints against an active gateway.
   A wrong profile stops the setup before any call to OpenShell.
   The follow-up lints the six files and runs a session per provider on a gateway.
 - [`path` is new in the profiles of oshbx.
@@ -221,13 +224,13 @@ A list of six in two files is a third place to forget.
   which avoids the collision that is documented.
   The hand check turns both on.
   If the gateway refuses, the README of each says to keep one on.
-- [A provider moves its API, or the agent is bumped to a version that reads another variable.] → A profile is one file,
-  and `oshbx setup` updates the imported one.
+- [A provider moves its API, or the agent reads another variable] → A profile is one file, and `oshbx setup` updates it.
 - [A user who copied an example turns on the plugin.] → The setup stops and names both files.
   The user deletes the copy.
   The profile of the same `id` is then updated from the file of the plugin.
-- [Turning a provider plugin on or off changes the stamp and the layout marker.] → Intended:
-  `oshbx setup` creates the provider, and the next start replaces the sandbox, as with a file today.
+- [Turning a provider plugin on or off changes the stamp and the layout marker] → Intended:
+  `oshbx setup` creates the provider.
+  The next start replaces the sandbox, as with a file today.
 - [Trade-off: the folder `~/.config/openshell/profiles/` stays.] → A configuration that works keeps working.
   The message of a missing profile gives both ways.
 

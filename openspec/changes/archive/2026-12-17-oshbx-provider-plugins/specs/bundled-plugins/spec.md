@@ -5,8 +5,9 @@
 ### Requirement: The profile of the Anthropic API
 
 The `anthropic` plugin SHALL hold a `profile.yaml`
-that gives the `claude` binary the key of the Anthropic API the way Claude Code sends one:
-the variable `ANTHROPIC_API_KEY` as `auth_style: header` for the `x-api-key` header, for `api.anthropic.com` alone.
+that gives the `claude` binary the key of the Anthropic API the way Claude Code sends one.
+That is the variable `ANTHROPIC_API_KEY` as `auth_style: header` for the `x-api-key` header,
+for `api.anthropic.com` alone.
 The profile SHALL name that variable and SHALL NOT contain a value of it.
 The plugin SHALL hold `README.md` and nothing else.
 
@@ -110,8 +111,8 @@ The plugin SHALL hold `README.md` and nothing else.
 ### Requirement: The profile of the Z.ai API
 
 The `zai` plugin SHALL hold a `profile.yaml`
-that gives the `opencode` binary the key of the Z.ai API outside the coding plan through the variable `ZAI_API_KEY`,
-as `auth_style: bearer` for the `authorization` header.
+that gives the `opencode` binary the key of the Z.ai API outside the coding plan.
+It does so through the variable `ZAI_API_KEY`, as `auth_style: bearer` for the `authorization` header.
 Its endpoint SHALL be `api.z.ai` under the path `/api/paas/v4/**` alone, because the host serves the coding plan too.
 The profile SHALL name that variable and SHALL NOT contain a value of it.
 The plugin SHALL hold `README.md` and nothing else.

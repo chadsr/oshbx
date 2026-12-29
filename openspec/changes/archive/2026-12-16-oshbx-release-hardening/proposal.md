@@ -4,10 +4,11 @@
 
 A review of the release workflow against ten projects that publish Linux packages or Sigstore attestations found
 where it departs from their practice.
-A re-run overwrites a published release, the packages differ from one build to the next,
-and nothing checks that a user can verify what the workflow published.
-The `.sigstore.json` files are copies of an attestation: none of the ten projects publishes them,
-and no tool documents how to check one without the API of GitHub.
+A re-run overwrites a published release, the packages differ from one build to the next.
+The workflow doesn't prove that a user can verify what it published.
+The `.sigstore.json` files are copies of an attestation.
+Each of the ten projects leaves them out.
+A check of one without the API of GitHub isn't documented either.
 
 ## What Changes
 
@@ -41,8 +42,8 @@ None.
 - `packaging`: "A release is made from a tag" requires an annotated tag and the draft.
   One new requirement makes the packages the same from every build,
   and another puts a tarball of the tag on the release.
-  In place of "A release has a checksum and an attestation per package" comes a requirement on a checksum,
-  a signature per file and one attestation.
+  In place of "A release has a checksum and an attestation per package" comes a new requirement.
+  It asks for a checksum, a signature per file and one attestation.
   The requirement "The README documents the packages" becomes "The README documents the ways to install" instead.
 
 ## Impact

@@ -2,9 +2,10 @@
 
 ### Requirement: Prune
 
-`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped, whose sync lock is free,
-that no session uses, and whose project checkout and extra checkouts are as the last push or pull left them,
-with its state, and the volumes of its checkouts.
+`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped,
+whose sync lock is free and that no session uses.
+The project checkout and the extra checkouts must be as the last push or pull left them.
+The delete takes the state of the sandbox and the volumes of its checkouts.
 It SHALL read every page of the list first, and SHALL do nothing when the gateway doesn't answer.
 For every sandbox it keeps, oshbx SHALL give the command that deals with it.
 

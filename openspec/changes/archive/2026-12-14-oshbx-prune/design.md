@@ -11,8 +11,8 @@ The change starts from these facts:
   `$STATE_DIR/<sandbox>[.<plugin>.<id>].env` holds the tree and the head of the last push or pull.
   `recreate_sandbox` deletes a sandbox without asking while its checkouts still match them, and at no other time.
 - **Locks say what's in use.**
-  A command holds the sync lock of its sandbox while it syncs,
-  and a session holds a session lock per agent for as long as it runs.
+  A command holds the sync lock of its sandbox while it syncs.
+  For as long as a session runs, it holds a session lock per agent.
 - **The core refers to no tool.**
   Volumes belong to the driver plugin, and `plugins/docker` is the one that exists.
   A volume oshbx makes has OpenShell's labels and no label that gives its sandbox.
@@ -47,7 +47,8 @@ so prune deletes what a rebuild would have deleted anyway.
 It's weaker than “equal to the host”: work from a pull remains safe to lose after the host has moved on.
 
 A checkout that differs, one that oshbx can't read,
-a sandbox that doesn't start and one without a state file have the same result: prune leaves that sandbox alone.
+a sandbox that doesn't start and one without a state file are treated alike.
+Prune leaves that sandbox alone.
 The message names `oshbx pull` to bring the work back and `openshell sandbox delete` to drop it.
 
 *Alternative: keep such work under a ref, as `discard` does.*
@@ -55,9 +56,8 @@ The user set the alternative aside, because prune skips a sandbox that differs a
 
 ### 3. Prune starts a stopped sandbox to read it
 
-Because the sandbox alone can read the checkouts,
-prune starts the sandbox to run the check of `unsynced` in the project checkout
-and in every extra checkout (`holds_work`).
+The sandbox alone can read the checkouts.
+Prune starts it to run the check of `unsynced` in the project checkout and in every extra checkout (`holds_work`).
 An EXIT trap stops it again, even when a check fails.
 A sandbox that never got a push is deleted without starting it.
 
@@ -65,9 +65,9 @@ A sandbox that never got a push is deleted without starting it.
 
 `prune_one` takes the sync lock without waiting and skips the sandbox with a message when it's held,
 where `halt` skips it without a word.
-It keeps the lock from before it looks for a session until it has deleted the sandbox,
-so a command or a session that starts meanwhile waits for the lock, then doesn't find the sandbox and makes a new one,
-as after any delete.
+It keeps the lock from before it looks for a session until it has deleted the sandbox.
+A command or a session that starts meanwhile waits for the lock.
+It then doesn't find the sandbox and makes a new one, as after any delete.
 
 ### 5. One full read of the list
 
@@ -82,24 +82,25 @@ A sandbox made meanwhile keeps the state its command writes.
 `driver_volumes_rm_orphans` is a driver hook, and the core still refers to no tool.
 It gets the sandboxes to keep on stdin.
 That set has the sandboxes of the list and the sandboxes that still have a state file.
-A sandbox whose sync lock a command holds belongs to the set too,
-because a sandbox in the making has its volumes before it's listed or has a state file.
+A sandbox whose sync lock a command holds belongs to the set too.
+One in the making has its volumes before it's listed or has a state file.
 The Docker plugin removes each volume whose name starts with `<sandbox>-` for a `<sandbox>` not in that set.
 A label would say whose a volume is, but the volumes that exist now have none.
 
 ### 7. A failure keeps the state
 
 A delete that fails warns with `openshell sandbox delete <name>`,
-keeps the state file and makes `oshbx prune` exit with status 1. prune tries a volume still in use for up to 30 seconds
-and then names `docker volume rm` as the way to remove it.
+keeps the state file and makes `oshbx prune` exit with status 1.
+Prune tries a volume still in use for up to 30 seconds.
+It then names `docker volume rm` as the way to remove it.
 
 ## Risks / trade-offs
 
-- [A volume of another tool has a name in the oshbx pattern] → Its name must match `<project>-<6 hex digits>`,
-  the first six of the SHA-1 of a repository path.
+- [A volume of another tool has a name in the oshbx pattern] → Its name must match `<project>-<6 hex digits>`.
+  Those six are the first six of the SHA-1 of a repository path.
   Label volumes if oshbx ever shares a Docker with a tool that uses such names.
-- [Something kills prune after it starts a sandbox and before it deletes it] → The sandbox keeps its work,
-  and `oshbx halt` stops the sandbox at the next boot.
+- [Something kills prune after it starts a sandbox and before it deletes it] → The sandbox keeps its work.
+  `oshbx halt` stops it at the next boot.
 - [Prune was never run against the real gateway] → The tests drive mocks.
   Run it once by hand on a machine where losing a sandbox is fine.
 - [`openshell sandbox delete` on a driver other than Docker] → Nobody has verified that.

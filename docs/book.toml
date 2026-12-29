@@ -1,6 +1,6 @@
 [book]
 title = "oshbx"
-description = "An opinionated CLI wrapper for agents in OpenShell, with plugins and automatic git sync."
+description = "A CLI wrapper for agents in OpenShell, with plugins and automatic git sync."
 src = "src"
 
 [build]

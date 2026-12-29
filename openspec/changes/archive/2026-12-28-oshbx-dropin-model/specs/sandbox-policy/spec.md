@@ -5,10 +5,10 @@
 ### Requirement: The policy is assembled at each start
 
 Before oshbx creates or keeps a sandbox, it SHALL assemble its policy in the scratch folder.
-It starts with the static half from `bases/<base>/policy.yaml`
-and adds `network_policies:` with the entries of the `*.yaml` drop-ins of the base, in name order,
-then of every `network.yaml` of the plugins that are on, in load order,
-the `*.yaml` drop-ins of a plugin after its own file.
+It starts with the static half from `bases/<base>/policy.yaml`.
+`network_policies:` gets the entries of the `*.yaml` drop-ins of the base, in name order.
+Then come the entries of every `network.yaml` of the plugins that are on, in load order.
+The `*.yaml` drop-ins of a plugin come after its own file.
 
 #### Scenario: Plugins with rules
 

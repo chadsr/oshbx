@@ -38,8 +38,9 @@ it joins the files and `openshell policy lint` judges the result.
 
 ### Requirement: A fragment that restricts an endpoint a profile allows
 
-A `network.yaml` of a plugin or a `*.yaml` drop-in of its drop-in directory MAY hold an entry for an endpoint
-that a profile of another plugin allows, with the same host, port, path, protocol, enforcement and binaries,
+A `network.yaml` of a plugin or a `*.yaml` drop-in of its drop-in directory MAY hold an entry
+for an endpoint a profile of another plugin allows.
+The entry comes with the same host, port, path, protocol, enforcement and binaries,
 and with `deny_rules`. oshbx SHALL assemble it with the other fragments and SHALL NOT refuse it,
 and a deny SHALL win over what the profile allows.
 
@@ -56,8 +57,8 @@ and a deny SHALL win over what the profile allows.
 
 Before oshbx creates or keeps a sandbox, it SHALL assemble its policy in the scratch folder.
 It starts with the static half from `bases/<base>/policy.yaml`
-and adds `network_policies:` with the entries of every `network.yaml` of the plugins that are on, in load order,
-the `*.yaml` drop-ins of a plugin after its own file.
+and adds `network_policies:` with the entries of every `network.yaml` of the plugins that are on, in load order.
+The `*.yaml` drop-ins of a plugin come after its own file.
 
 #### Scenario: Plugins with rules
 

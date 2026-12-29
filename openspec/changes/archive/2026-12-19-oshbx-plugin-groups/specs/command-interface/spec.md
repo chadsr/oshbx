@@ -14,9 +14,9 @@ That harness runs for this session.
 
 ### Requirement: Command names win over harnesses
 
-oshbx SHALL refuse, before anything runs, a plugin whose name is a command name, `sync` or a group:
-the lock of a session of a harness with such a name would be the lock of every sync of its repository,
-and the name would be a word of `oshbx plugins`.
+oshbx SHALL refuse, before anything runs, a plugin whose name is a command name, `sync` or a group.
+The lock of a session of a harness with such a name would be the lock of every sync of its repository.
+Such a name would also be a word of `oshbx plugins`.
 
 #### Scenario: A plugin named like a command
 
@@ -87,8 +87,8 @@ without one.
 
 ### Requirement: A word that isn't a command or a harness is a directory
 
-When the first word doesn't match a command and matches no harness that is on,
-oshbx SHALL take it as the directory and run the default harness there.
+When the first word doesn't match a command and matches no harness that is on, oshbx SHALL take it as the directory.
+The default harness SHALL run there.
 
 #### Scenario: A path
 

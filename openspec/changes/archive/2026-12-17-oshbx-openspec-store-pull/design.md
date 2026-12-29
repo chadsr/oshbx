@@ -18,8 +18,9 @@ The change builds on:
 - **`pull` reads its sandbox through `SANDBOX_NAME`, `TARGET`, `STATE`, `CONFLICTS` and `TOP`**,
   which it uses in its messages, and starts the sandbox when it isn't Ready.
 - **`openspec store register [path] --id <id> --yes`**
-  (openspec 2.4.1, the version the layer pins)
-  takes the id from the metadata of the store, `.openspec-store/store.yaml`, or else from the name of its folder.
+  (openspec 2.4.1, the version the layer pins) takes the id from `.openspec-store/store.yaml`.
+  The metadata of the store is in that file.
+  Without it, the name of its folder gives the id.
   Without metadata it needs a confirmation, and fails where there is no terminal.
 - **`oshbx-macos` is in progress** and edits other parts of `oshbx` and of `lib/oshbx/sync.sh`.
 
@@ -61,12 +62,12 @@ and the host doesn't need a tool.
 ### 3. Each sandbox is pulled in a subshell, before the pull of the directory's own sandbox
 
 The sync lock is one descriptor.
-The pull of a sandbox takes the lock of that sandbox by opening the descriptor anew,
-and the pull of the directory's own sandbox then takes its own again, as today.
+The pull of a sandbox takes the lock of that sandbox by opening the descriptor anew.
+After that, the pull of the directory's own sandbox takes its own again, as today.
 The EXIT trap, which stops the sandbox of the directory when no session runs on it,
 reads the name of that sandbox alone.
 Since a subshell keeps its changes to itself, the name, the state file, the conflicts file,
-the target and `TOP` come back as they were.
+the target and `TOP` come back unchanged.
 The entry point calls `work_dir` before the loop, as `pull_all` does,
 because a subshell that creates its own scratch directory leaves it behind.
 It reads the state files into an array before the loop, so that a pull doesn't read the list from its input.
@@ -94,8 +95,7 @@ so ten repositories that sync one store would leave ten sandboxes up.
 
 ### 5. A pull that fails for one sandbox doesn't keep the others from being pulled
 
-When another command has held the sync lock of a sandbox for a minute,
-the pull says so for that sandbox and goes on to the next.
+After a minute of a sync lock held by another command, the pull says so for that sandbox and goes on to the next.
 The status is 1 when one of them failed.
 *Alternative: `die`, as the entry point does for the lock of the directory's own sandbox.*
 One busy sandbox would keep the edits of the other ones away.
@@ -120,8 +120,8 @@ An error about one sandbox of ten would leave the user to find its project.
 ### 7. Without a state file of its own, the directory isn't pulled from a sandbox of its own
 
 With a sandbox that syncs the directory, `pull_all` doesn't run for a directory without a state file.
-Its line about a missing state file would otherwise come first and read as a failure ahead of a pull that works,
-and the run would leave a lock file behind for a sandbox that doesn't exist.
+Its line about a missing state file would otherwise come first, and read as a failure ahead of a pull that works.
+The run would also leave a lock file behind for a sandbox that doesn't exist.
 Without a sandbox that syncs the directory, the line stays, or the error about a sandbox without a state file.
 *Alternative: always run it.* That line comes first.
 
@@ -152,17 +152,17 @@ It has the stores of other repositories in it, at paths of the host.
 
 ## Risks / Trade-offs
 
-- [The pull starts a stopped sandbox] → It needs the gateway and the driver up, as `oshbx pull` of a project does,
-  and it stops the sandbox again when the pull is over, also when the pull failed.
+- [The pull starts a stopped sandbox] → It needs the gateway and the driver up, as `oshbx pull` of a project does.
+  It stops the sandbox again when the pull is over, also when the pull failed.
 - [A signal during the loop] → The subshell ends and its lock with it.
   A sandbox it started stays up until `oshbx halt`.
   The state file is as it was, so the work isn't lost, and the next pull offers it.
-- [A state file with an empty `base_tree`] → Without a push into it, a sandbox can't hold work that isn't on the host,
-  and `gone` and `discard` leave such a file behind with its `dir=`, so `checkout_holders` lists it.
+- [A state file with an empty `base_tree`] → Without a push into it, a sandbox can't hold work that isn't on the host.
+  `gone` and `discard` leave such a file behind with its `dir=`, which `checkout_holders` lists.
   `pull_holder` returns 0 before it takes a lock, without a message.
   `oshbx prune` forgets the file with a sandbox that is gone.
-- [Edits to the same lines of the checkout from two sandboxes] → The second pull merges its edits onto a tree
-  that already has the first ones.
+- [Edits to the same lines of the checkout from two sandboxes] → The second pull merges onto a tree
+  that has the first ones.
   The conflict goes into the index of the checkout as for any pull, and the message gives the sandbox.
 - [`oshbx-macos` edits `oshbx` and `lib/oshbx/sync.sh` too] → The entry point changes in the `pull` branch of the case
   over the commands, and the library gains two functions after `pull_all`.

@@ -2,19 +2,21 @@
 
 ## Why
 
-oshbx installs today by cloning the repository and linking the script onto `PATH`,
-which asks every user to keep a git checkout and to update it by hand.
-A `.deb` and an `.rpm`, built by CI from a tag and published as release artifacts with a checksum
-and a signed attestation each, let a package manager install, upgrade and remove oshbx,
-and let a user check that what they installed is what the workflow built.
+oshbx installs today by cloning the repository and linking the script onto `PATH`.
+That asks every user to keep a git checkout and to update it by hand.
+A `.deb` and an `.rpm` are built by CI from a tag.
+Each is published as a release artifact with a checksum and a signed attestation.
+The package manager can then install, upgrade and remove oshbx.
+A user can check that what they installed is what the workflow built.
 
 ## What Changes
 
 - **A tag `vX.Y.Z` is a release.**
-  Pushing one builds `oshbx_X.Y.Z-1_all.deb` and `oshbx-X.Y.Z-1.noarch.rpm` from the `git archive` of the tag,
-  so `oshbx --version` reports the tag from an installed package.
-  The workflow publishes both to a GitHub Release of the tag with `SHA256SUMS` and, for each,
-  a Sigstore provenance attestation `<file>.sigstore.json`, made by `actions/attest` in the job that built them.
+  Pushing one builds `oshbx_X.Y.Z-1_all.deb` and `oshbx-X.Y.Z-1.noarch.rpm` from the `git archive` of the tag.
+  That way `oshbx --version` reports the tag from an installed package.
+  The workflow publishes both to a GitHub Release of the tag with `SHA256SUMS`.
+  For each, it adds a Sigstore provenance attestation `<file>.sigstore.json`,
+  made by `actions/attest` in the job that built them.
 - **The packages install the tree of a checkout**, under `/usr/share/oshbx`,
   with `/usr/bin/oshbx` a link to `oshbx` in it.
   The bundled agents, plugins and bases, the libraries and the docs are found where a checkout has them.
@@ -44,9 +46,10 @@ The existing commands don't change, and nothing is **BREAKING**.
 
 ## Impact
 
-Code: a new `packaging/` (the nFPM configuration and the build script), `.github/workflows/release.yml`,
-a `package` job in `.github/workflows/ci.yml`, the images of nFPM and of Fedora run as steps of both workflows,
-and `/packaging` export-ignored in `.gitattributes`.
+Code: a new `packaging/` (the nFPM configuration and the build script),
+`.github/workflows/release.yml` and a `package` job in `.github/workflows/ci.yml`.
+The images of nFPM and of Fedora run as steps of both workflows.
+`/packaging` is export-ignored in `.gitattributes`.
 `oshbx`, `lib/oshbx/` and `completions/` do not change.
 
 Docs: `README.md`.

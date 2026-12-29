@@ -21,26 +21,28 @@ Group 1 changes the loader, the commands and the fixtures in one commit.
   It isn't `plugins_on`, the name the design gave it:
   `tests/bundled-harnesses.bats` sources the library after the helper,
   and the `plugins_on` of the helper would be hidden.
-  `load_plugins` takes its names from it and resolves each one as `lib/oshbx/lifecycle.sh:20-28` does the base:
-  `plugins/<name>` of the configuration folder when that's a directory, else the bundled one;
-  a link of the folder whose target is gone stops oshbx with where it points,
-  and a name with no directory stops with `oshbx plugins disable NAME`.
+  `load_plugins` takes its names from it.
+  It resolves each one as `lib/oshbx/lifecycle.sh:20-28` does the base:
+  `plugins/<name>` of the configuration folder when that's a directory, else the bundled one.
+  A link of the folder whose target is gone stops oshbx with where it points.
+  For a name with no directory, oshbx stops with `oshbx plugins disable NAME`.
   `plugins_of` iterates it.
   Verify: the tests of `The plugins that are on`
   and of `A plugin on without a directory` pass in `tests/configuration.bats` with each of their scenarios.
   `One configuration folder` passes with `What's on`.
-  `The settings of config` passes with `The plugins that are on` and `A comment after the names`,
-  and `The configuration state is in config` passes with `Another machine`.
-  The last one copies the folder to a second `HOME` and runs oshbx from a copy of the entry point with links to `lib`,
-  `plugins` and `bases`.
+  `The settings of config` passes with `The plugins that are on` and `A comment after the names`.
+  `The configuration state is in config` passes with `Another machine`.
+  The last one copies the folder to a second `HOME`.
+  It runs oshbx from a copy of the entry point with links to `lib`, `plugins` and `bases`.
 - [x] 1.4 The tests that turn a plugin on by making a directory call `plugins_on`,
   and those that turn one off by removing it call `plugins_off`: `grep -n 'OSHBX_CFG/plugins' tests/*.bats`.
   The tests that replace `config` with a redirect append, or call the helper after:
   `grep -n '> *"\?\$OSHBX_CFG/config' tests/*.bats`.
   Verify: `make test` fails only in the tests of `enable`, `disable` and the overview.
-- [x] 1.5 `config_set KEY VALUE` comes out of `plugin_default`, which calls it,
-  and `enable_plugins` and `disable_plugins` call it too: `enable` writes the names that are on plus the new ones,
-  after its checks (the rule of a name, on already, an entry that is no directory, neither bundled nor in the folder).
+- [x] 1.5 `config_set KEY VALUE` comes out of `plugin_default`, which calls it.
+  `enable_plugins` and `disable_plugins` call it too.
+  `enable` writes the names that are on plus the new ones, after its checks.
+  Those are the rule of a name, on already, an entry that is no directory, neither bundled nor in the folder.
   `disable` drops the names from the line and keeps the note on the provider.
   It leaves every directory in place, and it refuses a name that breaks the rule alone.
   A list that ends empty stays as `plugins=`.
@@ -61,8 +63,8 @@ Group 1 changes the loader, the commands and the fixtures in one commit.
   - `oshbx never writes there` passes.
   - `plugins runs before the plugins load` passes.
   - The test of `The default command` asserts that the names in the line stay.
-- [x] 1.6 `plugin_list` says `on` for a name in the line,
-  and `FROM` says `bundled` when the bundled directory is the one in use and else the path of the entry.
+- [x] 1.6 `plugin_list` says `on` for a name in the line.
+  `FROM` says `bundled` when the bundled directory is the one in use, and else the path of the entry.
   The comparison with `readlink -f` goes.
   Verify: `The overview` passes in `tests/configuration.bats`, with `On and off`, `The order`,
   `A harness the user wrote` and `One that replaces a bundled plugin`.
@@ -70,28 +72,31 @@ Group 1 changes the loader, the commands and the fixtures in one commit.
   `:266` and `lib/oshbx/diagnose.sh:23` give the directory of the driver as `plugins/<name>` for a bundled driver.
   Verify, unchanged: `tests/diagnose.bats:88`, `tests/configuration.bats`
   (the two lines on `template=` and `plugins/docker`) and `tests/sessions.bats:115`.
-- [x] 1.8 The docs: `docs/src/configuration.md`
-  (the row of `plugins/<name>/`, the row of `plugins=` in the settings, the paragraph on `enable` and `disable`,
-  and that the commands write in `config` alone), `docs/src/quick-start.md`, `docs/src/plugins.md`,
-  `docs/src/writing-a-plugin.md` (a plugin of the user's is turned on with `enable` too), `docs/src/commands.md`,
-  `docs/src/plugins/opencode.md` and `docs/src/plugins/docker-mcp.md` say that the commands write the line.
+- [x] 1.8 The docs say that the commands write the line.
+  In `docs/src/configuration.md`, it is the row of `plugins/<name>/` and the row of `plugins=` in the settings.
+  The paragraph on `enable` and `disable` is part of it too.
+  Those parts also say that the commands write in `config` alone.
+  The other pages are `docs/src/quick-start.md`, `docs/src/plugins.md`, `docs/src/writing-a-plugin.md`,
+  `docs/src/commands.md`, `docs/src/plugins/opencode.md` and `docs/src/plugins/docker-mcp.md`.
+  In `writing-a-plugin.md`, a plugin of the user's is turned on with `enable` too.
   Verify: `grep -rn 'links\? a bundled\|removes that link\|or a link to one\|makes the link' docs/src README.md` exits
   with 1, and the commands the pages show run as written.
-- [x] 1.9 The tests of the two requirements that the split of `The settings of config` added, in `tests/configuration.bats`:
-  `The lines of config` (Blanks after the value, No file) and `` `from=` or `template=`, not both `` (Both),
-  the last one out of the lines on `from=` and `template=` in the test of the layers.
+- [x] 1.9 The tests of the two requirements
+  that the split of `The settings of config` added are in `tests/configuration.bats`.
+  They are `The lines of config` (Blanks after the value and No file) and `` `from=` or `template=`, not both `` (Both).
+  The last one comes out of the lines on `from=` and `template=` in the test of the layers.
   Verify: the three pass, and the tests of `The settings of config` keep their names.
 
 ## 2. The completions
 
-- [x] 2.1 `completions/oshbx.bash`: `_oshbx_group` reads the `plugins=` lines at each completion,
-  and greps the `plugin.sh` of each name in `plugins/<name>` of the configuration folder,
-  or else beside the entry point, found as `oshbx:23` finds it: `$(dirname "$(readlink -f "$(command -v oshbx)")")`.
+- [x] 2.1 `completions/oshbx.bash`: `_oshbx_group` reads the `plugins=` lines at each completion.
+  It greps the `plugin.sh` of each name in `plugins/<name>` of the configuration folder, or else beside the entry point.
+  That point is found as `oshbx:23` finds it: `$(dirname "$(readlink -f "$(command -v oshbx)")")`.
   `setup()` of `tests/shell-completion.bats` puts `$ROOT` on `PATH`.
-  Verify, with `completed`: `The first word`, `A harness turned on later`
-  (a name added to the line after the script was loaded),
-  `A harness the user wrote` (written, then turned on) and the new `A bundled harness`
-  (bundled `claude` on and the folder without an entry).
+  Verify, with `completed`, `The first word` and `A harness turned on later`
+  (a name added to the line after the script was loaded).
+  Also verify `A harness the user wrote` (written, then turned on).
+  The new one is `A bundled harness` (bundled `claude` on and the folder without an entry).
 - [x] 2.2 `completions/_oshbx` reads the line the same way.
       Verify: the same four scenarios with `zsh_completed`.
 - [x] 2.3 `completions/oshbx.fish` reads the line the same way.
@@ -101,10 +106,12 @@ Group 1 changes the loader, the commands and the fixtures in one commit.
 
 - [x] 3.1 `make test` passes with nothing red, and `hk check --all`, the check of CI, passes.
   Result: 708 cases, none red.
-  `hk check --all` failed only on work in flight elsewhere, where its lint errors are fixed:
-  arbitre and zizmor on `.github/workflows/`, rumdl on the pages and READMEs of `claude`, `codex` and `opencode`,
-  shellcheck, shfmt and editorconfig in `integration/image/`, and vale in `oshbx`, `lib/oshbx/sync.sh`,
-  `integration/image/`, `plugins/codex/plugin.sh` and `tests/configuration.bats:926`.
+  `hk check --all` failed only on work in flight elsewhere, where its lint errors are fixed.
+  Arbitre and zizmor cover `.github/workflows/`.
+  The pages and READMEs of `claude`, `codex` and `opencode` get rumdl.
+`integration/image/` gets shellcheck, shfmt and editorconfig.
+  Vale covers `oshbx`, `lib/oshbx/sync.sh`, `integration/image/`,
+  `plugins/codex/plugin.sh` and `tests/configuration.bats:926`.
   It passed on the folder of this change.
 
 ## Workflow follow-up

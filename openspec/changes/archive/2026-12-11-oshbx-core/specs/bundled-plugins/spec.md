@@ -3,8 +3,8 @@
 ## Purpose
 
 Each plugin bundled with oshbx handles one tool.
-The plugins bring the tools of a repository through mise, the OpenSpec store a repository declares,
-the credentials in pass, and the skills of the host.
+The plugins bring the tools of a repository through mise, and the OpenSpec store a repository declares.
+They also bring the credentials in pass, and the skills of the host.
 
 ## ADDED Requirements
 
@@ -79,7 +79,8 @@ The openspec plugin SHALL bring a layer with the `openspec` binary.
 
 The openspec plugin SHALL declare an extra checkout for a repository whose `openspec/config.yaml` holds `store: ID`.
 The checkout of that store on the host, at the path the host's `openspec context` gives,
-goes to `/sandbox/openspec-store-ID` in the sandbox, directly below the home, where it can't move.
+goes to `/sandbox/openspec-store-ID` in the sandbox.
+That place is directly below the home, where it can't move.
 
 #### Scenario: A declared store
 
@@ -105,15 +106,15 @@ A failure is a warning.
 
 ### Requirement: A repository chooses its stores
 
-A repository SHALL choose the stores to sync by the `store:` id in its `openspec/config.yaml`,
-and the edits of the agent to that store SHALL come back into the checkout of the host.
+A repository SHALL choose the stores to sync by the `store:` id in its `openspec/config.yaml`.
+The edits of the agent to that store SHALL come back into the checkout of the host.
 The README SHALL say to open a repository with oshbx when it's trusted with that, and at no other time.
 
 #### Scenario: The README says so
 
 - **WHEN** someone reads the README of the openspec plugin
-- **THEN** it says that a repository chooses the stores to sync, and to open a repository when it's trusted with that,
-  and at no other time
+- **THEN** it says that a repository chooses the stores to sync.
+  It tells the agent to open a repository when it's trusted with that, and at no other time
 
 ### Requirement: The credentials in pass
 

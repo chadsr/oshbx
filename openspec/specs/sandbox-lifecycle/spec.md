@@ -3,15 +3,16 @@
 ## Purpose
 
 The sandbox oshbx keeps for a repository: how it's named, when it's created, started, replaced and stopped,
-how oshbx keeps its state, and what oshbx refuses to do to one it doesn't know.
+how oshbx keeps its state.
+The document also says what oshbx refuses to do to one it doesn't know.
 
 ## Requirements
 
 ### Requirement: A repository oshbx can work with
 
-A command with `[dir]` SHALL stop, naming the way out, when the directory isn't in a git repository,
-when the top level of its repository is `$HOME` or `/`, when the repository is a shallow clone,
-or when `core.autocrlf` is on there,
+A command with `[dir]` SHALL stop, naming the way out, when the directory isn't in a git repository.
+It SHALL stop the same way when the repository's top level is `$HOME` or `/`, or when it is a shallow clone.
+The command stops too when `core.autocrlf` is on there,
 which makes every file look edited. oshbx SHALL work with a repository in either object format of git, SHA-1 or SHA-256.
 
 #### Scenario: A shallow clone
@@ -47,10 +48,11 @@ A `rebuild` is alone exempt: it creates the sandbox without a commit.
 ### Requirement: Name of a sandbox
 
 oshbx SHALL name a repository's sandbox
-`<the first 12 characters of the name of its directory>-<the first 6 hex digits of the hash of its path>`: 19 characters
-at most, without a prefix.
-The directory counts in lower case, and a run of characters that aren't a letter or a digit is one `-`,
-a dash the directory itself has included, and without a `-` at either end.
+`<the first 12 characters of its directory's name>-<the first 6 hex digits of the hash of its path>`.
+That is 19 characters at most, without a prefix.
+The directory counts in lower case.
+A run of characters that aren't a letter or a digit is one `-`, a dash the directory itself has included.
+The name goes without a `-` at either end.
 The hash is of the top level of the repository. oshbx SHALL NOT prefix the names of its sandboxes or their files.
 
 #### Scenario: A long directory name
@@ -86,11 +88,11 @@ The hash is of the top level of the repository. oshbx SHALL NOT prefix the names
 ### Requirement: A name two repositories share
 
 The name of a sandbox can be the name another repository would get.
-That happens when the first 12 characters of the names of their directories are the same,
-and when the first 6 hex digits of the hashes of their paths are too.
+That happens when the first 12 characters of the names of their directories are the same.
+It also happens when the first 6 hex digits of the hashes of their paths are too.
 The state file of a name records the directory of its repository.
-When oshbx computes a name whose state file records another directory, oshbx SHALL stop before it touches a sandbox,
-and SHALL give the two directories.
+When oshbx computes a name whose state file records another directory,
+oshbx SHALL stop before it touches a sandbox and give the two directories.
 
 #### Scenario: Another repository has the name
 
@@ -114,7 +116,8 @@ A repository SHALL live at `/sandbox/<basename of its top level>` in the sandbox
 ### Requirement: The checkout stays where it's
 
 The checkout of the project, and every extra checkout, SHALL be a plain directory of the sandbox,
-at the same path in every sandbox, so `openshell sandbox download` and the editor keep working.
+at the same path in every sandbox.
+That way `openshell sandbox download` and the editor keep working.
 The sandbox user can move it or remove it, and oshbx SHALL NOT.
 When its path is a link, or something else than a directory, oshbx SHALL treat the checkout as gone.
 A checkout that is gone SHALL come back at the next push.
@@ -153,8 +156,8 @@ A checkout that is gone SHALL come back at the next push.
 ### Requirement: The state file
 
 `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.env` SHALL record the host directory, the sandbox directory,
-the branch, the host's commit and the tree of the last sync,
-which is the base of the next pull. oshbx SHALL refuse a sandbox it has no state file for.
+the branch, the host's commit and the tree of the last sync.
+That tree is the base of the next pull. oshbx SHALL refuse a sandbox it has no state file for.
 
 #### Scenario: Written at creation
 
@@ -193,8 +196,8 @@ It SHALL return once the sandbox exists, holds the saved state of the plugins, a
 ### Requirement: A failed creation leaves nothing to stop
 
 When the creation of a sandbox fails, oshbx SHALL NOT try to stop it, since a failed one leaves nothing to stop.
-A signal meant for oshbx alone that ends it during the creation SHALL take the sandbox away again,
-so that the sandbox doesn't remain without an owner.
+A signal meant for oshbx alone that ends it during the creation SHALL take the sandbox away again.
+That way the sandbox doesn't remain without an owner.
 An interrupt from the keyboard counts, as the step runs in the background and ignores it.
 
 #### Scenario: Creation fails
@@ -225,8 +228,8 @@ that doesn't exist apart from one that it can't read.
 
 ### Requirement: The layout marker
 
-At creation oshbx SHALL write a marker in the sandbox: oshbx's layout, the image,
-and a hash of the volumes the plugins mount, the policy,
+At creation oshbx SHALL write a marker in the sandbox.
+It holds oshbx's layout, the image, and a hash of the volumes the plugins mount, the policy,
 and the profiles. oshbx SHALL replace a sandbox whose marker differs from the one it computes at the next start.
 
 #### Scenario: A stale marker
@@ -249,7 +252,10 @@ and the profiles. oshbx SHALL replace a sandbox whose marker differs from the on
 
 oshbx SHALL NOT replace a sandbox that has work which wasn't pulled back, or that is unreadable,
 nor one with an extra checkout in that state.
+A stash, and a branch whose commits aren't in `HEAD`, SHALL count as work that wasn't pulled back.
 It SHALL name `oshbx pull` and `oshbx discard` as the two ways out.
+When it kept the sandbox for a stash or such a branch,
+the message SHALL name them and say that `oshbx pull` doesn't bring them.
 
 #### Scenario: Unsynced work
 
@@ -266,6 +272,16 @@ It SHALL name `oshbx pull` and `oshbx discard` as the two ways out.
 - **WHEN** oshbx must replace a sandbox whose project checkout has no push
   and whose extra checkout has an unreadable tree
 - **THEN** oshbx doesn't delete anything, and the message gives that checkout and the two ways out
+
+#### Scenario: A stash
+
+- **WHEN** the agent stashed an edit and oshbx must replace the sandbox
+- **THEN** oshbx doesn't delete anything, and the message gives the stash and says that `oshbx pull` doesn't bring it
+
+#### Scenario: A branch not merged
+
+- **WHEN** the agent committed on a branch it switched away from and oshbx must replace the sandbox
+- **THEN** oshbx doesn't delete anything, and the message gives the branch and says that `oshbx pull` doesn't bring it
 
 ### Requirement: A pull before a replacement
 
@@ -344,8 +360,8 @@ as the work of that pull is already in the working tree, and oshbx SHALL say so.
 ### Requirement: Discard keeps a copy first
 
 `oshbx discard` SHALL keep what the sandbox still contains under `refs/oshbx-sync/<sandbox>.discarded-<timestamp>` in
-each of its repositories, and then forget the sandbox with everything oshbx recorded for it, the saved state of the
-plugins alone excepted.
+each of its repositories.
+It SHALL then forget the sandbox with everything oshbx recorded for it, the saved state of the plugins alone excepted.
 With `--state` it SHALL remove every saved directory of the sandbox too, and say so.
 The next `oshbx` starts it from the working tree.
 
@@ -374,6 +390,18 @@ The next `oshbx` starts it from the working tree.
 - **WHEN** `oshbx discard` runs for a sandbox whose checkout is on a branch without a commit
 - **THEN** oshbx keeps the tree of that checkout under the ref
 
+### Requirement: Discard keeps the commits
+
+The ref that `oshbx discard` keeps SHALL hold a commit whose parent is the last commit of the checkout.
+That way `git log` and `git show` reach the commits of the sandbox with their messages.
+When the checkout has no commit, the ref SHALL hold the tree alone.
+
+#### Scenario: The commits of the sandbox
+
+- **WHEN** `oshbx discard` runs for a sandbox that committed on its branch and whose tree differs from the last sync
+- **THEN** the parent of the commit under the ref is the last commit of the sandbox,
+  and `git log` lists it with its message
+
 ### Requirement: Discard of a sandbox that no longer exists
 
 When the sandbox no longer exists, `oshbx discard` SHALL say there was nothing left to keep and remove its state file.
@@ -393,8 +421,9 @@ With `--state` it SHALL remove every saved directory of the sandbox too, and say
 
 ### Requirement: Discard saves the whole tree of an unknown sandbox
 
-For a sandbox without a state file, `oshbx discard` SHALL save the whole tree of its project checkout,
-compared with the empty tree, under the ref, and then forget the sandbox.
+For a sandbox without a state file, `oshbx discard` SHALL save the tree of the project checkout against the empty tree,
+under the ref.
+It SHALL then forget the sandbox.
 
 #### Scenario: Then oshbx makes it anew
 
@@ -410,8 +439,8 @@ compared with the empty tree, under the ref, and then forget the sandbox.
 ### Requirement: Discard of checkouts with unreadable trees
 
 oshbx SHALL name a checkout whose tree is unreadable, and keep none of its tree. oshbx keeps the others.
-A base tree in the state file that is no tree id, or that the sandbox no longer contains,
-SHALL not change what oshbx keeps, which is the whole tree.
+A base tree in the state file that is no tree id, or that the sandbox no longer contains, SHALL not change the result.
+The whole tree comes back all the same.
 
 #### Scenario: A base tree that is no tree id
 
@@ -466,8 +495,8 @@ At boot it SHALL wait up to 30 seconds for the gateway to answer.
 ### Requirement: Listing sandboxes
 
 `oshbx ls` SHALL print one line per oshbx sandbox.
-The fields, separated by tabs, are the name of the sandbox, then the top level of its checkout,
-then the harnesses with a session on it or nothing.
+The fields, separated by tabs, are the name of the sandbox, then the top level of its checkout.
+The last field holds the harnesses with a session on it, or nothing.
 It SHALL read every page of the list, as `oshbx halt` and `oshbx setup` do.
 
 #### Scenario: Sandbox and checkout
@@ -492,9 +521,9 @@ It SHALL read every page of the list, as `oshbx halt` and `oshbx setup` do.
 
 ### Requirement: Prune
 
-`oshbx prune` SHALL delete every sandbox of oshbx that is in phase Stopped, whose sync lock is free,
-that no session uses, and whose project checkout and extra checkouts are as the last push or pull left them,
-with its state.
+`oshbx prune` SHALL delete, with its state,
+every sandbox of oshbx in phase Stopped whose sync lock is free and that no session uses.
+Its project checkout and extra checkouts SHALL be as the last push or pull left them.
 Before it deletes a sandbox, it SHALL save what the plugins persist in it.
 It SHALL read every page of the list first, and SHALL do nothing when the gateway doesn't answer.
 For every sandbox it keeps, oshbx SHALL give the command that deals with it.
@@ -523,8 +552,10 @@ For every sandbox it keeps, oshbx SHALL give the command that deals with it.
 #### Scenario: Unsynced work
 
 - **WHEN** the checkout of a stopped sandbox, or that of one of its extra checkouts,
-  differs from its last sync or is unreadable
-- **THEN** oshbx keeps the sandbox, and the message gives `oshbx pull` and `openshell sandbox delete`
+  differs from its last sync or is unreadable.
+  Or it holds a stash or a branch whose commits aren't in `HEAD`
+- **THEN** oshbx keeps the sandbox, and the message gives `oshbx pull` and `openshell sandbox delete`.
+  For a stash or such a branch it names them and says that `oshbx pull` doesn't bring them
 
 #### Scenario: A session
 
@@ -631,3 +662,41 @@ The line says the last copy remains and doesn't give a command: the user gives t
 
 - **WHEN** a save fails while `oshbx discard` runs
 - **THEN** oshbx prints one line that says the last copy remains, without a command, and forgets the sandbox
+
+### Requirement: The runtime directory of a sandbox
+
+OpenShell keeps a directory per sandbox under `$XDG_RUNTIME_DIR/os-s/s/<id>` and mounts it into the sandbox.
+A reboot removes it, and OpenShell doesn't make it again at a start.
+Before oshbx asks OpenShell to start a sandbox,
+it SHALL make that directory when `$XDG_RUNTIME_DIR/os-s` exists and the directory of the sandbox is missing.
+When `$XDG_RUNTIME_DIR/os-s` doesn't exist, oshbx SHALL make nothing.
+A directory that exists stays as it is.
+
+#### Scenario: The directory is gone
+
+- **WHEN** the sandbox exists, `$XDG_RUNTIME_DIR/os-s` exists and the directory of the sandbox under it doesn't
+- **THEN** oshbx makes the directory before it asks OpenShell to start the sandbox, and the sandbox starts
+
+#### Scenario: OpenShell keeps no runtime state there
+
+- **WHEN** `$XDG_RUNTIME_DIR/os-s` doesn't exist
+- **THEN** oshbx makes nothing
+
+#### Scenario: The directory exists
+
+- **WHEN** the directory of the sandbox exists and holds files of OpenShell
+- **THEN** oshbx changes nothing in it
+
+### Requirement: The ways out when the sandbox doesn't start
+
+`oshbx pull` needs the sandbox to run.
+When oshbx must replace a sandbox because it doesn't start, oshbx SHALL NOT give `oshbx pull` as a way out.
+It SHALL say that the sandbox doesn't start and that its work can't be read,
+and give `oshbx diagnose` and `oshbx discard`.
+
+#### Scenario: It doesn't start
+
+- **WHEN** oshbx must replace the sandbox because it doesn't start,
+  and the sandbox has work that wasn't pulled or that oshbx can't read
+- **THEN** oshbx doesn't delete anything, says that the sandbox doesn't start and that its work can't be read,
+  and gives `oshbx diagnose` and `oshbx discard`

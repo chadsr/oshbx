@@ -6,8 +6,10 @@ See proposal.md for why.
 The approach depends on these facts:
 
 - The command line has a fixed form and a small vocabulary.
-  `COMMANDS` in the entry point has the ten commands, and the dispatch accepts `--force` after `pull` alone,
-  `--volumes` after `prune` alone, `-v` or `--version` alone, one directory where `[dir]` goes and no word elsewhere.
+  `COMMANDS` in the entry point has the ten commands.
+  The dispatch accepts `--force` after `pull` alone and `--volumes` after `prune` alone.
+  It takes `-v` or `--version` alone, and one directory where `[dir]` goes.
+  A word anywhere else is an error.
   `tests/command-interface.bats` asserts the usage line word for word.
 - An agent takes the form of a directory, or a link to one, directly under the agents folder.
   `load_plugins` in `lib/oshbx/plugin.sh` lists that folder one level deep and validates each entry
@@ -85,14 +87,17 @@ and fish add words without expanding them.
 
 ### 4. Directories come from the shell
 
-- In bash, `compgen -d` on the word, with a leading `~` expanded for the lookup and put back,
-  and a hidden directory offered when the word starts with a dot and at no other time.
+- In bash, `compgen -d` on the word.
+  A leading `~` is expanded for the lookup and put back.
+  Hidden directories are offered when the word starts with a dot.
+  At any other time they are left out.
   `compopt -o filenames` has readline add the slash of a directory and quote a name with spaces.
 - In zsh, `_directories`.
 - In fish, `__fish_complete_directories`.
 
-Each gives directories alone, by the path that the user types, so `../oth` completes to `../other`,
-and each leaves hidden directories out until the word starts with a dot.
+Each gives directories alone, by the path that the user types.
+That way `../oth` completes to `../other`.
+Hidden directories are left out until the word starts with a dot.
 
 ### 5. The tests run bash and read zsh and fish
 
@@ -100,8 +105,8 @@ and each leaves hidden directories out until the word starts with a dot.
 It calls the function with stderr dropped and sorts `COMPREPLY`.
 That runs the scenarios of “The words offered” and “An agent linked later” for real.
 For the other two shells, the case of “The commands
-and the options in the completion” reads `COMMANDS` from the entry point and asserts
-that each script contains every command and every option.
+and the options in the completion” reads `COMMANDS` from the entry point.
+It asserts that each script contains every command and every option.
 *Alternative: adding zsh and fish to the mise configuration, for `zsh -n` and `fish -n`.*
 Two more pinned tools and a lock file to refresh, for a syntax check that says nothing about the words offered.
 Task 4.2 loads the two scripts in their shells by hand instead.
@@ -127,15 +132,16 @@ and a dotfiles repository loads them where it keeps its shell configuration.
 ## Risks / trade-offs
 
 - [The command lists can drift from `COMMANDS`] → The test reads `COMMANDS` from the entry point
-  and checks each file against it, so a command added without the scripts fails the suite.
-- [zsh and fish run on no machine of CI] → The tests check their scripts as text,
-  task 3.2 loads them in the real shells before the archiving of the change,
-  and a mistake found after that has a fix in a short file.
+  and checks each file against it.
+  A command added without the scripts fails the suite.
+- [zsh and fish run on no machine of CI] → The tests check their scripts as text.
+  Task 3.2 loads them in the real shells before the archiving of the change.
+  A mistake found after that has a fix in a short file.
 - [The completion offers an entry of the agents folder that doesn't work as an agent] → oshbx refuses it
   as it does today.
   To know better, the completion would load the plugins on each key press.
-- [The completion offers a directory named like a command as both] → The spelling matches,
-  and oshbx resolves it as `command-interface` says: as the command, or as the directory when written as a path.
+- [The completion offers a directory named like a command as both] → The spelling matches. oshbx resolves it
+  as `command-interface` says: as the command, or as the directory when written as a path.
 
 ## Migration plan
 

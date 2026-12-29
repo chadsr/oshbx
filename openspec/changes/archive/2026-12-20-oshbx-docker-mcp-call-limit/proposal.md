@@ -3,8 +3,8 @@
 ## Why
 
 A call of a tool of the Docker MCP Gateway can run without an end.
-When the gateway is down or stuck, OpenCode waits up to 12 hours on a call and Claude Code up to about 28 hours,
-while Codex waits up to 5 minutes.
+When the gateway is down or stuck, OpenCode waits up to 12 hours on a call.
+Claude Code waits up to about 28 hours, while Codex waits up to 5 minutes.
 The agent waits with it.
 Each harness caps a call of a tool for each server, and the fragments of `MCP_GATEWAY` don't set that cap.
 

@@ -38,12 +38,13 @@ The example declares `env_vars: [ANTHROPIC_API_KEY]`, `auth_style: header` and `
 
 The documentation of Claude Code says `ANTHROPIC_API_KEY` goes as the `X-Api-Key` header.
 The documentation of OpenShell says a key resolves in the header its profile declares,
-`Authorization` when the profile declares none, and that it compares header names without case.
+`Authorization` when the profile declares none.
+It also says that header names are compared without case.
 
 Alternative: `ANTHROPIC_AUTH_TOKEN`, which goes as `Bearer` in `Authorization`.
 Then the example of Z.ai is right with the names changed alone.
-The documentation describes that variable as a custom value for the header,
-and names `ANTHROPIC_API_KEY` for the key of the API, as the profile upstream publishes does.
+The documentation describes that variable as a custom value for the header.
+It gives `ANTHROPIC_API_KEY` for the key of the API, as the profile upstream publishes does.
 Upstream OpenShell and every OpenShell profile for Anthropic in the repositories found write the two lines as a pair.
 No document says what `bearer` sends to a header other than `Authorization`.
 The case “The example matches the binary” pins `auth_style: header` with `header_name: x-api-key`.
@@ -58,8 +59,9 @@ and the variables as an inline list, which the case of `setup` reads.
 - One variable.
   `CLAUDE_API_KEY` next to `ANTHROPIC_API_KEY` would make `oshbx setup` ask `pass` for two entries of one key.
 - One host.
-  The sessions don't reach `statsig.anthropic.com` or `sentry.io`: the managed settings turn the telemetry off,
-  and `agents/claude/README.md` records a session of 2.1.340 that made one request, to the API.
+  The sessions don't reach `statsig.anthropic.com` or `sentry.io`.
+  Managed settings turn the telemetry off.
+  `agents/claude/README.md` records a session of 2.1.340 that made one request, to the API.
 - `binaries: [/usr/local/bin/claude]` alone.
   Whoever wants the key for the opencode agent too adds `/usr/local/bin/opencode` to the copy.
 
@@ -91,8 +93,8 @@ The case “No profile” asserts the message only up to “copy a provider prof
 
 ## Risks / Trade-offs
 
-- [The gateway or its supervisor is too old to place a key in a header other than `Authorization`] → The documentation
-  of OpenShell says to upgrade the gateway first.
+- [The gateway or its supervisor is too old
+  for a key in a header other than `Authorization`] → The documentation says to upgrade the gateway first.
   The example of Z.ai doesn't show it.
   `openshell profile lint -f examples/profiles/anthropic.yaml` and a session on a gateway confirm it before a release.
 - [`network.yaml` of the agent and the profile both allow `api.anthropic.com` to `/usr/local/bin/claude`] → Each allows

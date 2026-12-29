@@ -15,8 +15,8 @@ The text of each task is under `The text` below.
       of `the gateway runs <driver>`, of `NOTE: <plugin> mounts a volume` and of `ERROR: cannot read sandbox <name>`,
       and add the row of a blocked host at the end of `The session and its pull`.
       Run `rumdl fmt docs/src/troubleshooting.md`.
-      Verify that each of the five rows links a page of OpenShell,
-      and that no row says how to restart the gateway or which command checks it.
+      Verify that each of the five rows links a page of OpenShell.
+      Also verify that no row says how to restart the gateway or which command checks it.
 - [x] 1.3 In `docs/src/writing-a-plugin.md` and in `skills/oshbx-plugin/SKILL.md`, extend the row of `profile.yaml`.
       Run `rumdl fmt docs/src/writing-a-plugin.md skills/oshbx-plugin/SKILL.md`.
       Verify that the two rows say to keep `stable_placeholder: true` on each credential,

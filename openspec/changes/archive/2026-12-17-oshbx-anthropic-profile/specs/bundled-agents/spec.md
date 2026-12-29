@@ -15,8 +15,8 @@ one: the variable `ANTHROPIC_API_KEY` in the `x-api-key` header, for `api.anthro
 
 ### Requirement: The README of the Claude Code agent names its profile
 
-The README of the Claude Code agent SHALL name the example profile of the agent, the entry of `pass` that holds the key,
-and the header the key goes in.
+The README of the Claude Code agent SHALL name the example profile of the agent.
+It SHALL also name the entry of `pass` that holds the key, and the header the key goes in.
 
 #### Scenario: The names are there
 

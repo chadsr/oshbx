@@ -2,9 +2,10 @@
 
 ## Why
 
-The README and `docs/reference.md` are the only documentation, and they're hard to read:
-one 5,600-word reference mixes what a user, a plugin author and a maintainer need, in sentences of about seven words;
-the README repeats parts of it, and the docs point back to the README for the basics.
+The README and `docs/reference.md` are the only documentation.
+They're hard to read.
+One 5,600-word reference mixes what a user, a plugin author and a maintainer need, in sentences of about seven words.
+The README repeats parts of it, and the docs point back to the README for the basics.
 The docs have no site to search, and the README of each plugin
 (its real documentation) can only be found by browsing the repository.
 
@@ -20,11 +21,11 @@ The docs have no site to search, and the README of each plugin
   `docs/reference.md` goes away.
 - **A page for each plugin, in the docs.**
   Every bundled plugin and agent has a page under `docs/src/plugins/`, written in full and listed in the sidebar.
-  The README in the directory of the plugin is short: what the plugin adds and declares,
-  how to turn it on and a link to its page on the site.
+  The README in the directory of the plugin is short.
+  It covers what the plugin adds and declares, how to turn it on and a link to its page on the site.
   It reads the same where oshbx is installed, which has no `docs/` to link to.
-- **A documentation site on GitHub Pages**, built with mdBook (MPL-2.0) from the markdown of `docs/`, with a sidebar,
-  search and GitHub-style alerts, and published by a workflow.
+- **A documentation site on GitHub Pages**, built with mdBook (MPL-2.0) from the markdown of `docs/`.
+  It has a sidebar, search and GitHub-style alerts, and a workflow publishes it.
 - **One lint step builds the site.**
   It fails for a page of the sidebar that has no file. rumdl and vale check the prose,
   and nothing checks the links of the built site.
@@ -33,7 +34,9 @@ The docs have no site to search, and the README of each plugin
   The README, the docs and the README of each plugin pass the rules of vale and of rumdl that are there.
   `openspec/` is linted apart from this change.
 
-Nothing is **BREAKING**: no command, configuration or plugin changes.
+Nothing is **BREAKING**.
+Commands, configuration and plugins are as they were.
+This change is about the docs and the lint only.
 
 ## Capabilities
 
@@ -64,6 +67,5 @@ Nothing is **BREAKING**: no command, configuration or plugin changes.
   `plugin-api`, `bundled-plugins` and `bundled-agents` stay met, and none changes:
   the README of each plugin keeps what it asks of it.
 - **Order:** this change applies after `oshbx-github-plugin`, which edits the README and the reference.
-  `oshbx-plugin-groups` is breaking for the vocabulary
-  (`agents/` merges into `plugins/`, hooks change names):
-  this change writes with the names in use today, and that one renames them when it's merged.
+  `oshbx-plugin-groups` is breaking for the vocabulary (`agents/` merges into `plugins/`, hooks change names).
+  This change writes with the names in use today, and that one renames them when it's merged.

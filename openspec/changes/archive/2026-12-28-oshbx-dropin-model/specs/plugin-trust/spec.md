@@ -4,11 +4,13 @@
 
 ### Requirement: The wants of a plugin
 
-The wants of a plugin SHALL be the lines that say what it asks for:
-each line of its conf and of the `*.conf` drop-ins of its drop-in directory, and, for a file that gives it something,
-one line: `profile <id>`, `network rules of PATH`, `layer <file>`, `sandbox <function>`,
-`host command NAME` after a `driver` line, `file <name>` for a file of another kind that oshbx reads,
-and `host code` when it has a `plugin.sh`.
+The wants of a plugin SHALL be the lines that say what it asks for.
+Those are each line of its conf and of the `*.conf` drop-ins of its drop-in directory.
+A file that gives it something gets one line.
+That line is `profile <id>`, `network rules of PATH`, `layer <file>` or `sandbox <function>`.
+After a `driver` line, it is `host command NAME`.
+For a file of another kind that oshbx reads, it is `file <name>`.
+When the plugin has a `plugin.sh`, it is `host code`.
 An `image/`, a `profile.yaml` and a `*.plugin.sh` of its drop-in directory SHALL count the same,
 and each of their lines SHALL give the drop-in.
 A profile that allows every MCP method SHALL add `mcp: every tool`.
@@ -93,12 +95,13 @@ with the files that differ.
 
 ### Requirement: A plugin the user refuses
 
-A plugin of the configuration folder that the user refuses to trust SHALL stay as it was, off or on,
-and `oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
-For one that stays on it SHALL say `oshbx plugins disable NAME`:
-the next command stops on it as "A command stops on a plugin that isn't trusted" says.
-The drop-ins of a bundled plugin that the user refuses SHALL be treated the same: no record is written,
-and for a plugin that stays on it SHALL say `oshbx plugins disable NAME`.
+A plugin of the configuration folder that the user refuses to trust SHALL stay as it was, off or on.
+`oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
+For one that stays on it SHALL say `oshbx plugins disable NAME`.
+The next command stops on it, as "A command stops on a plugin that isn't trusted" says.
+The drop-ins of a bundled plugin that the user refuses SHALL be treated the same.
+The record is left unwritten.
+For a plugin that stays on, it SHALL say `oshbx plugins disable NAME`.
 Where no one can answer, the answer is no and oshbx names `oshbx plugins enable --yes NAME`.
 
 #### Scenario: Refused while off
@@ -125,11 +128,13 @@ Where no one can answer, the answer is no and oshbx names `oshbx plugins enable 
 ### Requirement: The trust is recorded
 
 oshbx SHALL record, under `<state>/trust/NAME` and for each plugin of the configuration folder it trusts,
-the wants it showed and a hash of every file of it that oshbx reads.
+the wants it showed.
+It SHALL also record a hash of every file of it that oshbx reads.
 Those are the conf with its drop-ins, the code, the profile, its network rules and the files of its image layer.
 A file oshbx doesn't read, as a `README.md`, doesn't count.
-For a bundled plugin whose drop-in directory holds a drop-in, oshbx SHALL record, under `<state>/trust/NAME.d`,
-the wants of the drop-ins and a hash of every drop-in and of every file of an `image/` among them.
+For a bundled plugin whose drop-in directory holds a drop-in,
+oshbx SHALL record the wants of the drop-ins under `<state>/trust/NAME.d`.
+It SHALL also record a hash of every drop-in and of every file of an `image/` among them.
 A bundled plugin without drop-ins SHALL have no record.
 `oshbx plugins disable NAME` SHALL remove the record of NAME and of its drop-ins.
 
@@ -161,10 +166,10 @@ A bundled plugin without drop-ins SHALL have no record.
 
 ### Requirement: A command stops on a plugin that isn't trusted
 
-Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop,
-before anything of the plugins runs,
-when a plugin of the configuration folder that is on has no record or a different hash,
-or when the drop-in directory of a bundled plugin that is on has a drop-in and has no record or a different hash.
+Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop before the plugins run.
+That happens when a plugin of the configuration folder that is on has no record or a different hash.
+It also happens when the drop-in directory of a bundled plugin that is on has a drop-in.
+Its record is then missing or different.
 It SHALL give every such plugin, print the want lines added or removed since the record,
 and give the files that changed. and say to run `oshbx plugins enable` once with every name,
 or `oshbx plugins disable NAME` to turn one off.
@@ -209,7 +214,8 @@ It SHALL NOT ask there.
 ### Requirement: A plugin that is on and changed
 
 `oshbx plugins enable NAME` of a plugin of the configuration folder that is on SHALL ask again
-when its hash differs from the record, and write the record again when the user agrees.
+when its hash differs from the record.
+It SHALL write the record again when the user agrees.
 The same SHALL hold for the drop-ins of a bundled plugin that is on.
 When nothing changed, or for a bundled plugin without drop-ins, it SHALL say the plugin is on already.
 

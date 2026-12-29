@@ -2,12 +2,12 @@
 
 ## Why
 
-A checkout that a plugin syncs into a sandbox, a store that a repository declares, has no sandbox of its own:
-the sandbox of a repository that declares the store has a copy of it.
+A checkout that a plugin syncs into a sandbox, a store that a repository declares, has no sandbox of its own.
+The sandbox of a repository that declares the store has a copy of it.
 `oshbx pull` run in the directory of that checkout looks for a sandbox of its own.
 It says that there is nothing to pull, and exits with 0.
-After a pull at exit that failed, or with conflicts to resolve, that directory is where the user is,
-and `oshbx pull` there brings nothing back.
+After a pull at exit that failed, or with conflicts to resolve, that directory is where the user is.
+An `oshbx pull` there doesn't bring anything back.
 With several repositories that sync one checkout, the user has to go to each one to bring its edits back.
 
 ## What Changes

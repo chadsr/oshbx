@@ -2,15 +2,14 @@
 
 ## Why
 
-A user who wants the Anthropic API for `claude`, or the Z.ai coding plan for `opencode`,
-has to copy a profile out of the tree of oshbx into `~/.config/openshell/profiles/` by hand,
-and the copy doesn't follow an update of oshbx.
+A user who wants the Anthropic API for `claude`, or the Z.ai coding plan for `opencode`, has to copy a profile by hand.
+The copy goes out of the tree of oshbx into `~/.config/openshell/profiles/`, and doesn't follow an update of oshbx.
 Every other choice a user makes, the agents and the tools, is a plugin that `oshbx plugins enable` turns on and off.
 A provider is the last piece that isn't.
 
-A provider of the user's own is also the one piece written from scratch:
-a profile against the schema of OpenShell and the contract of the client,
-where the key of Anthropic goes in a header that the example of Z.ai doesn't show.
+A provider of the user's own is also the one piece written from scratch.
+That is a profile against the schema of OpenShell and the contract of the client.
+The key of Anthropic goes in a header that the example of Z.ai doesn't show.
 The tree of oshbx has a profile for two providers.
 The agent of OpenCode reads a dozen more by default.
 
@@ -22,19 +21,19 @@ The agent of OpenCode reads a dozen more by default.
   given its credentials and attached to each sandbox as a copied one is today.
 - **Bundled provider plugins.**
   `plugins/anthropic` and `plugins/zai-coding-plan` hold the profiles that `examples/profiles/` held.
-  `plugins/openai`, `plugins/opencode-console`,
-  `plugins/ollama-cloud` and `plugins/zai` hold profiles written from the profile of OpenAI that OpenShell publishes,
-  and from the source of OpenCode 2.5.1, the version of the agent that is bundled.
-  `opencode-console` is one profile for the models of the OpenCode Console and for every plan of OpenCode Go,
-  which read one variable at one prefix.
+  `plugins/openai`, `plugins/opencode-console`, `plugins/ollama-cloud` and `plugins/zai` hold profiles.
+  They are written from the profile of OpenAI that OpenShell publishes.
+  They also come from the source of OpenCode 2.5.1, the version of the bundled agent.
+  `opencode-console` is one profile for the models of the OpenCode Console and for every plan of OpenCode Go.
+  Both read one variable at one prefix.
   Each has a profile and a README, and it doesn't declare a hook, a layer, a volume or a network rule.
   `oshbx plugins enable anthropic` takes the place of the copy.
 - **A plugin doesn't share a name with an agent.** oshbx keeps a directory, the hooks and the credentials by name,
   so a plugin named as an agent that is on would take its place.
   It stops oshbx now.
   The provider of OpenCode is `opencode-console`, next to the agent `opencode`.
-- **Each profile binds its key to the paths of its API alone** where the host serves more than that API,
-  and no two name one variable, so any two are on together.
+- **Each profile binds its key to the paths of its API alone** where the host serves more than that API.
+  Any two profiles are on together, since each has a variable of its own.
   The new profiles didn't run on a gateway while this was planned.
   A check by hand is a task, and it's in the follow-up.
 - **`examples/profiles/` goes.**
@@ -65,8 +64,8 @@ None.
 
 ## Impact
 
-- **Code:** `lib/oshbx/plugin.sh` (`profile.yaml` is a file of a plugin, and a plugin named as an agent stops oshbx),
-  `lib/oshbx/setup.sh` (the list of the profiles, the check on the ids, a message),
+- **Code:** `lib/oshbx/plugin.sh` (`profile.yaml` is a file of a plugin, and a plugin named as an agent stops oshbx).
+  It is also `lib/oshbx/setup.sh` (the list of the profiles, the check on the ids, a message),
   and one message each in `lib/oshbx/diagnose.sh` and `lib/oshbx/lifecycle.sh`.
   No command, completion or dependency is added.
 - **Tree:** `examples/profiles/anthropic.yaml` becomes `plugins/anthropic/profile.yaml`

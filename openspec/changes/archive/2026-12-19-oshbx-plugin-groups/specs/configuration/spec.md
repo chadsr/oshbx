@@ -4,10 +4,10 @@
 
 ### Requirement: The default of a group
 
-When oshbx needs the default of a group, it SHALL take the plugin that `config` names when it's of that group and on,
-and else the one plugin of the group that is on, when there is one.
-With two or more of the group on and none named, oshbx SHALL stop, name them,
-and say to run `oshbx plugins GROUP default NAME`.
+When oshbx needs the default of a group, it SHALL take the plugin that `config` names when it's of that group and on.
+Else it SHALL take the one plugin of the group that is on, when there is one.
+With two or more of the group on and none named, oshbx SHALL stop.
+It SHALL name them and say to run `oshbx plugins GROUP default NAME`.
 With none on, oshbx SHALL stop and say to run `oshbx plugins enable NAME`.
 
 #### Scenario: Named and on
@@ -94,9 +94,9 @@ A plugin of another group SHALL stop it, and the command SHALL name the plugins 
 
 ### Requirement: The default in the overview
 
-The overview SHALL say `set` for the plugin that `config` names as the default of its group,
-`auto` for a plugin that is the only one of its group that is on when `config` names none,
-and `-` for every other plugin.
+The overview SHALL say `set` for the plugin that `config` names as the default of its group.
+A plugin that is the only one of its group on gets `auto` when `config` names none.
+All other plugins get `-`.
 
 #### Scenario: The default column
 
@@ -109,9 +109,9 @@ and `-` for every other plugin.
 
 `config` SHALL hold `key=value` lines, one setting per line.
 Blanks and a comment may follow a value.
-The settings are `harness` (the default harness), `credential` (the default credential plugin), `base`
-(the base image, falling back to bundled `bases/` when absent from the configuration folder),
-`from` (prebuilt image or rootfs archive), and `template` (OpenShell template).
+The settings are `harness` (the default harness), `credential` (the default credential plugin) and `base`.
+`base` is the base image, falling back to bundled `bases/` when absent from the configuration folder.
+`from` is a prebuilt image or rootfs archive, and `template` is the OpenShell template.
 `from` and `template` SHALL NOT both have a value.
 No file means no setting.
 
@@ -144,11 +144,12 @@ A session and a `rebuild` SHALL stop when no harness can be chosen.
 
 ### Requirement: One configuration folder
 
-oshbx SHALL read its configuration from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/` and from nowhere else:
-an optional `config` file, and the directories `plugins/` and `bases/`.
+oshbx SHALL read its configuration from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/` and from nowhere else.
+It has an optional `config` file.
+It also has the directories `plugins/` and `bases/`.
 Each directory in `plugins/` is one plugin, of a group or of none.
-`oshbx.with` is the one exception, a setting of one repository:
-oshbx SHALL read it from the local git configuration of that repository alone.
+`oshbx.with` is the one exception.
+It is a setting of one repository. oshbx SHALL read it from the local git configuration of that repository alone.
 
 #### Scenario: What's on
 
@@ -174,10 +175,10 @@ and `oshbx plugins disable` SHALL turn one off by removing that link.
 
 ### Requirement: oshbx never writes there
 
-oshbx SHALL NOT create, change or remove anything in the configuration folder,
-apart from the link that `oshbx plugins enable` makes, the folder it makes for that link,
-the link that `oshbx plugins disable` removes,
-and the `GROUP=NAME` line that `oshbx plugins GROUP default NAME` writes in `config`.
+oshbx SHALL NOT create, change or remove anything in the configuration folder.
+The exceptions are the link that `oshbx plugins enable` makes, and the folder it makes for that link.
+Also excepted are the link that `oshbx plugins disable` removes.
+The `GROUP=NAME` line that `oshbx plugins GROUP default NAME` writes in `config` is one too.
 Everything else in the folder, and how it got there, is the user's business.
 
 #### Scenario: A setup and a session
@@ -259,9 +260,9 @@ It SHALL check every name before it links any, and link each bundled one into `p
 It SHALL check every name before it removes any.
 It SHALL remove a link of `plugins/` of the configuration folder, whatever its target.
 It SHALL NOT remove anything else.
-It SHALL delete nothing in OpenShell:
-when the plugin it turns off brings a profile and OpenShell still holds the provider of that profile,
-it SHALL print one line with the command that deletes it.
+It SHALL delete nothing in OpenShell.
+When the plugin it turns off brings a profile, and OpenShell still has the provider, it SHALL print one line.
+That line has the command that deletes the provider.
 
 #### Scenario: A link
 
@@ -281,11 +282,11 @@ it SHALL print one line with the command that deletes it.
 
 ### Requirement: The overview
 
-`oshbx plugins` SHALL print one line per bundled plugin,
-and per directory or link of `plugins/` of the configuration folder, and exit with status 0.
-A line SHALL give the group (`harness`, `credential` or `-`), `on` or `off`, the default, the name,
-and where it comes from: `bundled`, or its path in the configuration folder when it's on from there
-and isn't a link to the bundled one.
+`oshbx plugins` SHALL print one line per bundled plugin.
+It SHALL also print one per directory or link of `plugins/` of the configuration folder, and exit with status 0.
+A line SHALL give the group (`harness`, `credential` or `-`), `on` or `off`, the default and the name.
+It SHALL also say where the plugin comes from.
+That is `bundled`, or its path in the configuration folder when it's on from there and isn't a link to the bundled one.
 
 #### Scenario: On and off
 
@@ -296,8 +297,9 @@ and isn't a link to the bundled one.
 #### Scenario: The order
 
 - **WHEN** `oshbx plugins` runs
-- **THEN** the harnesses come first, then the credential plugins, each in name order,
-  then the plugins of no group in name order, and a name has one line
+- **THEN** the harnesses come first and then the credential plugins, each in name order.
+  After those come the plugins of no group in name order.
+  A name has one line.
 
 #### Scenario: A harness the user wrote
 
@@ -306,8 +308,8 @@ and isn't a link to the bundled one.
 
 ### Requirement: plugins runs before the plugins load
 
-`oshbx plugins`, and its `enable`, `disable` and `<group> default` words, SHALL run while nothing is sourced:
-they SHALL run without sourcing any `plugin.sh`, and tell a plugin's group from a line of its file.
+`oshbx plugins`, and its `enable`, `disable` and `<group> default` words, SHALL run while nothing is sourced.
+They SHALL run without sourcing any `plugin.sh`, and tell a plugin's group from a line of its file.
 They SHALL read `harness=` and `credential=` from `config` alone: a setting oshbx doesn't know SHALL not stop them.
 
 #### Scenario: A plugin that fails to load

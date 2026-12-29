@@ -19,8 +19,8 @@ The `docker-mcp` plugin SHALL mount the volume `docker-mcp-downloads` at `/mnt/m
 
 ### Requirement: The gateway check of docker-mcp
 
-The `diagnose` hook of the `docker-mcp` plugin SHALL check that the Docker MCP Gateway answers on port 8811 of the host,
-print `ok` for it or `FAIL` with a remedy, and mark the failure.
+The `diagnose` hook of the `docker-mcp` plugin SHALL check that the Docker MCP Gateway answers on port 8811 of the host.
+It SHALL print `ok` for it or `FAIL` with a remedy, and mark the failure.
 
 #### Scenario: The gateway is down
 
@@ -61,8 +61,8 @@ It SHALL write nothing else, and never a file that a harness reads its MCP serve
 #### Scenario: No other file changes
 
 - **WHEN** someone reads `plugins/docker-mcp/image/Dockerfile`
-- **THEN** it copies its three files into the directories of the fixed list alone and runs the scripts:
-  it edits no file of a harness and no file of the sandbox instructions
+- **THEN** it copies its three files into the directories of the fixed list alone and runs the scripts.
+  Files of a harness and of the sandbox instructions are left as they are.
 
 #### Scenario: A server of their own
 
@@ -139,5 +139,5 @@ The profile SHALL have no `rules` and no `deny_rules`.
 #### Scenario: An allowlist of their own
 
 - **WHEN** someone reads the README of the plugin
-- **THEN** it shows how to copy the plugin into the plugins directory of the oshbx config
-  and add a `rules` entry with `tool: any`, which lets the calls of those tools through alone
+- **THEN** it shows how to copy the plugin into the plugins directory of the oshbx config.
+  It also shows how to add a `rules` entry with `tool: any`, which lets the calls of those tools through alone

@@ -105,8 +105,8 @@ A plugin can't take the name of a group, as it can't take the name of a command 
 ### 3. One line a group in `config`, written in place
 
 `config` has `harness=NAME` and `credential=NAME` as it has `base=`.
-`read_config` takes the two group names as keys and keeps its rule for the rest: a setting it doesn't know stops oshbx,
-and the message lists the settings.
+`read_config` takes the two group names as keys.
+The rule for the rest is the same: a setting it doesn't know stops oshbx, and the message lists the settings.
 `oshbx plugins GROUP default NAME` is the one command that writes in the configuration folder.
 It drops the `GROUP=` lines of `config` and appends `GROUP=NAME`.
 The file is written in place, which keeps the other lines, a symlink and the mode.
@@ -118,7 +118,8 @@ More files for one setting each, where `agent=` was.
 
 ### 4. One rule chooses the default of every group
 
-`pick GROUP` in `oshbx` replaces `default_agent`:
+`pick GROUP` in `oshbx` replaces `default_agent`.
+It picks as shown below.
 
 ```text
 config has GROUP= for a plugin of the group that is on   -->  that one
@@ -133,8 +134,10 @@ A session and `rebuild` call `pick harness`.
 A stop lists the plugins and the two fixes: `oshbx plugins GROUP default NAME` and `oshbx plugins disable NAME`.
 In a session, each harness that's on also gets its `oshbx <harness>` line, as today.
 
-The overview says where a default comes from: `set` when `config` has `GROUP=NAME` for the plugin,
-`auto` for the one plugin of a group that is on, and `-` for the rest.
+The overview says where a default comes from.
+`set` is for the plugin that `config` names with `GROUP=NAME`.
+`auto` is for the one plugin of a group that is on.
+The other plugins get `-`.
 A default whose plugin is off shows `set` on a line that says `off`, and a session stops with the fix.
 
 *Alternative: the first of the group in name order when `config` has none.* It picks in silence.
@@ -170,8 +173,8 @@ If OpenShell doesn't answer, the note isn't printed and the disable stands.
 A profile can be the user's own file, and another tool can use its provider.
 The user decides what stays.
 
-*Alternative: delete the provider when the last plugin with that profile is turned off, with a label set at creation to
-tell oshbx's providers from the others.*
+*Alternative: delete the provider when the last plugin with that profile is turned off.
+A label set at creation would tell oshbx's providers from the others.*
 It deletes what another tool may use, and a label can't be removed.
 
 ### 7. The completions read the folder
@@ -219,9 +222,9 @@ The tasks edit those lines.
 - [A declaration in another form, `function x_credential()` for one,
   makes a plugin of no group.] -> The loader reads the same line as the lists, and they agree.
   `docs/src/writing-a-plugin.md` shows the form.
-- [The group of a plugin is told by `grep`,
-  before oshbx can check that its file is sound.] -> A plugin whose line starts with `oshbx_harness` but
-  that doesn't register a command stops oshbx at load, with its name.
+- [The group of a plugin is read by `grep`.] -> oshbx can't check that the file is sound first.
+  A plugin whose line starts with `oshbx_harness` but that doesn't register a command stops oshbx at load,
+  with its name.
 - [Each of the three completion scripts has the two lines
   that tell a group.] -> `tests/shell-completion.bats` offers the same words to the three for one folder.
 - [`disable` checks with OpenShell whether a provider is there.] -> The answer changes a line of output.

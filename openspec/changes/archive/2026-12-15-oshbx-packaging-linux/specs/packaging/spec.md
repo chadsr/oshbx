@@ -2,8 +2,8 @@
 
 ## Purpose
 
-What a package of oshbx holds and where it installs it, where its completion scripts go, what the package depends on,
-what a release publishes, and how a user verifies a release.
+What a package of oshbx holds and where it installs it, where its completion scripts go and what the package depends on.
+Then what a release publishes, and how a user verifies a release.
 
 ## ADDED Requirements
 
@@ -53,10 +53,12 @@ plugins and bases there as a checkout has them.
 
 ### Requirement: The completion scripts are installed for the shells
 
-A package SHALL link `completions/oshbx.bash` to `/usr/share/bash-completion/completions/oshbx`,
-`completions/_oshbx` to `/usr/share/zsh/site-functions/_oshbx`
-and `completions/oshbx.fish` to `/usr/share/fish/vendor_completions.d/oshbx.fish`, the directories that bash-completion,
-zsh and fish search by default on every distribution of these packages.
+A package SHALL link the three completion scripts into the directories that bash-completion,
+zsh and fish search by default.
+These are `/usr/share/bash-completion/completions/oshbx`,
+`/usr/share/zsh/site-functions/_oshbx` and `/usr/share/fish/vendor_completions.d/oshbx.fish`.
+The links are `completions/oshbx.bash`, `completions/_oshbx` and `completions/oshbx.fish`.
+Each shell looks there by default, on every distribution of these packages.
 
 #### Scenario: The links for the shells
 
@@ -86,10 +88,10 @@ Both are architecture-independent, since no file of the tree depends on one.
 
 ### Requirement: The dependencies of a package
 
-A package SHALL depend on bash 4.4 or newer, git 2.38 or newer and `jq`, and on nothing else,
-since the other tools the README names come with every Linux distribution.
-It SHALL name the OpenShell CLI as a suggestion and not as a dependency, since no distribution packages it,
-and SHALL NOT depend on Docker or Podman, which the `docker` and `podman` plugins alone need.
+A package SHALL depend on bash 4.4 or newer, git 2.38 or newer and `jq`, and on nothing else.
+The other tools that the README lists come with every Linux distribution.
+It SHALL name the OpenShell CLI as a suggestion and not as a dependency, since no distribution packages it.
+The package SHALL NOT depend on Docker or Podman, which the `docker` and `podman` plugins alone need.
 
 #### Scenario: The deb without the OpenShell CLI
 
@@ -136,8 +138,8 @@ as `command-interface` requires of a release archive.
 
 ### Requirement: A release has a checksum and an attestation per package
 
-A release SHALL include `SHA256SUMS`, the SHA-256 of every file of the release,
-and next to each package `<package>.sigstore.json`: a Sigstore bundle with the SLSA build provenance of that package,
+A release SHALL include `SHA256SUMS`, the SHA-256 of every file of the release.
+Next to each package comes `<package>.sigstore.json`: a Sigstore bundle with the SLSA provenance of that package,
 signed in the job that built it.
 The bundle gives the digest of its subject.
 

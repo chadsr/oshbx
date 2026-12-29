@@ -3,16 +3,17 @@
 ## Purpose
 
 A session is one run of an agent.
-The requirements below cover what happens before it starts and after it ends,
-the locks that keep commands and sessions from working against each other,
-and more than one agent side by side in one sandbox.
+The requirements below cover what happens before it starts and after it ends.
+They also cover the locks that keep commands and sessions from working against each other.
+The case of more than one agent side by side in one sandbox is covered too.
 
 ## ADDED Requirements
 
 ### Requirement: The sequence of a session
 
-A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date, push, release the sync lock,
-and run the agent in the sandbox with the directory the user named as its working directory. oshbx SHALL make
+A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date,
+push and release the sync lock.
+Then it SHALL run the agent in the sandbox with the directory the user named as its working directory. oshbx SHALL make
 that directory first when the upload left it out, as one that is gitignored or empty.
 At the end it SHALL pull and stop the sandbox.
 
@@ -29,8 +30,8 @@ At the end it SHALL pull and stop the sandbox.
 
 ### Requirement: Bringing the sandbox up to date
 
-Before the push, a session SHALL check that the profiles are as `oshbx setup` left them, that Docker is there,
-that the image is current, and that the sandbox exists, runs, and matches its layout marker.
+Before the push, a session SHALL check that the profiles are as `oshbx setup` left them and that Docker is there.
+It SHALL also check that the image is current, and that the sandbox exists, runs, and matches its layout marker.
 
 #### Scenario: A profile changed
 
@@ -82,8 +83,8 @@ A command that finds the lock taken SHALL wait up to 60 seconds, then stop and s
 ### Requirement: The session lock
 
 A session SHALL hold the lock `<sandbox>.<agent>.lock` for its whole run.
-It SHALL take it under the sync lock,
-so that a session which waits has no lock of its own and isn't taken for one that runs.
+It SHALL take it under the sync lock.
+That way a session which waits has no lock of its own and isn't taken for one that runs.
 
 #### Scenario: A session runs
 
@@ -92,8 +93,8 @@ so that a session which waits has no lock of its own and isn't taken for one tha
 
 ### Requirement: One session per agent
 
-oshbx SHALL refuse a second session of the same agent on the same repository at once,
-and the message SHALL say that a session of that agent is already running.
+oshbx SHALL refuse a second session of the same agent on the same repository at once.
+The message SHALL say that a session of that agent is already running.
 
 #### Scenario: The same agent twice
 
@@ -167,8 +168,8 @@ A session that ends while another runs SHALL leave the sandbox running.
 
 ### Requirement: Switching agents
 
-A session that starts once the other agent's session ended SHALL see the tree as the host has it,
-since that session pulled at its exit.
+A session that starts once the other agent's session ended SHALL see the tree as the host has it.
+That session pulled at its exit.
 
 #### Scenario: The other agent
 

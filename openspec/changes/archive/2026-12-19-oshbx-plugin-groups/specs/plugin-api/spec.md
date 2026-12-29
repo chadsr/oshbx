@@ -5,10 +5,12 @@
 ### Requirement: Groups
 
 The groups SHALL be `harness` and `credential`.
-A plugin SHALL join the `harness` group by a line of its `plugin.sh` that calls `oshbx_harness`,
-and the `credential` group by a line of it that defines `<name>_credential()`, the name of the plugin with `-` as `_`.
+A plugin SHALL join the `harness` group by a line of its `plugin.sh` that calls `oshbx_harness`.
+It SHALL join the `credential` group by a line of it that defines `<name>_credential()`.
+The name is that of the plugin with `-` as `_`.
 Every other plugin is of no group. oshbx SHALL tell the group of a plugin from those lines alone,
-without sourcing the file, where it lists plugins and where a default is set.
+without sourcing the file.
+That holds where it lists plugins and where a default is set.
 
 #### Scenario: A harness the user wrote
 
@@ -64,8 +66,9 @@ A plugin removes in `push_clean` what it installs in `push_post`.
 
 A plugin SHALL be a directory with at least one of `plugin.sh`, `sandbox.sh`, `image/`,
 `network.yaml` or `profile.yaml`.
-It MAY hold a `sandbox.sh` with functions that run in the sandbox, an `image/` directory with an image layer,
-a `network.yaml` with network rules, a `README.md`, and a `profile.yaml`, a provider profile of OpenShell.
+It MAY hold a `sandbox.sh` with functions that run in the sandbox, and an `image/` directory with an image layer.
+It MAY also hold a `network.yaml` with network rules and a `README.md`.
+A `profile.yaml`, a provider profile of OpenShell, may be there too.
 
 #### Scenario: The smallest plugin
 
@@ -201,9 +204,11 @@ For each link of its plugin it prints `ok NAME` or `FAIL NAME: REMEDY`, and mark
 ### Requirement: Helpers
 
 A hook SHALL be able to call `sx [--] CMD [ARG...]` to run a command in the sandbox,
-`rsh CMD [ARG...]` to run `oshbx_CMD` there, `up SRC PARENT` to upload a host directory into a sandbox directory,
-`down SRC DST` to download from the sandbox, `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean`,
-and `die` when it's not captured.
+and `rsh CMD [ARG...]` to run `oshbx_CMD` there.
+It can also call `up SRC PARENT` to upload a host directory into a sandbox directory,
+and `down SRC DST` to download from the sandbox.
+The rest of the helpers is `log TEXT`, `work_dir`, `cp_follow SRC NAME STAGE`, `clean` and `die`,
+the last for when a hook isn't captured.
 
 #### Scenario: A message for the user
 
@@ -212,18 +217,19 @@ and `die` when it's not captured.
 
 Two helpers SHALL do what every bundled plugin needs.
 
-`oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network,
-with CMD the plugin of the hook when it's not given, and stop oshbx when it doesn't run.
+`oshbx_runs [CMD]` SHALL run `CMD --version` in the final image with no network.
+CMD is the plugin of the hook when it's not given.
+It SHALL stop oshbx when the command doesn't run.
 
 #### Scenario: A tool of the layer
 
 - **WHEN** the `image_built` hook of a plugin calls `oshbx_runs`
 - **THEN** `<plugin> --version` ran in the final image, or oshbx stopped naming it`
 
-`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries `ENTRY...` of the host directory HOSTDIR,
-following links, into a staging directory NAME and upload it into SANDBOXDIR,
-where oshbx places it as `SANDBOXDIR/NAME`.
-Without an entry, the whole directory.
+`oshbx_copy_in HOSTDIR NAME SANDBOXDIR [ENTRY...]` SHALL copy the entries `ENTRY...` of the host directory HOSTDIR into
+a staging directory NAME, following links.
+It SHALL then upload it into SANDBOXDIR, where oshbx places it as `SANDBOXDIR/NAME`.
+Without an entry, it copies the whole directory.
 Without HOSTDIR it SHALL do nothing.
 
 #### Scenario: A directory of the host

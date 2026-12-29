@@ -11,8 +11,8 @@ This spec says how oshbx builds that chain and when it builds it again.
 
 oshbx SHALL build the sandbox image as a chain.
 The base comes first.
-Then comes a layer for every agent that is on, in name order,
-and then a layer for every plugin that is on and has an `image/` directory, in name order.
+Then comes a layer for every agent that is on, in name order.
+After that comes a layer for every plugin that is on and has an `image/` directory, in name order.
 The final tag SHALL be `oshbx-sandbox`.
 
 #### Scenario: Agents then plugins
@@ -174,8 +174,8 @@ It doesn't need a commit or an agent command.
 
 ### Requirement: Checks before the first use
 
-After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access,
-and then the `image_built` hook of every agent and plugin that defines one.
+After it builds the chain, oshbx SHALL run `git --version` in the final image, which has no network access.
+It SHALL then run the `image_built` hook of every agent and plugin that defines one.
 When a check fails, oshbx SHALL remove the `oshbx-sandbox` tag and stop.
 The next start then builds the image again.
 From the first build of a chain on, oshbx SHALL count whatever is under the tag as unchecked until the checks pass.
@@ -196,8 +196,8 @@ and oshbx SHALL NOT leave such an image under the tag.
 ### Requirement: The user of the image
 
 oshbx SHALL read the `USER` of the final image.
-When it's not a numeric uid, with an optional gid, oshbx SHALL stop and give the remedy:
-set `USER` to a number in the base or in the last layer.
+When it's not a numeric uid, with an optional gid, oshbx SHALL stop and give the remedy.
+The remedy is to set `USER` to a number in the base or in the last layer.
 
 #### Scenario: A name
 
@@ -212,7 +212,8 @@ set `USER` to a number in the base or in the last layer.
 ### Requirement: Checks before the first build
 
 A missing base, a directory with an `image/` directory but no `Dockerfile`,
-or files of a layer that oshbx can't read SHALL stop oshbx with a remedy before the first build.
+or files of a layer that oshbx can't read SHALL stop oshbx.
+It does so with a remedy before the first build.
 
 #### Scenario: No Dockerfile
 

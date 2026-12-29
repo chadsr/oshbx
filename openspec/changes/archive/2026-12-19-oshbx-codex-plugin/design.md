@@ -121,6 +121,7 @@ The wrapper exports `CODEX_API_KEY` when it's unset and `OPENAI_API_KEY` is ther
 Codex then sends it as a Bearer token.
 
 *Alternative:* a second variable in the profile.
+That would be easy to add.
 The requirement "One variable a profile" forbids it.
 
 ### 6. A push marks the checkout as trusted
@@ -161,12 +162,11 @@ Of the two files of the layer, the check covers `managed_config.toml` alone.
 
 ## Risks / Trade-offs
 
-- [The daemon of Codex may run a copy of the binary from under `CODEX_HOME`,
-  and the profile gives the key to `/usr/local/lib/codex/bin/codex` alone.] → A session with the daemon on would show
-  it.
+- [The daemon of Codex may run a copy of the binary from under `CODEX_HOME`.
+  The profile gives the key to `/usr/local/lib/codex/bin/codex` alone.] → A session with the daemon on would show it.
   If the copy sends the request, the profile and `network.yaml` need that path too.
-- [The wrapper stands between the user and the binary.] → It is three lines of `sh` with an `exec`, so signals,
-  the terminal and the exit status pass through.
+- [The wrapper stands between the user and the binary.] → It is three lines of `sh` with an `exec`.
+  Signals, the terminal and the exit status pass through.
 - [The trust of the checkout is read from source.] → The tests check the line the hook writes,
   not its effect in a session.
   If the line fails there, Codex asks at each session whether to trust the folder.

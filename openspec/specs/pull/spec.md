@@ -3,15 +3,16 @@
 ## Purpose
 
 A pull brings the commits of the sandbox and its uncommitted edits back. oshbx merges them onto the host's working tree
-as a three-way merge in git's own way, with the tree of the last push as the base.
+as a three-way merge in git's own way.
+The tree of the last push is the base.
 
 ## Requirements
 
 ### Requirement: Nothing to pull
 
 oshbx SHALL say that there is nothing to pull, and SHALL not change anything,
-when there is no state file and no sandbox, when a push never touched the sandbox,
-or when its tree and its commit are as the last sync left them.
+when there is no state file and no sandbox.
+It SHALL do the same when a push never touched the sandbox, or when its tree and commit are as the last sync left them.
 
 #### Scenario: No push
 
@@ -30,8 +31,8 @@ or when its tree and its commit are as the last sync left them.
 
 ### Requirement: A three-way merge in git's own way
 
-A pull SHALL merge the tree of the sandbox onto the working tree of the host as a three-way merge in git's own way,
-with the tree of the last push as the base.
+A pull SHALL merge the tree of the sandbox onto the working tree of the host as a three-way merge in git's own way.
+The tree of the last push is the base.
 This needs git 2.38 or newer.
 The object format of the repository, SHA-1 or SHA-256, SHALL not matter.
 
@@ -53,8 +54,8 @@ The object format of the repository, SHA-1 or SHA-256, SHALL not matter.
 
 ### Requirement: A checkout in another object format
 
-A pull SHALL pull nothing from a checkout that is in another object format than the repository on the host,
-since the repository on the host can't read its ids.
+A pull SHALL pull nothing from a checkout that is in another object format than the repository on the host.
+The repository on the host can't read its ids.
 It SHALL say that the work of the sandbox is unreadable,
 and that `oshbx discard` forgets it. oshbx SHALL NOT apply anything, and the state file SHALL stay as it's.
 
@@ -81,10 +82,11 @@ as the host has it. oshbx SHALL follow a rename and bring the edits of the host 
 ### Requirement: Edits come back uncommitted
 
 The edits of the agent SHALL come back as uncommitted changes on the working tree of the host.
-A submodule SHALL count as its files, read by a git of its own as on the host:
-an edit below it SHALL come back into the working tree of the host's submodule,
+A submodule SHALL count as its files, read by a git of its own as on the host.
+An edit below it SHALL come back into the working tree of the host's submodule,
 uncommitted. oshbx SHALL read a repository left inside the checkout, cloned by the agent or without a commit yet,
-the same way, and its files SHALL come back as plain files.
+the same way.
+Its files SHALL come back as plain files.
 
 #### Scenario: An edit without a commit
 
@@ -103,11 +105,11 @@ the same way, and its files SHALL come back as plain files.
 
 ### Requirement: A clean filter
 
-A file that goes through a clean filter on the host, as one of git-lfs does, SHALL go to the sandbox as it's on disk,
-for the sandbox has no filter.
+A file that goes through a clean filter on the host, as git-lfs files do, SHALL go to the sandbox as it's on disk.
+The sandbox has no filter.
 A pull SHALL NOT merge an edit the sandbox made to such a file.
-The file of the host stays as it's, the path becomes a conflict to resolve whose other version is in stage 3,
-and oshbx says so.
+The file of the host stays as it's.
+The path becomes a conflict to resolve whose other version is in stage 3, and oshbx says so.
 A file the sandbox added behind a filter goes through, and a deletion by the sandbox goes through as any other.
 
 #### Scenario: A file behind a filter
@@ -119,8 +121,8 @@ A file the sandbox added behind a filter goes through, and a deletion by the san
 
 ### Requirement: A change of type, and a name with a space
 
-A pull SHALL apply a change of type, a file that became a link or a directory that became a file,
-and SHALL handle a path with a space in its name.
+A pull SHALL apply a change of type, a file that became a link or a directory that became a file.
+It SHALL handle a path with a space in its name too.
 
 #### Scenario: A directory became a file
 
@@ -178,9 +180,9 @@ and `oshbx discard` SHALL be able to keep it.
 
 ### Requirement: The commits of the sandbox fast-forward the branch
 
-The commits of the sandbox SHALL fast-forward the branch of the host when they descend from the host's commit at launch
-and the host is on the same branch at that commit or at the commit of the sandbox, with no merge,
-cherry-pick or revert in progress on the host and no file both staged and modified.
+The commits of the sandbox SHALL fast-forward the branch of the host when they descend from the host's commit at launch.
+The host SHALL be on the same branch at that commit or at the commit of the sandbox.
+The host SHALL have no merge, rebase, cherry-pick or revert in progress, and no file both staged and modified.
 
 #### Scenario: A commit on the branch
 
@@ -191,6 +193,11 @@ cherry-pick or revert in progress on the host and no file both staged and modifi
 
 - **WHEN** the branch of the host moved since the push
 - **THEN** the branch isn't fast-forwarded, and the changes arrive uncommitted
+
+#### Scenario: A rebase in progress on the host
+
+- **WHEN** the host is in a rebase of its own that stopped and the sandbox committed
+- **THEN** no reset moves the `HEAD` of the rebase, and the commits of the sandbox wait under the ref
 
 ### Requirement: A fast-forward leaves the staged changes in the working tree
 
@@ -206,7 +213,8 @@ It stays in the working tree.
 
 Commits that can't fast-forward the branch SHALL wait under `refs/oshbx-sync/<sandbox>`,
 with the commit as a suffix when that ref already contains other commits.
-Their changes SHALL still come back as uncommitted edits, and oshbx SHALL name the ref for a `git merge`.
+Their changes SHALL still come back as uncommitted edits. oshbx SHALL name the ref for a `git merge`
+and say to commit the applied changes first.
 
 #### Scenario: A merge in progress on the host
 
@@ -217,6 +225,11 @@ Their changes SHALL still come back as uncommitted edits, and oshbx SHALL name t
 
 - **WHEN** the agent committed on a branch it switched to
 - **THEN** the branch of the host keeps its commit, and the commits of the sandbox wait under the ref
+
+#### Scenario: The hint before the merge
+
+- **WHEN** the commits of the sandbox wait under the ref and their changes came back uncommitted
+- **THEN** the message gives the ref and says to commit the applied changes before the `git merge`
 
 ### Requirement: The host keeps its commits
 
@@ -230,8 +243,8 @@ When the commits of the sandbox wait on the ref, the next pull SHALL go on from 
 
 ### Requirement: Not on top of the pushed commit
 
-When the commit of the sandbox doesn't descend from the commit of the host at launch, because of a reset,
-a checkout or an amended commit there, oshbx SHALL NOT apply anything.
+When the commit of the sandbox doesn't descend from the commit of the host at launch, oshbx SHALL NOT apply anything.
+That is the case after a reset, a checkout or an amended commit there.
 It SHALL name the two ways out: `oshbx pull --force` and `oshbx discard`.
 
 #### Scenario: A reset in the sandbox
@@ -242,7 +255,8 @@ It SHALL name the two ways out: `oshbx pull --force` and `oshbx discard`.
 ### Requirement: Forced pull
 
 `oshbx pull --force` SHALL apply the tree of a checkout that is not on top of the pushed commit,
-with the same protection as any pull, and keep its commits under the ref.
+with the same protection as any pull.
+It SHALL keep its commits under the ref.
 
 #### Scenario: Forced
 
@@ -251,9 +265,9 @@ with the same protection as any pull, and keep its commits under the ref.
 
 ### Requirement: oshbx keeps every version before a pull writes anything
 
-Before a pull writes anything, oshbx SHALL keep every version in the repository of the host under refs with a reflog:
-`refs/oshbx-sync/<sandbox>.host` for the working tree before the pull, `.sandbox` for the tree of the sandbox,
-and `.merged` for what the pull means to write.
+Before a pull writes anything, oshbx SHALL keep every version in the repository of the host under refs with a reflog.
+`refs/oshbx-sync/<sandbox>.host` is for the working tree before the pull, and `.sandbox` for the tree of the sandbox.
+`.merged` is for what the pull means to write.
 
 #### Scenario: A pull that writes
 
@@ -284,8 +298,8 @@ A path a push sent is ignored in the sandbox too, so a pull SHALL bring nothing 
 
 #### Scenario: A submodule is there
 
-- **WHEN** the agent added a file the host ignores,
-  and the host's checkout contains a submodule whose name starts with the name of that file's directory
+- **WHEN** the agent added a file the host ignores.
+- **AND** the host's checkout contains a submodule whose name starts with the name of that file's directory
 - **THEN** the file is listed and not pulled, and the rest of the pull goes through
 
 #### Scenario: Committed in the sandbox
@@ -316,8 +330,8 @@ The message SHALL name the two ways out.
 
 ### Requirement: The state after a pull
 
-A pull that applied its changes SHALL record the tree of the sandbox as the base of the next pull,
-in the state file and under a ref in the sandbox.
+A pull that applied its changes SHALL record the tree of the sandbox as the base of the next pull.
+It records it in the state file and under a ref in the sandbox.
 
 #### Scenario: The same tree again
 

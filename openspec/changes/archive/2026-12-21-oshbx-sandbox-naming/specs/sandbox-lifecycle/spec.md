@@ -5,10 +5,11 @@
 ### Requirement: Name of a sandbox
 
 oshbx SHALL name a repository's sandbox
-`<the first 12 characters of the name of its directory>-<the first 6 hex digits of the hash of its path>`: 19 characters
-at most, without a prefix.
-The directory counts in lower case, and a run of characters that aren't a letter or a digit is one `-`,
-a dash the directory itself has included, and without a `-` at either end.
+`<the first 12 characters of the directory name>-<the first 6 hex digits of the hash of its path>`.
+That makes 19 characters at most, without a prefix.
+The directory counts in lower case.
+A run of characters that aren't a letter or a digit is one `-`, a dash the directory itself has included.
+Neither end has a `-`.
 The hash is of the top level of the repository. oshbx SHALL NOT prefix the names of its sandboxes or their files.
 
 #### Scenario: A long directory name
@@ -46,8 +47,8 @@ The hash is of the top level of the repository. oshbx SHALL NOT prefix the names
 ### Requirement: A name two repositories share
 
 The name of a sandbox can be the name another repository would get.
-That happens when the first 12 characters of the names of their directories are the same,
-and when the first 6 hex digits of the hashes of their paths are too.
+That happens when the first 12 characters of the names of their directories are the same.
+The first 6 hex digits of the hashes of their paths are the same too.
 The state file of a name records the directory of its repository.
 When oshbx computes a name whose state file records another directory, oshbx SHALL stop before it touches a sandbox,
 and SHALL give the two directories.

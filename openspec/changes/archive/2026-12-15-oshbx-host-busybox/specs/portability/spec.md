@@ -37,10 +37,11 @@ The lint SHALL read it as busybox ash as well as `sh`.
 
 ### Requirement: What oshbx needs on the host
 
-The README SHALL state what oshbx needs on the host: Linux with coreutils and findutils from GNU or busybox,
-bash 4.4 or newer, `flock` from util-linux or busybox, git 2.38 or newer, `jq`,
-the `openshell` command with its gateway, and
-(when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
+The README SHALL state what oshbx needs on the host.
+One need is Linux, with coreutils and findutils from GNU or busybox.
+Bash 4.4 or newer is another, with `flock` from util-linux or busybox and git 2.38 or newer.
+`jq` and the `openshell` command with its gateway are needed too.
+A user of `plugins/docker` also needs Docker and `allow_driver_config = true` in the configuration of the gateway.
 
 #### Scenario: The requirements in the README
 

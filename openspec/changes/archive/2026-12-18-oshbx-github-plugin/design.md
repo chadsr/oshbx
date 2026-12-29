@@ -7,22 +7,24 @@ The change builds on:
 
 - **The profile of a plugin.**
   `oshbx-provider-plugins` is archived.
-  The `profile.yaml` of a plugin that is on is one of the profiles: `oshbx setup` lints and imports it,
+  The `profile.yaml` of a plugin that is on is one of the profiles.
+  `oshbx setup` lints and imports it,
   asks each variable of its `env_vars` of the `secret` hooks and creates the provider.
   The setup stops when two profiles share one `id`.
-  A sandbox is created with `--provider` for each profile, and the marker hashes the policy and the profile files,
-  so a sandbox is replaced when they change.
+  A sandbox is created with `--provider` for each profile.
+  The marker hashes the policy and the profile files.
+  A sandbox is replaced when they change.
   This change adds nothing to the core for the profile.
 - **OpenShell.**
   A provider of a profile contributes its policy to a sandbox.
   The credential resolves only at the endpoints of the profile, which need L7 inspection.
-  An `Authorization` binding accepts `Bearer`, `token` and `Basic`:
-  for Basic the client sends a placeholder as the password, and the gateway puts the token in its place.
+  An `Authorization` binding accepts `Bearer`, `token` and `Basic`.
+  For Basic the client sends a placeholder as the password, and the gateway puts the token in its place.
   `binaries` are paths.
   An endpoint without `path` matches every path.
   The documentation of OpenShell shows a GitHub profile, read-only: `category: source_control`, `auth_style: bearer`,
-  `header_name: authorization`, and rules on `github.com` that allow GET, HEAD and OPTIONS,
-  which covers a clone and a fetch, and block a push.
+  `header_name: authorization`.
+  Its rules on `github.com` allow GET, HEAD and OPTIONS, which covers a clone and a fetch, and block a push.
 - **What `gh` and git send.**
   `gh api` sends `Authorization: token <token>` (`api/http_client.go` of `cli/cli`).
   With `GH_TOKEN` set, `gh` is logged in, and `gh auth git-credential` gives git that token: git sends Basic over HTTPS.
@@ -112,31 +114,33 @@ The change builds on:
 
 ## Risks / Trade-offs
 
-- [The profile wasn't linted in planning:
+- [The profile wasn't linted in planning.
   `openshell profile lint` was blocked in the sandbox of planning] → Task 1.1 lints and imports it on a gateway
-  before anything else is built, and changes what the lint rejects.
-- [`/usr/bin/gh` is where the package of Alpine puts `gh`, as far as known:
-  the page of the package couldn't be loaded] → `oshbx_runs gh` runs `gh --version` in the final image,
-  and the check fails with the image in its message.
+  before anything else is built.
+  It changes what the lint rejects.
+- [`/usr/bin/gh` is where the package of Alpine puts `gh`, as far as known.
+  The page of the package couldn't be loaded] → `oshbx_runs gh` runs `gh --version` in the final image.
+  The check fails with the image in its message.
   The follow-up checks the path in the image.
-- [The documentation doesn't cover a push over the git transport of GitHub through a gateway:
-  the example of OpenShell covers a clone and a fetch] → The follow-up pushes a branch from a sandbox.
+- [The documentation doesn't cover a push over the git transport of GitHub through a gateway.
+  The example of OpenShell covers a clone and a fetch] → The follow-up pushes a branch from a sandbox.
   The profile of the plugin is the one place to change should it fail.
 - [`gh` sends `token` and git sends `Basic`] → An `Authorization` binding accepts both.
-- [A sandbox with the plugin can act on GitHub as the user,
-  and the content of a repository can make an agent act] → The plugin is off until a user turns it on.
+- [A sandbox with the plugin can act on GitHub as the user.
+  The content of a repository can make an agent act.] → The plugin is off by default.
   The README says to use a fine-grained token with access to the repositories the user picks.
   An agent acts on GitHub as the user there, as on a host.
-- [`oshbx-provider-plugins` brings no helper that makes a sandbox ready for the profile of a plugin,
-  and its tests loop over a table of the provider plugins by name] → `github_on` does it for this plugin alone,
-  and the tests of `github` are separate from the loop, since its profile has two hosts and two binaries.
+- [`oshbx-provider-plugins` brings no helper that makes a sandbox ready for the profile of a plugin.
+  Its tests loop over a table of the provider plugins by name] → `github_on` does it for this plugin alone.
+  The tests of `github` are separate from the loop, since its profile has two hosts and two binaries.
 - [It edits the table and the snippet of `README.md`, and the Purpose of `bundled-plugins`,
   as this change does] → This change edits them as they are after it.
 - [Turning the plugin off leaves the provider `github` and its token in OpenShell] → No sandbox gets the provider
   once the plugin is off.
   The README says so, and says to remove the provider in OpenShell to drop the token too.
-- [A sandbox that runs keeps its provider of GitHub until it's replaced] → After the plugin is turned off,
-  `oshbx setup` and the next session replace it, and `oshbx rebuild` does at once.
+- [A sandbox that runs keeps its provider of GitHub until it's replaced.
+  Turning the plugin off isn't enough] → `oshbx setup` and the next session replace it,
+  and `oshbx rebuild` does at once.
   The README of the plugin says so.
 - [With the plugin on, `gh` and `git` alone reach GitHub] → The profile lists `gh` and `git` as its binaries.
   A user who needs another adds its path to a copy of the plugin.

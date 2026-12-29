@@ -5,8 +5,8 @@
 ### Requirement: The host side runs on macOS
 
 The host side SHALL run on macOS on Apple Silicon with the tools of macOS,
-with Docker Desktop as the compute driver of `plugins/docker`, needing nothing from Homebrew but `bash`,
-`flock` and `jq`.
+with Docker Desktop as the compute driver of `plugins/docker`.
+It SHALL need from Homebrew only `bash`, `flock` and `jq`.
 The tests SHALL run on such a host in CI.
 
 #### Scenario: Tested on macOS
@@ -40,8 +40,8 @@ The README SHALL state what oshbx needs on the host.
 That is Linux on x86_64 or aarch64, with coreutils and findutils from GNU or busybox,
 or macOS on Apple Silicon with Docker Desktop.
 It is also bash 4.4 or newer, `flock` from util-linux, busybox or Homebrew, git 2.38 or newer, `jq`,
-the `openshell` command with its gateway, and
-(when using `plugins/docker`) Docker and `allow_driver_config = true` in the configuration of the gateway.
+the `openshell` command with its gateway.
+A user of `plugins/docker` also needs Docker and `allow_driver_config = true` in the configuration of the gateway.
 The README SHALL say that Intel Macs are not supported.
 
 #### Scenario: The requirements in the README

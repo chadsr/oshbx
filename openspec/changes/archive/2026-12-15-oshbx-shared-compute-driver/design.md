@@ -25,10 +25,10 @@ The facts behind the approach:
 - `oshbx-prune-images` adds the pruning of images to the same file.
   This change starts once it's in the archive, and the pruning moves with the rest.
 - A gateway runs one compute driver.
-  With `compute_driver` unset it picks Kubernetes, then Podman, then Docker,
-  and it forwards to the driver the block of `--driver-config-json` that has its name, without the other blocks.
-  `openshell gateway info -o json` names the driver as the one entry of `compute_drivers`,
-  when the gateway is new enough and the caller is its administrator.
+  With `compute_driver` unset it picks Kubernetes, then Podman, then Docker.
+  It forwards to the driver the block of `--driver-config-json` that has its name, without the other blocks.
+  `openshell gateway info -o json` gives the driver as the one entry of `compute_drivers`.
+  This works when the gateway is new enough and the caller is its administrator.
 
 ## Goals / non-goals
 
@@ -60,11 +60,12 @@ It holds `compute_driver_<hook>` for the 13 hooks, the helpers they share
 Every call is `"$COMPUTE_DRIVER" ...`.
 The file refers to no tool, and the test “The core refers to no tool” keeps passing.
 
-Alternatives:
+The other ways are listed below.
 
 - Leave the file in `plugins/docker` and let `plugins/podman` source it.
-  The setup turns each bundled plugin on alone, by a copy or a link of its directory,
-  so Podman would need Docker to be there too, and the logic that the specs of oshbx describe would stay in a plugin.
+  The setup turns each bundled plugin on alone, by a copy or a link of its directory.
+  Podman would need Docker to be there too.
+  The logic that the specs of oshbx describe would remain in a plugin.
 - A fallback in `driver_has` and `driver_call` to `compute_driver_<hook>` when the plugin lacks the hook.
   It changes the two functions every caller goes through.
 
@@ -85,7 +86,7 @@ so `plugins/docker` keeps `FAIL  docker: is Docker running?`.
 oshbx checks the form of the name alone, because a list would name `docker` in a core file.
 A typo stops at the `command -v` of the preflight with `<typo> not found`, as a missing Docker does today.
 
-Alternatives:
+The other ways are listed below.
 
 - A second declaration, `oshbx_compute_driver docker`.
   One idea would have two names, in a plugin of four lines.
@@ -121,16 +122,17 @@ It prints the one name in `compute_drivers`, or nothing when the command fails o
 
 - The name comes from the gateway, not from `gateway.toml`.
   The gateway may be remote, and with the driver picked for the user the file doesn't say it.
-- `oshbx diagnose` prints one line: `ok` with the name; `FAIL` with the two and their fix on another driver;
-  `ok` with `not checked` when the gateway doesn't say, which is no failure.
+- `oshbx diagnose` prints one line.
+  The line is `ok` with the name, or `FAIL` with the two and their fix on another driver.
+  A gateway that doesn't say gets `ok` with `not checked`, which is no failure.
 - A session makes the same check in its preflight, after the rules on the driver plugin.
   It stops on another driver before oshbx touches the sandbox, and goes on without an answer from the gateway.
 - The check is in the core.
   A plugin may replace `driver_preflight`, and this check must stay.
-- It runs whenever a plugin that declares a compute driver is on, whatever `from=` and `template=` say:
-  the volumes of that plugin come from the store of its driver.
+- It runs whenever a plugin that declares a compute driver is on, whatever `from=` and `template=` say.
+  The volumes of that plugin come from the store of its driver.
 
-Alternatives:
+The other ways are listed below.
 
 - Read `compute_driver` from `gateway.toml`.
   The gateway may be remote, and a driver the gateway picked itself isn't in the file.

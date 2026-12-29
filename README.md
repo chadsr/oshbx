@@ -4,7 +4,7 @@
 [![codecov](https://codecov.io/gh/chadsr/oshbx/graph/badge.svg?token=4EVTB987XA)](https://codecov.io/gh/chadsr/oshbx)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**An opinionated CLI wrapper for agents in OpenShell, with plugins and automatic git sync.**
+**A CLI wrapper for agents in OpenShell, with plugins and automatic git sync.**
 
 [Install](#installation) · [Quick start](#quick-start) · [Usage](#usage) · [Docs](https://chadsr.github.io/oshbx/)
 
@@ -75,9 +75,10 @@ mkdir -p ~/.local/bin && ln -s ~/.local/share/oshbx/oshbx ~/.local/bin/oshbx
 ```
 
 <details>
-<summary>Verify a download</summary>
+<summary>Verify a download before you use it</summary>
 
-Each release comes with the checksums of its files, a signature of the checksums, and a build attestation of each file.
+Each release comes with the checksums of its files.
+It also has a signature of the checksums, and a build attestation of each file.
 To check the checksums and the signature, you need `gh` and [cosign](https://github.com/sigstore/cosign):
 
 ```sh
@@ -118,7 +119,8 @@ pass insert openshell/ANTHROPIC_API_KEY
 oshbx setup && oshbx diagnose
 ```
 
-Then start a session from your repository:
+Then start a session.
+Run the command from your repository:
 
 ```sh
 cd my-project

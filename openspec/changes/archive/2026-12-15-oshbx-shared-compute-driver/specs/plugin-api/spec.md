@@ -37,11 +37,11 @@ which prints the value.
 ### Requirement: A named compute driver
 
 A driver plugin MAY name the compute driver it's for,
-with the value the gateway uses. oshbx SHALL then provide that plugin with every driver hook it doesn't define itself,
-and a hook the plugin defines SHALL replace the one provided.
-The hooks provided SHALL run the compute driver as the command,
-name it in the driver configuration they pass to OpenShell and in what they say,
-and offer `compute_driver_diagnose QUESTION` to its `diagnose` hook.
+with the value the gateway uses. oshbx SHALL then provide that plugin with every driver hook it doesn't define itself.
+A hook the plugin defines SHALL replace the one provided.
+The hooks provided SHALL run the compute driver as the command.
+They SHALL name it in the driver configuration they pass to OpenShell and in what they say.
+They SHALL also offer `compute_driver_diagnose QUESTION` to its `diagnose` hook.
 A hook MAY read `COMPUTE_DRIVER`.
 
 #### Scenario: A plugin without hooks

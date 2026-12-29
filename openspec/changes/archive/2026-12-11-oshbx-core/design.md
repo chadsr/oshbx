@@ -5,8 +5,8 @@
 See proposal.md for the reason behind oshbx.
 This document covers how to build it.
 
-The repository contains a licence and a README.
-This change builds everything else.
+The repo has a licence and a README.
+This change builds the rest.
 
 What oshbx sits on, and what that imposes:
 
@@ -116,11 +116,12 @@ It refuses a plugin (`OSHBX_KIND` is `plugin`) and a second call from the same a
 
 Hooks run over the concatenation of `OSHBX_AGENTS` and `OSHBX_PLUGINS`, so “name order” is one order over both,
 with `pass` still last among the bundled ones by its name.
-A plugin that answers for any credential must sort after those that name theirs: the rule aims at plugin writers,
-and oshbx doesn't enforce it.
+A plugin that answers for any credential must sort after those that name theirs:
+the rule aims at plugin writers. oshbx doesn't enforce it.
 
 **Alternatives.**
-A list file of names would mean two rules to load, one for a bundled plugin and one for a plugin of the user's own.
+A list file of names would mean two rules to load.
+One is for a bundled plugin, the other for a plugin of the user's own.
 Links managed by oshbx: an installer, which is out of scope.
 
 ### 3. Dispatch
@@ -176,7 +177,7 @@ Its name contains a dot, and plugin names and checkout ids have no dot.
   Held: leave the sandbox alone.
   Free: `session_runs` decides, and `halt` holds the lock through the stop.
 
-**A session.**
+**A session takes these steps.**
 
 ```text
 probe <sandbox>.<agent>.lock   held: refuse at once, without waiting
@@ -194,16 +195,17 @@ exit with the status of the agent
 ```
 
 oshbx releases the session lock before the final pull on purpose.
-A session of the same agent that starts during that pull waits on the sync lock,
-and by the time it gets it the work is on the host.
+A session of the same agent that starts during that pull waits on the sync lock.
+By the time it gets it the work is on the host.
 
 **Taking the session lock under the sync lock.**
-A session finds the other sessions' locks while it holds the sync lock, and it joins when it finds one.
+A session finds the other sessions' locks while it holds the sync lock.
+It joins when it finds one.
 If a waiting session already held its own lock, two sessions that start together would both see one.
 The first would take the second for a running session while the second still waits.
 It would join that one and skip its push, and so neither would bring the sandbox up to date.
-A session that waits has no lock, and the first session still pushes. oshbx still refuses the same agent without a wait:
-it probes the lock before the wait for the sync lock and takes it again under it.
+A session that waits has no lock, and the first session still pushes. oshbx still refuses the same agent without a wait.
+It probes the lock before the wait for the sync lock and takes it again under it.
 
 **Alternative.**
 One lock per sandbox, held by a session, and by the four commands alike.
@@ -248,8 +250,8 @@ rebuild, or label != inputs:
   The core checks `git` once for itself.
 
 **Alternatives.**
-One `Dockerfile` with a stage per agent and plugin: a new agent would be a change to that file,
-and a user couldn't add an agent of their own.
+One `Dockerfile` with a stage per agent and plugin.
+A new agent would be a change to that file, and a user couldn't add an agent of their own.
 One image per combination of agents: two to the power of the number of layers.
 
 ### 6. The policy
@@ -288,17 +290,18 @@ oshbx writes the file when it creates the sandbox, and the file remains empty un
 When the file is missing, oshbx doesn't know the sandbox.
 
 **Push.**
-Pull first when there is a state file, empty the state file, send the commits the sandbox lacks as a bundle,
-make the checkout a copy of the branch, in the object format of the repository on the host
-(SHA-1 or SHA-256, because a bundle has the ids of one form alone),
-upload the working tree, remove what the plugins remove, let the plugins install,
-then record the tree the sandbox reports.
+Pull first when there is a state file, and empty the state file.
+Send the commits the sandbox lacks as a bundle.
+Make the checkout a copy of the branch, in the object format of the repository on the host.
+That format is SHA-1 or SHA-256, because a bundle has the ids of one form alone.
+Upload the working tree and remove what the plugins remove.
+Let the plugins install, then record the tree the sandbox reports.
 
 The upload goes through a copy oshbx makes first, of what `git ls-files --cached --others --exclude-standard` names.
 A submodule, and any other repository left inside the checkout, is a plain directory there,
 without its `.git` at any depth.
-On both sides a git of its own reads such a directory, over a scratch git directory,
-so the sandbox and the host select the same files: what it tracks, and what its own rules don't ignore.
+On both sides a git of its own reads such a directory, over a scratch git directory.
+That way the sandbox and the host select the same files: what it tracks, and what its own rules don't ignore.
 
 **A synced directory cannot move.**
 The checkout of the project and every extra checkout are volumes,
@@ -311,9 +314,9 @@ A synced directory missing from that annotation means that oshbx replaces the sa
 at the next start. oshbx doesn't change anything for a directory that is no longer synced.
 
 **Alternative.**
-A checkout under a parent owned by root, at a fixed name outside the home:
-`openshell sandbox download` accepts a source under the sandbox's home and nowhere else,
-so the user couldn't download the work by hand.
+A checkout under a parent owned by root, at a fixed name outside the home.
+`openshell sandbox download` accepts a source under the sandbox's home and nowhere else.
+The user couldn't download the work by hand.
 Searching the sandbox for a checkout that moved: a heuristic, and the work remains missing until the search finds it.
 
 **Pull.**
@@ -418,8 +421,8 @@ It would not make oshbx run on BSD or macOS either, since the host side uses `st
   Every external tool is a mock in `tests/bin` that stands first on PATH and logs its calls.
   The mock of the `openshell` command keeps a filesystem of its own for the sandbox's checkout,
   and markers for sandboxes and providers.
-  The helper points `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `TMPDIR` into the test's folder,
-and gives a way to put a bundled agent, a plugin or a base into the test's configuration folder.
+  The helper points `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `TMPDIR` into the test's folder.
+  It also gives a way to put a bundled agent, a plugin or a base into the test's configuration folder.
   It also gives a way to write a stub agent that registers a command of the test's choice.
   A test writes into that folder to turn a thing on or off, without a copy of the tree.
 - **By hand.**
@@ -429,24 +432,25 @@ and gives a way to put a bundled agent, a plugin or a base into the test's confi
 ## Risks / trade-offs
 
 - [Agents in one sandbox share an image, a policy, and a HOME, and aren't isolated] → Stated in the README.
-  The design leaves out a sandbox per agent with a shared volume:
-  it depends on OpenShell attaching one volume to two running sandboxes, which nobody has verified.
-- [Sessions in one sandbox depend on two concurrent `openshell sandbox exec` calls in one sandbox] → The group
-  that builds sessions side by side starts with the two-agent `tests/real.sh` against the real gateway.
+  The design leaves out a sandbox per agent with a shared volume.
+  It depends on OpenShell attaching one volume to two running sandboxes, which nobody has verified.
+- [Sessions in one sandbox depend on two concurrent `openshell sandbox exec` calls in one sandbox] → The two-agent
+  `tests/real.sh` comes first.
+  The group that builds sessions side by side starts with it, against the real gateway.
 - [`oshbx-sandbox` is one tag for the machine] → Turning an agent or a plugin with a layer on or off rebuilds the image
   for every repository.
   Accepted: the enabled set is stable in practice.
-- [A synced directory is the mount point of a volume] → An upload into it
-  and a download from it have run on the real gateway, and `tests/real.sh` tries them again.
+- [A synced directory is the mount point of a volume] → An upload and a download have run on the real gateway.
+  `tests/real.sh` tries them again.
   The agent can still delete the files inside.
   A pull brings the deletions back.
 - [A joining session doesn't push] → Edits made on the host come to the sandbox at the next start that pushes.
   Stated in the README.
-- [The core reads OpenShell's error text to tell a missing sandbox from an unreadable one] → A change of wording would
-  make every missing sandbox unreadable.
+- [The core reads OpenShell's error text to tell a missing sandbox from an unreadable one] → New wording would make
+  missing sandboxes unreadable.
   The mock keeps the text, and `tests/real.sh` runs the real one.
-- [A layer built for one libc fails on a base it wasn't built for] → `tests/image.sh` runs for the bundled base,
-  and a layer that fails prints its base.
+- [A layer built for one libc fails on a base it wasn't built for] → `tests/image.sh` runs for the bundled base.
+  A layer that fails prints its base.
 - [A checkout in another object format than the repository on the host is unreadable to
   that repository] → The pull refuses and names `oshbx discard`.
   A push past an empty state makes the checkout anew.

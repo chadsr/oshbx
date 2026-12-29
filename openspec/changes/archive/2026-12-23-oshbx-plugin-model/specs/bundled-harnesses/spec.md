@@ -6,10 +6,10 @@
 
 The `plugin.conf` of `claude` SHALL hold `clean claude_clean`,
 a `copy` line that brings the configuration of the host in, and `check_image claude`.
-The `plugin.conf` of `codex` SHALL hold `clean codex_clean`, such a `copy` line, `after_push codex_trust $TARGET`,
-which marks the checkout trusted and, when it can't,
-says that Codex will ask at each session whether to trust the directory and how to trust it by hand,
-and `check_image codex`.
+The `plugin.conf` of `codex` SHALL hold `clean codex_clean`, such a `copy` line,
+`after_push codex_trust $TARGET` and `check_image codex`.
+The `after_push` line marks the checkout trusted.
+When it can't, it says that Codex will ask at each session whether to trust the directory and how to trust it by hand.
 
 #### Scenario: The lines of claude
 
@@ -25,7 +25,8 @@ and `check_image codex`.
 
 - **WHEN** `oshbx_codex_trust` fails in the sandbox
 - **THEN** the warning of the failed `after_push` includes what the sandbox said:
-  that Codex will ask at each session whether to trust the directory, and how to trust it by hand
+  that Codex will ask at each session whether to trust the directory.
+  The warning also says how to trust it by hand
 
 ### Requirement: The instructions reach the agent
 
@@ -57,17 +58,17 @@ and Codex at the end of the text of `/etc/codex/requirements.toml`.
 
 ### Requirement: Instructions on what the user sees
 
-`/etc/opencode/sandbox.AGENTS.md` SHALL say that the user is on the host and that the checkout is all they read,
-so that the agent points them at the checkout alone when it wants a file seen,
-and that a file to show goes into the checkout, at a path git doesn't ignore.
+`/etc/opencode/sandbox.AGENTS.md` SHALL say that the user is on the host and that the checkout is all they read.
+That way the agent points them at the checkout alone when it wants a file seen.
+It SHALL also say that a file to show goes into the checkout, at a path git doesn't ignore.
 It SHALL leave the directory of a plugin to the `instruct` lines of that plugin,
 because the directory of a plugin that is off isn't there.
 
 #### Scenario: The user is on the host
 
 - **WHEN** someone reads `/etc/opencode/sandbox.AGENTS.md` in the image
-- **THEN** it says that the user is on the host and that the checkout is all they read,
-  and that a file to show goes into the checkout at a path git doesn't ignore
+- **THEN** it says that the user is on the host and that the checkout is all they read.
+  It also says that a file to show goes into the checkout at a path git doesn't ignore
 
 #### Scenario: The directory of a plugin
 
@@ -92,9 +93,10 @@ Its `plugin.conf` SHALL hold a `harness` line to register its command, and it SH
 
 The `plugin.conf` of the OpenCode harness SHALL hold `clean opencode_clean`.
 With it, in the place of `push_clean`, the OpenCode harness SHALL remove what the agent may have planted in the sandbox,
-`/sandbox/.opencode/plan` excepted: plugins and configurations under `/sandbox/.config/opencode`
-and `/sandbox/.opencode`, an `opencode.json` or `opencode.jsonc` in its HOME,
-`AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
+`/sandbox/.opencode/plan` excepted.
+That covers plugins and configurations under `/sandbox/.config/opencode` and `/sandbox/.opencode`,
+an `opencode.json` or `opencode.jsonc` in its HOME, `AGENTS.md` and `CLAUDE.md` at the root of its HOME,
+and `/sandbox/.claude`.
 
 #### Scenario: Planted before the push
 

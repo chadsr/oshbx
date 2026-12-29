@@ -4,9 +4,10 @@
 
 OpenCode, Claude Code and Codex are the harnesses bundled with oshbx: the plugins that run an agent in the sandbox.
 This document covers what each brings into the sandbox, what it persists across sandboxes,
-what it copies in from the host and what it tells the agent about how work returns.
-It also gives, for each, the directory where a plugin adds a rule that makes the harness ask the user
-before the agent runs a command.
+what it copies in from the host.
+It also covers what it tells the agent about how work returns.
+It also gives, for each, the directory where a plugin adds a rule.
+The rule makes the harness ask the user before the agent runs a command.
 
 ## Requirements
 
@@ -95,9 +96,10 @@ They hold the sessions and the prompt history of OpenCode, along with its plans.
 
 The `plugin.conf` of the OpenCode harness SHALL hold `clean opencode_clean`.
 With it, in the place of `push_clean`, the OpenCode harness SHALL remove what the agent may have planted in the sandbox,
-`/sandbox/.opencode/plan` excepted: plugins and configurations under `/sandbox/.config/opencode`
-and `/sandbox/.opencode`, an `opencode.json` or `opencode.jsonc` in its HOME,
-`AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
+`/sandbox/.opencode/plan` excepted.
+That covers plugins and configurations under `/sandbox/.config/opencode` and `/sandbox/.opencode`,
+and an `opencode.json` or `opencode.jsonc` in its HOME.
+It also covers `AGENTS.md` and `CLAUDE.md` at the root of its HOME, and `/sandbox/.claude`.
 
 #### Scenario: Planted before the push
 
@@ -147,8 +149,8 @@ it commits on the branch it started from, or leaves its edits uncommitted.
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that it runs in a snapshot,
 so that edits the user makes now and gitignored files are absent.
-It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox,
-and that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
+It SHALL also tell the agent that stashes and commits on a branch it switches away from stay in the sandbox.
+A change to `.gitignore` or `.gitattributes` comes back as a conflict.
 
 #### Scenario: The limits are there
 
@@ -159,7 +161,8 @@ and that a change to `.gitignore` or `.gitattributes` comes back as a conflict.
 ### Requirement: Instructions on the checkout that stays in place
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL say that the checkout, and every other directory oshbx syncs into,
-stays where it's, so that the user gets the request for a rename or a move of the repository.
+stays where it's.
+That way the user gets the request for a rename or a move of the repository.
 
 #### Scenario: The checkout can't move
 
@@ -169,9 +172,10 @@ stays where it's, so that the user gets the request for a rename or a move of th
 ### Requirement: Instructions on the limits of the agent
 
 `/etc/opencode/sandbox.AGENTS.md` SHALL tell the agent that there is no root and no sudo,
-so it installs into user space; that an HTTP 403 is the egress proxy,
-so it gives the host and asks instead of trying other mirrors or disabling TLS verification;
-and that API keys are placeholders, never printed, and never asked for.
+so it installs into user space.
+That an HTTP 403 is the egress proxy,
+so it gives the host and asks instead of trying other mirrors or disabling TLS verification.
+And that API keys are placeholders, never printed, and never asked for.
 
 #### Scenario: The refusals are there
 
@@ -199,8 +203,8 @@ Its `plugin.conf` SHALL declare what a push does for it, as "What a bundled harn
 
 ### Requirement: Claude Code follows its documentation
 
-The way the Claude Code harness installs its binary on each base, where it keeps its configuration and its state,
-and the endpoints it needs SHALL follow the documentation of Claude Code.
+The Claude Code harness SHALL follow the documentation of Claude Code in the way it installs its binary on each base.
+Where it keeps its configuration and its state, and the endpoints it needs, SHALL follow it too.
 
 #### Scenario: Its state persists
 
@@ -238,8 +242,9 @@ Its `plugin.conf` SHALL declare what a push does for it, as "What a bundled harn
 
 ### Requirement: Codex follows its documentation
 
-The way the Codex harness installs its binary on each base, where it keeps its configuration and its state,
-the variable it reads the key from, and the endpoints it needs SHALL follow the documentation of Codex.
+The Codex harness SHALL follow the documentation of Codex in the way it installs its binary on each base.
+Where it keeps its configuration and its state, the variable it reads the key from, and the endpoints it needs,
+SHALL follow it too.
 
 #### Scenario: The key goes to the API
 
@@ -275,7 +280,8 @@ what it copies in from the host, and what it removes.
 ### Requirement: The page of a harness names its saved state
 
 The page of each bundled harness SHALL say where oshbx saves its state on the machine,
-that a replacement sandbox gets it back, and which command removes it.
+that a replacement sandbox gets it back.
+It SHALL also say which command removes it.
 
 #### Scenario: The page of a harness
 
@@ -284,8 +290,8 @@ that a replacement sandbox gets it back, and which command removes it.
 
 ### Requirement: The README of the Claude Code harness names its profile
 
-The README of the Claude Code harness SHALL name the plugin that brings the profile of the harness,
-the entry of `pass` that holds the key, and the header the key goes in.
+The README of the Claude Code harness SHALL name the plugin that brings the profile of the harness.
+It SHALL name the entry of `pass` that holds the key, and the header the key goes in.
 
 #### Scenario: The names are there
 
@@ -294,8 +300,8 @@ the entry of `pass` that holds the key, and the header the key goes in.
 
 ### Requirement: The README of the Codex harness gives its profile
 
-The README of the Codex harness SHALL name the plugin that brings the profile of the harness,
-the entry of `pass` that holds the key, and the header the key goes in.
+The README of the Codex harness SHALL name the plugin that brings the profile of the harness.
+It SHALL name the entry of `pass` that holds the key, and the header the key goes in.
 
 #### Scenario: The names are there
 
@@ -331,8 +337,8 @@ Each README SHALL list what its harness still asks, which no setting removes.
 
 ### Requirement: The temporary directory and the home directory are open in every harness
 
-The agent SHALL edit, run and read under `/tmp` and under each other place the policy of the sandbox lets it write,
-and SHALL read the files of its home directory, in every bundled harness, without a question of permission.
+The agent SHALL edit, run and read under `/tmp` and under each other place the policy of the sandbox lets it write.
+It SHALL read the files of its home directory too, in every bundled harness, without a question of permission.
 
 #### Scenario: What the sandbox lets it write is open
 
@@ -379,10 +385,10 @@ The configuration of the host SHALL add to the bundled one and SHALL NOT replace
 ### Requirement: A layer extends or overrides the bundled configuration
 
 The README of each bundled harness SHALL give the place where a layer of the user adds configuration
-that extends the bundled one, and SHALL say how a later layer overrides the bundled one. oshbx SHALL put nothing of its
-own in that place.
-To add an MCP server, a plugin adds a file to the directory of the fixed list and runs each script of the fixed list
-that the layers before it installed.
+that extends the bundled one.
+It SHALL say how a later layer overrides the bundled one. oshbx SHALL put nothing of its own in that place.
+To add an MCP server, a plugin adds a file to the directory of the fixed list.
+It runs each script of the fixed list that the layers before it installed.
 It never writes the file the harness reads.
 Each README SHALL say how a plugin adds an MCP server.
 
@@ -423,10 +429,10 @@ Each README SHALL say what fails without each setting oshbx sets.
 
 ### Requirement: The fixed list of MCP servers
 
-The plugin of each bundled harness SHALL hold a script
-that writes the fixed list of MCP servers from the files of a directory of its own under `/etc`.
-The file name is the name of the server.
-The layer of the harness SHALL run the script.
+The plugin of each bundled harness SHALL hold a script that writes the fixed list of MCP servers.
+The list comes from the files of a directory of its own under `/etc`.
+The file name is the server's name.
+The layer of the harness SHALL run it.
 For Claude Code the directory is `/etc/claude-code/mcp` and the file is `/etc/claude-code/managed-mcp.json`.
 For OpenCode it is `/etc/opencode/mcp` and `/etc/opencode/opencode.json`.
 For Codex it is `/etc/codex/mcp` and `/etc/codex/requirements.toml`.
@@ -496,9 +502,10 @@ The list is the one setting of a harness apart from the three kinds of `The sett
 ### Requirement: The ask rules a plugin adds
 
 Each bundled harness SHALL have a directory of its own under `/etc` where a plugin adds a rule
-that makes the harness ask the user before the agent runs a command.
-The directory SHALL have one file for each plugin, named after the plugin,
-and a plugin that sorts later by name SHALL replace the file of an earlier one. oshbx SHALL put nothing of its own in
+that makes the harness ask the user.
+The harness asks before the agent runs a command.
+The directory SHALL have one file for each plugin, named after the plugin.
+A plugin that sorts later by name SHALL replace the file of an earlier one. oshbx SHALL put nothing of its own in
 that directory.
 
 #### Scenario: The place is empty
@@ -581,8 +588,8 @@ The build SHALL stop when a file holds another table.
 For OpenCode the directory SHALL be `/etc/opencode/ask`, and a file in it SHALL hold an array of statements of policy.
 The script of the fixed list SHALL write the statements of each file into the `policies` of
 `/etc/opencode/opencode.json`, after those of the fixed list.
-A statement with `deny` SHALL make OpenCode ask the user each time the agent runs the command it names,
-and the configuration of the host or of a project SHALL NOT lift it.
+A statement with `deny` SHALL make OpenCode ask the user each time the agent runs the command it names.
+The configuration of the host or of a project SHALL NOT lift it.
 The build SHALL stop when a file isn't a JSON array.
 
 #### Scenario: A rule is a statement of policy
@@ -607,8 +614,8 @@ The build SHALL stop when a file isn't a JSON array.
 
 ### Requirement: The README of a harness says how a plugin adds an ask rule
 
-The README of each bundled harness SHALL say how a plugin adds a rule that asks before a command:
-the directory of that harness, and the form of the rule in it.
+The README of each bundled harness SHALL say how a plugin adds a rule that asks before a command.
+It SHALL name the directory of that harness, and the form of the rule in it.
 
 #### Scenario: The README gives the place
 
@@ -619,10 +626,11 @@ the directory of that harness, and the form of the rule in it.
 
 The `plugin.conf` of `claude` SHALL hold `clean claude_clean`,
 a `copy` line that brings the configuration of the host in, and `check_image claude`.
-The `plugin.conf` of `codex` SHALL hold `clean codex_clean`, such a `copy` line, `after_push codex_trust $TARGET`,
-which marks the checkout trusted and, when it can't,
-says that Codex will ask at each session whether to trust the directory and how to trust it by hand,
-and `check_image codex`.
+The `plugin.conf` of `codex` SHALL hold `clean codex_clean`, such a `copy` line,
+`after_push codex_trust $TARGET` and `check_image codex`.
+The `after_push` hook marks the checkout trusted, and when it can't,
+it says that Codex will ask at each session whether to trust the directory.
+The message says how to trust it by hand.
 
 #### Scenario: The lines of claude
 
@@ -638,7 +646,8 @@ and `check_image codex`.
 
 - **WHEN** `oshbx_codex_trust` fails in the sandbox
 - **THEN** the warning of the failed `after_push` includes what the sandbox said:
-  that Codex will ask at each session whether to trust the directory, and how to trust it by hand
+  that Codex will ask at each session whether to trust the directory.
+  It also includes how to trust it by hand
 
 ### Requirement: The instructions reach the agent
 
@@ -670,17 +679,17 @@ and Codex at the end of the text of `/etc/codex/requirements.toml`.
 
 ### Requirement: Instructions on what the user sees
 
-`/etc/opencode/sandbox.AGENTS.md` SHALL say that the user is on the host and that the checkout is all they read,
-so that the agent points them at the checkout alone when it wants a file seen,
-and that a file to show goes into the checkout, at a path git doesn't ignore.
-It SHALL leave the directory of a plugin to the `instruct` lines of that plugin,
-because the directory of a plugin that is off isn't there.
+`/etc/opencode/sandbox.AGENTS.md` SHALL say that the user is on the host and that the checkout is all they read.
+That way the agent points them at the checkout alone when it wants a file seen.
+It SHALL say that a file to show goes into the checkout, at a path git doesn't ignore.
+It SHALL leave the directory of a plugin to the `instruct` lines of that plugin.
+The directory of a plugin that is off isn't there.
 
 #### Scenario: The user is on the host
 
 - **WHEN** someone reads `/etc/opencode/sandbox.AGENTS.md` in the image
-- **THEN** it says that the user is on the host and that the checkout is all they read,
-  and that a file to show goes into the checkout at a path git doesn't ignore
+- **THEN** it says that the user is on the host and that the checkout is all they read.
+  It says that a file to show goes into the checkout at a path git doesn't ignore
 
 #### Scenario: The directory of a plugin
 

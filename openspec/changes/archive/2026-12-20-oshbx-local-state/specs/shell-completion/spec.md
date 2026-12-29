@@ -91,10 +91,10 @@ A harness SHALL be a plugin that is on whose `plugin.sh` calls `oshbx_harness`.
 ### Requirement: The completion scripts
 
 The checkout SHALL hold a completion script for bash, one for zsh, and one for fish.
-The three SHALL offer the same words,
-and each script SHALL read the plugins that are on from `config` each time it completes a word,
-and tell a harness by the `oshbx_harness` line of its `plugin.sh`,
-in `plugins/` of the configuration folder or beside the entry point of oshbx.
+The three SHALL offer the same words.
+Each script SHALL read the plugins that are on from `config` each time it completes a word.
+It SHALL tell a harness by the `oshbx_harness` line of its `plugin.sh`.
+That file is in `plugins/` of the configuration folder or beside the entry point of oshbx.
 
 #### Scenario: The commands and the options in the completion
 

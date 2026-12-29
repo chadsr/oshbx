@@ -3,8 +3,8 @@
 ## Why
 
 The host side of oshbx used options that the GNU tools alone have
-(`cp --parents`, `tar --null`, `grep -z`, `sha256sum --status`),
-so it didn't run on Alpine, whose coreutils and findutils are busybox's.
+(`cp --parents`, `tar --null`, `grep -z`, `sha256sum --status`).
+It didn't run on Alpine, whose coreutils and findutils are busybox's.
 The runtime side turned out to be ten lines in four files.
 
 ## What changes

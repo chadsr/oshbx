@@ -26,9 +26,9 @@ With no credential plugin on while a profile that is on needs a credential, it S
 
 ### Requirement: A copy source that is missing
 
-For each `copy` line of a plugin that is on whose source isn't on the machine,
-`oshbx diagnose` SHALL print a note that gives the plugin and the path and says that the agent runs without it.
-The note SHALL NOT make `diagnose` fail.
+For each `copy` line of a plugin that is on whose source isn't on the machine, `oshbx diagnose` SHALL print a note.
+The note gives the plugin and the path, and says that the agent runs without it.
+It SHALL NOT make `diagnose` fail.
 
 #### Scenario: No configuration on the machine
 

@@ -9,8 +9,9 @@ oshbx SHALL ask the `credential` hook of the default credential plugin alone.
 Exit 0 prints the value, 1 means “this plugin” after the hook printed the remedy.
 Any other status stops the setup.
 The value is one line that isn't empty.
-A credential with `required: false` is the exception: when the hook gives none, `oshbx setup` SHALL go on,
-give the provider a value in its place and say that the credential is optional.
+A credential with `required: false` is the exception.
+When the hook gives none, `oshbx setup` SHALL go on.
+It SHALL give the provider a value in its place, and say that the credential is optional.
 
 #### Scenario: The default plugin gives the credential
 

@@ -8,7 +8,8 @@ Every bundled plugin SHALL have one page under `docs/src/plugins/`, listed in th
 that holds its documentation in full.
 A harness is a plugin, so its page is there with the others.
 The `README.md` in its directory SHALL be readable where oshbx is installed, without `docs/`:
-it SHALL say what the plugin adds and how to turn it on, and it SHALL NOT hold a relative link to `docs/`.
+it SHALL say what the plugin adds and how to turn it on.
+It SHALL NOT hold a relative link to `docs/`.
 
 #### Scenario: A new plugin
 

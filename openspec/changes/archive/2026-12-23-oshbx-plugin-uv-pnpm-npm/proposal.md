@@ -3,9 +3,9 @@
 ## Why
 
 A repository says what it needs in a lockfile: `uv.lock`, `pnpm-lock.yaml` or `package-lock.json`.
-In the sandbox the agent finds the lock and none of what it names,
-so the first thing every session does by hand is an install that the base can't even start:
-it has no Python and no Node.js.
+In the sandbox the agent finds the lock and none of what it names.
+The first thing every session does by hand is an install that the base can't even start.
+The base has neither Python nor Node.js in it.
 
 Nothing built on the host can stand in.
 A venv is bound to the interpreter of the host, and `node_modules` to its platform and its libc.
@@ -33,8 +33,8 @@ This change adds the three that install what a lockfile names, on every driver, 
   Where the image of the sandbox has no tool, as with `from=` or `template=` on an image without it,
   the warning says so.
 - **The install stays in the sandbox.**
-  `.venv` and `node_modules` go into the checkout, and git in the sandbox ignores them from then on:
-  a pull doesn't bring them, and the next push doesn't remove them.
+  `.venv` and `node_modules` go into the checkout, and git in the sandbox ignores them from then on.
+  A pull doesn't bring them, and the next push doesn't remove them.
 - **The cache of each tool comes back on the same platform.**
   `cache` lines name where each tool keeps what it downloads, the Pythons uv manages among them.
   A replacement sandbox starts with them.
@@ -42,14 +42,16 @@ This change adds the three that install what a lockfile names, on every driver, 
 - **Layers with the tool, built for the libc of the base.** uv and pnpm take their musl
   or glibc build from the base. pnpm and npm bring Node.js, which the scripts of the packages need.
   `check_image` runs each tool in the final image.
-- **Network rules per tool**, bound to the binary that downloads: PyPI and GitHub for uv,
-  the npm registry and nodejs.org for pnpm, and for npm through `node`, the process it downloads in.
+- **Network rules per tool**, bound to the binary that downloads.
+  PyPI and GitHub are for uv.
+  The npm registry and nodejs.org are for pnpm.
+  For npm, the rules go through `node`, the process it downloads in.
   The README of each shows the drop-in that adds a host or drops the rules that come with the plugin.
 - **Checks in CI**: the tools in the final image and the three layers on an image with glibc.
   For each plugin, CI also runs a real install whose cache a replacement sandbox runs from.
-- Non-goals: a session opened below the lockfile and an install without a lockfile,
-  as well as a cache shared between sandboxes, a Node of `.nvmrc`, `.node-version` or `engines`,
-  an instruction line for the agent, and a variable for an install.
+- Non-goals: a session opened below the lockfile and an install without a lockfile.
+  Also out are a cache shared between sandboxes and a Node of `.nvmrc`, `.node-version` or `engines`.
+  An instruction line for the agent and a variable for an install are out too.
 
 Nothing is **BREAKING**.
 

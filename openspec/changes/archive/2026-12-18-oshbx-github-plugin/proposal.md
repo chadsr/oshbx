@@ -19,8 +19,8 @@ and keeps it out of the sandbox. oshbx needs a plugin that turns that on, and of
   Turned off after a setup, the next session says to run `oshbx setup`,
   and the sandbox that oshbx makes after that doesn't get the provider.
 - **The checkout in the sandbox gets the `origin` of the host.**
-  After each push, `origin` in the checkout is the URL of the host without a user and a password,
-  and it isn't there when the host has none.
+  After each push, `origin` in the checkout is the URL of the host without a user and a password.
+  It isn't there when the host has none.
   `gh` reads the repository from it, with or without the plugin.
 
 Nothing is **BREAKING**.

@@ -5,9 +5,9 @@
 ### Requirement: The completion scripts
 
 The checkout SHALL hold a completion script for bash, one for zsh, and one for fish.
-The three SHALL offer the same words,
-and each script SHALL read the plugins from the plugins folder each time it completes a word,
-and tell a harness by the `oshbx_harness` line of its `plugin.sh`.
+The three SHALL offer the same words.
+Each script SHALL read the plugins from the plugins folder each time it completes a word.
+It SHALL tell a harness by the `oshbx_harness` line of its `plugin.sh`.
 
 #### Scenario: The commands and the options in the completion
 

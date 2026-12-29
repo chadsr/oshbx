@@ -1,22 +1,23 @@
 # Tasks
 
 The scenarios of `packaging` and of the new requirement of `verification` are checked by `packaging/stage.sh`
-and by the workflows, not by a bats file: the `package` job of a pull request is their test,
-since the packages are built and installed in CI alone.
+and by the workflows, not by a bats file.
+Their test is the `package` job of a pull request, since the packages are built and installed in CI alone.
 
 ## 1. The package definition
 
-- [x] 1.1 Write `packaging/nfpm.yaml`: `oshbx`, `arch: all`, `platform: linux`, `release: 1`,
-      the version from an environment variable, the MIT license, the homepage of the repository,
-      a contact address meant for publishing as the maintainer, the description of the README,
-      the staged tree under `/usr/share/oshbx`, `/usr/bin/oshbx` linked to `/usr/share/oshbx/oshbx`,
-      the three completion scripts linked to the paths the spec names,
-      `LICENSE` once more at `/usr/share/licenses/oshbx/LICENSE`, marked as a license file of the rpm,
-      and the dependencies and the suggestion of `openshell` that the spec names.
+- [x] 1.1 Write `packaging/nfpm.yaml`: `oshbx`, `arch: all`, `platform: linux` and `release: 1`.
+      The version comes from an environment variable.
+      Use the MIT license, the homepage of the repository and the description of the README.
+      The maintainer is a contact address meant for publishing.
+      Stage the tree under `/usr/share/oshbx`, with `/usr/bin/oshbx` linked to `/usr/share/oshbx/oshbx`.
+      Link the three completion scripts to the paths the spec gives.
+      Put `LICENSE` once more at `/usr/share/licenses/oshbx/LICENSE`, marked as a license file of the rpm.
+      The dependencies and the suggestion of `openshell` are those the spec gives.
       Add `/packaging export-ignore` to `.gitattributes`.
-      Verify that `hk check --all` passes,
-      and that the packages the nFPM step of task 3.1 makes from it have the contents, the links, the names,
-      the architecture and the dependency fields of the scenarios of `packaging`.
+      Verify that `hk check --all` passes.
+      Also verify that the packages the nFPM step of task 3.1 makes from it have what the scenarios of `packaging` say.
+      That is the contents, the links, the names, the architecture and the dependency fields.
 
 ## 2. The build script
 
@@ -28,13 +29,14 @@ since the packages are built and installed in CI alone.
 - [x] 2.2 Write the `check` half of `packaging/stage.sh`.
       It checks an installed package, on the runner after the deb and inside the Fedora step after the rpm.
       It takes the version to expect as its argument, where there is one.
-      It checks that `readlink -f /usr/bin/oshbx` prints `/usr/share/oshbx/oshbx`;
-      that `oshbx --version` exits with status 0 and prints that version, or any version where none is given;
-      that each of the three completion paths leads to its file under `/usr/share/oshbx/completions/`; and that bash,
-      zsh and fish offer the commands of oshbx from the scripts at those paths.
-      Verify that `hk check --all` passes, and, once the job of task 3.1 runs,
-      that the job fails when a dependency the package does not have is added on purpose,
-      and when a completion link is left out.
+      It checks that `readlink -f /usr/bin/oshbx` prints `/usr/share/oshbx/oshbx`.
+      `oshbx --version` must exit with status 0 and print that version, or any version where none is given.
+      Each of the three completion paths must lead to its file under `/usr/share/oshbx/completions/`.
+      Bash, zsh and fish must offer the commands of oshbx from the scripts at those paths.
+      Verify that `hk check --all` passes.
+      Once the job of task 3.1 runs, verify that it fails
+      when a dependency the package does not have is added on purpose.
+      It must fail too when a completion link is left out.
 
 ## 3. CI
 
@@ -65,9 +67,10 @@ since the packages are built and installed in CI alone.
 
 ## 5. The README
 
-- [x] 5.1 In `README.md`, add to Installation how a package is installed from the releases with `apt` and with `dnf`,
-      that the agents and plugins are linked from `/usr/share/oshbx` after that, that bash,
-      zsh and fish then complete `oshbx` with nothing sourced or linked, and how a release is verified:
+- [x] 5.1 In `README.md`, add to Installation how a package is installed from the releases with `apt` and with `dnf`.
+      Say that the agents and plugins are linked from `/usr/share/oshbx` after that.
+      Bash, zsh and fish then complete `oshbx` with nothing sourced or linked.
+      Also add how a release is verified:
       `sha256sum -c SHA256SUMS` and `gh attestation verify <package>` against the repository.
       Add to Uninstall how the packages are removed.
       Verify that `hk check --all` passes,
@@ -75,8 +78,8 @@ since the packages are built and installed in CI alone.
 
 ## Workflow follow-up
 
-- Check that the first run of Renovate after the change offers a bump of the nFPM image and of the Fedora image,
-  tag and digest together.
+- Check that the first run of Renovate after the change offers a bump of the nFPM image and of the Fedora image.
+  The tag and the digest move together.
 - Push an annotated tag `vX.Y.Z` for the first release.
   `git archive` fills the version in from an annotated tag alone.
   With a lightweight tag, `oshbx --version` prints `unknown`,

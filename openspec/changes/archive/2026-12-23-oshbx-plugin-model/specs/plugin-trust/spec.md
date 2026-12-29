@@ -10,9 +10,10 @@ A bundled plugin is trusted with oshbx.
 
 ### Requirement: The wants of a plugin
 
-The wants of a plugin SHALL be the lines that say what it asks for:
-each line of its conf and of the `*.conf` drop-ins of its drop-in directory, and, for a file that gives it something,
-one line: `profile <id>`, `network rules of PATH`, `layer <file>`, `sandbox <function>`,
+The wants of a plugin SHALL be the lines that say what it asks for.
+They are each line of its conf and of the `*.conf` drop-ins of its drop-in directory.
+A file that gives it something adds one line.
+That line is `profile <id>`, `network rules of PATH`, `layer <file>`, `sandbox <function>`,
 `host command NAME` after a `driver` line, `file <name>` for a file of another kind that oshbx reads,
 and `host code` when it has a `plugin.sh`.
 A profile that allows every MCP method SHALL add `mcp: every tool`.
@@ -128,8 +129,8 @@ each SHALL be asked on its own and a refusal SHALL stop nothing else.
 
 ### Requirement: A plugin the user refuses
 
-A plugin of the configuration folder that the user refuses to trust SHALL stay as it was, off or on,
-and `oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
+A plugin of the configuration folder that the user refuses to trust SHALL stay as it was, off or on.
+`oshbx plugins enable` SHALL then exit with status 1, with `config` naming the plugins the user agreed to.
 For one that stays on it SHALL say `oshbx plugins disable NAME`:
 the next command stops on it as "A command stops on a plugin that isn't trusted" says.
 Where no one can answer, the answer is no and oshbx names `oshbx plugins enable --yes NAME`.
@@ -153,7 +154,8 @@ Where no one can answer, the answer is no and oshbx names `oshbx plugins enable 
 ### Requirement: The trust is recorded
 
 oshbx SHALL record, under `<state>/trust/NAME` and for each plugin of the configuration folder it trusts,
-the wants it showed and a hash of every file of it that oshbx reads.
+the wants it showed.
+It SHALL also record a hash of every file of it that oshbx reads.
 Those are the conf with its drop-ins, the code, the profile, its network rules and the files of its image layer.
 A file oshbx doesn't read, as a `README.md`, doesn't count.
 A bundled plugin SHALL have no record.
@@ -191,12 +193,11 @@ A state folder it can't write to SHALL stop `oshbx plugins enable` before `confi
 
 ### Requirement: A command stops on a plugin that isn't trusted
 
-Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop,
-before anything of the plugins runs,
-when a plugin of the configuration folder that is on has no record or a different hash.
+Every command but `ls`, `halt`, `plugins`, `help`, `-v` and `completion` SHALL stop before anything of the plugins runs.
+It SHALL do so when a plugin of the configuration folder that is on has no record or a different hash.
 It SHALL give every such plugin, print the want lines added or removed since the record,
-and give the files that changed. and say to run `oshbx plugins enable` once with every name,
-or `oshbx plugins disable NAME` to turn one off.
+and give the files that changed.
+It SHALL say to run `oshbx plugins enable` once with every name, or `oshbx plugins disable NAME` to turn one off.
 It SHALL NOT ask there.
 
 #### Scenario: Never trusted
@@ -227,7 +228,8 @@ It SHALL NOT ask there.
 ### Requirement: A plugin that is on and changed
 
 `oshbx plugins enable NAME` of a plugin of the configuration folder that is on SHALL ask again
-when its hash differs from the record, and write the record again when the user agrees.
+when its hash differs from the record.
+It SHALL write the record again when the user agrees.
 When nothing changed, or for a bundled plugin, it SHALL say the plugin is on already.
 
 #### Scenario: Changed while on

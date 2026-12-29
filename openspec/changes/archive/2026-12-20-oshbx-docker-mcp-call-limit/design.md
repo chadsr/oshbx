@@ -2,7 +2,8 @@
 
 ## Context
 
-Motivation is in proposal.md.
+The motivation is in proposal.md.
+It says what led to the change.
 
 Constraints on the approach:
 
@@ -35,7 +36,7 @@ Constraints on the approach:
 
 - **The scripts of the fixed list copy a fragment unchanged.**
   The two of JSON put it in the object of its server,
-  and the one of Codex puts it in the table of its server in `managed_config.toml`.
+  and Codex puts it in the table of its server in `managed_config.toml`.
   `requirements.toml` gets the `identity` alone.
 
 - **No parser of JSON** is in the base.
@@ -82,14 +83,14 @@ tool_timeout_sec = 300
 
 - **The fragment is the place of the limit.**
   Each script copies a fragment unchanged into the file that its harness reads.
-  The limit is part of the definition of a server in the fixed list,
-  which `The settings oshbx may set` already gives as its exception, and the change doesn't edit a script of the list.
+  The limit is part of the definition of a server in the fixed list.
+  `The settings oshbx may set` already gives that as its exception, and the change doesn't edit a script of the list.
 - **A default in the scripts of the list was the other option.**
   Each script would add the limit to a fragment that gives none.
   For Codex that is a line.
-  For OpenCode and Claude Code it's text surgery on JSON in `sh`, with no parser:
-  the script would have to find whether a fragment has a `timeout` of its own at the top level,
-  and insert a key after its first `{`.
+  For OpenCode and Claude Code it's text surgery on JSON in `sh`, with no parser.
+  The script would have to find whether a fragment has a `timeout` of its own at the top level.
+  Then it would insert a key after its first `{`.
   A match on the text alone also finds the key in a nested object or in a string.
   Such a server then runs without the limit.
   The default adds a fourth exception to `The settings oshbx may set` and to its test.

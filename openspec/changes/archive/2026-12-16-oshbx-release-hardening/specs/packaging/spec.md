@@ -37,8 +37,8 @@ Like a package, it SHALL be signed and listed in `SHA256SUMS`.
 
 A release SHALL include `SHA256SUMS`, the SHA-256 of the packages,
 of the tarball and of each `<file>.sigstore.json` but its own.
-Next to each package, next to the tarball and next to `SHA256SUMS`, it SHALL include `<file>.sigstore.json`,
-a Sigstore bundle with the signature of that file, made under the identity of the release workflow.
+Next to each package, next to the tarball and next to `SHA256SUMS`, it SHALL include `<file>.sigstore.json`.
+That is a Sigstore bundle with the signature of that file, made under the identity of the release workflow.
 It SHALL include one attestation with the SLSA build provenance of each file listed in `SHA256SUMS`,
 signed in the job that built those files.
 

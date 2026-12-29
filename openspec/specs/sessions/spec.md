@@ -3,17 +3,19 @@
 ## Purpose
 
 A session is one run of a harness.
-The requirements below cover what happens before it starts and after it ends,
-the locks that keep commands and sessions from working against each other,
-and more than one harness side by side in one sandbox.
+The requirements below cover what happens before it starts and after it ends.
+They cover the locks that keep commands and sessions from working against each other.
+More than one harness side by side in one sandbox is covered too.
 
 ## Requirements
 
 ### Requirement: The sequence of a session
 
-A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date, push, release the sync lock,
-and run the harness in the sandbox with the directory the user named as its working directory. oshbx SHALL make
-that directory first when the upload left it out, as one that is gitignored or empty.
+A session SHALL take its locks, run the `session_pre` hooks, bring the sandbox up to date,
+push and release the sync lock.
+Then it SHALL run the harness in the sandbox with the directory the user named
+as its working directory. oshbx SHALL make that directory first when the upload left it out,
+as one that is gitignored or empty.
 At the end it SHALL pull and stop the sandbox.
 
 #### Scenario: In that order
@@ -29,10 +31,10 @@ At the end it SHALL pull and stop the sandbox.
 
 ### Requirement: Bringing the sandbox up to date
 
-Before the push, a session SHALL check that the profiles are as `oshbx setup` left them,
-that the gateway runs the compute driver of the plugin that is on, when the plugin declares one,
-that the command of that compute driver is there, that the image is current, and that the sandbox exists, runs,
-and matches its layout marker.
+Before the push, a session SHALL check that the profiles are as `oshbx setup` left them and that the image is current.
+It SHALL check that the gateway runs the compute driver of the plugin that is on, when the plugin declares one.
+That compute driver's command SHALL be there too.
+The sandbox too SHALL exist, run, and match its layout marker.
 
 #### Scenario: A profile changed
 
@@ -111,8 +113,8 @@ A command that finds the lock taken SHALL wait up to 60 seconds, then stop and s
 ### Requirement: The session lock
 
 A session SHALL hold the lock `<sandbox>.<harness>.<pid>.lock` for its whole run, and remove it when it ends.
-It SHALL take it under the sync lock,
-so that a session which waits has no lock of its own and isn't taken for one
+It SHALL take it under the sync lock.
+That way a session which waits has no lock of its own and isn't taken for one
 that runs. oshbx SHALL sweep stale unlocked session lock files under the sync lock.
 
 #### Scenario: A session runs
@@ -255,8 +257,9 @@ Edits made on the host arrive in the sandbox at the next start that pushes.
 ### Requirement: More than one session of the same harness
 
 A second session of the same harness on the same repository SHALL join the running sandbox under the same rules
-as another harness: it pulls without uploading and never rebuilds nor replaces the sandbox,
-and it leaves the sandbox up while the first session still runs.
+as another harness.
+It pulls without uploading and never rebuilds nor replaces the sandbox.
+It leaves the sandbox up while the first session still runs.
 
 #### Scenario: The same harness twice
 

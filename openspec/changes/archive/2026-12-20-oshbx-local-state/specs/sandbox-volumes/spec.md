@@ -5,8 +5,8 @@
 ### Requirement: A persisted directory is saved on the machine
 
 `oshbx_persist DIR` SHALL declare a directory of the sandbox whose content oshbx keeps past the sandbox. oshbx SHALL
-save it as plain files under the directory of the state file, in `<sandbox>.state/<DIR>`, and SHALL put a saved copy
-into a sandbox it creates before its first session starts.
+save it as plain files under the directory of the state file, in `<sandbox>.state/<DIR>`.
+It SHALL put a saved copy into a sandbox it creates before its first session starts.
 
 #### Scenario: The sessions and the history
 
@@ -115,7 +115,7 @@ It SHALL say so, and name `oshbx rebuild <dir>` as the way to put the copy into 
 ### Requirement: A failed restore removes the sandbox
 
 When oshbx can't put a copy into a sandbox it created, or the sandbox contains fewer files than the copy,
-oshbx SHALL delete that sandbox and stop with the error.
+that is an error. oshbx SHALL delete that sandbox and stop with the error.
 The copy SHALL stay, and the next run SHALL create the sandbox and try again.
 
 #### Scenario: The upload fails
@@ -184,8 +184,8 @@ which the README SHALL tell the user to set for a plugin that mounts a volume.
 #### Scenario: The gateway refuses
 
 - **WHEN** a plugin mounts a volume and the gateway refuses the configuration of the driver
-- **THEN** oshbx prints what OpenShell said and the two ways out, and exits with status 1:
-  allow the configuration of the driver in the gateway, or turn the plugin that mounts off
+- **THEN** oshbx prints what OpenShell said and the two ways out, and exits with status 1.
+  The ways are to allow the configuration of the driver in the gateway, or to turn the plugin that mounts off.
 
 ## REMOVED Requirements
 

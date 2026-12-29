@@ -4,8 +4,8 @@
 
 ### Requirement: The origin goes along
 
-After each push, each checkout in the sandbox SHALL have the `origin` of its repository on the host: its URL,
-without the user and the password that are in it.
+After each push, each checkout in the sandbox SHALL have the `origin` of its repository on the host.
+Its URL is the same, without the user and the password that are in it.
 Where the host has none, the checkout SHALL have none.
 What an agent made of `origin` before SHALL not remain.
 

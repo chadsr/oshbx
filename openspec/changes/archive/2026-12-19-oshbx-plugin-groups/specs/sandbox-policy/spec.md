@@ -21,4 +21,5 @@ and adds `network_policies:` with the entries of every `network.yaml` of the plu
 Its scenario was named for the agents-first order.
 
 **Migration**: None.
-`The policy is assembled at each start` replaces it.
+Users have nothing to do.
+The requirement `The policy is assembled at each start` replaces it.

@@ -3,8 +3,8 @@
 ## Purpose
 
 The one folder oshbx reads to know what's on.
-This document covers what oshbx checks there and how it chooses the harness of a run,
-and how every location oshbx uses resolves through the XDG variables.
+This document covers what oshbx checks there and how it chooses the harness of a run.
+It also covers how every location oshbx uses resolves through the XDG variables.
 It covers too how a bundled plugin is turned on and off.
 
 ## Requirements
@@ -13,7 +13,7 @@ It covers too how a bundled plugin is turned on and off.
 
 oshbx SHALL read its configuration from `${XDG_CONFIG_HOME:-$HOME/.config}/oshbx/` and from nowhere else:
 an optional `config` file, and the directories `plugins/` and `bases/`.
-A directory of `plugins/` is one plugin, of a group or of none, and oshbx loads it when `config` names it,
+A directory of `plugins/` is one plugin, of a group or of none. oshbx loads it when `config` names it,
 in place of a bundled plugin of the same name.
 `oshbx.with` is the one exception, a setting of one repository:
 oshbx SHALL read it from the local git configuration of that repository alone.
@@ -28,7 +28,8 @@ oshbx SHALL read it from the local git configuration of that repository alone.
 
 The plugins that are on SHALL be the names in the `plugins=` line of `config`,
 with blanks between the names. oshbx SHALL load them with the bundled plugins first
-and those of the configuration folder after, in name order within each, whatever the order of the line.
+and those of the configuration folder after.
+Each group is in name order, whatever the order of the line.
 A directory of `plugins/` alone, or a drop-in directory, SHALL turn nothing on.
 A plugin SHALL be on only through a `plugins=` line.
 
@@ -64,15 +65,14 @@ A plugin of the folder SHALL ask for its trust there once, as `plugin-trust` say
 #### Scenario: Another machine
 
 - **WHEN** the configuration folder is copied to a machine that has oshbx installed in another place
-- **THEN** the same plugins are on and the defaults are the same,
-  with no step by hand for a bundled plugin and one `oshbx plugins enable`,
-  with every name of a plugin of the folder that is on
+- **THEN** the same plugins are on and the defaults are the same, with no step by hand for a bundled plugin.
+  One `oshbx plugins enable` names every plugin of the folder that is on
 
 ### Requirement: oshbx never writes there
 
-oshbx SHALL NOT create, change or remove anything in the configuration folder, apart from `config`:
-the lines that `oshbx plugins enable`, `oshbx plugins disable` and `oshbx plugins GROUP default NAME` write in it,
-each in place of the line it replaces, with the comment at the end of the line kept.
+oshbx SHALL NOT create, change or remove anything in the configuration folder, apart from `config`.
+Only `oshbx plugins enable`, `oshbx plugins disable` and `oshbx plugins GROUP default NAME` write lines in it.
+Each goes in place of the line it replaces, with the comment at the end of the line kept.
 When `enable` or `disable` writes the `plugins=` line, it SHALL leave out a word that is no name and say so.
 Everything else in the folder, and how it got there, is the user's business.
 
@@ -153,8 +153,8 @@ It SHALL stop it whether or not a bundled plugin has the name.
 
 ### Requirement: An unknown setting stops oshbx
 
-oshbx SHALL stop, and give the setting and the file, on a line of `config` whose key it doesn't know,
-and on a key that is there twice.
+oshbx SHALL stop, and give the setting and the file, on a line of `config` whose key it doesn't know.
+It SHALL stop the same way on a key that is there twice.
 `oshbx plugins enable`, `disable` and `default` SHALL stop the same way and write nothing to `config`.
 
 #### Scenario: A misspelt setting
@@ -223,9 +223,9 @@ Agents share that folder by convention.
 
 ### Requirement: Globals for plugins
 
-oshbx SHALL define the configuration folder and the state folder once,
-and plugins SHALL read them as globals and not spell out a home path: `OSHBX_CFG`, `STATE_DIR`,
-and `OPENSHELL_CFG` for OpenShell's configuration root.
+oshbx SHALL define the configuration folder and the state folder once.
+Plugins SHALL read them as globals and not spell out a home path.
+Those are `OSHBX_CFG`, `STATE_DIR`, and `OPENSHELL_CFG` for OpenShell's configuration root.
 
 #### Scenario: A plugin finds the state folder
 
@@ -308,10 +308,10 @@ A name SHALL be a bundled plugin or a directory of `plugins/` of the configurati
 ### Requirement: The names enable refuses
 
 `oshbx plugins enable` SHALL report a name that is on and trusted as on already and leave the line as it is.
-Any other name it refuses SHALL stop the command with status 1 before anything is written,
-with one line that says what is wrong and how to fix it.
-It SHALL refuse a plugin with a `driver` line when one with a `driver` line is on already, and give the two,
-and a directory that holds none of the six files of a plugin.
+Any other name it refuses SHALL stop the command with status 1 before anything is written.
+One line says what is wrong and how to fix it.
+It SHALL refuse a plugin with a `driver` line when one with a `driver` line is on already, and give the two.
+It SHALL also refuse a directory that holds none of the six files of a plugin.
 
 #### Scenario: On already
 
@@ -373,21 +373,24 @@ and the line SHALL be as it was.
 ### Requirement: The overview
 
 `oshbx plugins` SHALL print one line per bundled plugin, per plugin of `plugins/` of the configuration folder,
-and per name in the `plugins=` line that is a name, and exit with status 0.
-A line SHALL give the group (`harness`, `credential` or `plugin`), `on` or `off`, the default, the name,
-and where it comes from: `bundled`, or the path of the entry of the configuration folder.
+and per name in the `plugins=` line that is a name.
+It SHALL exit with status 0.
+A line SHALL give the group (`harness`, `credential` or `plugin`), `on` or `off`, the default and the name.
+It SHALL give where it comes from: `bundled`, or the path of the entry of the configuration folder.
 
 #### Scenario: On and off
 
 - **WHEN** `config` holds `plugins=docker mine` and `plugins/mine` is a directory of the configuration folder
-- **THEN** the lines of `docker` and `mine` come first and say `on`, the one of `docker` says `bundled`,
-  the one of `mine` gives its path in the configuration folder, and every other bundled one says `off` and `bundled`
+- **THEN** the lines of `docker` and `mine` come first and say `on`.
+  The one of `docker` says `bundled`, the one of `mine` gives its path in the configuration folder.
+  Every other bundled one says `off` and `bundled`
 
 #### Scenario: The order
 
 - **WHEN** `oshbx plugins` runs
-- **THEN** among those on, and among those off, the harnesses come first, then the credential plugins,
-  each in name order, then the plugins of no group in name order, and a name has one line
+- **THEN** among those on, and among those off, the harnesses come first and then the credential plugins,
+  each in name order.
+  Then come the plugins of no group, in name order, and a name has one line
 
 #### Scenario: A harness the user wrote
 
@@ -402,8 +405,8 @@ and where it comes from: `bundled`, or the path of the entry of the configuratio
 
 ### Requirement: plugins runs before the plugins load
 
-`oshbx plugins`, and its `enable`, `disable`, `wants` and `<group> default` words, SHALL run while nothing is sourced:
-they SHALL run without sourcing any `plugin.sh`,
+`oshbx plugins`, and its `enable`, `disable`, `wants` and `<group> default` words, SHALL run while nothing is sourced.
+They SHALL run without sourcing any `plugin.sh`,
 and tell a plugin's group from a line of its `plugin.conf` or of its `plugin.sh`.
 They SHALL read `harness=`, `credential=` and `plugins=` from `config` alone:
 a setting oshbx doesn't know SHALL not stop them.
@@ -425,10 +428,10 @@ a setting oshbx doesn't know SHALL not stop them.
 
 ### Requirement: The default of a group
 
-When oshbx needs the default of a group, it SHALL take the plugin that `config` names when it's of that group and on,
-and else the one plugin of the group that is on, when there is one.
-With two or more of the group on and none named, oshbx SHALL stop, name them,
-and say to run `oshbx plugins GROUP default NAME`.
+When oshbx needs the default of a group, it SHALL take the plugin that `config` names when it's of that group and on.
+Else it SHALL take the one plugin of the group that is on, when there is one.
+With two or more of the group on and none named, oshbx SHALL stop,
+name them and say to run `oshbx plugins GROUP default NAME`.
 With none on, oshbx SHALL stop and say to run `oshbx plugins enable NAME`.
 
 #### Scenario: Named and on
@@ -515,9 +518,9 @@ A plugin of another group SHALL stop it, and the command SHALL name the plugins 
 
 ### Requirement: The default in the overview
 
-The overview SHALL say `set` for the plugin that `config` names as the default of its group,
-`auto` for a plugin that is the only one of its group that is on when `config` names none,
-and `-` for every other plugin.
+The overview SHALL say `set` for the plugin that `config` names as the default of its group.
+It SHALL say `auto` for a plugin that is the only one of its group that is on when `config` names none.
+The overview says `-` for every other plugin.
 
 #### Scenario: The default column
 
@@ -529,10 +532,10 @@ and `-` for every other plugin.
 ### Requirement: The settings of config
 
 `config` SHALL hold `key=value` lines, one setting per line.
-The settings are `harness` (the default harness), `credential` (the default credential plugin), `plugins`
-(the plugins that are on, their names separated by blanks),
-`base` (the base image, falling back to bundled `bases/` when absent from the configuration folder), `from`
-(prebuilt image or rootfs archive), and `template` (OpenShell template).
+The settings are `harness` (the default harness), `credential` (the default credential plugin) and `plugins`
+(the plugins that are on, their names separated by blanks).
+`base` is the base image, falling back to bundled `bases/` when absent from the configuration folder.
+`from` is a prebuilt image or rootfs archive, and `template` is the OpenShell template.
 
 #### Scenario: A default harness
 
@@ -580,8 +583,9 @@ A session and a `rebuild` SHALL stop when no harness can be chosen.
 
 ### Requirement: The order of the lines of the overview
 
-The plugins that are on SHALL come first, then those that are off; in each, the harnesses, then the credential plugins,
-then the plugins of no group, each in name order, and the default of a group first in it.
+The plugins that are on SHALL come first, then those that are off.
+In each, the harnesses come first, then the credential plugins, then the plugins of no group, each in name order.
+The default of a group comes first in it.
 The columns SHALL line up whatever the length of a name.
 
 #### Scenario: On first
@@ -596,15 +600,16 @@ The columns SHALL line up whatever the length of a name.
 
 ### Requirement: The tier and the trust of a line
 
-A line of the overview SHALL end with the tier of the plugin, `code` when it has a `plugin.sh` and `data` otherwise,
-and with its trust: `trusted` for a bundled plugin or one with a record,
-`changed` when its hash differs from the record, `untrusted` when it is on and has no record, or `-` when it is off.
+A line of the overview SHALL end with the tier of the plugin: `code` when it has a `plugin.sh` and `data` otherwise.
+It SHALL end with its trust: `trusted` for a bundled plugin or one with a record.
+The trust is `changed` when its hash differs from the record.
+It is `untrusted` when the plugin is on and has no record, or `-` when it is off.
 The header of the overview SHALL name the two columns.
 
 #### Scenario: Three plugins
 
 - **WHEN** `docker` is bundled and on,
-  `mine` is a plugin of the configuration folder that is on and changed since it was trusted,
+  `mine` is a plugin of the configuration folder that is on and changed since it was trusted.
   `other` is one that is on and was never trusted, and `podman` is off
 - **THEN** the line of `docker` says `code` and `trusted`, the one of `mine` says `data` and `changed`,
   the one of `other` says `data` and `untrusted`, and the one of `podman` says `code` and `-`
@@ -621,8 +626,8 @@ The header of the overview SHALL name the two columns.
 ### Requirement: A drop-in directory in the overview
 
 The overview SHALL leave a drop-in directory out.
-It leaves out a directory of `plugins/` that is no plugin, or to a word of the `plugins=` line that is no name,
-and SHALL say that it left such a word out.
+It leaves out a directory of `plugins/` that is no plugin, or to a word of the `plugins=` line that is no name.
+It SHALL say that it left such a word out.
 The line of a plugin that has drop-ins SHALL say how many, as `bundled + 2 drop-ins`.
 
 #### Scenario: With drop-ins
@@ -647,11 +652,12 @@ The line of a plugin that has drop-ins SHALL say how many, as `bundled + 2 drop-
 
 ### Requirement: What disable removes
 
-`oshbx plugins disable NAME...` SHALL take one name or more, each matching `^[a-z][a-z0-9-]*$`,
-check every name before it writes, drop each from the `plugins=` line of `config` and from a `GROUP=` line
-that names it, and leave every directory of `plugins/` where it.
-For a plugin that brings a profile, it SHALL delete its provider from OpenShell and then the profile, say so,
-and warn with the command to run by hand when OpenShell fails.
+`oshbx plugins disable NAME...` SHALL take one name or more, each matching `^[a-z][a-z0-9-]*$`.
+It SHALL check every name before it writes,
+drop each from the `plugins=` line of `config` and from a `GROUP=` line that names it.
+The directories of `plugins/` are left where they are.
+For a plugin that brings a profile, it SHALL delete its provider from OpenShell and then the profile, and say so.
+When OpenShell fails, it SHALL warn with the command to run by hand.
 
 #### Scenario: A bundled plugin
 
@@ -677,8 +683,8 @@ and warn with the command to run by hand when OpenShell fails.
 
 - **WHEN** `oshbx plugins disable anthropic` runs and OpenShell holds the provider `anthropic`
 - **THEN** `config` doesn't name `anthropic`,
-  OpenShell no longer holds the provider `anthropic` nor the profile `anthropic`,
-  and oshbx says that it removed the provider `anthropic` and its credential, which oshbx doesn't print
+  OpenShell no longer holds the provider `anthropic` nor the profile `anthropic`. oshbx says
+  that it removed the provider `anthropic` and its credential, which oshbx doesn't print
 
 #### Scenario: No provider to remove
 
@@ -699,7 +705,8 @@ and warn with the command to run by hand when OpenShell fails.
 ### Requirement: The saved state of a plugin turned off
 
 When `oshbx plugins disable NAME` runs for a plugin that persists or caches a directory,
-oshbx SHALL say that what it saved stays and comes back when the plugin is turned on again.
+oshbx SHALL say that the saved directory stays.
+It comes back when the plugin is turned on again.
 
 #### Scenario: The saved state stays
 
@@ -709,8 +716,8 @@ oshbx SHALL say that what it saved stays and comes back when the plugin is turne
 ### Requirement: A name that is a word of the command
 
 `oshbx plugins enable` SHALL refuse a name that is a word of the plugins command
-(`enable`, `disable`, `wants`, `harness`, `credential`, `default`),
-with one line that says that a plugin can't be named like a word of `oshbx plugins`.
+(`enable`, `disable`, `wants`, `harness`, `credential`, `default`).
+One line says that a plugin can't be named like a word of `oshbx plugins`.
 
 #### Scenario: A word of the command
 

@@ -27,8 +27,8 @@ with nothing said for that repository.
   Its checkout ignores it as it ignores `.oshbx-sync-out/`.
   A pull brings nothing of it back: an edit the agent makes to it stays in the sandbox.
 - **A push stops when a path can't go in.**
-  That is a path that isn't there, one outside the repository or the repository itself,
-  and a pattern that is wildcards alone or under which git doesn't ignore a path.
+  That is a path that isn't there, one outside the repository or the repository itself.
+  Wildcards alone make a pattern that stops a push too, as does a path that git doesn't ignore under one.
   A pattern that matches a directory and nothing below it stops the push too.
   For a path a key names, the message says how to remove the key.
 - **A session that joins sends none of them** and says so before its agent starts.
@@ -45,9 +45,9 @@ None.
 ### Modified Capabilities
 
 - `push`: "What goes in" sends the paths that `--with` and `oshbx.with` name.
-  New requirements say where the paths go in and how git reads a pattern,
-  that the sandbox's checkout ignores them and which rules of the tree they keep,
-  and when a push stops on a path or on a pattern.
+  New requirements say where the paths go in and how git reads a pattern.
+  They say that the sandbox's checkout ignores them and which rules of the tree they keep.
+  They also say when a push stops on a path or on a pattern.
 - `pull`: "Ignored paths aren't pulled" covers a path a push sent.
 - `sessions`: "Joining a running sandbox" sends none of the paths `--with` names, and says so.
 - `command-interface`: "Usage" accepts `--with PATH` and `-w PATH`, repeatable,
