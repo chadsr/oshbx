@@ -187,8 +187,9 @@ snapshots:
 YAML
 }
 
-# The repository gets a package.json whose devEngines names Node 24, which pnpm fetches and pnpm run uses,
-# and the lockfile pnpm writes for it, with the build of Node for linux-x64-musl alone: the one the sandbox takes.
+# The repository gets a package.json whose devEngines names Node 24, which pnpm fetches and pnpm run uses.
+# It also gets the lockfile pnpm writes for it, with the build of Node for linux-x64-musl alone:
+# the one the sandbox takes.
 node_runtime_project() {
   cat >"$REPO/package.json" <<'JSON'
 {
@@ -316,7 +317,7 @@ in_sandbox() { (cd -- / && openshell sandbox exec "$NAME" --workdir "$TARGET" --
 # awk reads to the end, because the command fails on a closed pipe.
 sandbox_phase() { openshell sandbox get "$NAME" | awk '/Phase:/{p = $NF} END{print p}'; }
 
-# A deleted sandbox releases its container a moment later.
+# A deleted sandbox frees its container a moment after the delete.
 containers_gone() {
   local n=0
   while [[ -n "$("$DRIVER" ps -aq --filter "name=$1")" ]]; do

@@ -295,7 +295,7 @@ interrupted_pull() {
   local d="$BATS_TEST_TMPDIR/proj" sbx inode
   project proj a b z
   sbx="$(sb "$d")"
-  # Give a and b identical content so that the symlink target alone distinguishes them.
+  # Give a and b identical content. Then the symlink target alone tells them apart.
   printf 'same\n' >"$d/a"
   printf 'same\n' >"$d/b"
   ln -s a "$d/l"

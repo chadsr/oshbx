@@ -116,7 +116,7 @@ PLUGIN
   local d="$BATS_TEST_TMPDIR/proj" log="$BATS_TEST_TMPDIR/pull.log"
   project proj a
   echo agent >>"$(sb "$d")/a"
-  # Avoid bats run because capturing multi-megabyte failure output is slow.
+  # Avoid bats run. Capturing the failure output, which can be many megabytes, is slow.
   MOCK_EXEC_SAY=x MOCK_EXEC_SAY_REPEAT=2000000 oshbx "$d" pull >"$log" 2>&1 && return 1
   grep -q 'cannot read the changes' "$log"
   (($(wc -c <"$log") < 2500000))

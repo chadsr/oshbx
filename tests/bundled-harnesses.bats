@@ -27,7 +27,7 @@ through_replacement() {
   assert_output --partial "replacing $name"
   for dir in "${@:2}"; do assert_file_contains "$OSHBX_TEST_ROOT${dir#/sandbox}/session" 'a session'; done
 }
-# Print the bundled opencode or claude configuration as JSON, without comments.
+# Print the bundled opencode or claude configuration as JSON. Leave the comments out.
 bundled_config() {
   case "$1" in
   opencode) grep -v '^ *//' "$ROOT/plugins/opencode/image/opencode.jsonc" ;;
@@ -168,8 +168,8 @@ dockerfile_runs() {
     step=
   done <"$1"
 }
-# Print the text with /tmp, /etc and /usr/local under IMAGE. The paths move in two steps, so that the /tmp in a path
-# under IMAGE, which is in the temporary folder of the test, doesn't move again.
+# Print the text with /tmp, /etc and /usr/local under IMAGE. The paths move in two steps: the /tmp in a path
+# under IMAGE, which is in the test's temporary folder, doesn't move again.
 image_text() {
   local mark=$'\x01'
   sed -E -e "s#/(etc|tmp|usr/local)/#${mark}\\1/#g" -e "s#${mark}#$IMAGE/#g"
@@ -204,8 +204,8 @@ image_binary() {
   printf '#!/bin/sh\necho "$0 $* HOME=$HOME TMPDIR=$TMPDIR CODEX_HOME=${CODEX_HOME:-}" >>"%s/calls"\n%s\nexit %s\n' "$IMAGE" "$print" "$3" >"$IMAGE/usr/local/$1"
   chmod +x "$IMAGE/usr/local/$1"
 }
-# The build of the layer of $1 runs its binary for its version from /check, and fails unless it can: $2 tells the
-# RUN and $3 the binary under /usr/local.
+# The build of the layer of $1 runs its binary for its version from /check, and fails unless it can. $2 tells
+# the RUN and $3 the binary under /usr/local.
 assert_build_checks() {
   image_binary "$3" '' 0
   build_step "$1" "$2"
@@ -631,7 +631,7 @@ bundled_holds() {
     run listed_urls "${LIST_FILES[@]}"
     assert_success
     assert_equal '' "$output"
-    # OpenCode: the deny of every server is there, with no server allowed.
+    # OpenCode: the deny of every server is there. It blocks them all.
     if [[ "$h" == opencode ]]; then
       run jq -c '.policies' "${LIST_FILES[0]}"
       assert_output '[{"action":"mcp.use","effect":"deny","resource":"*"}]'
@@ -672,7 +672,7 @@ bundled_holds() {
     echo "plugins/$h"
     mcp_list "$h"
     mkdir -p -- "$LIST_DIR"
-    # The later plugin's layer overwrites the fragment of the earlier.
+    # The layer of the later plugin overwrites the fragment of the earlier one.
     fragment "$LIST_DIR" shared http://first.example/mcp
     fragment "$LIST_DIR" shared http://second.example/mcp
     run sh "$LIST_SCRIPT"
@@ -939,7 +939,7 @@ $(cat "$ASK_DIR/mine.toml")" "$(sed -n '/^# The fixed list of MCP servers$/,$p' 
   bundled_holds claude 'keys == ["env", "permissions", "sandbox", "skipDangerousModePermissionPrompt"]'
   assert_success
   assert_equal "$CODEX_SETTINGS" "$(bundled_codex)"
-  # The build writes only the sandbox instructions into requirements.toml.
+  # The build writes the sandbox instructions into requirements.toml. It leaves out the rest.
   run grep -E '> */etc/codex/requirements\.toml' "$ROOT/plugins/codex/image/Dockerfile"
   assert_success
   assert_output --regexp 'additional_developer_instructions'

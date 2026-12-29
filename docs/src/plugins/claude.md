@@ -68,8 +68,8 @@ The configuration of the host adds to it. oshbx sets these, and the file leaves 
   and `skipDangerousModePermissionPrompt` answers the warning of that mode.
   Without them, Claude Code asks before each edit and command, and its first session stops on the warning.
   `sandbox.enabled` is `false`.
-  Without it, a `settings.json` of the host that turns the sandbox of Claude Code on would stop each command,
-  because that sandbox can't start in this one.
+  Without it, a `settings.json` of the host that turns the sandbox of Claude Code on would stop each command.
+  That sandbox can't start in this one.
 - **What the sandbox needs to work.**
   `CLAUDE_CONFIG_DIR` is `readonly` in `/etc/profile.d/claude.sh` and points at the directory that holds the sessions.
   Without it, the sessions would stay in the sandbox.
@@ -86,8 +86,8 @@ No setting of oshbx removes what Claude Code asks by itself.
 That's the dialog on trusting the folder, the `AskUserQuestion` tool when Claude puts a question to you,
 and the MCP tools marked `requiresUserInteraction`.
 It's also the prompt before `rm` or `rmdir` on the checkout, on the home directory, or on a directory at the root.
-Without an answer for two minutes, that prompt denies the command and tells Claude what to do instead,
-and a session that nobody attends goes on.
+Without an answer for two minutes, that prompt denies the command and tells Claude what to do instead.
+A session that nobody attends goes on.
 
 A layer extends the bundled configuration with a file in `/etc/claude-code/managed-settings.d/`.
 A plugin of yours copies it there in its `image/Dockerfile`.
@@ -125,9 +125,11 @@ The layer installs the packages from npm, which gives one way for every base.
 The documentation names four hosts, `api.anthropic.com`, `claude.ai`, `platform.claude.com`, and `downloads.claude.ai`.
 A check of the network ran on 2.1.340: with the three other hosts unreachable, a session made one request.
 
-The sources are the pages on [setup](https://code.claude.com/docs/en/setup),
-[the .claude directory](https://code.claude.com/docs/en/claude-directory),
-[settings](https://code.claude.com/docs/en/settings),
-[managed settings](https://code.claude.com/docs/en/managed-settings), [memory](https://code.claude.com/docs/en/memory),
-[network configuration](https://code.claude.com/docs/en/network-config#network-access-requirements),
+The docs of Claude Code are the source of this page.
+Some are the pages on [setup](https://code.claude.com/docs/en/setup),
+[the .claude directory](https://code.claude.com/docs/en/claude-directory)
+and [settings](https://code.claude.com/docs/en/settings).
+The rest are the pages on [managed settings](https://code.claude.com/docs/en/managed-settings),
+[memory](https://code.claude.com/docs/en/memory),
+[network configuration](https://code.claude.com/docs/en/network-config#network-access-requirements)
 and [environment variables](https://code.claude.com/docs/en/env-vars).

@@ -26,8 +26,9 @@ common_setup() {
   # Physical, like the paths oshbx prints.
   BATS_TEST_TMPDIR="$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)"
   export HOME="$BATS_TEST_TMPDIR/home"
-  export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" TMPDIR="$BATS_TEST_TMPDIR/tmp"
-  mkdir -p -- "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$TMPDIR"
+  export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" TMPDIR="$BATS_TEST_TMPDIR/tmp" \
+    XDG_RUNTIME_DIR="$BATS_TEST_TMPDIR/run" MOCK_SANDBOX_ID=11111111-2222-3333-4444-555555555555
+  mkdir -p -- "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$TMPDIR" "$XDG_RUNTIME_DIR"
   OSHBX_CFG="$XDG_CONFIG_HOME/oshbx"
   OSHBX_STATE_DIR="$XDG_STATE_HOME/oshbx-sync"
   export OSHBX_TEST_ROOT="$BATS_TEST_TMPDIR/sandbox" OSHBX_TEST_SBOX="$BATS_TEST_TMPDIR/sandboxes"
@@ -105,6 +106,9 @@ made_sandbox() {
   printf 'dir=%s\ntarget=/sandbox/%s\nbranch=\nhost_head=\nbase_tree=\n' "$(real_path "$1")" \
     "$(sb_base "$1")" >"$OSHBX_STATE_DIR/$name.env"
   printf 'oshbx-sync=/sandbox/%s\n' "$(sb_base "$1")" >"$OSHBX_TEST_SBOX/$name.annotations"
+  printf '%s\n' "$MOCK_SANDBOX_ID" >"$OSHBX_TEST_SBOX/$name.id"
+  # Like the gateway, which keeps a directory per sandbox under $XDG_RUNTIME_DIR/os-s when it has one.
+  [[ ! -d "$XDG_RUNTIME_DIR/os-s" ]] || mkdir -p -- "$XDG_RUNTIME_DIR/os-s/s/$MOCK_SANDBOX_ID"
 }
 gone_checkout_state() {
   local tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
@@ -240,9 +244,10 @@ link_plugin() {
   mkdir -p -- "$OSHBX_CFG/plugins"
   ln -s -- "$2" "$OSHBX_CFG/plugins/$1"
 }
-# The bundled provider plugins, by name: another plugin may hold a profile.yaml next to a layer.
-# Rows hold name|variable|auth_style|header|host|path|binaries. The path is empty where the host serves that API alone.
 # shellcheck disable=SC2034  # the tests read it
+# The bundled provider plugins, by name: another plugin may hold a profile.yaml next to a layer.
+# Rows hold name|variable|auth_style|header|host|path|binaries, and the path is empty where the host serves
+# that API alone.
 PROVIDER_PLUGINS=(
   'anthropic|ANTHROPIC_API_KEY|header|x-api-key|api.anthropic.com||/usr/local/bin/claude, /usr/local/bin/opencode'
   'zai-coding-plan|ZAI_CODING_PLAN_API_KEY|bearer|authorization|api.z.ai||/usr/local/bin/opencode'
@@ -346,7 +351,7 @@ assert_not_called() {
 }
 forget_calls() { : >"$MOCK_LOG"; }
 
-# Make OpenShell list the sandbox of $1 alone: annotated with repository $2, in phase $3.
+# Make OpenShell list the sandbox of $1 alone. Its annotation is repository $2, and its phase is $3.
 listed() {
   local list
   list="$(jq -nc --arg name "$(sb_name "$1")" --arg repo "${2:-$1}" --arg phase "${3:-Stopped}" \

@@ -4,8 +4,9 @@ A plugin is a directory in `plugins/` of the configuration folder.
 Links to a directory elsewhere work too.
 A directory with a `plugin.conf` is enough: the conf says what the plugin mounts, keeps, copies and checks.
 `plugin.sh` is needed for hooks alone, code oshbx runs on the host.
-Turn your plugin on with `oshbx plugins enable NAME`, which shows what it asks for and asks you to confirm it,
-since a plugin of your own runs with your rights.
+Turn your plugin on with `oshbx plugins enable NAME`.
+It shows what the plugin needs from you.
+It asks you to confirm it, since a plugin of your own runs with your rights.
 A directory in `plugins/` alone is off.
 The smallest ones, `plugins/skills` and `plugins/pass`, belong to the repository of oshbx and make good examples.
 
@@ -63,9 +64,9 @@ Both files change together the next time you agree to trust the plugin.
 - No plugin that starts sessions has the name of a command, nor the name `sync`.
   The lock of a session of it would match the lock of every sync.
 
-- oshbx tells the group of a plugin from two lines alone, read with `grep` and never sourced:
-  a `harness CMD` line of `plugin.conf` makes it a plugin that starts sessions,
-  and a line of `plugin.sh` that defines `<name>_credential()` makes it a credential plugin.
+- oshbx tells the group of a plugin from two lines alone, read with `grep` and never sourced.
+  A `harness CMD` line of `plugin.conf` makes it a plugin that starts sessions.
+  A line of `plugin.sh` that defines `<name>_credential()` makes it a credential plugin.
   Every other plugin is of no group.
 
 - A hook takes the form of a function named `<name>_<hook>`.
@@ -123,15 +124,15 @@ A plugin whose conf has a `driver` line may define optional `<name>_driver_*` ho
 - `driver_image_cleanup`, `driver_image_prune`, `driver_volumes_prepare`
 
 `lib/oshbx/compute_driver.sh` provides them to a plugin with a `driver` line, and a hook of the plugin replaces one.
-Of what a plugin declares, a driver hook deals with the volumes of `mount` lines alone:
-the checkouts and the directories a plugin keeps are plain directories of the sandbox.
+Of what a plugin declares, a driver hook deals with the volumes of `mount` lines alone.
+The checkouts and the directories a plugin keeps are plain directories of the sandbox.
 
 ### The lock descriptors
 
-The hooks run in the shell of oshbx,
-which holds the sync lock on file descriptor 7 and a session its lock on descriptor 9.
-A process a hook starts inherits both unless the hook closes them,
-so a hook that starts a process which keeps running after the command closes them for it, as `daemon 7>&- 9>&- &` does.
+The hooks run in the shell of oshbx.
+It holds the sync lock on file descriptor 7 and the lock of a session on descriptor 9.
+A process a hook starts inherits both unless the hook closes them.
+The hook closes them for a process that keeps running after the command, as `daemon 7>&- 9>&- &` does.
 
 ## The conf
 
@@ -146,18 +147,18 @@ Elsewhere `#` is a character of the value: `instruct Ask in #dev before you chan
 | `harness CMD [ARG...]` | What a session of the plugin runs in the sandbox. It makes the plugin one that starts sessions. At most once. |
 | `driver NAME` | The plugin as the compute driver `NAME`. At most one plugin with a `driver` line is on. |
 | `persist DIR` | A directory of the sandbox whose content lasts longer than the sandbox, saved as an archive at each pull |
-| `cache DIR` | Like `persist`, for what a tool installs: the archive is for one platform alone and a sandbox that lacks it starts without a warning that stops anything |
+| `cache DIR` | Like `persist`, for what a tool installs. The archive is for one platform alone, and a sandbox that lacks it starts without a warning that stops anything |
 | `mount VOLUME DIR [ro]` | The named volume at `DIR`, readonly with `ro`. It needs a driver plugin. |
 | `copy HOSTDIR SANDBOXDIR [ENTRY...]` | At each push, the entries `ENTRY...` of the host directory `HOSTDIR`, or the whole directory, copied into `SANDBOXDIR` |
-| `credential VAR PATH` | At `oshbx setup`, the one line of the host file `PATH` is the value of the credential `VAR`, and no credential plugin is asked for it |
+| `credential VAR PATH` | At `oshbx setup`, the one line of the host file `PATH` is the value of the credential `VAR`. That value comes without a credential plugin |
 | `clean FN` | Before the copies of a push, `oshbx_FN` of the `sandbox.sh` of the plugin runs in the sandbox |
 | `after_push FN [ARG...]` | After the copies of a push, `oshbx_FN` runs there with `ARG...` |
 | `check_image CMD` | After a build, `CMD --version` runs in the final image with no network. A failure stops oshbx. |
 | `instruct TEXT...` | A line a plugin that starts sessions tells its agent |
 | `diagnose URL [TEXT...]` | In `oshbx diagnose`, a check that `URL` answers an HTTP request. `TEXT...` is the remedy when it doesn't. |
 
-A key that may repeat runs its lines in the order of the files: the conf of the plugin,
-then its `*.conf` drop-ins in name order.
+A key that may repeat runs its lines in the order of the files.
+First comes the conf of the plugin, then its `*.conf` drop-ins in name order.
 
 ### Values the conf expands
 
@@ -172,8 +173,8 @@ A `$` in another form, as `$(...)` or `${NAME%x}`,
 stops oshbx before anything runs. oshbx prints the value and says what it can't expand.
 
 The variables of the expansion are those of the shell of oshbx when it loads the plugins.
-`$TARGET` and the other variables of a hook are set later, so they expand at one place alone:
-the arguments of `after_push`, which oshbx expands when the line runs.
+`$TARGET` and the other variables of a hook are set later.
+They expand at one place alone: the arguments of `after_push`, which oshbx expands when the line runs.
 There `$TARGET` is the directory of the repository in the sandbox.
 
 ### Refusals of the conf
@@ -196,25 +197,26 @@ The error gives the plugin, the file and the line, and ends with `oshbx plugins 
 
 - A plugin that starts sessions that has a `driver` line.
 
-- A path of `persist`, `cache`, `copy` and `mount` that isn't absolute and canonical after the expansion:
-  every segment is a name, and the path doesn't end in a slash.
+- A path of `persist`, `cache`, `copy` and `mount` that isn't absolute and canonical after the expansion.
+  Canonical means every segment is a name, and the path doesn't end in a slash.
   An `ENTRY` of `copy` is a name alone: no slash, `.` or `..`.
 
-- A directory that a plugin persists or caches outside `/sandbox`, or `/sandbox` itself;
-  the same directory persisted and cached, by one plugin or two; a directory that contains, or sits in,
-  one that a plugin persists, caches or mounts. oshbx prints the lines.
+- A directory that a plugin persists or caches outside `/sandbox`, or `/sandbox` itself.
+  The same directory persisted and cached, by one plugin or two, is refused too.
+  A directory that contains, or sits in, one that a plugin persists,
+  caches or mounts is refused as well. oshbx prints the lines.
 
 - A source of `copy` that isn't a directory below your home directory, after the expansion.
-  The home directory itself is refused, and so are `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.password-store`,
-  the configuration folder of OpenShell or of oshbx, the folder of the state of oshbx,
-  and any directory that contains one of them. oshbx follows a link in the path before it checks,
+  The home directory itself is refused, and so are `~/.ssh`, `~/.gnupg`, `~/.aws` and `~/.password-store`.
+  The configuration folder of OpenShell or of oshbx is refused too, as is the folder of the state of oshbx.
+  Any directory that contains one of them is refused as well. oshbx follows a link in the path before it checks,
   and prints what it refuses, naming the source.
 
 - A file of `credential` outside your home directory, after the expansion, or one that is there and is no regular file.
   The refused places are those of `copy`, and a link is followed the same way.
 
-- A `clean` or `after_push` line whose `FN` isn't the plugin's name, or that name, `_` and more,
-  and no function `oshbx_FN` of that name in the `sandbox.sh` of the plugin or in a `*.sh` drop-in.
+- A `clean` or `after_push` line whose `FN` isn't the plugin's name, or that name, `_` and more.
+  Also such a line when no function `oshbx_FN` of that name is in the `sandbox.sh` of the plugin or in a `*.sh` drop-in.
 
 - A `diagnose URL` that isn't `http` or `https` at an address that is loopback, private, link-local or unique-local.
   The check talks to the host alone, never to a machine on the internet.
@@ -287,8 +289,8 @@ A `description` line replaces the one of the conf.
 A key that may repeat, alone on a line, resets it: every line of that key read before is dropped.
 `network` alone resets the network rules of the plugin, as [Network rules](#network-rules) says.
 `persist`, `cache`, `mount`, `copy`, `credential`, `instruct` and `diagnose` may be reset.
-`clean`, `after_push` and `check_image` alone stop oshbx, which says to write the line to run instead:
-what a plugin runs is changed by a plugin that replaces it whole.
+`clean`, `after_push` and `check_image` alone stop oshbx, which says to write the line to run instead.
+A plugin that replaces it whole changes what a plugin runs.
 Every refusal of the conf applies to a drop-in, and the error gives the drop-in.
 
 ```text
@@ -309,7 +311,7 @@ bash that defines the hooks of the plugin and nothing that runs while it's read.
 after the `plugin.sh` of the plugin, in name order, and a hook defined again replaces the one before.
 It checks each with `bash -n` while the plugins load, and a syntax error stops oshbx the same way.
 
-A `profile.yaml` in a drop-in directory is the profile of the plugin in place of its own,
+A `profile.yaml` in a drop-in directory replaces the profile of the plugin,
 and gives one to a plugin that has none. oshbx reads it whole and merges nothing, since it cuts no YAML.
 It stops following the profile of the plugin: when a new release changes that one, compare it with yours.
 
@@ -418,8 +420,9 @@ The [github](plugins/github.md) plugin shows a layer that does it for the three.
 
 `instruct TEXT...` adds a line to what a plugin
 that starts sessions tells its agent. oshbx gathers the lines of every plugin that is on, in load order,
-each under a heading with the plugin's name, into one file, `oshbx-instructions.md`,
-which the layer of each bundled plugin that starts sessions delivers to its agent, after the text of oshbx:
+each under a heading with the plugin's name.
+All of it goes into one file, `oshbx-instructions.md`.
+The layer of each bundled plugin that starts sessions delivers the file to its agent, after the text of oshbx:
 
 - OpenCode lists `/etc/opencode/oshbx-instructions.md` in the `instructions` of `opencode.jsonc`.
 - Claude Code reads it at the end of `/etc/claude-code/CLAUDE.md`.
@@ -428,8 +431,8 @@ which the layer of each bundled plugin that starts sessions delivers to its agen
 A layer of another plugin can't deliver the lines,
 since the file is written into the layers of the plugins that start sessions alone.
 When every plugin that starts sessions lacks a layer,
-the agent never sees the lines. oshbx warns about it and names two places for them: the file of that agent on the host,
-or a drop-in with `instruct` alone that ends them.
+the agent never sees the lines. oshbx warns about it and names two places for them.
+One is the file of that agent on the host, the other a drop-in with `instruct` alone that ends them.
 
 ## Network rules
 
@@ -480,7 +483,8 @@ and `mise.d/20-mine.yaml` then holds the entries you keep, whose keys start with
 `persist DIR` declares a directory of the sandbox whose content must last longer than the sandbox.
 `DIR` is a plain directory of the sandbox under `/sandbox`,
 which the agent can move or remove. oshbx saves it as an archive on the machine at the end of each pull
-that started the sandbox, and a new sandbox gets it back.
+that started the sandbox.
+A new sandbox gets it back.
 `cache DIR` declares the same for what a tool installs.
 Its archive is for the platform of the sandbox alone, and a sandbox that can't get it back starts without it,
 with a warning.
@@ -488,13 +492,13 @@ with a warning.
 what a failed save or restore does, and which command removes them.
 
 The sandbox needs `tar` and `gzip` to save a directory.
-Without one, the save fails with a message that says so and gives two ways out: add it to the image of the sandbox,
-or end what the plugin keeps with a drop-in that holds `persist` alone.
+Without one, the save fails with a message that says so and gives two ways out.
+Add it to the image of the sandbox, or end what the plugin keeps with a drop-in that holds `persist` alone.
 
 `mount VOLUME DIR [ro]` mounts `VOLUME` at `DIR`, readonly with `ro`.
 It makes a missing volume when it makes the sandbox.
-A volume that oshbx makes gets the labels OpenShell asks of a volume that a sandbox may mount,
-and one that exists already keeps its owner.
+A volume that oshbx makes gets the labels OpenShell asks of a volume that a sandbox may mount.
+One that exists already keeps its owner.
 
 The volumes come to OpenShell as the configuration of its compute driver, via a driver plugin, such as `plugins/docker`.
 For that, the gateway needs `allow_driver_config = true`, which [Volumes](configuration.md#volumes) explains.
@@ -539,8 +543,8 @@ A plugin adds, and never edits a file another plugin owns.
 
 - The directory of a plugin and every file it declares are its own: conf, hooks, layer, network rules and profile.
 
-- The directory a volume is mounted at belongs to the plugin that mounts it,
-  and a directory that is kept or cached belongs to the plugin that declares it.
+- The directory a volume is mounted at belongs to the plugin that mounts it.
+  A directory that is kept or cached belongs to the plugin that declares it.
   No two plugins keep or mount a directory that contains the other's, and oshbx stops before anything runs when two do.
 
 - A change of yours to a plugin someone else releases is a drop-in, which the plugin's own updates never touch.
@@ -557,8 +561,8 @@ What it saved for the plugin stays, and comes back when the plugin is turned on 
 A base of your own, `bases/<name>/`, and its drop-in directory build without a question: oshbx asks for a plugin alone.
 
 A bundled plugin is trusted with oshbx: it came with it.
-Its drop-in directory isn't, since a drop-in may copy a directory of the host in,
-open a host and widen what an agent may call.
+Its drop-in directory isn't.
+A drop-in may copy a directory of the host in, open a host and widen what an agent may call.
 When `oshbx plugins enable NAME` finds drop-ins there,
 it shows their lines and asks `Trust the drop-ins of NAME? [y/N]`, and records them under `<state>/trust/NAME.d`,
 as it records a plugin of the configuration folder.
@@ -568,9 +572,9 @@ After oshbx was updated, a plugin with drop-ins that is on asks once.
 A plugin of the configuration folder is your own or someone else's, and it runs with your rights.
 For that reason `oshbx plugins enable NAME` shows what it asks for, its wants,
 and asks `Turn NAME on? [y/N]` before it writes `config`.
-The wants are the lines of its conf and its conf drop-ins, and one line per file among these:
-its profile with its network rules, its layer with its functions for the sandbox, and a `driver` line,
-and `host code` when it has a `plugin.sh`.
+The wants are the lines of its conf and its conf drop-ins.
+One line per file follows for its profile with its network rules and for its layer with its functions for the sandbox.
+A `driver` line counts as one, and `host code` does too when it has a `plugin.sh`.
 `oshbx plugins wants NAME...` prints them for any plugin, on or off, and asks nothing.
 
 oshbx records what it showed you, with a hash of every file of the plugin that it reads, under `<state>/trust/NAME`.

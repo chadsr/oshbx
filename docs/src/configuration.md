@@ -90,8 +90,8 @@ It prints what OpenShell said and the two ways out: allow the configuration, or 
 ## Saved state
 
 The sessions and the configuration of an agent, and the tools that a plugin installs, must outlast the sandbox.
-A plugin declares them in its `plugin.conf`, with a `persist DIR` line for content that must come back in a new sandbox,
-and with a `cache DIR` line for what a tool installs.
+A plugin declares them in its `plugin.conf`, with a `persist DIR` line for content that must come back in a new sandbox.
+A `cache DIR` line is for what a tool installs.
 The bundled plugins `claude`, `codex` and `opencode` keep their sessions and configuration that way,
 and `mise` caches the tools it installs.
 
@@ -99,8 +99,8 @@ oshbx saves each directory as an archive on the machine,
 under `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.state<DIR>.tgz`.
 A sandbox that oshbx creates gets its saved state back before its first session starts.
 
-The save runs when the last session of a sandbox ends, at the end of a pull that started the sandbox,
-and before `oshbx discard`, `oshbx prune` or a replacement deletes the sandbox.
+The save runs when the last session of a sandbox ends and at the end of a pull that started the sandbox.
+It runs before `oshbx discard`, `oshbx prune` or a replacement deletes the sandbox.
 The pull saves whatever came of the tree.
 The pull before a push skips it, as does a pull beside a session that still runs.
 A directory that didn't change in a file or a link isn't saved again.
@@ -130,12 +130,13 @@ The archive is plain data. oshbx packs the directory with `tar` and `gzip` as it
 with its links and its file modes, and it leaves sockets out.
 Beside each archive, `<entry>.hash` holds the hash of the last save.
 
-The archive of a cache ends in `.<platform>.tgz`, with the architecture and the libc of the sandbox,
-because tools built for one don't run on another.
+The archive of a cache ends in `.<platform>.tgz`, with the architecture and the libc of the sandbox.
+Tools built for one of the two don't run on the other.
 An agent finds the directories again after oshbx replaces the sandbox, and a cache on the same platform alone.
 
-When the agent emptied a directory that has an archive on the machine, or put a link in its place,
-oshbx keeps the archive it has and names `oshbx rebuild <dir>` as the way to put it back.
+When the agent emptied a directory with an archive on the machine, or put a link in its place,
+oshbx keeps the archive it has.
+It names `oshbx rebuild <dir>` as the way to put it back.
 When a save fails, oshbx keeps the last archive and says so, naming `oshbx pull`,
 `oshbx discard` and `oshbx discard --state`.
 A cache that fails to arrive in a new sandbox starts without it, with a warning.
@@ -164,9 +165,9 @@ They form the half of the policy of a sandbox that doesn't depend on the enabled
 The base ends as a user with a fixed number, given by `USER 1000`, with `git` in it and `HOME=/sandbox`.
 `base=` in `config` selects the base.
 
-`bases/<name>.d/` extends a base as a [drop-in directory](writing-a-plugin.md#drop-ins) extends a plugin:
-an `image/` directory with a `Dockerfile` builds right after the base,
-and `*.yaml` files add network rules after the base's half of the policy.
+`bases/<name>.d/` extends a base as a [drop-in directory](writing-a-plugin.md#drop-ins) extends a plugin.
+An `image/` directory with a `Dockerfile` builds right after the base.
+`*.yaml` files add network rules after the base's half of the policy.
 It is for the base that `base=` names, or `alpine` without one.
 A directory `bases/<other>.d` whose name is no base makes oshbx warn once, with the fix.
 As a base of your own, it builds without a question: oshbx asks for a plugin alone.

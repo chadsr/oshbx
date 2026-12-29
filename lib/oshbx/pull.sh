@@ -13,7 +13,7 @@ fetch() {
   rm -rf -- "$out"
   down "$TARGET/.oshbx-sync-out" "$out" || return 1
   sx -- rm -rf -- "$TARGET/.oshbx-sync-out" || return 1
-  # Reject symlinks or special files from the untrusted sandbox output directory.
+  # Don't trust the sandbox output directory. Reject its symlinks and special files.
   [[ -z "$(find "$out" ! -type d ! -type f -print -quit)" ]] || return 2
   { read -r now c && read -r ff || true; } <"$out/.oshbx-sync-head" || return 3
   is_id "$now" && is_id "$c" || return 3
@@ -195,7 +195,7 @@ undone() {
       # Keep the host version: the sandbox lacks the clean filter.
       BACK["$path"]=filtered
     elif [[ -n "${b}${h}" ]]; then
-      # The sandbox reverted uncommitted host work.
+      # The sandbox reverted the work of the host that wasn't committed.
       if [[ "$bm" != "$hm" && "$om" != "$hm" && "$nm" == "$hm" ]] ||
         [[ "$bo" != "$ho" && "$oo" != "$ho" && "$no" == "$ho" ]]; then BACK["$path"]=undone; fi
     fi
@@ -652,7 +652,7 @@ pull_tree() {
       return 1
     }
   fi
-  # Leave out ignored additions that aren't committed. Committed ones arrive and are checked after.
+  # Leave out ignored additions that aren't committed. The committed ones arrive later, and get checked then.
   while IFS= read -r -d '' rec; do E_T["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "${c}^{tree}")
   GIT_INDEX_FILE="$WORK/goal" git read-tree "$goal" || bad=x
   while IFS= read -r -d '' path; do
@@ -775,7 +775,7 @@ pull_tree() {
         { rm -f -- "$path" 2>/dev/null || rmdir -- "$path" 2>/dev/null; } &&
           mkdir -p -- "$(dirname -- "$path")" && cp -pRP -- "$WORK/before/$path" "$path" || true
       done
-      # Verify only after all copies: a later restore can complete an earlier directory.
+      # Verify at the end, once all copies ran. A later restore can fill an earlier directory.
       for path in "${paths[@]}"; do
         if [[ -e "$WORK/before/$path" || -L "$WORK/before/$path" ]] && ! as_before "$path" "$WORK/before/$path"; then
           lost+=("$path")
@@ -838,12 +838,13 @@ pull_tree() {
     if [[ -n "$ff" && ("$(git rev-parse HEAD)" == "$head0" || "$(git rev-parse HEAD)" == "$tip") &&
       "$(git rev-parse --abbrev-ref HEAD)" == "$branch0" ]] && ! git rev-parse -q --verify MERGE_HEAD >/dev/null &&
       ! git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && ! git rev-parse -q --verify REVERT_HEAD >/dev/null &&
+      ! git rev-parse -q --verify REBASE_HEAD >/dev/null &&
       ((half == 0)) && git merge-base --is-ancestor "$head0" "$tip" && git reset -q "$tip"; then
       echo "  fast-forward $branch0 to $tip"
     else
-      echo "  $branch0 not fast-forwarded (a merge is in progress, the branch moved since launch, a file is both" \
-        "staged and modified here, or the sandbox's commits sit elsewhere). Commits kept in ${ref#refs/}:" \
-        "git merge ${ref#refs/}. Changes applied uncommitted"
+      echo "  $branch0 not fast-forwarded (a merge or a rebase is in progress, the branch moved since launch, a file" \
+        "is both staged and modified here, or the sandbox's commits sit elsewhere). Commits kept in ${ref#refs/}:" \
+        "git merge ${ref#refs/} once the changes applied here are committed"
     fi
   elif [[ "$(git rev-parse HEAD)" != "$tip" ]]; then
     echo "  no new commits in the sandbox (it is at $(clean <<<"$tip")): $branch0 keeps its commit"
@@ -862,7 +863,7 @@ pull_tree() {
         IDX["${rec#*$'\t'}"]="${e% *}"
       done < <(git ls-files -s -z)
     fi
-    # Skip recording stages over a user's merge, nested repos, or unique staged versions.
+    # Leave out stages over a user's merge, nested repos, or unique staged versions. Keep them off the record.
     for path in "${!CONF[@]}"; do
       if [[ -z "$free" ]]; then
         SKIP["$path"]=x
@@ -940,7 +941,7 @@ pull_tree() {
 
 # Save the sandbox's worktree under a refs/oshbx-sync/*.discarded-* ref before discarding.
 keep_tree() {
-  local base head0 branch0 now="" c ff="" out="" ref fmt
+  local base head0 branch0 now="" c ff="" out="" ref fmt parent
   local empty
   empty="$(git hash-object -t tree --stdin </dev/null)"
   base=$empty head0=$empty branch0=""
@@ -958,6 +959,15 @@ keep_tree() {
   fetch || return 1
   [[ -s "$out/worktree.pack" ]] || return 0
   git index-pack --stdin <"$out/worktree.pack" >/dev/null 2>&1 || return 1
+  # On top of the checkout's last commit, so git log and git show reach the commits of the sandbox.
+  parent="$head0"
+  if [[ -f "$out/repo.bundle" ]]; then
+    git fetch -q "$out/repo.bundle" HEAD 2>/dev/null && parent="$(git rev-parse FETCH_HEAD)" || parent=""
+  fi
+  if [[ -n "$parent" ]] && git cat-file -e "$parent^{commit}" 2>/dev/null; then
+    now="$(git -c user.name=oshbx -c user.email=oshbx@invalid -c commit.gpgsign=false commit-tree "$now" -p "$parent" \
+      -m "oshbx: worktree of ${SANDBOX_NAME} at discard")" || return 1
+  fi
   ref="refs/oshbx-sync/$SANDBOX_NAME.discarded-$(date +%Y%m%d-%H%M%S)"
   git update-ref "$ref" "$now" && echo "  ${TARGET}: its tree is kept in ${ref}"
 }

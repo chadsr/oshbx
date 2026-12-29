@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Speaks MCP over streamable HTTP to a gateway, with bash alone: the base image has no curl.
+
 # usage: <url> <token> list
 #        <url> <token> call <tool> [arguments]
-# list prints the name of every tool, or the body when no name is in it. call prints what the tool gives back.
+
+# list prints the name of every tool, or the body when no name is in it, and call prints what the tool gives back.
+
 # Each argument is `key=value` with a JSON value, as `query="oshbx"`.
 # Prints one line per tool, or the answer of the call, then `status N` with the last HTTP status.
 set -euo pipefail
@@ -21,7 +24,7 @@ finish() {
   exit 0
 }
 
-# Undoes the chunked encoding of a body on stdin. Each chunk follows a line with its length in hex.
+# Undoes the chunked encoding of a body on stdin, where each chunk follows a line with its length in hex.
 # The read takes one byte at a time, because the head of busybox reads past the chunk on a pipe.
 dechunk() {
   local size

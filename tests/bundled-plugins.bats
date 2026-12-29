@@ -215,7 +215,7 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   assert_equal 'packages.example.org' "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //')"
 }
 
-# The plugin $1 on, and a session of proj whose command writes a file into each directory of the sandbox that follows,
+# The plugin $1 on, and a session of proj whose command writes a file into each sandbox directory that follows,
 # as an install would. The sandbox reports x86_64 on the libc of the machine.
 cached_session() {
   local dir body=''
@@ -423,7 +423,7 @@ after_upload() {
 
 @test "bundled-plugins: The lock file of the pnpm layer (Renovate updates pnpm): each executable is a dependency, not an optional one, and the lock file has an entry for each" {
   local dir name
-  # Renovate's regeneration of the lock file leaves an optional dependency out without a word.
+  # Renovate regenerates the lock file, and one optional dependency drops out of it. Renovate does not say so.
   for dir in "$ROOT"/plugins/*/image; do
     [[ -f "$dir/package-lock.json" ]] || continue
     run jq -e 'has("optionalDependencies")' "$dir/package.json"

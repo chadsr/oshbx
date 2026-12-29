@@ -160,7 +160,8 @@ profiles_current() {
 }
 
 # Returns 0 with the value, 1 when the plugin has none, 2 after the hook's own error, 3 on any other status.
-# Each status but 0 prints why first. A credential line of the conf gives the value before the hook is asked.
+# Each status but 0 prints why first, and a credential line of the conf gives the value before the hook
+# is asked.
 credential() {
   local name v rc=0 given="" e file
   local -a lines=()
@@ -248,7 +249,7 @@ setup() {
   work_dir
   # Clear stamp upfront so a partial setup never looks current.
   rm -f -- "$STATE_DIR/profiles.sha256"
-  # Run before providers so plugins can provision credentials first.
+  # Run before the providers. Plugins need to set up credentials first.
   run_hook setup_pre
   for profile in "${PROFILE_FILES[@]}"; do
     id="$(profile_id "$profile")"
@@ -274,7 +275,7 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
       rc=0
       val="$(credential "$var")" || rc=$?
       if ((rc != 0)); then
-        # The image reads the variable, and the provider gets a placeholder value instead.
+        # The image reads the variable. The provider gets a dummy in its place.
         ((rc == 1)) && profile_optional "$profile" "$var" || exit 1
         val=oshbx-none
         log "no ${var} for profile ${id}: the credential is optional"
@@ -286,7 +287,7 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
     if osx provider get "$id" >/dev/null 2>&1; then
       log "provider update: ${id}"
       (
-        # Guard export because bare `export` prints the entire environment.
+        # Guard the export. A bare `export` prints the entire environment.
         if ((${#create_env[@]})); then export "${create_env[@]}"; fi
         cd / && exec openshell provider update "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&- >/dev/null
       ) || die "provider update ${id} failed"

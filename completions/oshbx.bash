@@ -7,7 +7,7 @@ _oshbx_places() {
   _OSHBX_ROOT="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
 }
 
-# The directory that loads for plugin $1: the copy of the configuration folder, or else the bundled one.
+# The directory that loads for plugin $1: the copy of the configuration folder, or the bundled one.
 _oshbx_plugin_dir() {
   local d="$_OSHBX_CFG/plugins/$1"
   [[ -d "$d" ]] || d="$_OSHBX_ROOT/plugins/$1"
@@ -44,7 +44,7 @@ _oshbx_is_on() {
 }
 
 # The plugins of the group $1, read with grep alone. A plugin that starts sessions says so in its plugin.conf,
-# and a credential plugin defines the credential hook of its name in its plugin.sh.
+# and a credential plugin defines a hook of its name in its plugin.sh.
 _oshbx_group() {
   local name d
   while IFS= read -r name; do

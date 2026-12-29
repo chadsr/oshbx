@@ -41,7 +41,7 @@ credential_needed() {
 diagnose() {
   local profile id got e plugin src var
   DIAG_FAILED=0
-  # Bypass profiles() so diagnose keeps reporting all failures.
+  # Skip profiles() here. Diagnose then keeps reporting all failures.
   profile_files
   link "openshell CLI" "install the OpenShell CLI (the README of oshbx names what it needs on the host)" \
     command -v openshell || DIAG_FAILED=1

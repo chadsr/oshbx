@@ -106,8 +106,9 @@ Yours comes from the working tree, theirs from the tree of the sandbox, and the 
   The pull never touches your index to read your working tree.
 
 - The commits of the agent move your branch forward when they descend from the commit of the last push.
-  The way must be clear too, without a merge of your own or a file both staged and modified.
+  The way must be clear too, without a merge or rebase of your own or a file both staged and modified.
   Otherwise oshbx keeps them under `refs/oshbx-sync/<sandbox>`, and the message says so.
+  A fast-forward leaves what you had staged in the working tree, unstaged.
 
 - The pull refuses a sandbox whose history left the pushed commit behind.
   That happens after a reset, a checkout, or an amended commit.
@@ -168,6 +169,10 @@ See [Saved state](configuration.md#saved-state).
 
 - No pull brings back a path that git ignores, whatever way it went in.
   What the agent edits of such a path stays in the sandbox.
+
+- `oshbx pull` brings back neither a stash nor a branch the agent didn't merge.
+  Either one keeps the sandbox from being replaced, rebuilt or pruned, and the message names it.
+  `oshbx discard` doesn't save it, so deal with it in the sandbox first.
 
 - A command waits for the sync lock of a repository for up to a minute, then gives up.
 

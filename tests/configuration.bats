@@ -970,7 +970,7 @@ PLUGIN
   assert_failure
   assert_line "FAIL  driver: no compute driver plugin is on and config sets neither from= nor template=; run 'oshbx plugins enable docker', or set from= or template= in $OSHBX_CFG/config"
 
-  # Image layers without a builder driver.
+  # Image layers when the builder driver is absent.
   mkdir -p -- "$OSHBX_CFG/plugins/layered/image"
   plugins_on layered
   # shellcheck disable=SC2016  # the stub runs this
@@ -993,7 +993,7 @@ CONF
   assert_line "ERROR: the mount lines of mnt require a driver plugin that supports volumes: run 'oshbx plugins enable docker', or 'oshbx plugins disable mnt' to turn a plugin that mounts off"
   plugins_off mnt
 
-  # With from= alone, diagnose and a session succeed without calling docker.
+  # With from= alone, diagnose and a session succeed. They never call docker.
   forget_calls
   run oshbx "$d" diagnose
   assert_success

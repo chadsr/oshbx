@@ -15,7 +15,7 @@
 | `oshbx pull --force [dir]` | Pull even if the sandbox diverged from the pushed commit |
 | `oshbx stop [dir]` | Pull, then stop the sandbox |
 | `oshbx rebuild [dir]` | Rebuild the image and recreate the sandbox |
-| `oshbx discard [dir]` | Remove the sandbox, keeping unpulled changes under a git ref and what the plugins saved in it |
+| `oshbx discard [dir]` | Forget the sandbox, keeping unpulled changes under a git ref and what the plugins saved in it |
 | `oshbx discard --state [dir]` | The same, removing every directory oshbx saved for the sandbox |
 
 `oshbx rebuild` builds the whole chain again without the cache.
@@ -47,6 +47,7 @@ A word after one of these commands prints the usage.
 ## `oshbx setup`
 
 `oshbx setup` gives the sandboxes their credentials.
+A profile of OpenShell says which ones it needs.
 
 A profile is a `*.yaml` file in `~/.config/openshell/profiles/`, or the `profile.yaml` of an enabled plugin.
 For each credential that a profile names, the command takes the value from the default credential plugin.
@@ -55,8 +56,8 @@ A value never appears on a command line.
 
 The format of a profile comes from OpenShell:
 see its page on [profiles](https://docs.nvidia.com/openshell/latest/how-it-works/providers/profiles).
-A credential with `required: false` is optional: when the plugin doesn't give a value,
-the setup goes on and the provider gets a value in its place.
+A credential with `required: false` is optional.
+When the plugin doesn't give a value, the setup goes on and the provider gets a value in its place.
 
 Run `oshbx setup` again after you replace a key.
 It hands the new value to OpenShell, and sandboxes that run apply the update.
@@ -90,7 +91,8 @@ The command stops with an error when the gateway doesn't answer.
 
 `oshbx halt` stops every sandbox of oshbx that no session uses.
 Because OpenShell starts again every sandbox that ran when its gateway stopped,
-`oshbx halt` belongs in a script that runs at boot: a systemd unit on Linux, or a LaunchAgent on macOS.
+`oshbx halt` belongs in a script that runs at boot.
+That script is a systemd unit on Linux, or a LaunchAgent on macOS.
 
 ## `oshbx prune`
 

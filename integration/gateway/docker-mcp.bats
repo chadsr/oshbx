@@ -40,6 +40,7 @@ setup_file() {
   "$DRIVER" image inspect "$GATEWAY_IMAGE" >/dev/null 2>&1 ||
     fail "this file needs the image of the gateway: run '$DRIVER pull $GATEWAY_IMAGE' first"
   # The tests of the file run in parallel and the profile refers to one port. The file gets one gateway.
+
   # The command of the image itself ends in run: what follows are the arguments of run.
   # Without a list of servers: a gateway started with one lists none of the tools it adds to itself.
   "$DRIVER" run -d --name "$GATEWAY" -p "${GATEWAY_PORT}:${GATEWAY_PORT}" -e "MCP_GATEWAY_AUTH_TOKEN=$TOKEN" \

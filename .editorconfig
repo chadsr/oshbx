@@ -28,3 +28,6 @@ max_line_length = off
 # A line of a plugin.conf is one declaration.
 [plugins/*/plugin.conf]
 max_line_length = off
+
+[.vale.ini]
+max_line_length = off

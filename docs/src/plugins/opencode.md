@@ -76,8 +76,11 @@ as the `profile.yaml` of a bundled provider plugin shows.
 
 ## Customizing
 
-A layer extends the bundled configuration with `agents/`, `commands`, `skills/` and `plugins/` under `/etc/opencode`.
-A layer overrides the bundled configuration by replacing `/etc/opencode/opencode.jsonc`.
+A layer can add to the bundled configuration of OpenCode.
+It puts `agents/`, `commands`, `skills/` and `plugins/` under `/etc/opencode`.
+A layer can also override all of it.
+It does so when it replaces `/etc/opencode/opencode.jsonc`.
+Both ways are fine to use.
 
 Keep your personal tools, appends to `sandbox.AGENTS.md`
 and extra `network.yaml` hosts out of the directory of the plugin.

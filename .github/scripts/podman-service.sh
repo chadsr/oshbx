@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The driver reads the socket of the unit podman.socket, which needs a session the runner doesn't offer,
-# so the service is started by hand and its directory is given to the steps that follow.
+# The driver reads the socket of the unit podman.socket, which needs a session the runner doesn't offer.
+# The service is started by hand here, and its directory is given to the steps that follow.
 set -euo pipefail
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 mkdir -p -- "$XDG_RUNTIME_DIR/podman"

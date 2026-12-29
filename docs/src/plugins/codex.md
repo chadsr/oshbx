@@ -113,8 +113,8 @@ since a later layer replaces the file of an earlier one.
 The first has the table of each server, and the second the `identity` that allows it.
 Codex loads its MCP servers from that list alone.
 A server in the `config.toml` of your host doesn't load.
-A plugin adds one with a file in `/etc/codex/mcp/`, named after the server and in TOML,
-with the keys of the table of that server: a `url`, or a `command` for a server of stdio.
+A plugin adds one with a file in `/etc/codex/mcp/`, named after the server and in TOML.
+The file has the keys of the table of that server: a `url`, or a `command` for a server of stdio.
 Its `image/Dockerfile` copies the file and runs each script of the fixed list:
 
 ```dockerfile
@@ -145,9 +145,10 @@ The build runs the last one in the image.
 The source of Codex reads `rules/*.rules` and `hooks.json` from the folder of the configuration of each layer,
 which is where `/etc/codex/rules/` and `/etc/codex/hooks.json` come from.
 
-The sources are the pages on [configuration basics](https://developers.openai.com/codex/config-basic),
-[advanced configuration](https://developers.openai.com/codex/config-advanced),
-[the configuration reference](https://developers.openai.com/codex/config-reference),
-[authentication](https://developers.openai.com/codex/auth),
-[sandbox and approvals](https://developers.openai.com/codex/security),
+The docs of Codex are the source of this page.
+Some are the pages on [configuration basics](https://developers.openai.com/codex/config-basic)
+and [advanced configuration](https://developers.openai.com/codex/config-advanced).
+One is the page on [the configuration reference](https://developers.openai.com/codex/config-reference).
+The rest are the pages on [authentication](https://developers.openai.com/codex/auth),
+[sandbox and approvals](https://developers.openai.com/codex/security)
 and [AGENTS.md](https://developers.openai.com/codex/guides/agents-md).

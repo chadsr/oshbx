@@ -1,6 +1,7 @@
 /.bats
 /.rumdl_cache
 /.styles/*
+!/.styles/oshbx/
 !/.styles/config/
 /.styles/config/*
 /.styles/config/vocabularies/*

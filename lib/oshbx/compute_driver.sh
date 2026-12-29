@@ -171,12 +171,12 @@ compute_driver_create_args() {
 compute_driver_diagnose() {
   local dir="${OSHBX_PLUGIN_DIR#"$OSHBX_CFG/"}"
   dir="${dir#"$OSHBX_ROOT/"}"
-  # shellcheck disable=SC2034  # read by diagnose()
+  # shellcheck disable=SC2034  # set here, and read by diagnose() at the end
   link "$COMPUTE_DRIVER" "$1" "${@:2}" || DIAG_FAILED=1
   if [[ -n "$CFG_TEMPLATE" ]]; then
     echo "FAIL  template: template= cannot be used with ${dir}" \
       "(run 'oshbx plugins disable ${OSHBX_PLUGIN}' to use a template)"
-    # shellcheck disable=SC2034  # read by diagnose()
+    # shellcheck disable=SC2034  # set here, and read by diagnose() at the end
     DIAG_FAILED=1
     return 0
   fi

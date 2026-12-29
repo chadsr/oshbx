@@ -57,7 +57,7 @@ own_tree() (
   echo "$t"
 )
 
-# Snapshot worktree $1 into a scratch index without touching the agent's index, flattening nested repos.
+# Snapshot worktree $1 into a scratch index. Leave the agent's index alone, and flatten nested repos.
 worktree_tree() {
   cd "$1"
   gitdir=$(git rev-parse --absolute-git-dir)
@@ -113,7 +113,7 @@ prepare)
     grep -qxF "/$p" "$t/.git/info/exclude" 2>/dev/null || echo "/$p" >>"$t/.git/info/exclude"
   done
   rm -rf "$t/.oshbx-sync-out"
-  # Remove old submodule directories before plain-file upload replaces them.
+  # Remove old submodule directories first. The plain-file upload then replaces them.
   gitlinks "$t" >"$t/.git/oshbx-submodules"
   while IFS= read -r p; do
     [ "$p" != "" ] || continue
@@ -136,6 +136,9 @@ anchor)
 unsynced)
   worktree_tree "$1"
   git -C "$1" rev-parse HEAD
+  # A pull brings back neither a stash nor an unmerged branch, so both count as work.
+  git -C "$1" stash list
+  git -C "$1" for-each-ref --no-merged HEAD --format='%(refname:short)' refs/heads
   ;;
 # Args: $1 workdir, $2 base tree, $3 host head, $4 host branch, $5 host object format (empty on discard).
 snap)
@@ -184,8 +187,9 @@ has-checkout)
     echo yes
   else echo no; fi
   ;;
-# For each directory given, "<kind> <entries> <sockets> <hash>," one line each, in order: kind is dir, empty,
-# link or gone, entries counts everything under it with find, itself included, and sockets what tar leaves out.
+# For each directory given, "<kind> <entries> <sockets> <hash>," one line each. kind is dir, empty, link or
+# gone, entries counts everything under it with find, itself included, and sockets is what tar leaves out.
+
 # shortcut: a change of mode alone is not a change, add the mode to the listing when a plugin needs it.
 # cksum and readlink alone feed the hash, so an install that makes every alias link again saves nothing.
 probe)
@@ -209,7 +213,7 @@ probe)
     echo "$k $n $s $h"
   done
   ;;
-# The directory as one archive on stdout, its members relative to the parent of the directory.
+# The directory as one archive on stdout. Its members are relative to the parent of the directory.
 pack)
   need_tar_gzip pack
   (set -o pipefail) 2>/dev/null && set -o pipefail

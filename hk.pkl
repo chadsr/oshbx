@@ -103,11 +103,12 @@ steps = new Mapping {
   ["taplo-format"] = Builtins.taplo_format
   ["trailing-whitespace"] = Builtins.trailing_whitespace
   // Vale lints its arguments one at a time, so batch.
+  // Only errors fail; a bare vale shows the rest.
   ["vale"] = (Builtins.vale) {
     batch = true
     batch_min_files = 16
     check = new CommandSpec {
-      command = "vale {{ files }}"
+      command = "vale --minAlertLevel=error {{ files }}"
       effect = "read"
     }
     depends = "vale-sync"

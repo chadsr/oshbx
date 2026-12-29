@@ -61,9 +61,8 @@ A package on another host, such as a registry of your own, needs a rule of your 
 
 ### Rules of your own
 
-Write a `*.yaml` file in `pnpm.d/`, in the `plugins` directory of the oshbx config:
-oshbx adds its entries to the policy after the ones of the plugin's own `network.yaml`,
-and each key in it starts with `pnpm_`.
+Write a `*.yaml` file in `pnpm.d/`, in the `plugins` directory of the oshbx config. oshbx adds its entries to the policy
+after the ones of the plugin's own `network.yaml`, and each key in it starts with `pnpm_`.
 [Network rules](../writing-a-plugin.md#network-rules) says the form.
 
 To change an entry of the plugin, drop the entries of its file and write your own.

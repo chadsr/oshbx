@@ -36,7 +36,7 @@ stage_upload() {
   stage_dir "$PWD" ""
 }
 
-# Filter NUL-separated paths from stdin to real subdirectories under $1, as git lists nested repos by dir alone.
+# Filter NUL-separated paths from stdin to real subdirectories under $1. git lists nested repos by dir alone.
 own_repos() {
   local f
   while IFS= read -r -d '' f; do
@@ -194,7 +194,7 @@ with_path() {
   dir="$(dirname -- "$1")"
   [[ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" == "$2" ]] ||
     die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
-  # bash takes the last word itself, as basename implementations disagree on dir/.
+  # bash takes the last word itself. The basename tools disagree on dir/.
   [[ "$1" =~ ([^/]+)/*$ ]]
   rel="$(git -C "$dir" rev-parse --show-prefix)${BASH_REMATCH[1]}"
   [[ "$rel" != ".." ]] || die "not sending ${1}: it is outside the repository ${2}${3:+. $3}"
@@ -263,7 +263,7 @@ push() {
   rsh prepare "$TARGET" "$branch" "$commit" "$(git rev-parse --show-object-format)" "${WITH_HIDDEN[@]}"
   ((${#deleted[@]})) && sx --workdir "$TARGET" -- rm -rf -- "${deleted[@]}"
   stage_upload
-  # OpenShell refuses uploading an empty directory.
+  # OpenShell won't upload an empty directory. Upload only a stage with a file in it.
   if [[ -n "$(ls -A "$STAGE")" ]]; then up "$STAGE" "${TARGET%/*}" --no-git-ignore; fi
   # Removals come before installs, plugin by plugin in load order.
   if [[ -z "${SKIP_PUSH_HOOKS:-}" ]]; then
@@ -447,7 +447,7 @@ prune_one() (
       exit 0
     elif holds_work; then
       echo "skipped: ${SANDBOX_NAME}: it holds unsynced work or cannot be read. Run 'oshbx pull ${top}' to bring" \
-        "the work back, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it" >&2
+        "the work back, or 'openshell sandbox delete ${SANDBOX_NAME}' to drop it.$(unsynced_note)" >&2
       exit 0
     elif ! state_save; then
       # The only copy of what the plugins persist is in the sandbox.
@@ -471,7 +471,7 @@ prune_one() (
 # Remove the state files of $SANDBOX_NAME, but keep the saved plugin state.
 forget_state() {
   local f
-  # The file of the sync lock stays: this runs holding that lock on descriptor 7, and unlinking it would let the
+  # The file of the sync lock stays. This runs holding that lock on descriptor 7, and unlinking it would let the
   # next command lock another file.
   for f in "$STATE_DIR/$SANDBOX_NAME".*; do
     [[ -d "$f" || "$f" == *.sync.lock ]] || rm -f -- "$f"
@@ -572,8 +572,8 @@ checkout_ok() {
       "only letters, digits and - after that" >&2
     return 1
   fi
-  # Must sit directly under /sandbox/, an unmovable mount point, and without commas:
-  # the oshbx-sync annotation uses the name.
+  # Must sit directly under /sandbox/, an unmovable mount point. Keep commas out of the name,
+  # which the oshbx-sync annotation uses.
   if [[ ! "$4" =~ ^/sandbox/[^/,]+$ || "$4" == */. || "$4" == */.. ]]; then
     echo "WARNING: checkout $2 of plugin $1 is not synced: $4 is not a directory directly below /sandbox/" >&2
     return 1
