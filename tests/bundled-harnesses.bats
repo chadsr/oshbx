@@ -502,7 +502,7 @@ run_installer() {
   assert_file_matches "$ROOT/plugins/openai/profile.yaml" '^binaries: \[/usr/local/bin/opencode, /usr/local/lib/codex/bin/codex\]$'
   # network.yaml names api.openai.com alone, for the binary of Codex.
   assert_equal 'api.openai.com' "$(grep -E '^[[:space:]]+- host: ' "$ROOT/plugins/codex/network.yaml" | sed -E 's/^ *- host: //')"
-  assert_file_matches "$ROOT/plugins/codex/network.yaml" '^      - path: /usr/local/lib/codex/bin/codex$'
+  assert_file_matches "$ROOT/plugins/codex/network.yaml" '^    - path: /usr/local/lib/codex/bin/codex$'
 }
 
 @test "bundled-harnesses: Both harnesses run on the base (Alpine): the chain is built on alpine with every harness on, and each check runs on the result" {

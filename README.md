@@ -9,31 +9,35 @@
 [Install](#installation) · [Quick start](#quick-start) · [Usage](#usage) · [Docs](https://chadsr.github.io/oshbx/)
 
 oshbx runs an agent in a sandbox, on a copy of your git working tree.
-When the session ends, it merges the changes of the agent back into your working tree.
-They come back uncommitted, so you read the diff before you commit.
-
-It wraps the `openshell` command: OpenShell runs the sandbox,
-and [its documentation](https://docs.nvidia.com/openshell/latest/about/overview/) explains how it works.
+When the session ends, oshbx merges the agent's changes back into your working tree.
+It leaves them uncommitted, so you can read the diff before you commit. oshbx wraps the `openshell` command.
+OpenShell runs the sandbox, and [its documentation](https://docs.nvidia.com/openshell/latest/about/overview/) explains
+how it works.
 
 ## Features
 
-- **One sandbox per repository**, shared by the harnesses that you enable.
+- **One sandbox per repository.**
+  Every harness you enable on a repository runs in the same sandbox.
   A harness is the command-line tool of an agent, such as Claude Code or Codex.
-- **Harnesses and plugins are directories** that bring their own hooks, image layer, and network rules.
-- **Changes come back as a three-way merge**, uncommitted, on top of your own uncommitted work.
+- **Harnesses and plugins are directories.**
+  Each one brings its own hooks, image layer, and network rules.
+- **Changes come back as a three-way merge.** oshbx merges the agent's work into your working tree,
+  on top of your own uncommitted changes, and leaves the result uncommitted.
 
-## What it decides for you
+## What you get by default
 
 - **A small sandbox.**
-  Alpine, bash and git, one user, and nothing an agent doesn't need.
+  The image is Alpine with bash, git, the GNU command-line tools, and `make`, `curl`, `jq` and `rg`.
+  It has one user, and nothing an agent doesn't need.
 - **The network starts closed.**
-  A plugin opens a host, for one program.
-- **The agent writes in its copy of your tree and in its home directory.**
-  The agent can't change the system files.
-- **Keys stay with OpenShell.**
-  The sandbox works with a placeholder for each key.
-- **The agent doesn't ask before it acts,** because the sandbox is the guard.
-- **Telemetry and auto-updates are off,** and an agent keeps its logins from one session to the next.
+  Nothing in the sandbox has network access until a plugin you enable opens one host, for one program.
+- **The agent writes in its copy of your tree and in its home directory.** It can't change the system files.
+- **Your keys stay with OpenShell.**
+  The sandbox only gets a placeholder for each key.
+- **The agent doesn't ask before it acts.**
+  The sandbox is the guard, so read the diff before you commit.
+- **Telemetry and auto-updates are off.**
+  An agent keeps its logins from one session to the next.
 
 ## Requirements
 
@@ -43,14 +47,14 @@ and [its documentation](https://docs.nvidia.com/openshell/latest/about/overview/
   [installation guides](https://docs.nvidia.com/openshell/latest/about/installation).
 - **Docker or Podman**, which OpenShell uses to run the sandbox.
 - **`allow_driver_config = true` in `gateway.toml`**, for a plugin that mounts a volume, such as `docker-mcp`.
-  [Volumes](https://chadsr.github.io/oshbx/configuration.html#volumes) says why.
+  The [Volumes](https://chadsr.github.io/oshbx/configuration.html#volumes) section of the docs says why.
 
-The details, with the packages to install on macOS, are in [Install](docs/src/install.md).
+The [Install](docs/src/install.md) page has the details, including the packages to install on macOS.
 
 ## Installation
 
-Download the file for your system from the [releases](https://github.com/chadsr/oshbx/releases/latest),
-where `X.Y.Z` stands for the version.
+Download the file for your system from the [releases](https://github.com/chadsr/oshbx/releases/latest).
+In the commands below, `X.Y.Z` stands for the version.
 
 ### Debian package
 
@@ -98,20 +102,21 @@ gh attestation verify ./oshbx_X.Y.Z-1_all.deb --repo chadsr/oshbx \
   --signer-workflow chadsr/oshbx/.github/workflows/release.yml
 ```
 
-The command takes the Fedora package and the `.tar.gz` tarball the same way.
+The same command works for the Fedora package and the `.tar.gz` tarball.
 
 </details>
 
 ### Set up
 
-A package puts the tree of oshbx under `/usr/share/oshbx` and completes `oshbx` in bash, zsh, and fish.
-A tarball puts it under `~/.local/share/oshbx`.
-For a tarball, load the completions as the [docs describe](docs/src/install.md#completions).
-Turn the bundled plugins on with `oshbx plugins enable NAME...`.
+With a package, oshbx is installed under `/usr/share/oshbx`, and its completions work in bash, zsh, and fish.
+With a tarball, it is installed under `~/.local/share/oshbx`.
+Then load the completions as the [docs describe](docs/src/install.md#completions).
+Turn on the bundled plugins you need with `oshbx plugins enable NAME...`.
 
 ## Quick start
 
-Turn on a harness, a driver, and the plugins that bring the keys your agent needs, then set up OpenShell:
+Turn on a harness, a driver such as `docker`, and the plugins that provide the keys your agent needs.
+Then set up OpenShell:
 
 ```sh
 oshbx plugins enable claude docker pass anthropic
@@ -129,9 +134,9 @@ oshbx claude   # start a session with a specific harness
 ```
 
 The agent works in the sandbox, on a copy of your working tree.
-When the session ends, oshbx merges its changes back into your working tree, uncommitted.
+When the session ends, oshbx merges its changes back into your working tree without committing them.
 
-The [quick start](docs/src/quick-start.md) of the docs goes through each step and shows what you see.
+The [Quick start](docs/src/quick-start.md) page of the docs walks through each step and shows what you see.
 
 ## Usage
 
@@ -146,9 +151,9 @@ The [Commands](docs/src/commands.md) page of the docs lists every command.
 
 ## Security
 
-The sandbox stands between the agent and your machine.
-It protects the machine from an agent that's buggy, or misled by something it reads.
-It doesn't protect you from what you allow:
+The sandbox sits between the agent and your machine.
+It protects your machine from an agent that's buggy, or one that was misled by something it read.
+It doesn't protect you from the things you allow:
 
 > [!WARNING]
 >
@@ -158,10 +163,10 @@ It doesn't protect you from what you allow:
 > - **Plugins run on your machine as you.**
 >   A bundled plugin runs without asking for trust, and a plugin of your own asks for your trust once,
 >   when you enable it.
-> - **A plugin gives the agent its host.**
+> - **A plugin can give the agent access to an outside service.**
 >   With `github` on, the agent can act on GitHub as you.
 
-The [Security](docs/src/security.md) page of the docs shows the boundaries in one picture.
+The [Security](docs/src/security.md) page of the docs shows these boundaries in one diagram.
 
 ## Writing a plugin
 
@@ -170,14 +175,14 @@ The docs cover [writing a plugin](docs/src/writing-a-plugin.md) in full, from it
 
 ## Troubleshooting
 
-Error messages print their own recovery step.
-For the rest, see [Troubleshooting](docs/src/troubleshooting.md) in the docs.
+Every error message tells you how to recover.
+For anything else, see [Troubleshooting](docs/src/troubleshooting.md) in the docs.
 
 ## Uninstall
 
 > [!CAUTION]
-> Deleting a sandbox discards its unpulled changes.
-> Run `oshbx pull <dir>` first on every repository with unsynced work.
+> Deleting a sandbox discards any changes you haven't pulled from it.
+> Run `oshbx pull <dir>` first on every repository that still has unpulled work.
 
 The [Uninstall](docs/src/uninstall.md) page of the docs lists the steps and what stays on the host.
 

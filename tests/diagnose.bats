@@ -35,8 +35,35 @@ CLOSING='a check failed: fix it, then run oshbx diagnose again'
   assert_line 'ok    credential: none is on, and no profile that is on needs one'
   assert_line 'ok    image'
   assert_line 'ok    compute driver of the gateway: docker'
-  assert_equal 10 "${#lines[@]}"
+  assert_line 'ok    sandbox policy'
+  assert_equal 11 "${#lines[@]}"
   assert_equal '' "$(grep -v '^ok    ' <<<"$output")"
+}
+
+@test "diagnose: The sandbox policy (The policy passes): the line says ok, and the exit status is 0" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  plugins_on mise
+  run oshbx "$d" diagnose
+  assert_success
+  assert_line 'ok    sandbox policy'
+}
+
+@test "diagnose: The sandbox policy (An indented fragment): the line fails with the drop-in, the checks after it are reported, and the exit status is 1" {
+  local d="$BATS_TEST_TMPDIR/proj" dropin="$OSHBX_CFG/plugins/mise.d/10-old.yaml"
+  ready proj
+  plugins_on mise
+  write_drop_in mise 10-old.yaml <<'YAML'
+  mise_old:
+    name: the form before
+YAML
+  run oshbx "$d" diagnose
+  assert_equal 1 "$status"
+  assert_line 'FAIL  sandbox policy'
+  assert_line 'ok    docker'
+  assert_equal "$CLOSING" "${lines[-1]}"
+  run grep -A1 '^FAIL  sandbox policy$' <<<"$output"
+  assert_matches "${lines[1]}" "$dropin:1:"
 }
 
 @test "diagnose: It goes on after a failure (The closing line): when a check fails, the output ends with the line that says to run oshbx diagnose again" {

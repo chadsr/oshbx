@@ -2,7 +2,7 @@
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # hadolint ignore=DL3018
-RUN apk add --no-cache bash git ca-certificates
+RUN apk add --no-cache bash git ca-certificates coreutils findutils grep sed gawk diffutils make curl jq ripgrep
 
 # OpenShell needs a passwd entry for the sandbox user.
 # install -d chowns only the directories it names, so .local is listed too.

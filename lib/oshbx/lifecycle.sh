@@ -393,6 +393,21 @@ instructions_warn() {
     "To reach the agent, ${where}, or end them with a drop-in of each plugin that holds the lines, with" \
     "instruct alone (${first}.d/10-no-instruct.conf)" >&2
 }
+# The entries of a fragment start at column 0, and oshbx indents them. The form before was two spaces in.
+fragment_check() {
+  local f=$1 n=0 entry=0 line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    ((n += 1))
+    [[ "$line" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    if [[ "$line" == [[:space:]]* ]]; then
+      [[ "$entry" == 1 ]] || die "${f}:${n}: indented: ${line}" "Take the two leading spaces off each line"
+    elif [[ "$line" =~ ^[a-z0-9_-]+: ]]; then
+      entry=1
+    else
+      die "${f}:${n}: a line at column 0 that is no entry key: ${line}" "Each entry starts at column 0, as mine_api:"
+    fi
+  done <"$f"
+}
 assemble_policy() {
   local base_policy="$BASE_DIR/policy.yaml" f line key m t mode any="" add=""
   local -A seen=()
@@ -408,14 +423,21 @@ assemble_policy() {
     any=x
     ! grep -q '^network_middlewares:' "$f" || die "${f} declares network middlewares, which a fragment cannot do." \
       "Take its network_middlewares line out"
+    fragment_check "$f"
     # Reject a policy key that two fragments define. Check it before the merge of their YAML.
     while IFS= read -r line; do
-      [[ "$line" =~ ^"  "([a-z0-9_-]+): ]] || continue
+      [[ "$line" =~ ^([a-z0-9_-]+): ]] || continue
       key="${BASH_REMATCH[1]}"
       [[ -z "${seen[$key]+x}" ]] || die "the key ${key} is in two network fragments: ${seen[$key]} and ${f}." \
         "Rename it in one of them"
       seen["$key"]="$f"
     done <"$f"
+    # The one YAML parser on every host, on the fragment alone: a failure gives this file.
+    {
+      printf 'version: 1\nnetwork_policies:\n'
+      sed 's/^./  &/' "$f"
+    } >"$WORK/fragment.yaml"
+    osx policy lint "$WORK/fragment.yaml" || die "${f} does not pass 'openshell policy lint'"
   done < <(network_fragments)
   {
     cat -- "$base_policy"
@@ -423,7 +445,7 @@ assemble_policy() {
       printf 'network_policies:\n'
       while IFS= read -r f; do
         [[ -n "$f" ]] || continue
-        cat -- "$f"
+        sed 's/^./  &/' "$f"
       done < <(network_fragments)
     }
   } >"$POLICY"
@@ -433,7 +455,7 @@ assemble_policy() {
   done
   [[ -z "$add" ]] || policy_read_only "$add" "$base_policy"
   osx policy lint "$POLICY" ||
-    die "the policy assembled for ${SANDBOX_NAME} does not pass 'openshell policy lint', which said so above"
+    die "the assembled policy does not pass 'openshell policy lint'"
 }
 
 # Append the targets ($1) of mounts marked ro to the single-line read_only list in $POLICY.

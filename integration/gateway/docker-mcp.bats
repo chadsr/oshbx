@@ -16,22 +16,22 @@ NINE='mcp-find|mcp-add|mcp-remove|code-mode|mcp-exec|mcp-config-set|mcp-create-p
 # Its binaries are bash, which is the probe: OpenShell applies a deny only to the binaries the entry lists.
 gateway_tools_entry() {
   cat <<'YAML'
-  docker_mcp_gateway_tools:
-    name: A tool the gateway adds to itself
-    binaries:
-      - path: /bin/bash
-    endpoints:
-      - host: host.openshell.internal
-        port: 8811
-        path: /mcp
-        protocol: mcp
-        enforcement: enforce
-        mcp:
-          allow_all_known_mcp_methods: true
-          versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
-        deny_rules:
-          - method: tools/call
-            tool: {any: [mcp-add]}
+docker_mcp_gateway_tools:
+  name: A tool the gateway adds to itself
+  binaries:
+    - path: /bin/bash
+  endpoints:
+    - host: host.openshell.internal
+      port: 8811
+      path: /mcp
+      protocol: mcp
+      enforcement: enforce
+      mcp:
+        allow_all_known_mcp_methods: true
+        versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
+      deny_rules:
+        - method: tools/call
+          tool: {any: [mcp-add]}
 YAML
 }
 

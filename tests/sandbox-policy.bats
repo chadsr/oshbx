@@ -5,12 +5,12 @@ setup() { common_setup; }
 
 fragment() {
   mkdir -p -- "$OSHBX_CFG/plugins/$1"
-  printf '  %s_api:\n    name: the rules of %s\n' "$1" "$1" >"$OSHBX_CFG/plugins/$1/network.yaml"
+  printf '%s_api:\n  name: the rules of %s\n' "$1" "$1" >"$OSHBX_CFG/plugins/$1/network.yaml"
   [[ ! -f "$OSHBX_STATE_DIR/trust/$1" ]] || trust "$1"
 }
 linted_policy_is_created() {
   local p
-  p="$(sed -n 's/^openshell policy lint //p' "$MOCK_LOG")"
+  p="$(sed -n 's/^openshell policy lint //p' "$MOCK_LOG" | tail -n 1)"
   [[ -n "$p" ]]
   assert_file_contains "$MOCK_LOG" "^openshell sandbox create .*--policy $p "
 }
@@ -38,7 +38,7 @@ linted_policy_is_created() {
   assert_equal "$(
     cat -- "$base"
     printf 'network_policies:\n'
-    cat "$OSHBX_CFG/plugins/aaa/network.yaml" "$OSHBX_CFG/plugins/mise/network.yaml" \
+    sed 's/^./  &/' "$OSHBX_CFG/plugins/aaa/network.yaml" "$OSHBX_CFG/plugins/mise/network.yaml" \
       "$OSHBX_CFG/plugins/opencode/network.yaml" "$OSHBX_CFG/plugins/zz/network.yaml"
   )" "$(cat "$(assembled_policy)")"
   linted_policy_is_created
@@ -57,18 +57,46 @@ linted_policy_is_created() {
   assert_equal "$(
     cat -- "$base"
     printf 'network_policies:\n'
-    cat "$OSHBX_CFG/bases/alpine.d/10-tools.yaml" "$ROOT/plugins/mise/network.yaml"
+    sed 's/^./  &/' "$OSHBX_CFG/bases/alpine.d/10-tools.yaml" "$ROOT/plugins/mise/network.yaml"
   )" "$(cat "$(assembled_policy)")"
   linted_policy_is_created
 }
 
 @test "sandbox-policy: Form of a network fragment (A fragment of the mise plugin): each key of the mise plugin's network.yaml starts with mise_" {
   local f="$ROOT/plugins/mise/network.yaml" keys
-  keys="$(grep -E '^  [A-Za-z0-9_-]+:' "$f")"
+  keys="$(grep -E '^[A-Za-z0-9_-]+:' "$f")"
   [[ -n "$keys" ]]
-  run grep -v -E '^  mise_[A-Za-z0-9_]+:$' <<<"$keys"
+  run grep -v -E '^mise_[A-Za-z0-9_]+:$' <<<"$keys"
   assert_failure
   assert_output ''
+}
+
+@test "sandbox-policy: Form of a network fragment (An indented fragment): oshbx stops, gives the file and the line, and says to take the two spaces off" {
+  local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/mine/network.yaml"
+  ready proj
+  write_plugin mine </dev/null
+  printf '  mine_api:\n    name: the rules of mine\n' >"$f"
+  trust mine
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "$f:1:"
+  assert_output --partial 'Take the two leading spaces off each line'
+  assert_not_called 'openshell sandbox create'
+}
+
+@test "sandbox-policy: Form of a network fragment (A line that is no key): oshbx stops and gives the file and the line" {
+  local d="$BATS_TEST_TMPDIR/proj" dropin="$OSHBX_CFG/plugins/mise.d/10-paths.yaml"
+  ready proj
+  plugins_on mise
+  write_drop_in mise 10-paths.yaml <<'YAML'
+mine_paths:
+  name: the paths
+- path: /bin
+YAML
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "$dropin:3:"
+  assert_not_called 'openshell sandbox create'
 }
 
 @test "sandbox-policy: No middlewares in a fragment (A middleware declared): oshbx stops and names the file" {
@@ -84,7 +112,7 @@ linted_policy_is_created() {
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox create'
   assert_not_called 'openshell sandbox delete'
-  printf '  mine_api:\n    # network_middlewares: no\n    network_middlewares: none\n' >"$f"
+  printf 'mine_api:\n  # network_middlewares: no\n  network_middlewares: none\n' >"$f"
   trust mine
   run oshbx "$d" rebuild
   assert_success
@@ -98,8 +126,8 @@ linted_policy_is_created() {
   ready proj
   write_plugin aaa </dev/null
   write_plugin zzz </dev/null
-  printf '  tools_download:\n    name: the tools\n' >"$a"
-  printf '  tools_download:\n    name: the same tools\n    endpoints:\n      - host: example.com\n' >"$z"
+  printf 'tools_download:\n  name: the tools\n' >"$a"
+  printf 'tools_download:\n  name: the same tools\n  endpoints:\n    - host: example.com\n' >"$z"
   trust aaa
   trust zzz
   run oshbx "$d" rebuild
@@ -108,7 +136,7 @@ linted_policy_is_created() {
   assert_output --partial 'Rename it in one of them'
   assert_not_called '^docker build --'
   assert_not_called 'openshell sandbox create'
-  sed_i 's/^  tools_download:/  zzz_tools_download:/' "$z"
+  sed_i 's/^tools_download:/zzz_tools_download:/' "$z"
   trust zzz
   run oshbx "$d" rebuild
   assert_success
@@ -182,14 +210,12 @@ YAML
 @test "sandbox-policy: Linted before creation (The assembled policy is not valid): oshbx stops with what the lint printed, and no sandbox is created" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
+  # The mock fails every lint, so no fragment is on: the base alone fails.
   export MOCK_POLICY_LINT_FAIL='network_policies.mine_api.endpoints: unknown field "hosts"'
-  write_plugin mine </dev/null
-  printf '  mine_api:\n    endpoints:\n      - hosts: example.com\n' >"$OSHBX_CFG/plugins/mine/network.yaml"
-  trust mine
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock openshell: the policy is not valid: network_policies.mine_api.endpoints: unknown field "hosts"'
-  assert_output --partial "the policy assembled for $(sb_name "$d") does not pass 'openshell policy lint', which said so above"
+  assert_output --partial "the assembled policy does not pass 'openshell policy lint'"
   assert_not_called 'openshell sandbox create'
   assert_not_called '^docker build --'
   unset MOCK_POLICY_LINT_FAIL
@@ -199,11 +225,30 @@ YAML
         /^openshell sandbox create/{if (!b) exit 1; c = 1} END{exit !c}' "$MOCK_LOG"
 }
 
+@test "sandbox-policy: Linted before creation (A fragment that fails alone): oshbx stops, names the drop-in and prints what the lint said" {
+  local d="$BATS_TEST_TMPDIR/proj" dropin="$OSHBX_CFG/plugins/mine.d/10-api.yaml"
+  ready proj
+  write_plugin mine </dev/null
+  write_drop_in mine 10-api.yaml <<'YAML'
+mine_api:
+  endpoints:
+    - hosts: example.com
+YAML
+  export MOCK_POLICY_LINT_FAIL='network_policies.mine_api.endpoints: unknown field "hosts"'
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'mock openshell: the policy is not valid: network_policies.mine_api.endpoints: unknown field "hosts"'
+  assert_output --partial "$dropin does not pass 'openshell policy lint'"
+  run grep -c 'openshell policy lint' "$MOCK_LOG"
+  assert_output 1
+  assert_not_called 'openshell sandbox create'
+}
+
 @test "sandbox-policy: The policy is part of the marker (A rule added): the sandbox is replaced at its next start, after its pull" {
   local d="$BATS_TEST_TMPDIR/proj" f="$OSHBX_CFG/plugins/mine/network.yaml"
   ready proj a
   write_plugin mine </dev/null
-  printf '  mine_api:\n    endpoints:\n      - host: example.com\n' >"$f"
+  printf 'mine_api:\n  endpoints:\n    - host: example.com\n' >"$f"
   trust mine
   harness_binary a 'true'
   run oshbx "$d"
@@ -212,7 +257,7 @@ YAML
   assert_success
   refute_output --partial 'replacing'
   echo twice >>"$(sb "$d")/a"
-  printf '      - host: another.example\n' >>"$f"
+  printf '    - host: another.example\n' >>"$f"
   trust mine
   forget_calls
   run oshbx "$d"
@@ -226,7 +271,7 @@ YAML
 
 # A network fragment with one key, for the tests on the drop-ins of a plugin.
 rule() {
-  printf '  %s:\n    name: the rules of %s\n    endpoints:\n      - host: example.com\n        port: 443\n' "$1" "$1"
+  printf '%s:\n  name: the rules of %s\n  endpoints:\n    - host: example.com\n      port: 443\n' "$1" "$1"
 }
 fragment_of() { write_drop_in "$1" "$2"; }
 
@@ -288,30 +333,30 @@ fragment_of() { write_drop_in "$1" "$2"; }
   MOCK_PROFILES=import oshbx "$BATS_TEST_TMPDIR" setup
   # The entry as a user writes it in a drop-in: the endpoint as the profile names it, with a deny list.
   write_drop_in docker-mcp gateway-tools.yaml <<'YAML'
-  docker_mcp_gateway_tools:
-    name: The tools the gateway adds to itself
-    binaries:
-      - path: /usr/local/bin/claude
-      - path: /usr/local/bin/codex
-      - path: /usr/local/bin/opencode
-    endpoints:
-      - host: host.openshell.internal
-        port: 8811
-        path: /mcp
-        protocol: mcp
-        enforcement: enforce
-        mcp:
-          allow_all_known_mcp_methods: true
-          versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
-        deny_rules:
-          - method: tools/call
-            tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
+docker_mcp_gateway_tools:
+  name: The tools the gateway adds to itself
+  binaries:
+    - path: /usr/local/bin/claude
+    - path: /usr/local/bin/codex
+    - path: /usr/local/bin/opencode
+  endpoints:
+    - host: host.openshell.internal
+      port: 8811
+      path: /mcp
+      protocol: mcp
+      enforcement: enforce
+      mcp:
+        allow_all_known_mcp_methods: true
+        versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
+      deny_rules:
+        - method: tools/call
+          tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
 YAML
   run oshbx "$d" rebuild
   assert_success
   run grep -c 'openshell policy lint' "$MOCK_LOG"
   assert_success
-  assert_output 1
+  assert_output 2
   run grep -c '^network_policies:' "$(assembled_policy)"
   assert_output 1
   assert_file_matches "$(assembled_policy)" '^  docker_mcp_gateway_tools:'

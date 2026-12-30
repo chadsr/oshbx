@@ -106,29 +106,29 @@ start it with `docker mcp feature disable dynamic-tools` and the gateway lists n
 
 To deny the nine tools whatever the gateway lists,
 write `docker-mcp.d/gateway-tools.yaml` in the `plugins` directory of the oshbx config.
-A `*.yaml` file there holds entries that go under `network_policies:`,
-two spaces in. oshbx joins them to the network rules of the sandbox after the ones of the plugin.
+A `*.yaml` file there holds entries that go under `network_policies:`, written as a plain YAML mapping.
+Each key starts at column 0, and oshbx joins them to the network rules of the sandbox after the ones of the plugin.
 OpenShell refuses a call that a deny rule matches, whatever the profile allows:
 
 ```yaml
-  docker_mcp_gateway_tools:
-    name: The tools the gateway adds to itself
-    binaries:
-      - path: /usr/local/bin/claude
-      - path: /usr/local/bin/codex
-      - path: /usr/local/bin/opencode
-    endpoints:
-      - host: host.openshell.internal
-        port: 8811
-        path: /mcp
-        protocol: mcp
-        enforcement: enforce
-        mcp:
-          allow_all_known_mcp_methods: true
-          versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
-        deny_rules:
-          - method: tools/call
-            tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
+docker_mcp_gateway_tools:
+  name: The tools the gateway adds to itself
+  binaries:
+    - path: /usr/local/bin/claude
+    - path: /usr/local/bin/codex
+    - path: /usr/local/bin/opencode
+  endpoints:
+    - host: host.openshell.internal
+      port: 8811
+      path: /mcp
+      protocol: mcp
+      enforcement: enforce
+      mcp:
+        allow_all_known_mcp_methods: true
+        versions: ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']
+      deny_rules:
+        - method: tools/call
+          tool: {any: [mcp-find, mcp-add, mcp-remove, code-mode, mcp-exec, mcp-config-set, mcp-create-profile, mcp-activate-profile, find-tools]}
 ```
 
 The entry gives the endpoint as `profile.yaml` does, with the same host and port, the same path, the same protocol,

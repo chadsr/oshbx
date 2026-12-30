@@ -132,7 +132,7 @@ With two or more credential plugins on, choose the default with `oshbx plugins c
 
 Run `oshbx diagnose`.
 It checks the `openshell` command, the gateway, the profiles, the providers, the default harness,
-the default credential plugin and the driver, and then the plugins run their own checks.
+the default credential plugin, the driver and the sandbox policy, and then the plugins run their own checks.
 It prints `ok` for a check that passes and `FAIL` with a remedy for one that fails.
 An error of oshbx says what to do next.
 
@@ -143,4 +143,5 @@ An error of oshbx says what to do next.
 | `NOTE: <plugin> mounts a volume, and that needs allow_driver_config = true` | A plugin that mounts a volume is on, as `docker-mcp`. Set `allow_driver_config = true` in `gateway.toml` of OpenShell, or turn the plugin off |
 | `ERROR: the OpenShell gateway does not answer`, from `oshbx ls` | Start the gateway of OpenShell, then run `oshbx diagnose` |
 | `run 'oshbx setup'` before a session starts | A profile is new or changed. Run `oshbx setup` |
+| `ERROR: <file>:<line>: indented:` before a session starts | A network fragment is written two spaces in, the form before. Take the two leading spaces off each line |
 | `two harnesses or more are on and config names none` | `oshbx plugins harness default NAME` |
