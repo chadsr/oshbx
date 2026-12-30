@@ -131,6 +131,10 @@ When `after_push` fails, oshbx warns and goes on.
 
 `image/Dockerfile` starts with `ARG BASE` and `FROM ${BASE}`, then adds the tool and nothing else.
 
+- oshbx builds the chain as one `Dockerfile` and one build.
+  Keep `ARG BASE` and `FROM ${BASE}` as they are.
+  The other stages of the layer and its files stay apart from those of the other layers.
+- `ADD`, a `COPY` in JSON form, `${BASE}` outside its `FROM ${BASE}` line, or no such line stops oshbx before the build.
 - Pin every image by its digest, in `FROM` and in `COPY --from=`.
 - A layer that runs commands starts with `USER root` and ends with `USER 1000`.
 - Choose a binary for the libc of the base, which `/etc/os-release` says.

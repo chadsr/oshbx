@@ -236,7 +236,7 @@ PLUGIN
   run oshbx "$d" pull
   assert_success
   name="$(sb_name "$d")"
-  f="$(ls -- "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine."*.tgz)"
+  f="$(ls -- "$OSHBX_STATE_DIR/$name.state/sandbox/.local/share/mine."*.tzst)"
   cmp -- "$mine/tools" <(saved "$f" tools)
   assert_file_exists "${f}.hash"
   run grep -c 'oshbx pack /sandbox/.local/share/mine$' "$MOCK_LOG"

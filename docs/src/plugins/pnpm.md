@@ -46,7 +46,7 @@ and the push installs from it for what the repository added since.
 On a machine with another processor or another libc, the cache of this one isn't used:
 the first push downloads the packages again.
 
-The archive is `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.local/share/pnpm.<arch>-<libc>.tgz`,
+The archive is `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.local/share/pnpm.<arch>-<libc>.tzst`,
 and the hash of the last save is in the file beside it, with `.hash` at the end.
 It grows with the packages your repositories install. oshbx writes it again only when a file of the directory changed.
 To drop it, remove those two files, or run `oshbx prune --state` for the sandboxes that are gone.

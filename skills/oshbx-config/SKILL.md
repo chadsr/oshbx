@@ -76,7 +76,7 @@ base=alpine
 | `plugins=` | The plugins that are on. `oshbx plugins enable` and `oshbx plugins disable` edit this line |
 | `harness=` | The default harness, which a session runs when it names none |
 | `credential=` | The default credential plugin, which `oshbx setup` asks for a credential |
-| `base=` | The base, `alpine` by default, from `bases/` of the configuration folder, then from the bundled `bases/` |
+| `base=` | The base, the bundled `alpine` by default. With this line, from `bases/` of the configuration folder, then from the bundled `bases/` |
 | `from=` | An image or a rootfs, which skips local builds |
 | `template=` | An OpenShell template, which skips local builds the same way |
 
@@ -98,13 +98,13 @@ A plugin of the configuration folder runs with the rights of the user.
 The user answers that question.
 `--yes` fits a script or a request of the user. oshbx asks again when a file of the plugin changes after that.
 A bundled plugin runs without a question, and its drop-ins are asked for once at `oshbx plugins enable NAME`.
-A base of your own and its drop-ins build without a question.
+A base of your own builds without a question when `base=` names it, and its drop-ins build without one.
 
 | Elsewhere | Where |
 | --- | --- |
 | The profiles of OpenShell that `oshbx setup` reads | `~/.config/openshell/profiles/`, or `$XDG_CONFIG_HOME/openshell/profiles/` |
 | What a push recorded, with the conflicts and the locks | `~/.local/state/oshbx-sync/`, or `$XDG_STATE_HOME/oshbx-sync/` |
-| What the plugins save, as `<sandbox>.state<DIR>.tgz`, and the trust records in `trust/<name>` | `~/.local/state/oshbx-sync/` too |
+| What the plugins save, as `<sandbox>.state<DIR>.tzst`, and the trust records in `trust/<name>` | `~/.local/state/oshbx-sync/` too |
 | The paths that every push of a repository sends, as `oshbx.with` | The local git configuration of the repository |
 
 ## A key for a provider

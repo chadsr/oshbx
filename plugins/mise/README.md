@@ -1,6 +1,6 @@
 # `mise` plugin
 
-mise installs the tools of a repository in the sandbox after each push.
+mise installs the tools of a repository in the sandbox at the push that needs it.
 
 - **Needs on the host** nothing.
 - **Needs in the sandbox** its layer.
@@ -15,9 +15,13 @@ The [mise](https://chadsr.github.io/oshbx/plugins/mise.html) page of the docs ha
 
 ## The tools of a repository
 
-Each push installs the tools of the repository when the checkout has a mise config.
+Each push runs `mise trust` when the checkout has a mise config.
 The config can be `mise.toml`, `.mise.toml`, `.mise/config.toml`, or `.config/mise.toml`.
-Then the sandbox runs `mise trust && mise install`.
+The first push into a sandbox runs `mise install` too.
+A later push runs it when a config or `mise.lock` changed since the last install in
+that sandbox. oshbx compares their checksums with the record of the last install,
+`/sandbox/.local/share/mise/.oshbx-inputs`.
+The record is beside the cache of the tools, and a new sandbox has none.
 A failure is a warning, and the session starts without the tools.
 Run `mise install` inside the sandbox to see why.
 
@@ -26,11 +30,11 @@ Run `mise install` inside the sandbox to see why.
 The tools go under `/sandbox/.local/share/mise/installs`, and `plugin.conf` caches that directory.
 At the end of a session, and at each pull, oshbx saves it to the machine as one archive.
 A replacement sandbox starts with the tools of the cache when its platform is the same.
-The push runs `mise install` again for what the repository added since.
+Its first push runs `mise install` for what the repository added since, as it has no record of an install.
 On a machine with another processor or another libc, the cache of this one isn't used:
 the first push installs the tools again.
 
-The archive is `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.local/share/mise/installs.<arch>-<libc>.tgz`,
+The archive is `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.local/share/mise/installs.<arch>-<libc>.tzst`,
 and the hash of the last save is in the file beside it, with `.hash` at the end.
 It grows with the tools your repositories install.
 One runtime takes a few MiB, and several take hundreds. oshbx writes it again only when a file of the directory changed.

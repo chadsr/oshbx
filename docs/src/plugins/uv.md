@@ -40,8 +40,8 @@ and the push installs from them for what the repository added since.
 On a machine with another processor or another libc, the cache of this one isn't used:
 the first push downloads the packages again.
 
-The archives are `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.cache/uv.<arch>-<libc>.tgz`
-and `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.local/share/uv.<arch>-<libc>.tgz`,
+The archives are `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.cache/uv.<arch>-<libc>.tzst`
+and `~/.local/state/oshbx-sync/<sandbox>.state/sandbox/.local/share/uv.<arch>-<libc>.tzst`,
 and the hash of the last save is in the file beside each, with `.hash` at the end.
 They grow with the packages your repositories install,
 and with every Python one of them needs. oshbx writes one again only when a file of the directory changed.

@@ -20,7 +20,7 @@ through_replacement() {
   name="$(sb_name "$d")"
   run oshbx "$d" "$1"
   assert_success
-  for dir in "${@:2}"; do assert_equal 'a session' "$(saved "$OSHBX_STATE_DIR/$name.state$dir.tgz" session)"; done
+  for dir in "${@:2}"; do assert_equal 'a session' "$(saved "$OSHBX_STATE_DIR/$name.state$dir.tzst" session)"; done
   rm -- "$OSHBX_TEST_ROOT/.oshbx-layout"
   run oshbx "$d" rebuild
   assert_success
@@ -357,9 +357,7 @@ run_installer() {
   harness_binary opencode 'true'
   run oshbx "$d" opencode
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox opencode --version$'
-  awk '/^docker build .* -t oshbx-sandbox /{b = 1} /^docker run --rm --network none oshbx-sandbox opencode --version$/{ok = b}
-      END{exit !ok}' "$MOCK_LOG"
+  checked_image git opencode
 }
 
 @test "bundled-harnesses: The Claude Code harness (The binary runs): the installer puts in /usr/local/bin a binary that answers --version, the package of the architecture of the build" {
@@ -409,9 +407,7 @@ run_installer() {
   harness_binary codex 'true'
   run oshbx "$d" codex
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox codex --version$'
-  awk '/^docker build .* -t oshbx-sandbox /{b = 1} /^docker run --rm --network none oshbx-sandbox codex --version$/{ok = b}
-      END{exit !ok}' "$MOCK_LOG"
+  checked_image git codex
 }
 
 @test "bundled-harnesses: The Codex harness (The host's configuration): it is in the sandbox after a push, under the directory that persists, and the rest of the host's stays out" {
@@ -509,17 +505,16 @@ run_installer() {
   local d="$BATS_TEST_TMPDIR/proj"
   bundled_harnesses opencode claude codex
   use_bundled base alpine
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
   : >"$OSHBX_CFG/bases/alpine/alpine-marker"
   harness_binary opencode 'true'
   harness_binary claude 'true'
   harness_binary codex 'true'
   run oshbx "$d" opencode
   assert_success
-  awk '/^docker build context: alpine-marker$/{b = 1; next}
-      /^docker build context: (managed-settings.json|opencode.jsonc|managed_config.toml)$/{ok = ok || b} END{exit !ok}' "$MOCK_LOG"
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox opencode --version$'
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox claude --version$'
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox codex --version$'
+  awk '/^docker build context: layer-[0-9]+\/alpine-marker$/{b = 1; next}
+      /^docker build context: layer-[0-9]+\/(managed-settings.json|opencode.jsonc|managed_config.toml)$/{ok = ok || b} END{exit !ok}' "$MOCK_LOG"
+  checked_image git opencode claude codex
   run oshbx "$d" claude
   assert_success
   run oshbx "$d" codex

@@ -85,7 +85,7 @@ harness_with_layer() {
   plugins_on bare-image
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: bare-image-marker$'
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-1/bare-image-marker$'
 }
 
 @test "plugin-api: Anatomy of a plugin (Everything): with sandbox.sh, image/ and network.yaml, its layer is built and its rules join the policy" {
@@ -102,10 +102,9 @@ SANDBOX
   trust tools
   run oshbx "$d" rebuild
   assert_success
-  run grep -c -- '--build-arg BASE=oshbx-base:' "$MOCK_LOG"
-  assert_success
-  assert_output 1
-  assert_file_contains "$MOCK_LOG" 'docker build context: tools-marker'
+  # One build for the chain, which passes no stage to the next by a build argument.
+  assert_not_called 'docker build .*--build-arg'
+  assert_file_matches "$MOCK_LOG" '^docker build context: layer-[0-9]+/tools-marker$'
   run grep -c '^  tools_download:$' "$(assembled_policy)"
   assert_success
   assert_output 1
@@ -878,7 +877,7 @@ CONF
   run oshbx "$d" rebuild
   assert_success
   run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
-  assert_output "$(printf 'docker build context: a-marker\ndocker build context: docker-mcp-marker\ndocker build context: docker-mcp.d-marker')"
+  assert_output "$(printf 'docker build context: layer-1/a-marker\ndocker build context: layer-2/docker-mcp-marker\ndocker build context: layer-3/docker-mcp.d-marker')"
 }
 
 @test "plugin-api: A drop-in directory (Another directory in it): a directory in it other than image stops oshbx, which names it" {
@@ -1299,7 +1298,7 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_success
   assert_equal 1 "$(grep -c '^==> two checked' <<<"$output")"
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox git --version$'
+  checked_image git
 }
 
 @test "plugin-api: The image check hook (A check of a conf): check_image gh makes oshbx run gh --version in the final image, with no network" {
@@ -1308,7 +1307,7 @@ PLUGIN
   github_on
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox gh --version$'
+  checked_image git gh
 }
 
 @test "plugin-api: The image check hook (A check that fails): when the image doesn't run gh, oshbx stops and names github" {
@@ -1443,7 +1442,7 @@ secret-service-linux' "$code"
   assert_success
   assert_file_contains "$MOCK_LOG" '^podman build --label oshbx.inputs='
   assert_file_contains "$MOCK_LOG" '^podman volume create '
-  assert_file_contains "$MOCK_LOG" '^podman image ls oshbx-base --format {{.Tag}}$'
+  assert_file_contains "$MOCK_LOG" '^podman image ls --filter dangling=true --filter label=oshbx.inputs --format {{.ID}}$'
   assert_not_called '^docker '
 }
 

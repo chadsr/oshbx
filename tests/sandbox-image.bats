@@ -32,6 +32,8 @@ builds() { grep -E '^docker build -' "$MOCK_LOG"; }
 tag_of() { sed -E 's/.* -t ([^[:space:]]+) [^[:space:]]+$/\1/' <<<"$1"; }
 built_once() {
   ready proj a
+  # The lines of config that follow the directory: base=alpine, in a test that changes the copy of the base.
+  [[ ${#} -le 1 ]] || printf '%s\n' "${@:2}" >>"$OSHBX_CFG/config"
   with_layer plugin a
   harness_binary a 'true'
   run oshbx "$1"
@@ -44,12 +46,10 @@ built_once() {
   run oshbx "$d" rebuild
   assert_success
   run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
-  assert_output "$(printf 'docker build context: claude-marker\ndocker build context: mise-marker\ndocker build context: opencode-marker')"
+  assert_output "$(printf 'docker build context: layer-1/claude-marker\ndocker build context: layer-2/mise-marker\ndocker build context: layer-3/opencode-marker')"
   run builds
-  assert_equal 4 "${#lines[@]}"
-  assert_matches "$(tag_of "${lines[0]}")" '^oshbx-base:[0-9a-f]{12}$'
-  assert_equal oshbx-sandbox "$(tag_of "${lines[3]}")"
-  assert_matches "${lines[3]}" ' --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox '
+  assert_equal 1 "${#lines[@]}"
+  assert_matches "${lines[0]}" ' --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox '
 }
 
 @test "sandbox-image: The chain of layers (A layer of the base's drop-ins): the image/ of bases/<base>.d builds right after the base" {
@@ -64,10 +64,10 @@ built_once() {
   assert_success
   assert_output --partial '==> image build: layer alpine.d'
   run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
-  assert_output "$(printf 'docker build context: alpine.d-marker\ndocker build context: claude-marker')"
+  assert_output "$(printf 'docker build context: layer-1/alpine.d-marker\ndocker build context: layer-2/claude-marker')"
   run builds
-  assert_equal 3 "${#lines[@]}"
-  assert_equal oshbx-sandbox "$(tag_of "${lines[2]}")"
+  assert_equal 1 "${#lines[@]}"
+  assert_equal oshbx-sandbox "$(tag_of "${lines[0]}")"
 }
 
 @test "sandbox-image: The chain of layers (A layer of a plugin's drop-ins): the image/ of the drop-in directory of a plugin builds right after the layer of the plugin" {
@@ -83,22 +83,110 @@ built_once() {
   run oshbx "$d" rebuild
   assert_success
   run grep -E '^docker build context: .*-marker$' "$MOCK_LOG"
-  assert_output "$(printf 'docker build context: claude-marker\ndocker build context: claude.d-marker\ndocker build context: mise-marker')"
+  assert_output "$(printf 'docker build context: layer-1/claude-marker\ndocker build context: layer-2/claude.d-marker\ndocker build context: layer-3/mise-marker')"
 }
 
-@test "sandbox-image: Form of a layer (The tag is passed on): each layer's build receives the tag of the stage before it as BASE" {
-  local d="$BATS_TEST_TMPDIR/proj" base t1 t2
+@test "sandbox-image: One build for the chain (One build): the driver builds once, and the Dockerfile has the stages of the chain in order" {
+  local d="$BATS_TEST_TMPDIR/proj"
   four_stages
   run oshbx "$d" rebuild
   assert_success
   run builds
-  base="$(tag_of "${lines[0]}")"
-  t1="$(tag_of "${lines[1]}")"
-  t2="$(tag_of "${lines[2]}")"
-  assert_matches "${lines[0]}" "^docker build --no-cache -t $base [^[:space:]]+$"
-  assert_matches "${lines[1]}" "^docker build --no-cache --build-arg BASE=$base --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-1 [^[:space:]]+$"
-  assert_matches "${lines[2]}" "^docker build --no-cache --build-arg BASE=$t1 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom -t oshbx-tmp-[0-9]+-2 [^[:space:]]+$"
-  assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$"
+  assert_equal 1 "${#lines[@]}"
+  assert_matches "${lines[0]}" '^docker build --no-cache --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$'
+  run sed -n 's/^docker build Dockerfile: \(FROM .* AS layer-[0-9]*\)$/\1/p' "$MOCK_LOG"
+  assert_line --index 0 --regexp '^FROM [^ ]+ AS layer-0$'
+  assert_line --index 1 'FROM layer-0 AS layer-1'
+  assert_line --index 2 'FROM layer-1 AS layer-2'
+  assert_line --index 3 'FROM layer-2 AS layer-3'
+  assert_equal 4 "${#lines[@]}"
+}
+
+@test "sandbox-image: One build for the chain (A layer that names its stage): a FROM \${BASE} AS final line keeps its name as a side stage" {
+  local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/mine/image"
+  ready proj
+  write_plugin mine </dev/null
+  with_layer plugin mine
+  # shellcheck disable=SC2016  # the stub runs this
+  printf 'ARG BASE\nFROM ${BASE} AS final\nCOPY mine-marker /mine\n' >"$layer/Dockerfile"
+  trust mine
+  run oshbx "$d" rebuild
+  assert_success
+  run grep -E '^docker build Dockerfile: (FROM (layer-0|final)|COPY layer-1/)' "$MOCK_LOG"
+  assert_output "$(printf 'docker build Dockerfile: FROM layer-0 AS final\ndocker build Dockerfile: COPY layer-1/mine-marker /mine\ndocker build Dockerfile: FROM final AS layer-1')"
+}
+
+# The layers of the plugins one and two, each with a package stage and a profile.sh of its own.
+two_layers() {
+  local name
+  for name in one two; do
+    write_plugin "$name" </dev/null
+    with_layer plugin "$name"
+    printf 'x\n' >"$OSHBX_CFG/plugins/$name/image/profile.sh"
+    # shellcheck disable=SC2016  # the stub runs this
+    printf 'ARG BASE\nFROM node:22 AS package\nCOPY package.json /package/\nRUN --mount=from=package,source=/package,target=/src cat /src/package.json\nFROM ${BASE}\nCOPY --from=package /out /out\nCOPY --from package /out /out2\nCOPY profile.sh /etc/profile.d/%s.sh\n' \
+      "$name" >"$OSHBX_CFG/plugins/$name/image/Dockerfile"
+    trust "$name"
+  done
+}
+
+@test "sandbox-image: A layer keeps its own stages and files (Two layers with a package stage): the Dockerfile renames the stages and what refers to them" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  two_layers
+  run oshbx "$d" rebuild
+  assert_success
+  run grep -E '^docker build Dockerfile: (FROM .*package|COPY --from)' "$MOCK_LOG"
+  assert_output "$(printf '%s\n' \
+    'docker build Dockerfile: FROM node:22 AS layer-1-package' \
+    'docker build Dockerfile: COPY --from=layer-1-package /out /out' \
+    'docker build Dockerfile: COPY --from layer-1-package /out /out2' \
+    'docker build Dockerfile: FROM node:22 AS layer-2-package' \
+    'docker build Dockerfile: COPY --from=layer-2-package /out /out' \
+    'docker build Dockerfile: COPY --from layer-2-package /out /out2')"
+  run grep -E '^docker build Dockerfile: RUN --mount=from=' "$MOCK_LOG"
+  assert_output --regexp '^docker build Dockerfile: RUN --mount=from=layer-1-package,'
+}
+
+@test "sandbox-image: A layer keeps its own stages and files (Two layers with a profile.sh): each COPY takes the file of its layer" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  two_layers
+  run oshbx "$d" rebuild
+  assert_success
+  # The base brings a profile.sh of its own, which keeps its place.
+  run grep -E '^docker build Dockerfile: COPY layer-[0-9]+/profile.sh' "$MOCK_LOG"
+  assert_output "$(printf 'docker build Dockerfile: COPY layer-0/profile.sh /etc/profile.d/oshbx.sh\ndocker build Dockerfile: COPY layer-1/profile.sh /etc/profile.d/one.sh\ndocker build Dockerfile: COPY layer-2/profile.sh /etc/profile.d/two.sh')"
+  run grep -E '^docker build context: layer-[0-9]+/profile.sh$' "$MOCK_LOG"
+  assert_output "$(printf 'docker build context: layer-0/profile.sh\ndocker build context: layer-1/profile.sh\ndocker build context: layer-2/profile.sh')"
+}
+
+@test "sandbox-image: Checks before the first build (A Dockerfile oshbx can't combine): each of the four forms stops before any build" {
+  local d="$BATS_TEST_TMPDIR/proj" layer="$OSHBX_CFG/plugins/mine/image" form
+  ready proj
+  write_plugin mine </dev/null
+  with_layer plugin mine
+  # shellcheck disable=SC2016  # the stub runs this
+  for form in 'ADD mine-marker /x|Write a COPY line with words' \
+    'COPY ["mine-marker", "/x"]|Write the COPY as words, not as JSON' \
+    'RUN echo ${BASE}|Use ${BASE} in its FROM ${BASE} line alone'; do
+    # shellcheck disable=SC2016  # the stub runs this
+    printf 'ARG BASE\nFROM ${BASE}\n%s\n' "${form%%|*}" >"$layer/Dockerfile"
+    trust mine
+    forget_calls
+    run oshbx "$d" rebuild
+    assert_failure
+    assert_output --partial "$layer/Dockerfile"
+    assert_output --partial ": 3: ${form%%|*}. ${form#*|}"
+    assert_not_called '^docker build '
+  done
+  printf 'ARG BASE\nFROM alpine\n' >"$layer/Dockerfile"
+  trust mine
+  forget_calls
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "${layer}/Dockerfile into the one Dockerfile of the chain: it has 0 FROM \${BASE} lines. Write one FROM \${BASE} line"
+  assert_not_called '^docker build '
 }
 
 @test "sandbox-image: Contents of a base (A new sandbox): the base alone gives bash, git, HOME=/sandbox and DO_NOT_TRACK=1, and git runs in it with no network" {
@@ -116,7 +204,7 @@ built_once() {
   ready proj
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox git --version$'
+  checked_image git
   run builds
   assert_equal 1 "${#lines[@]}"
   assert_matches "${lines[0]}" '^docker build --no-cache --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$'
@@ -154,8 +242,16 @@ built_once() {
   second_base
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: alpine-marker$'
   assert_not_called 'docker build context: other-marker'
+}
+
+@test "sandbox-image: The base (A directory of the default base): a bases/alpine of the configuration folder is not built without a base= line" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  : >"$OSHBX_CFG/bases/alpine/alpine-marker"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_not_called 'docker build context: alpine-marker'
 }
 
 @test "sandbox-image: The base (Another base): when config holds the name of another base, the image is built on that one" {
@@ -165,8 +261,30 @@ built_once() {
   printf 'base=other\n' >>"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: other-marker$'
-  assert_not_called 'docker build context: alpine-marker'
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-0/other-marker$'
+  assert_not_called 'docker build context: layer-0/alpine-marker'
+}
+
+@test "sandbox-image: The base (The base that \`base=\` names): with base=alpine, the alpine of the configuration folder is built" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  : >"$OSHBX_CFG/bases/alpine/alpine-marker"
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
+  run oshbx "$d" rebuild
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-0/alpine-marker$'
+}
+
+@test "sandbox-image: The base (A link whose target is gone): with base=alpine, a bases/alpine whose target is gone stops oshbx" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  rm -rf -- "$OSHBX_CFG/bases/alpine"
+  ln -s "$BATS_TEST_TMPDIR/gone" "$OSHBX_CFG/bases/alpine"
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial 'bases/alpine is a link whose target is gone'
+  assert_not_called '^docker build --'
 }
 
 @test "sandbox-image: A base that is not there (A misspelt base): oshbx stops and names the bases that are there" {
@@ -224,7 +342,7 @@ built_once() {
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: alpine.d-marker$'
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-1/alpine.d-marker$'
   forget_calls
   run oshbx "$d"
   assert_success
@@ -238,15 +356,40 @@ built_once() {
   assert_output --partial "==> sandbox layout, image, mount or policy changed: replacing $(sb_name "$d")"
 }
 
+@test "sandbox-image: The drop-ins of the base that are no drop-ins (A file that is no drop-in): a README.md in bases/<base>.d stops oshbx before anything runs, which names the file and the fix" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  mkdir -p -- "$OSHBX_CFG/bases/alpine.d"
+  : >"$OSHBX_CFG/bases/alpine.d/README.md"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "ERROR: the base alpine: $OSHBX_CFG/bases/alpine.d/README.md is no drop-in"
+  assert_output --partial 'rename it to end in .yaml, or remove it'
+  assert_not_called '^docker build --'
+}
+
+@test "sandbox-image: The drop-ins of the base that are no drop-ins (A directory that ends in .yaml): a bases/<base>.d/x.yaml that is a directory stops oshbx with an ERROR line and no shell error" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  mkdir -p -- "$OSHBX_CFG/bases/alpine.d/x.yaml"
+  run oshbx "$d" rebuild
+  assert_failure
+  assert_output --partial "ERROR: the base alpine: $OSHBX_CFG/bases/alpine.d/x.yaml is no drop-in"
+  refute_output --partial 'read error'
+  refute_output --partial 'unbound variable'
+  assert_not_called '^docker build --'
+}
+
 @test "sandbox-image: The inputs of an image (The label): oshbx-sandbox carries oshbx.inputs with a hash of what the chain was built from" {
   local d="$BATS_TEST_TMPDIR/proj" label other
   ready proj
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
   with_layer plugin a
   run oshbx "$d" rebuild
   assert_success
   label="$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   assert_matches "$label" '^[0-9a-f]{12}$'
-  assert_file_matches "$MOCK_LOG" "^docker build --no-cache --build-arg BASE=oshbx-base:[0-9a-f]{12} --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=$label -t oshbx-sandbox "
+  assert_file_matches "$MOCK_LOG" "^docker build --no-cache --label oshbx.inputs=$label -t oshbx-sandbox "
   run oshbx "$d" rebuild
   assert_equal "$label" "$(sed -n 1p "$OSHBX_TEST_SBOX/images/oshbx-sandbox")"
   printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
@@ -293,104 +436,52 @@ built_once() {
   assert_output --partial '==> image build: layer b'
   assert_output --partial '==> image build: layer a'
   assert_output --partial "replacing $(sb_name "$d")"
-  assert_file_contains "$MOCK_LOG" '^docker build context: b-marker$'
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-2/b-marker$'
   pulled_before_replaced "$d"
 }
 
-@test "sandbox-image: The base is built by its own hash (An unchanged base): the chain is built twice, and the base once" {
-  local d="$BATS_TEST_TMPDIR/proj" base
+@test "sandbox-image: Superseded images are removed (After a build): the previous final image goes when the command ends, and nothing is printed about it" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images"
   built_once "$d"
-  base="$(tag_of "$(builds | head -n 1)")"
-  assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
-  printf 'x' >>"$OSHBX_CFG/plugins/a/image/a-marker"
-  trust a
-  forget_calls
-  run oshbx "$d"
-  assert_success
-  run builds
-  assert_equal 1 "${#lines[@]}"
-  assert_matches "${lines[0]}" "^docker build --build-arg BASE=$base --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox "
-  printf 'x' >>"$OSHBX_CFG/bases/alpine/Dockerfile"
-  forget_calls
-  run oshbx "$d"
-  assert_success
-  run builds
-  assert_equal 2 "${#lines[@]}"
-  assert_matches "${lines[0]}" '^docker build -t oshbx-base:[0-9a-f]{12} '
-  [[ "$(tag_of "${lines[0]}")" != "$base" ]]
-}
-
-@test "sandbox-image: Temporary tags are removed (After the build): no tag remains but the base's and oshbx-sandbox" {
-  local d="$BATS_TEST_TMPDIR/proj" base
-  built_once "$d"
-  base="$(tag_of "$(builds | head -n 1)")"
   write_plugin mine </dev/null
   with_layer plugin mine
   forget_calls
   run oshbx "$d"
   assert_success
-  run builds
-  assert_equal 2 "${#lines[@]}"
-  assert_matches "$base" '^oshbx-base:[0-9a-f]{12}$'
-  run grep -E '^docker image rm oshbx-tmp-' "$MOCK_LOG"
-  assert_output --regexp '^docker image rm oshbx-tmp-[0-9]+-1$'
+  refute_output --partial 'pruned'
+  assert_file_not_exists "$images/dangling/sha256:1"
+  assert_file_contains "$MOCK_LOG" '^docker image rm sha256:1$'
+}
+
+@test "sandbox-image: Superseded images are removed (The base changed): the command ends without removing anything for the base, which has no tag, and prints nothing about it" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images"
+  built_once "$d" base=alpine
+  printf 'x' >>"$OSHBX_CFG/bases/alpine/Dockerfile"
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_output --partial '==> image build: oshbx-sandbox'
+  refute_output --partial 'pruned'
+  assert_not_called 'oshbx-base'
+  assert_file_contains "$MOCK_LOG" '^docker image rm sha256:1$'
   run bash -c 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 \! -name .n | sed "s|^\\./||" | LC_ALL=C sort' \
-    _ "$OSHBX_TEST_SBOX/images"
-  assert_equal "oshbx-base:${base#oshbx-base:}
-oshbx-sandbox" "$output"
+    _ "$images"
+  assert_output oshbx-sandbox
 }
 
-@test "sandbox-image: Superseded images are removed (After a build): the previous final image goes when the command ends, the base's tag stays, and nothing is printed about it" {
-  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images" base
+@test "sandbox-image: Superseded images are removed (oshbx prune): the final image of a former chain goes, and oshbx names it" {
+  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images"
   built_once "$d"
-  base="$(tag_of "$(builds | head -n 1)")"
-  write_plugin mine </dev/null
-  with_layer plugin mine
-  forget_calls
-  run oshbx "$d"
-  assert_success
-  refute_output --partial 'pruned'
-  assert_file_not_exists "$images/dangling/sha256:2"
-  assert_file_contains "$MOCK_LOG" '^docker image rm sha256:2$'
-  assert_file_exists "$images/$base"
-}
-
-@test "sandbox-image: Superseded images are removed (The base changed): the tag of the former base goes when the command ends" {
-  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images" base
-  built_once "$d"
-  write_plugin mine </dev/null
-  with_layer plugin mine
-  run oshbx "$d"
-  assert_success
-  base="$(tag_of "$(builds | head -n 1)")"
-  assert_file_exists "$images/$base"
-  printf 'x' >>"$OSHBX_CFG/bases/alpine/Dockerfile"
-  forget_calls
-  run oshbx "$d"
-  assert_success
-  refute_output --partial 'pruned'
-  assert_file_not_exists "$images/$base"
-  assert_file_contains "$MOCK_LOG" "^docker image rm $base\$"
-  assert_file_exists "$images/$(tag_of "$(builds | head -n 1)")"
-}
-
-@test "sandbox-image: Superseded images are removed (oshbx prune): the tag of a former base and the final image of a former chain go, and oshbx names each" {
-  local d="$BATS_TEST_TMPDIR/proj" images="$OSHBX_TEST_SBOX/images" base
-  built_once "$d"
-  base="$(tag_of "$(builds | head -n 1)")"
-  : >"$images/oshbx-base:000000000000"
   mkdir -p -- "$images/dangling"
   printf 'abc\nsha256:7\n' >"$images/dangling/sha256:7"
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   forget_calls
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
-  assert_output --partial '==> pruned image: oshbx-base:000000000000'
   assert_output --partial '==> pruned image: sha256:7'
   refute_output --partial 'nothing to prune'
-  assert_file_not_exists "$images/oshbx-base:000000000000"
+  assert_not_called 'oshbx-base'
   assert_file_not_exists "$images/dangling"
-  assert_file_exists "$images/$base"
   assert_file_exists "$images/oshbx-sandbox"
 }
 
@@ -403,13 +494,13 @@ oshbx-sandbox" "$output"
   run oshbx "$d"
   assert_success
   refute_output --partial 'pruned image'
-  assert_file_exists "$images/dangling/sha256:2"
+  assert_file_exists "$images/dangling/sha256:1"
   unset MOCK_IMAGE_RM_FAIL
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   forget_calls
   run oshbx "$BATS_TEST_TMPDIR" prune
   assert_success
-  assert_output --partial '==> pruned image: sha256:2'
+  assert_output --partial '==> pruned image: sha256:1'
   assert_file_not_exists "$images/dangling"
 }
 
@@ -417,7 +508,6 @@ oshbx-sandbox" "$output"
   local images="$OSHBX_TEST_SBOX/images" source
   ready proj
   mkdir -p -- "$images/dangling"
-  : >"$images/oshbx-base:000000000000"
   printf 'abc\nsha256:7\n' >"$images/dangling/sha256:7"
   export MOCK_SANDBOX_LIST='{"sandboxes":[]}'
   for source in 'from=ghcr.io/example/sandbox:latest' 'template=my-tmpl'; do
@@ -428,7 +518,6 @@ oshbx-sandbox" "$output"
     assert_output '==> nothing to prune'
     assert_not_called '^docker image ls'
     assert_not_called '^docker image rm'
-    assert_file_exists "$images/oshbx-base:000000000000"
     assert_file_exists "$images/dangling/sha256:7"
   done
 }
@@ -441,17 +530,17 @@ oshbx-sandbox" "$output"
   ln -s "$BATS_TEST_TMPDIR/nowhere" "$OSHBX_CFG/plugins/mine/image/gone"
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: mine-marker$'
-  assert_not_called 'docker build context: gone'
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-1/mine-marker$'
+  assert_not_called 'docker build context: layer-1/gone'
   printf 'x\n' >"$image"
   ln -s "$image" "$OSHBX_CFG/plugins/mine/image/linked"
   trust mine
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: linked$'
+  assert_file_contains "$MOCK_LOG" '^docker build context: layer-1/linked$'
 }
 
-@test "sandbox-image: Rebuild (No cache): every build is made with --no-cache, the sandbox is created, and no harness runs" {
+@test "sandbox-image: Rebuild (No cache): the driver's one build gets --no-cache, the sandbox is created, and no harness runs" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj
   write_plugin mine </dev/null
@@ -461,9 +550,8 @@ oshbx-sandbox" "$output"
   run oshbx "$d" rebuild
   assert_success
   run builds
-  assert_equal 3 "${#lines[@]}"
-  run grep -c -v -- '--no-cache' <<<"$(builds)"
-  assert_output 0
+  assert_equal 1 "${#lines[@]}"
+  assert_matches "${lines[0]}" '^docker build --no-cache --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$'
   assert_file_contains "$MOCK_LOG" "^openshell sandbox create .* --name $(sb_name "$d") "
   assert_not_called 'openshell sandbox exec .* -- a$'
   harness_binary a 'true'
@@ -473,6 +561,25 @@ oshbx-sandbox" "$output"
   run oshbx "$d"
   assert_success
   assert_not_called '^docker build --no-cache'
+}
+
+@test "sandbox-image: Checks before the first use (One run): git --version and every check_image command run in one call, before any image_built hook" {
+  local d="$BATS_TEST_TMPDIR/proj" name
+  ready proj
+  for name in mise npm; do
+    printf 'description A tool\ncheck_image %s\n' "$name" | write_conf "$name"
+    # shellcheck disable=SC2016  # the hook runs this
+    write_plugin "$name" <<PLUGIN
+${name}_image_built() { echo "${name} hook ran" >>"\$MOCK_LOG"; }
+PLUGIN
+  done
+  run oshbx "$d" rebuild
+  assert_success
+  checked_image git mise npm
+  # The one call comes before the hook of each plugin.
+  awk '/^docker run --rm --network none oshbx-sandbox /{c = 1; next} / hook ran$/{if (!c) exit 1}' "$MOCK_LOG"
+  run grep -c ' hook ran$' "$MOCK_LOG"
+  assert_output 2
 }
 
 @test "sandbox-image: The image is checked before it is used (A tool doesn't run): the tag is removed, no sandbox is created, and the next start builds the image again" {
@@ -486,7 +593,7 @@ PLUGIN
   export MOCK_IMAGE_VERIFY_FAIL=a
   run oshbx "$d" rebuild
   assert_failure
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox git --version$'
+  checked_image git
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox a --version$'
   assert_file_not_exists "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
   assert_file_contains "$MOCK_LOG" '^docker image rm oshbx-sandbox$'
@@ -565,15 +672,15 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mock docker: the build of oshbx-sandbox fails'
-  assert_output --partial 'the layer mine does not build: Docker said so above'
+  assert_output --partial 'the image oshbx-sandbox does not build: Docker said so above'
   assert_not_called 'openshell sandbox create'
-  assert_file_matches "$MOCK_LOG" '^docker image rm oshbx-tmp-[0-9]+-1$'
-  export MOCK_DOCKER_BUILD_FAIL=Dockerfile
+  assert_file_not_exists "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
+  assert_file_contains "$MOCK_LOG" '^docker image rm oshbx-sandbox$'
+  unset MOCK_DOCKER_BUILD_FAIL
   forget_calls
   run oshbx "$d" rebuild
-  assert_failure
-  assert_output --partial 'the base alpine does not build: Docker said so above'
-  assert_not_called 'openshell sandbox create'
+  assert_success
+  assert_file_exists "$OSHBX_TEST_SBOX/$(sb_name "$d")"
 }
 
 @test "sandbox-image: A layer adds a harness or a tool (The configuration of a harness): every bundled harness keeps its configuration under /etc, which the build writes for root" {
@@ -644,8 +751,7 @@ PLUGIN
   run oshbx "$d" rebuild
   assert_failure
   assert_output --partial 'mine-tool --version does not run in oshbx-sandbox, with no network'
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox git --version$'
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox mine-tool --version$'
+  checked_image git mine-tool
   assert_file_not_exists "$OSHBX_TEST_SBOX/images/oshbx-sandbox"
   assert_file_contains "$MOCK_LOG" '^docker image rm oshbx-sandbox$'
   assert_not_called 'openshell sandbox create'

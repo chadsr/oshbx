@@ -10,7 +10,17 @@ oshbx_mise() {
   # rsh uses a non-login shell, so source mise.sh explicitly.
   # shellcheck source=image/mise.sh
   [ -r /etc/profile.d/mise.sh ] && . /etc/profile.d/mise.sh
-  command -v mise >/dev/null && mise trust && mise install && return 0
+  command -v mise >/dev/null && mise trust && mise_install_changed && return 0
   echo "could not install the tools of the repository with mise; run 'mise install' inside the sandbox" >&2
   return 1
+}
+
+# mise install runs when a config or the lock file changed since the last install in this sandbox. The record of
+# that install is beside the cache, which a new sandbox brings back without it.
+mise_install_changed() {
+  record=/sandbox/.local/share/mise/.oshbx-inputs
+  inputs="$(cksum mise.toml .mise.toml .mise/config.toml .config/mise.toml mise.lock 2>/dev/null || :)"
+  if [ "$inputs" = "$(cat "$record" 2>/dev/null)" ]; then return 0; fi
+  mise install || return 1
+  mkdir -p "${record%/*}" && printf '%s\n' "$inputs" >"$record"
 }

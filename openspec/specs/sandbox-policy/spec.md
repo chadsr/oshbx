@@ -92,7 +92,12 @@ oshbx SHALL stop and give the file.
 oshbx SHALL run `openshell policy lint`, which works without a gateway,
 on each network fragment alone and then on the assembled policy, before it creates a sandbox.
 A fragment or a policy that doesn't lint SHALL stop oshbx, and oshbx SHALL NOT create a sandbox.
-When a fragment fails, oshbx SHALL name its file.
+When a fragment fails, oshbx SHALL name its file. oshbx SHALL NOT print the output of a lint that passes.
+
+#### Scenario: A passing lint
+
+- **WHEN** every fragment and the assembled policy pass the lint
+- **THEN** oshbx doesn't print the output of the lint
 
 #### Scenario: The assembled policy isn't valid
 

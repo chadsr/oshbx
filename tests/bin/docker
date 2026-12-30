@@ -8,7 +8,7 @@ printf '%s %s\n' "${0##*/}" "$*" >>"$MOCK_LOG"
 
 case "$1 ${2:-}" in
 "build "*)
-  tag="" base="" label=""
+  tag="" label="" n=0 f=""
   ctx="${!#}"
   for ((i = 2; i < ${#}; i++)); do
     case "${!i}" in
@@ -16,34 +16,38 @@ case "$1 ${2:-}" in
       j=$((i + 1))
       tag="${!j}"
       ;;
-    --build-arg)
-      j=$((i + 1))
-      [[ "${!j}" != BASE=* ]] || base="${!j#BASE=}"
-      ;;
     --label)
       j=$((i + 1))
       [[ "${!j}" != oshbx.inputs=* ]] || label="${!j#oshbx.inputs=}"
       ;;
     esac
   done
-  find "$ctx" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
-    echo "${0##*/} build context: ${f##*/}"
+  sed "s/^/${0##*/} build Dockerfile: /" "$ctx/Dockerfile" >>"$MOCK_LOG"
+  # The directory of each stage of the chain, in the order of the chain.
+  while [[ -d "$ctx/layer-$n" ]]; do
+    find "$ctx/layer-$n" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
+      echo "${0##*/} build context: layer-$n/${f##*/}"
+    done
+    n=$((n + 1))
   done >>"$MOCK_LOG"
-  if [[ -f "$ctx/oshbx-instructions.md" ]]; then
-    echo "${0##*/} build instructions file: $(wc -l <"$ctx/oshbx-instructions.md" | tr -d '[:space:]') lines" \
-      >>"$MOCK_LOG"
-    sed "s/^/${0##*/} build instructions: /" "$ctx/oshbx-instructions.md" >>"$MOCK_LOG"
-  fi
-  if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" && -e "$ctx/$MOCK_DOCKER_BUILD_FAIL" ]]; then
-    echo "mock docker: the build of ${tag} fails" >&2
-    exit 1
+  for f in "$ctx"/layer-*/oshbx-instructions.md; do
+    [[ -f "$f" ]] || continue
+    echo "${0##*/} build instructions file: $(wc -l <"$f" | tr -d '[:space:]') lines" >>"$MOCK_LOG"
+    sed "s/^/${0##*/} build instructions: /" "$f" >>"$MOCK_LOG"
+  done
+  if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" ]]; then
+    # ls of two paths fails when one is missing, so each candidate is tested alone.
+    for f in "$ctx/$MOCK_DOCKER_BUILD_FAIL" "$ctx"/layer-*/"$MOCK_DOCKER_BUILD_FAIL"; do
+      [[ -e "$f" ]] || continue
+      echo "mock docker: the build of ${tag} fails" >&2
+      exit 1
+    done
   fi
   mkdir -p -- "$images"
   [[ "${MOCK_DOCKER_BUILD_WAIT:-}" != "$tag" ]] || sleep 2
   n="$(cat "$images/.n" 2>/dev/null || echo 0)"
   n=$((n + 1))
   echo "$n" >"$images/.n"
-  [[ -n "$label" ]] || label="$([[ -z "$base" ]] || sed -n 1p "$images/$base")"
   # As in Docker, the image a labeled tag moves from is left without a tag.
   if [[ -s "$images/$tag" && -n "$(sed -n 1p "$images/$tag")" ]]; then
     mkdir -p -- "$images/dangling"
@@ -98,9 +102,6 @@ case "$1 ${2:-}" in
   ;;
 "image ls"*)
   case "$*" in
-  'image ls oshbx-base --format {{.Tag}}')
-    for f in "$images"/oshbx-base:*; do [[ ! -e "$f" ]] || printf '%s\n' "${f##*:}"; done
-    ;;
   'image ls --filter dangling=true --filter label=oshbx.inputs --format {{.ID}}')
     for f in "$images"/dangling/*; do [[ ! -e "$f" ]] || printf '%s\n' "${f##*/}"; done
     ;;
@@ -111,10 +112,16 @@ case "$1 ${2:-}" in
   esac
   ;;
 "run "*)
+  # MOCK_IMAGE_VERIFY_FAIL is a tool whose --version doesn't run. As the checks of the image do, the call says so.
   if [[ -n "${MOCK_IMAGE_VERIFY_FAIL:-}" ]]; then
     [[ "$MOCK_IMAGE_VERIFY_FAIL" != 1 ]] || exit 1
-    for arg in "$@"; do
-      [[ "$arg" != "$MOCK_IMAGE_VERIFY_FAIL" ]] || exit 1
+    # The text of sh -c is split into words, as sh reads it.
+    read -r -a words <<<"$*"
+    for arg in "${words[@]}"; do
+      if [[ "$arg" == "$MOCK_IMAGE_VERIFY_FAIL" ]]; then
+        echo "oshbx: $arg --version does not run" >&2
+        exit 1
+      fi
     done
   fi
   ;;

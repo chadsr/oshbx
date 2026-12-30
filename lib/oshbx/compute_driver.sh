@@ -1,11 +1,9 @@
 # shellcheck shell=bash
 # The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command a call runs.
 
-# Build arguments the driver plugin adds to the build of a layer.
+# Build arguments the driver plugin adds to the build of the chain.
 DRIVER_BUILD_ARGS=()
-DRIVER_STAGE_N=0
 DRIVER_IMAGE_UNCHECKED=""
-DRIVER_TMP_TAGS=()
 DRIVER_BUILD_CACHE=()
 # The hooks a driver plugin gets from this file when it defines none of its own.
 # shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
@@ -23,22 +21,12 @@ compute_driver_preflight() {
 
 compute_driver_image_cleanup() {
   if [[ -n "${DRIVER_IMAGE_UNCHECKED:-}" ]]; then "$COMPUTE_DRIVER" image rm "$IMAGE" >/dev/null 2>&1 || true; fi
-  if ((${#DRIVER_TMP_TAGS[@]})) && command -v "$COMPUTE_DRIVER" >/dev/null; then
-    "$COMPUTE_DRIVER" image rm "${DRIVER_TMP_TAGS[@]}" >/dev/null 2>&1 || true
-  fi
   [[ -z "${CHAIN_HASHES:-}" ]] || compute_driver_images_prune >/dev/null
 }
 
 # Remove the images of former chains and print them. Never with -f: an image a sandbox runs on is kept.
 compute_driver_images_prune() {
-  local tag id
-  local -a tags=()
-  mapfile -t tags < <("$COMPUTE_DRIVER" image ls oshbx-base --format '{{.Tag}}' 2>/dev/null)
-  for tag in "${tags[@]}"; do
-    [[ "$tag" != "${CHAIN_HASHES[0]}" ]] || continue
-    "$COMPUTE_DRIVER" image rm "oshbx-base:$tag" >/dev/null 2>&1 || continue
-    printf 'oshbx-base:%s\n' "$tag"
-  done
+  local id
   while IFS= read -r id; do
     "$COMPUTE_DRIVER" image rm "$id" >/dev/null 2>&1 || continue
     printf '%s\n' "$id"
@@ -53,29 +41,133 @@ compute_driver_image_prune() {
   done < <(compute_driver_images_prune)
 }
 
-compute_driver_rm_tmp_tags() {
-  ((${#DRIVER_TMP_TAGS[@]})) || return 0
-  "$COMPUTE_DRIVER" image rm "${DRIVER_TMP_TAGS[@]}" >/dev/null 2>&1 || true
-  DRIVER_TMP_TAGS=()
+# Stop at a line of a Dockerfile that oshbx can't write into the one Dockerfile of the chain.
+# $1 is the file, $2 the line, $3 the text and $4 what to write instead.
+dockerfile_refused() {
+  die "oshbx can't write a line of $1 into the one Dockerfile of the chain: $2: $3." "$4"
 }
 
-compute_driver_stage_build() {
-  local tag=$1 dir=$2 on=$3 plugin=${4:-} stage
-  local -a args=()
-  DRIVER_STAGE_N=$((DRIVER_STAGE_N + 1))
-  stage="$WORK/stage-$DRIVER_STAGE_N"
-  mkdir -- "$stage"
-  cp_follow "$dir" . "$stage" || die "cannot copy the files of ${dir} into the build: make them readable"
-  # The layer of a plugin that starts sessions gets the instruction lines, which chain_inputs hashed.
-  if [[ -n "$plugin" && -n "${OSHBX_HARNESS_CMD[$plugin]+x}" ]]; then
-    instructions_file >"$stage/oshbx-instructions.md"
+# Print the Dockerfile $2 as stage $1 of the one Dockerfile, which keeps the side stages of the layers apart.
+# A form that oshbx can't write that way stops before the build, at its line.
+
+# shellcheck disable=SC2016  # ${BASE} is the text of a Dockerfile line
+stage_dockerfile() {
+  local i=$1 file=$2 text n ref name k j from="" stage_k=-1 stage_n=0 named="" pat
+  local -a lines=() from_lines=() side=() words=()
+  local from_re=$'^[[:space:]]*FROM[[:space:]]+([^[:space:]]+)'
+  from_re+=$'([[:space:]]+AS[[:space:]]+([^[:space:]]+))?[[:space:]]*$'
+  # Continuation lines join, and a comment among them goes, as a Dockerfile reads them.
+  # A line keeps the number of its first.
+  mapfile -t lines < <(awk '
+    { l = $0; sub(/[ \t\r]+$/, "", l)
+      if (!cont) start = NR
+      else if (l ~ /^[ \t]*#/) next
+      buf = buf l
+      if (buf ~ /\\$/) { buf = substr(buf, 1, length(buf) - 1); cont = 1; next }
+      cont = 0; printf "%d\t%s\n", start, buf; buf = "" }
+    END { if (cont) printf "%d\t%s\n", start, buf }' "$file")
+  for k in "${!lines[@]}"; do
+    text=${lines[k]#*$'\t'}
+    [[ "$text" =~ $from_re ]] || continue
+    from_lines+=("$k")
+    if ((i)) && [[ "${BASH_REMATCH[1]}" != '${BASE}' && -n "${BASH_REMATCH[3]}" ]]; then
+      side+=("${BASH_REMATCH[3]}")
+    fi
+  done
+  if ((i)); then
+    # The stage of a layer is its one FROM ${BASE} line.
+    for k in "${from_lines[@]}"; do
+      text=${lines[k]#*$'\t'}
+      [[ "$text" =~ $from_re ]] && [[ "${BASH_REMATCH[1]}" == '${BASE}' ]] && {
+        stage_k=$k
+        stage_n=$((stage_n + 1))
+      }
+    done
+    ((stage_n == 1)) ||
+      die "oshbx can't write $file into the one Dockerfile of the chain: it has ${stage_n} FROM \${BASE} lines." \
+        "Write one FROM \${BASE} line, which oshbx replaces with the stage before it"
+  elif ((${#from_lines[@]})); then
+    # The stage of the base is its last FROM line.
+    stage_k=${from_lines[${#from_lines[@]} - 1]}
+    for k in "${from_lines[@]}"; do
+      text=${lines[k]#*$'\t'}
+      [[ "$k" != "$stage_k" && "$text" =~ $from_re ]] && [[ -n "${BASH_REMATCH[3]}" ]] && side+=("${BASH_REMATCH[3]}")
+    done
   fi
-  [[ -z "$on" ]] || args+=(--build-arg "BASE=$on" "${DRIVER_BUILD_ARGS[@]}")
-  [[ "$tag" != "$IMAGE" ]] || args+=(--label "oshbx.inputs=$INPUTS")
-  step true "$COMPUTE_DRIVER" build "${DRIVER_BUILD_CACHE[@]}" "${args[@]}" -t "$tag" "$stage" || {
-    compute_driver_rm_tmp_tags
-    return 1
-  }
+  for k in "${!lines[@]}"; do
+    n=${lines[k]%%$'\t'*}
+    text=${lines[k]#*$'\t'}
+    if [[ "$text" =~ $from_re ]]; then
+      ref=${BASH_REMATCH[1]} name=${BASH_REMATCH[3]}
+      if ((k == stage_k)); then
+        if [[ -n "$name" ]]; then
+          # The stage keeps the name its line gives. The empty stage of the layer comes on top of it.
+          named=$name
+          ((i)) && text="FROM layer-$((i - 1)) AS $name"
+        elif ((i)); then
+          text="FROM layer-$((i - 1)) AS layer-$i"
+        else text="$text AS layer-$i"; fi
+      elif [[ -n "$name" ]]; then text="FROM $ref AS layer-$i-$name"; fi
+      printf '%s\n' "$text"
+      continue
+    fi
+    if ((i)); then
+      # A layer builds on the frontend of the base.
+      [[ "$text" =~ ^[[:space:]]*#[[:space:]]*syntax= ]] && continue
+      [[ "$text" != *'${BASE}'* ]] ||
+        dockerfile_refused "$file" "$n" "$text" "Use \${BASE} in its FROM \${BASE} line alone"
+    fi
+    [[ "$text" =~ ^[[:space:]]*ADD[[:space:]] ]] &&
+      dockerfile_refused "$file" "$n" "$text" "Write a COPY line with words"
+    if [[ "$text" =~ ^[[:space:]]*COPY[[:space:]] ]]; then
+      from=""
+      read -r -a words <<<"$text"
+      j=1
+      while [[ "${words[j]:-}" == --* ]]; do
+        case "${words[j]}" in
+        --from)
+          from=1
+          ((j += 1))
+          ;;
+        --from=*) from=1 ;;
+        --chown | --chmod) ((j += 1)) ;;
+        esac
+        ((j += 1))
+      done
+      [[ "${words[j]:-}" != '['* ]] ||
+        dockerfile_refused "$file" "$n" "$text" "Write the COPY as words, not as JSON"
+      if [[ -z "$from" ]]; then
+        for (( ; j < ${#words[@]} - 1; j++)); do words[j]="layer-$i/${words[j]}"; done
+      fi
+      text="${words[*]}"
+    fi
+    for name in "${side[@]}"; do
+      pat="(--from[[:space:]=]|[^[:alnum:]_-]from=)${name}([^[:alnum:]_-]|\$)"
+      while [[ "$text" =~ $pat ]]; do
+        text="${text/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}layer-$i-$name${BASH_REMATCH[2]}"}"
+      done
+    done
+    printf '%s\n' "$text"
+  done
+  [[ -z "$named" ]] || printf 'FROM %s AS layer-%d\n' "$named" "$i"
+}
+
+# Stage every stage of the chain into $WORK/build/layer-<i>/ and write the one Dockerfile of the chain beside them.
+compute_driver_chain_stage() {
+  local i
+  work_dir
+  mkdir -- "$WORK/build"
+  for i in "${!CHAIN[@]}"; do
+    ((i)) && log "image build: layer ${CHAIN[$i]#*/}"
+    mkdir -- "$WORK/build/layer-$i"
+    cp_follow "${CHAIN_DIRS[$i]}" . "$WORK/build/layer-$i" ||
+      die "cannot copy the files of ${CHAIN_DIRS[$i]} into the build: make them readable"
+    # The layer of a plugin that starts sessions gets the instruction lines, which chain_inputs hashed.
+    if ((i)) && [[ -n "${OSHBX_HARNESS_CMD[${CHAIN[$i]#*/}]+x}" ]]; then
+      instructions_file >"$WORK/build/layer-$i/oshbx-instructions.md"
+    fi
+    stage_dockerfile "$i" "${CHAIN_DIRS[$i]}/Dockerfile" >>"$WORK/build/Dockerfile"
+  done
 }
 
 compute_driver_image_stale() {
@@ -94,7 +186,7 @@ compute_driver_image_run() {
 }
 
 compute_driver_image_build() {
-  local built i tag prev base_tag n=0
+  local built
   DRIVER_BUILD_CACHE=()
   chain_inputs
   built="$("$COMPUTE_DRIVER" image inspect -f '{{ index .Config.Labels "oshbx.inputs" }}' "$IMAGE" 2>/dev/null)" ||
@@ -104,26 +196,10 @@ compute_driver_image_build() {
     DRIVER_IMAGE_UNCHECKED=1
     ((REBUILD)) && DRIVER_BUILD_CACHE=(--no-cache)
     log "image build: ${IMAGE} (inputs ${INPUTS})"
-    base_tag="oshbx-base:${CHAIN_HASHES[0]}"
-    prev="$base_tag"
-    # Build the base when its hash changed, on a no-cache rebuild, or when it is the whole chain.
-    if ((REBUILD)) || ((${#CHAIN[@]} == 1)) || ! "$COMPUTE_DRIVER" image inspect "$base_tag" >/dev/null 2>&1; then
-      ((${#CHAIN[@]} != 1)) || prev="$IMAGE"
-      compute_driver_stage_build "$prev" "$BASE_DIR" "" ||
-        die "the base ${BASE} does not build: ${COMPUTE_DRIVER^} said so above"
-    fi
-    for ((i = 1; i < ${#CHAIN[@]}; i++)); do
-      n=$((n + 1))
-      if ((i + 1 == ${#CHAIN[@]})); then tag="$IMAGE"; else
-        tag="oshbx-tmp-$$-$n"
-        DRIVER_TMP_TAGS+=("$tag")
-      fi
-      log "image build: layer ${CHAIN[$i]#*/}"
-      compute_driver_stage_build "$tag" "${CHAIN_DIRS[$i]}" "$prev" "${CHAIN[$i]#*/}" ||
-        die "the layer ${CHAIN[$i]#*/} does not build: ${COMPUTE_DRIVER^} said so above"
-      prev="$tag"
-    done
-    compute_driver_rm_tmp_tags
+    compute_driver_chain_stage
+    step true "$COMPUTE_DRIVER" build "${DRIVER_BUILD_CACHE[@]}" "${DRIVER_BUILD_ARGS[@]}" \
+      --label "oshbx.inputs=$INPUTS" -t "$IMAGE" "$WORK/build" ||
+      die "the image ${IMAGE} does not build: ${COMPUTE_DRIVER^} said so above"
     check_image
     DRIVER_IMAGE_UNCHECKED=""
   fi

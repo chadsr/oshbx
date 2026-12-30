@@ -120,6 +120,9 @@ case "$cmd $sub" in
     echo "Error: mock openshell: the policy is not valid: $MOCK_POLICY_LINT_FAIL" >&2
     exit 1
   }
+  # The real CLI prints these two lines on stdout.
+  echo "Policy is valid (offline): $1"
+  echo "Gateway checks for providers, external middleware, images and drivers are not run."
   ;;
 "profile lint" | "profile import" | "profile update" | "profile export")
   [[ -n "${MOCK_PROFILES:-}" ]] || {
@@ -237,6 +240,13 @@ case "$cmd $sub" in
     echo "cannot $5" >&2
     exit 42
   }
+  # The channel ends the stream of a pack early, and says nothing: the host gets fewer bytes than were packed.
+  if [[ -n "${MOCK_PACK_CUT:-}" && "${5:-}" == pack ]]; then
+    run "$@" | head -c "$MOCK_PACK_CUT" || true
+    exit 0
+  fi
+  # Like the gateway, the sandbox here is outside the cap oshbx puts on its own subshell: a pack writes a file.
+  [[ "${5:-}" != pack ]] || ulimit -S -f unlimited
   [[ -z "${MOCK_TREE_SAY:-}" || "${5:-}" != tree ]] || printf '%s\n' "$MOCK_TREE_SAY"
   run "$@"
   [[ -z "${MOCK_SYNC_LINK:-}" || "${5:-}" != snap ]] ||

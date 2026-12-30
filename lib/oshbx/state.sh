@@ -1,7 +1,9 @@
 # shellcheck shell=bash
 # Directories the plugins persist and cache, saved as archives at a pull and restored into a new sandbox.
-# An entry is STATE_DIR/<sandbox>.state<DIR>.tgz for a persisted directory and <DIR>.<platform>.tgz for a
+# An entry is STATE_DIR/<sandbox>.state<DIR>.tzst for a persisted directory and <DIR>.<platform>.tzst for a
 # cache, with its hash in <entry>.hash.
+
+# The host never reads an archive. The sandbox checks it and says what it packed on stderr.
 
 # The platform the sandbox reports, read once per command.
 state_platform() {
@@ -13,8 +15,8 @@ state_platform() {
 # The entry of kind $1 (persist or cache) for the directory $2.
 state_entry() {
   if [[ "$1" == cache ]]; then
-    printf '%s\n' "$STATE_DIR/$SANDBOX_NAME.state$2.$(state_platform).tgz"
-  else printf '%s\n' "$STATE_DIR/$SANDBOX_NAME.state$2.tgz"; fi
+    printf '%s\n' "$STATE_DIR/$SANDBOX_NAME.state$2.$(state_platform).tzst"
+  else printf '%s\n' "$STATE_DIR/$SANDBOX_NAME.state$2.tzst"; fi
 }
 
 # Save what the plugins persist and cache to the host, returning 1 and keeping the sandbox when a persisted
@@ -59,13 +61,13 @@ state_save() {
   return "$rc"
 }
 
-# Why the sandbox could not pack a directory, when it lacks tar or gzip: the two ways out.
+# Why the sandbox could not pack a directory, when it lacks tar or zstd: the two ways out.
 state_why_tar() {
   local dir=$1 kind=$2 plugin missing="" failed=""
-  missing="$(sed -n 's/^oshbx: the sandbox has no \(tar\|gzip\),.*/\1/p' "$WORK/sandbox.err" 2>/dev/null | head -n 1)"
+  missing="$(sed -n 's/^oshbx: the sandbox has no \(tar\|zstd\),.*/\1/p' "$WORK/sandbox.err" 2>/dev/null | head -n 1)"
   if [[ -z "$missing" ]]; then
-    # A tar or gzip that is there and fails says so itself, with its name at the start of a line.
-    for failed in tar gzip; do
+    # A tar or zstd that is there and fails says so itself, with its name at the start of a line.
+    for failed in tar zstd; do
       grep -q "^${failed}: " "$WORK/sandbox.err" 2>/dev/null && break
       failed=""
     done
@@ -106,16 +108,20 @@ state_held_warn() {
   fi
 }
 
-# Stream the directory into <entry>.new, check the archive, and rename it into place. umask 077: 0600.
+# Stream the directory into <entry>.new, check what the sandbox says it packed, and rename the archive into
+# place. umask 077: 0600.
 state_archive() (
-  local dir=$1 entry=$2 n=$3 sockets=$4 hash=$5 kind=$6 mode=$7 members
+  local dir=$1 entry=$2 n=$3 sockets=$4 hash=$5 kind=$6 mode=$7 packed members bytes
+  local line='^oshbx: packed \([0-9]*\) members, \([0-9]*\) bytes$'
   umask 077
   mkdir -p -- "${entry%/*}"
   rm -f -- "$entry.new"
-  members=""
-  if ! sx_to "$entry.new" pack "$dir" || ! gzip -t -- "$entry.new" 2>/dev/null ||
-    ! members="$(tar -tzf "$entry.new" 2>/dev/null | wc -l | tr -d '[:space:]')" ||
-    [[ "$members" != "$((n - sockets))" ]]; then
+  # The sandbox lists the archive it made, and the host can't.
+  # The host takes the archive when the members match the probe less its sockets, and the bytes match the line.
+  if ! sx_to "$entry.new" pack "$dir" ||
+    ! packed="$(sed -n "s/$line/\1 \2/p" "$WORK/sandbox.err" 2>/dev/null | head -n 1)" ||
+    ! read -r members bytes <<<"$packed" ||
+    [[ "$members" != "$((n - sockets))" || "$bytes" != "$(wc -c <"$entry.new" | tr -d '[:space:]')" ]]; then
     rm -f -- "$entry.new"
     state_save_warn "$dir" "$kind" "$mode" "$(state_why_tar "$dir" "$kind")"
     exit 1
@@ -129,24 +135,19 @@ state_archive() (
   log "saved ${SANDBOX_NAME}:${dir} to ${entry} ($(du -h -- "$entry" | cut -f1))${note}"
 )
 
-# Put one saved archive into the new sandbox. A cache that fails is dropped with a warning, but a persisted
-# directory that fails removes the sandbox and stops oshbx, its archive kept.
+# Put one saved archive into the new sandbox. The sandbox counts the members before it extracts, and fails
+# when the directory ends with fewer entries.
+
+# A cache that fails is dropped with a warning, but a persisted directory that fails removes the sandbox and
+# stops oshbx, its archive kept.
 state_restore_one() {
-  local kind=$1 dir=$2 entry=$3 members="" probed
-  local -a fields=()
+  local kind=$1 dir=$2 entry=$3
   # The sandbox never gets a half-written file that a cut-off save left beside the archive.
   rm -f -- "$entry.new"
-  if ! gzip -t -- "$entry" 2>/dev/null ||
-    ! members="$(tar -tzf "$entry" 2>/dev/null | wc -l | tr -d '[:space:]')" ||
-    ! up "$entry" /sandbox/.oshbx-sync --no-git-ignore ||
-    ! rsh unpack "/sandbox/.oshbx-sync/${entry##*/}" "$dir" ||
-    ! probed="$(rsh probe "$dir")"; then
+  if ! up "$entry" /sandbox/.oshbx-sync --no-git-ignore ||
+    ! rsh unpack "/sandbox/.oshbx-sync/${entry##*/}" "$dir"; then
     state_restore_failed "$kind" "$dir" "$entry"
-    return 0
   fi
-  # The sandbox must have every entry the archive lists.
-  read -r -a fields <<<"$probed"
-  if ((${fields[1]--1} < members)); then state_restore_failed "$kind" "$dir" "$entry"; fi
 }
 
 state_restore_failed() {

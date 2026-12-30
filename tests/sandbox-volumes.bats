@@ -10,15 +10,15 @@ no_sandbox() {
 # The directory the plugin mine keeps, where the mock keeps the files of the sandbox.
 mine() { echo "$OSHBX_TEST_ROOT/.local/share/mine"; }
 # The archive of that directory on the machine, for the project $1.
-archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state/sandbox/.local/share/mine.tgz"; }
+archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state/sandbox/.local/share/mine.tzst"; }
 # The content, and the mode, of member $2 of the archive $1, whose members are under the directory it keeps.
 saved() {
   local base=${1##*/}
-  tar -xzOf "$1" "${base%%.*}/$2"
+  tar -xOf "$1" "${base%%.*}/$2"
 }
 saved_mode() {
   local base=${1##*/}
-  tar -tzvf "$1" | awk -v m="${base%%.*}/$2" '$NF == m || $NF == m "/" {print; exit}' | cut -c2-10
+  tar -tvf "$1" | awk -v m="${base%%.*}/$2" '$NF == m || $NF == m "/" {print; exit}' | cut -c2-10
 }
 # The plugin mine keeps one directory of the sandbox.
 persist_mine() { printf 'persist /sandbox/.local/share/mine\n' | conf_plugin mine; }
@@ -33,7 +33,7 @@ persisted_session() {
 }
 # The plugin mise, which caches the tools a session installs. Its sandbox reports x86_64 on the libc of the machine.
 installs() { echo "$OSHBX_TEST_ROOT/.local/share/mise/installs"; }
-cache_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1")".state/sandbox/.local/share/mise/installs.*.tgz; }
+cache_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1")".state/sandbox/.local/share/mise/installs.*.tzst; }
 cache_session() {
   ready proj a
   export MOCK_PLATFORM=x86_64
@@ -49,7 +49,7 @@ tar_drops() {
   mkdir -p -- "$bin"
   real="$(command -v tar)"
   # shellcheck disable=SC2016  # the stub runs this
-  printf '#!/usr/bin/env bash\n"%s" "$@" || exit\n[[ "${4:-}" != */.oshbx-sync/* ]] || rm -f -- "$2/mine/%s"\n' "$real" "$1" >"$bin/tar"
+  printf '#!/usr/bin/env bash\n"%s" "$@" || exit\n[[ "$3" != -xf ]] || rm -f -- "$2/mine/%s"\n' "$real" "$1" >"$bin/tar"
   chmod +x "$bin/tar"
   export PATH="$bin:$PATH"
 }
@@ -152,7 +152,7 @@ tar_drops() {
   ready proj a
   persist_mine
   # shellcheck disable=SC2016  # the stub runs this
-  harness_binary a 'mkdir -p "$OSHBX_TEST_ROOT/.local/share/mine"; echo aaaa >"$OSHBX_TEST_ROOT/.local/share/mine/notes"'
+  harness_binary a 'mkdir -p "$OSHBX_TEST_ROOT/.local/share/mine/dir"; echo one >"$OSHBX_TEST_ROOT/.local/share/mine/dir/a"; echo two >"$OSHBX_TEST_ROOT/.local/share/mine/dir/b"; echo aaaa >"$OSHBX_TEST_ROOT/.local/share/mine/notes"'
   oshbx "$d" push
   oshbx "$d"
   # shellcheck disable=SC2016  # the stub runs this
@@ -162,6 +162,13 @@ tar_drops() {
   assert_success
   assert_file_matches "$MOCK_LOG" '^openshell sandbox exec --no-login-shell \S+ -- sh -c <text> oshbx pack /sandbox/\.local/share/mine$'
   assert_equal bbbb "$(saved "$(archive_of proj)" notes)"
+  # A directory made again, with its files in another order, hashes the same.
+  # shellcheck disable=SC2016  # the stub runs this
+  harness_binary a 'cd "$OSHBX_TEST_ROOT/.local/share/mine" && rm -r dir && mkdir dir && echo two >dir/b && echo one >dir/a'
+  forget_calls
+  run oshbx "$d"
+  assert_success
+  assert_not_called 'oshbx pack'
 }
 
 @test "sandbox-volumes: A persisted directory is saved on the machine (The sessions and the history): both directories of a plugin that starts sessions are saved under <sandbox>.state, each at its path of the sandbox" {
@@ -178,10 +185,10 @@ tar_drops() {
   assert_success
   name="$(sb_name "$d")"
   state="$OSHBX_STATE_DIR/$name.state"
-  assert_equal 'a session' "$(saved "$state/sandbox/.local/share/opencode.tgz" session)"
-  assert_equal 'the history' "$(saved "$state/sandbox/.local/state/opencode.tgz" history)"
-  assert_output --partial "saved $name:/sandbox/.local/share/opencode to $state/sandbox/.local/share/opencode.tgz ("
-  assert_output --partial "saved $name:/sandbox/.local/state/opencode to $state/sandbox/.local/state/opencode.tgz ("
+  assert_equal 'a session' "$(saved "$state/sandbox/.local/share/opencode.tzst" session)"
+  assert_equal 'the history' "$(saved "$state/sandbox/.local/state/opencode.tzst" history)"
+  assert_output --partial "saved $name:/sandbox/.local/share/opencode to $state/sandbox/.local/share/opencode.tzst ("
+  assert_output --partial "saved $name:/sandbox/.local/state/opencode to $state/sandbox/.local/state/opencode.tzst ("
 }
 
 @test "sandbox-volumes: A persisted directory is saved on the machine (A replacement sandbox): what a plugin kept is back in the new sandbox, from its archive" {
@@ -258,6 +265,20 @@ tar_drops() {
   assert_failure
   assert_output --partial 'two plugins keep /sandbox/.local/share/mine: mine and other'
   assert_output --partial "plugins/mine/plugin.conf: persist /sandbox/.local/share/mine plugins/other/plugin.conf: persist /sandbox/.local/share/mine"
+}
+
+@test "sandbox-volumes: A persisted directory is saved on the machine (An archive of the former name): a .tgz of the directory is left alone, and a sandbox oshbx creates starts without the directory" {
+  local d="$BATS_TEST_TMPDIR/proj" copy
+  ready proj a
+  persist_mine
+  saved_state proj
+  copy="$(archive_of proj)"
+  mv -- "$copy" "${copy%.tzst}.tgz"
+  no_sandbox proj
+  run oshbx "$d" rebuild
+  assert_success
+  assert_not_exists "$OSHBX_TEST_ROOT/.local/share/mine"
+  assert_file_exists "${copy%.tzst}.tgz"
 }
 
 @test "sandbox-volumes: A pull saves the state (The end of the last session): the pull of the tree comes first, and the save follows" {
@@ -380,7 +401,7 @@ tar_drops() {
   assert_success
   assert_output --partial "saved $(sb_name "$d"):/sandbox/.local/share/mine to $copy ("
   assert_output --partial '1 socket left out'
-  run tar -tzf "$copy"
+  run tar -tf "$copy"
   assert_success
   refute_output --partial 'sock'
   rm -- "$OSHBX_TEST_ROOT/.oshbx-layout"
@@ -429,6 +450,40 @@ tar_drops() {
   assert_equal 'a session' "$(saved "$copy" notes)"
   assert_not_exists "$copy.new"
   assert_not_exists "$copy.old"
+}
+
+@test "sandbox-volumes: Only a whole archive is saved (A stream that doesn't arrive whole): the host gets fewer bytes than the sandbox says it packed, the save fails as any save fails, and the last whole archive is still there" {
+  local d="$BATS_TEST_TMPDIR/proj" n
+  persisted_session
+  assert_success
+  n="$(sb_name "$d")"
+  # The sandbox packs a whole archive, and the host receives the first bytes alone.
+  # shellcheck disable=SC2016  # the stub runs this
+  harness_binary a 'echo later >"$OSHBX_TEST_ROOT/.local/share/mine/notes"'
+  export MOCK_PACK_CUT=10
+  run oshbx "$d"
+  assert_success
+  assert_line "WARNING: what $n holds at /sandbox/.local/share/mine is not saved: the last copy stays."
+  assert_line "Run 'oshbx pull $d' to try again, 'oshbx discard $d' to give up what changed since the last copy, or 'oshbx discard --state $d' to drop every saved directory of that sandbox too"
+  assert_equal 'a session' "$(saved "$(archive_of proj)" notes)"
+  assert_not_exists "$(archive_of proj).new"
+}
+
+@test "sandbox-volumes: Only a whole archive is saved (An archive that lists fewer members than the directory contains): the sandbox sends no archive, the save fails as any save fails, and the last whole archive is still there" {
+  local d="$BATS_TEST_TMPDIR/proj" n
+  persisted_session
+  assert_success
+  n="$(sb_name "$d")"
+  # A tar that ends early lists one member, where the directory contains two.
+  # shellcheck disable=SC2016  # the stub runs this
+  harness_binary a 'echo later >"$OSHBX_TEST_ROOT/.local/share/mine/notes"'
+  export MOCK_TAR_CUT=600
+  run oshbx "$d"
+  assert_success
+  assert_output --partial "WARNING: what $n holds at /sandbox/.local/share/mine is not saved"
+  assert_output --partial ': the last copy stays'
+  assert_equal 'a session' "$(saved "$(archive_of proj)" notes)"
+  assert_not_exists "$(archive_of proj).new"
 }
 
 @test "sandbox-volumes: A pull never replaces a copy with nothing (The agent emptied it): the archive stays as it was, and oshbx names oshbx rebuild" {
@@ -510,7 +565,7 @@ tar_drops() {
   assert_equal 'a session' "$(saved "$copy" notes)"
 }
 
-@test "sandbox-volumes: A failed restore removes the sandbox (A copy that doesn't arrive whole): the sandbox holds fewer files than the archive lists, so oshbx deletes it and stops with an error that names the archive" {
+@test "sandbox-volumes: Only a whole archive is restored (A copy that doesn't arrive whole): the sandbox holds fewer files than the archive lists, so oshbx deletes it and stops with an error that names the archive" {
   local d="$BATS_TEST_TMPDIR/proj" n copy
   persisted_session
   assert_success
@@ -543,6 +598,8 @@ tar_drops() {
   assert_success
   assert_output --partial "sandbox create: $n"
   assert_file_contains "$(mine)/notes" 'a session'
+  # The sandbox counted what it extracted, and the host doesn't ask for a hash again.
+  [[ -z "$(awk '/oshbx unpack/{p=1; next} p && /oshbx probe/' "$MOCK_LOG")" ]] || fail "a probe follows the unpack"
 }
 
 @test "sandbox-volumes: A failed restore removes the sandbox (A cache that doesn't arrive): a damaged archive is deleted, oshbx warns, and the session starts without the cache" {

@@ -3,13 +3,13 @@
 load 'test_helper'
 
 # The cache of mise for this sandbox: the archive of the tools it installed, on the platform of the sandbox.
-mise_cache() { ls "$OSHBX_STATE_DIR/$NAME.state/sandbox/.local/share/mise/"installs.*.tgz; }
+mise_cache() { ls "$OSHBX_STATE_DIR/$NAME.state/sandbox/.local/share/mise/"installs.*.tzst; }
 
 # The cache of the directory $1 for this sandbox, which the conf of a plugin names.
-cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
+cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tzst; }
 
 @test "state: a link and a 0755 file of a persisted directory come back whole in a sandbox created again, and a save prints the size and the time" {
-  local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tgz" t
+  local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tzst" t
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep/sub && echo notes >/sandbox/first-keep/notes
     printf "#!/bin/sh\necho run\n" >/sandbox/first-keep/sub/run && chmod 755 /sandbox/first-keep/sub/run
     ln -s notes /sandbox/first-keep/link'
@@ -19,7 +19,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
   echo "the stream through the gateway: $(du -h -- "$archive" | cut -f1) in $((SECONDS - t))s"
   assert_output --partial "==> saved $NAME:/sandbox/first-keep to $archive"
   # The archive keeps the link and the mode, where the copy through the gateway lost them.
-  run tar -tzvf "$archive"
+  run tar -tvf "$archive"
   assert_line --regexp 'rwxr-xr-x( +[^ ]+){1,3} +[0-9]+ .* first-keep/sub/run'
   assert_line --partial 'first-keep/link -> notes'
   # As in sandbox-volumes.bats: no test rebuilds the image, which every test shares.
@@ -36,7 +36,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
 }
 
 @test "state: a session that changes nothing saves nothing" {
-  local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tgz" before
+  local archive="$OSHBX_STATE_DIR/$NAME.state/sandbox/first-keep.tzst" before
   in_sandbox sh -c 'mkdir -p /sandbox/first-keep && echo kept >/sandbox/first-keep/notes'
   oshbx "$REPO" pull
   assert_file_exists "$archive"
@@ -239,7 +239,7 @@ cache_of() { ls "$OSHBX_STATE_DIR/$NAME.state$1."*.tgz; }
     fail "the first session didn't end"
   fi
   FIRST_PID=""
-  assert_equal kept "$(saved "$state/sandbox/first-keep.tgz" notes)"
+  assert_equal kept "$(saved "$state/sandbox/first-keep.tzst" notes)"
   # The function oshbx takes the directory first, although prune needs none.
   run oshbx "$REPO" prune --state
   assert_success

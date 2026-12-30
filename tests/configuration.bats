@@ -883,7 +883,9 @@ PLUGIN
   printf 'base=alpine   \n' >>"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build --no-cache '
+  run grep -c '^docker build --no-cache --label oshbx.inputs=' "$MOCK_LOG"
+  assert_success
+  assert_output 1
 }
 
 @test "configuration: The lines of config (No file): with no config file, no plugin is on and no group has a default" {
@@ -927,27 +929,6 @@ PLUGIN
   assert_failure
   assert_output --partial "from= and template= cannot both be set in $OSHBX_CFG/config"
   assert_not_called 'openshell sandbox create'
-}
-
-@test "configuration: Bundled base fallback: alpine resolves from bundled bases, and a user base overrides it" {
-  local d="$BATS_TEST_TMPDIR/proj"
-  ready proj
-  rm -rf -- "$OSHBX_CFG/bases"
-  run oshbx "$d" rebuild
-  assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build --no-cache '
-  mkdir -p -- "$OSHBX_CFG/bases"
-  ln -s "$BATS_TEST_TMPDIR/gone" "$OSHBX_CFG/bases/alpine"
-  run oshbx "$d" rebuild
-  assert_failure
-  assert_output --partial 'bases/alpine is a link whose target is gone'
-  rm -- "$OSHBX_CFG/bases/alpine"
-  cp -R -- "$ROOT/bases/alpine" "$OSHBX_CFG/bases/alpine"
-  : >"$OSHBX_CFG/bases/alpine/user-alpine-marker"
-  forget_calls
-  run oshbx "$d" rebuild
-  assert_success
-  assert_file_contains "$MOCK_LOG" '^docker build context: user-alpine-marker$'
 }
 
 @test "configuration: Driverless mode: from= and template= work without a driver plugin or docker" {

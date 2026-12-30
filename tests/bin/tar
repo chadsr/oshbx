@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# tar for the sandbox of the tests: the real one, but with MOCK_TAR_CUT a pack stops at that many bytes, as a
+# tar that ends early in a sandbox does. The real one comes from the default PATH, so a wrapper a test puts
+# first never leads back here.
+set -o pipefail
+
+real="$(command -v -p tar)"
+[[ -n "${MOCK_TAR_CUT:-}" && " $* " == *" -cf "* ]] || exec "$real" "$@"
+"$real" "$@" | head -c "$MOCK_TAR_CUT"

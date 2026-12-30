@@ -20,9 +20,9 @@ own_repos() { git -C "$1" ls-files --cached --others --exclude-standard | dirs_a
 
 gitlinks() { git -C "$1" -c core.quotePath=false ls-files --stage | grep "^160000" | cut -f2-; }
 
-# A save needs tar and gzip. The host reads the missing one in what the sandbox said.
-need_tar_gzip() {
-  for c in tar gzip; do
+# A save needs tar and zstd. The host reads the missing one in what the sandbox said.
+need_tar_zstd() {
+  for c in tar zstd; do
     command -v "$c" >/dev/null 2>&1 || {
       echo "oshbx: the sandbox has no $c, so nothing is saved from it" >&2; exit 1
     }
@@ -192,6 +192,11 @@ has-checkout)
 
 # shortcut: a change of mode alone is not a change, add the mode to the listing when a plugin needs it.
 # cksum and readlink alone feed the hash, so an install that makes every alias link again saves nothing.
+
+# Each entry at the top of the directory gets its own sh, and the cksums run in parallel.
+# The lines are sorted after they arrive, and the order of the filesystem doesn't change the hash.
+
+# shortcut: one sh per entry without a cap, add a cap when a plugin keeps thousands of entries at the top.
 probe)
   for d; do
     if [ -L "$d" ]; then
@@ -206,29 +211,66 @@ probe)
     s=$(find "$d" -type s 2>/dev/null | wc -l | tr -d '[:space:]')
     f=$(find "$d" \( -type f -o -type l \) 2>/dev/null | wc -l | tr -d '[:space:]')
     if [ "$k" = dir ] && [ "$f" = 0 ]; then k=empty; fi
-    h=$({
-      find "$d" -type f -exec cksum {} + 2>/dev/null
-      find "$d" -type l 2>/dev/null | while IFS= read -r l; do echo "$l -> $(readlink "$l")"; done
-    } | LC_ALL=C sort | cksum | cut -d' ' -f1,2)
+    # Only a directory is hashed: a link could lead anywhere, and the host saves nothing else.
+    h=""
+    if [ "$k" = dir ]; then
+      h=$({
+        for e in "$d"/* "$d"/.[!.]* "$d"/..?*; do
+          { [ -e "$e" ] || [ -L "$e" ]; } || continue
+          sh -c 'find "$1" -type f -exec cksum {} + 2>/dev/null | LC_ALL=C sort | cksum |
+              while IFS= read -r c; do echo "$1 $c"; done
+            find "$1" -type l 2>/dev/null | while IFS= read -r l; do echo "$l -> $(readlink "$l")"; done' oshbx "$e" &
+        done
+        wait
+      } | LC_ALL=C sort | cksum | cut -d' ' -f1,2)
+    fi
     echo "$k $n $s $h"
   done
   ;;
-# The directory as one archive on stdout. Its members are relative to the parent of the directory.
+# The directory as one archive on stdout, which the sandbox checks first because the host can't read it.
+# Under a sh without pipefail, a tar that stops early says nothing.
+
+# The archive must list every entry of the directory but its sockets, or the sandbox doesn't send it.
+# What it packed goes to stderr, as the one line the host reads.
 pack)
-  need_tar_gzip pack
-  (set -o pipefail) 2>/dev/null && set -o pipefail
+  need_tar_zstd pack
+  d=$1
+  tmp=/tmp/oshbx-pack.$$
   # shellcheck disable=SC2086  # the parent and the name are words of their own
-  tar -C "${1%/*}" -cf - -- "${1##*/}" | gzip -1
+  tar -C "${d%/*}" -cf - -- "${d##*/}" | zstd -T0 -q -o "$tmp"
+  n=$(find "$d" 2>/dev/null | wc -l | tr -d '[:space:]')
+  s=$(find "$d" -type s 2>/dev/null | wc -l | tr -d '[:space:]')
+  members=$(zstd -dc -- "$tmp" | tar -tf - | wc -l | tr -d '[:space:]')
+  if [ "$members" != "$((n - s))" ]; then
+    echo "oshbx: the archive of $d lists $members members where the directory holds $((n - s))" >&2
+    rm -f -- "$tmp"
+    exit 1
+  fi
+  bytes=$(wc -c <"$tmp" | tr -d '[:space:]')
+  echo "oshbx: packed $members members, $bytes bytes" >&2
+  cat "$tmp"
+  rm -f -- "$tmp"
   ;;
 # Extract the archive $1 into $2 with the modes the archive stored. tar would apply the umask of this
 # user, and umask 0 undoes that.
+
+# zstd tests the frame first, since a pipe can't say that zstd failed under a sh without pipefail.
+# The listing counts the members, for the count of the directory after the extraction.
 unpack)
-  need_tar_gzip unpack
+  need_tar_zstd unpack
+  zstd -t -q -- "$1"
+  members=$(zstd -dc -- "$1" | tar -tf - | wc -l | tr -d '[:space:]')
   mkdir -p -- "${2%/*}"
   umask 0
   # shellcheck disable=SC2086  # the parent and the name are words of their own
-  tar -C "${2%/*}" -xzf "$1" -p 2>/dev/null || tar -C "${2%/*}" -xzf "$1"
+  zstd -dc -- "$1" | tar -C "${2%/*}" -xf - -p
   rm -f -- "$1"
+  # The sandbox must end with every entry the archive lists.
+  n=$(find "$2" 2>/dev/null | wc -l | tr -d '[:space:]')
+  if [ "$n" -lt "$members" ]; then
+    echo "oshbx: the directory $2 has $n entries where the archive lists $members" >&2
+    exit 1
+  fi
   ;;
 # The platform of the sandbox, as x86_64-musl: what a cache is saved for.
 platform)
