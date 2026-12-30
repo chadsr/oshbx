@@ -44,7 +44,7 @@
   Verify that `sandbox-image: Removal of superseded images (After a build)`,
   `(The base changed)` and `(oshbx prune)` pass,
   and that `tests/plugin-api.bats` no longer asserts `image ls oshbx-base`.
-- [ ] 1.7 Verify that `make test-image` builds every bundled layer through the one `Dockerfile` on Docker,
+- [x] 1.7 Verify that `make test-image` builds every bundled layer through the one `Dockerfile` on Docker,
   and that the binaries of the tools run in the image.
 
 ## 2. Rebuild and the checks
@@ -61,7 +61,7 @@
   Verify that the new test
   `sandbox-image: Checks before the first use (One run): git --version and every check_image command run in one call, before any image_built hook`
   passes, and that `(A tool doesn't run)` and `(The check of a conf)` pass.
-- [ ] 2.3 Update the tests that match one `docker run … <cmd> --version` per check to the one call,
+- [x] 2.3 Update the tests that match one `docker run … <cmd> --version` per check to the one call,
   in `tests/bundled-harnesses.bats`, `tests/bundled-plugins.bats`,
   `tests/sandbox-image.bats` and `tests/plugin-api.bats`.
   Verify that `make test` passes.
@@ -80,19 +80,24 @@
 
 ## 4. Docs and skills
 
-- [ ] 4.1 In `docs/src/writing-a-plugin.md` and `skills/oshbx-plugin/SKILL.md`,
+- [x] 4.1 In `docs/src/writing-a-plugin.md` and `skills/oshbx-plugin/SKILL.md`,
   say that oshbx builds the chain as one `Dockerfile` and one build.
   Say that a layer keeps `ARG BASE` and `FROM ${BASE}`,
   and that its side stages and files stay apart from those of the other layers.
   Say which four forms stop oshbx before the build.
   Verify that `mise exec -- hk check --all` passes.
-- [ ] 4.2 In `docs/src/plugins/mise.md`, say when a push runs `mise install`, and where the record of the last install is.
+- [x] 4.2 In `docs/src/plugins/mise.md`, say when a push runs `mise install`, and where the record of the last install is.
   Verify that `mise exec -- hk check --all` passes.
 
 ## 5. Integration checks
 
 - [ ] 5.1 Run `make test`, `make test-image` and `make test-integration`, and verify that they pass.
-- [ ] 5.2 With a scratch `XDG_CONFIG_HOME` whose `oshbx/config` turns on the bundled plugins,
+  `make test` and `make test-image` pass here.
+  Not run here: `make test-integration`, which CI runs on the pull request.
+- [x] 5.2 With a scratch `XDG_CONFIG_HOME` whose `oshbx/config` turns on the bundled plugins,
   and a scratch `XDG_STATE_HOME`, run `./oshbx rebuild` on a repository with a mise config.
   Verify in the trace that the driver builds once, in under 100 seconds.
   Verify that `./oshbx push` takes under 10 seconds once the tools of mise are installed.
+  Measured with the `docker` and `mise` plugins and one harness plugin: the driver built once,
+  in 5.4 seconds without a cache, and `./oshbx rebuild` took 14.4 seconds.
+  The first `./oshbx push` installed the tool and took 25.3 seconds, and the second took 4.4 seconds.
