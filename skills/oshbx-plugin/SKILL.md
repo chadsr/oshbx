@@ -142,17 +142,18 @@ When every plugin that starts sessions lacks a layer, the agent never sees the l
 
 ### A network fragment
 
-Write in `network.yaml` the entries that go under `network_policies:` in a policy of OpenShell, two spaces in:
+Write in `network.yaml` the entries that go under `network_policies:` in a policy of OpenShell, each entry at column 0:
 
 ```yaml
-  mine_api:
-    name: API of the tool
-    endpoints: [{host: api.example.com, port: 443, protocol: rest, access: read-write, enforcement: enforce}]
-    binaries: [{path: /usr/local/bin/mine}]
+mine_api:
+  name: API of the tool
+  endpoints: [{host: api.example.com, port: 443, protocol: rest, access: read-write, enforcement: enforce}]
+  binaries: [{path: /usr/local/bin/mine}]
 ```
 
 Each key appears once across all the fragments together, and no fragment has `network_middlewares:`.
-A fragment leaves `read_only` alone, and oshbx lints the assembled policy with `openshell policy lint` before a build.
+A fragment leaves `read_only` alone. oshbx lints each fragment alone with `openshell policy lint` and gives the one
+that fails, then the assembled policy, before a build.
 
 ### Drop-ins
 

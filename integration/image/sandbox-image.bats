@@ -28,6 +28,8 @@ setup_file() {
   [[ "$DRIVER" == docker ]] || skip "Podman removes without -f the image of a container that never ran"
   read -ra tags <<<"$STAGE_TAGS"
   for tag in "${tags[@]}"; do
+    # setup_file builds the base once per chain, so one image has two tags. Docker untags an image that keeps a tag.
+    [[ "$("$DRIVER" image inspect -f '{{len .RepoTags}}' "$tag")" == 1 ]] || continue
     n=$((n + 1))
     "$DRIVER" create --name "$CONTAINERS$n" "$tag" true >/dev/null
     run "$DRIVER" image rm "$tag"
@@ -140,6 +142,19 @@ setup_file() {
     run "$DRIVER" run --rm --network none "$TAG" "$tool" --version
     [[ "$status" == 0 ]] || fail "$tool --version fails in the image"
   done
+}
+
+@test "sandbox-image: Contents of a base (A command of an agent): the GNU tools answer, and make, curl, jq and rg are on the PATH of the base alone" {
+  # The first tag of the chain is the base alone. The package ripgrep installs rg alone.
+  run "$DRIVER" run --rm --network none "${STAGE_TAGS%% *}" sh -c '
+    check() { echo "ERROR: $1" >&2; exit 1; }
+    [ "$(printf "ab\n" | grep -Po "(?<=a)b")" = b ] || check "grep -P gives no lookbehind"
+    [ "$(printf "a\nb\n" | sed -n "0,/b/p" | tr "\n" " ")" = "a b " ] || check "sed -n 0,/b/p prints nothing"
+    yesterday="$(date -d yesterday +%F)" && [ "$yesterday" = "$(date -d "1 day ago" +%F)" ] ||
+      check "date -d yesterday gives ${yesterday-}"
+    awk "BEGIN{a[1][2]=1}" || check "awk has no array in an array"
+    for t in make curl jq rg; do command -v "$t" >/dev/null || check "$t is not on the PATH"; done'
+  assert_success
 }
 
 @test "sandbox-image: A base with glibc: the layers of uv, pnpm and npm build on an image with glibc, and their tools run there" {

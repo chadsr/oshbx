@@ -1181,7 +1181,7 @@ CONF
 @test "configuration: A drop-in directory in the overview (With drop-ins): the line of a plugin with two drop-ins says so" {
   plugins_on mise
   printf 'instruct Ask first.\n' | write_drop_in mise 10-a.conf
-  printf '  mise_mine:\n    name: a rule of mine\n' | write_drop_in mise 20-b.yaml
+  printf 'mise_mine:\n  name: a rule of mine\n' | write_drop_in mise 20-b.yaml
   run oshbx "$BATS_TEST_TMPDIR" plugins
   assert_success
   assert_line --regexp '^plugin +on +- +mise +bundled \+ 2 drop-ins '

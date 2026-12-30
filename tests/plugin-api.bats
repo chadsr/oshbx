@@ -32,7 +32,7 @@ layer_plugin() {
   # shellcheck disable=SC2016  # the stub runs this
   printf 'ARG BASE\nFROM ${BASE}\n' >"$OSHBX_CFG/plugins/$name/image/Dockerfile"
   : >"$OSHBX_CFG/plugins/$name/image/${name}-marker"
-  printf '  %s_download:\n    name: %s\n    endpoints: []\n    binaries: []\n' "$name" "$name" \
+  printf '%s_download:\n  name: %s\n  endpoints: []\n  binaries: []\n' "$name" "$name" \
     >"$OSHBX_CFG/plugins/$name/network.yaml"
 }
 # The plugin podman, which names podman as its compute driver, with docker off.
@@ -65,7 +65,7 @@ harness_with_layer() {
   for kind in conf sh network profile; do mkdir -p -- "$OSHBX_CFG/plugins/bare-$kind"; done
   printf 'description Nothing but a conf\n' >"$OSHBX_CFG/plugins/bare-conf/plugin.conf"
   printf '# shellcheck shell=bash\n' >"$OSHBX_CFG/plugins/bare-sh/plugin.sh"
-  printf '  bare_network:\n    name: bare network\n    endpoints: []\n    binaries: []\n' >"$OSHBX_CFG/plugins/bare-network/network.yaml"
+  printf 'bare_network:\n  name: bare network\n  endpoints: []\n  binaries: []\n' >"$OSHBX_CFG/plugins/bare-network/network.yaml"
   printf 'id: bare\n' >"$OSHBX_CFG/plugins/bare-profile/profile.yaml"
   plugins_on bare-conf bare-sh bare-network bare-profile
   # A plugin that brings a profile, turned on after the setup: oshbx setup reads it before the rebuild.
@@ -963,11 +963,11 @@ CONF
 network
 CONF
   write_drop_in mise 20-mine.yaml <<'YAML'
-  mise_of_mine:
-    name: The one host mine needs
-    endpoints:
-      - host: mise.example
-    binaries: []
+mise_of_mine:
+  name: The one host mine needs
+  endpoints:
+    - host: mise.example
+  binaries: []
 YAML
   run oshbx "$d" rebuild
   assert_success

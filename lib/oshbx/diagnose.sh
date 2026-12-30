@@ -105,6 +105,14 @@ diagnose() {
       DIAG_FAILED=1
     fi
   fi
+  # The policy as a session assembles it. The assembly runs in a subshell, so its die doesn't stop the checks after it.
+  work_dir
+  if got="$(resolve_base && assemble_policy 2>&1)"; then
+    echo "ok    sandbox policy"
+  else
+    printf 'FAIL  sandbox policy\n%s\n' "$got"
+    DIAG_FAILED=1
+  fi
   run_hook diagnose
   plugin_phase - OSHBX_DIAGNOSE:diagnose_url
   ((DIAG_FAILED == 0)) || echo "a check failed: fix it, then run oshbx diagnose again"

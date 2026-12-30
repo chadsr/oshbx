@@ -101,12 +101,12 @@ built_once() {
   assert_matches "${lines[3]}" "^docker build --no-cache --build-arg BASE=$t2 --build-arg BUILDKIT_DOCKERFILE_CHECK=skip=InvalidDefaultArgInFrom --label oshbx.inputs=[0-9a-f]{12} -t oshbx-sandbox [^[:space:]]+$"
 }
 
-@test "sandbox-image: What a base holds (A new sandbox): the base alone gives bash, git, HOME=/sandbox and DO_NOT_TRACK=1, and git runs in it with no network" {
-  local d="$BATS_TEST_TMPDIR/proj" base
+@test "sandbox-image: Contents of a base (A new sandbox): the base alone gives bash, git, HOME=/sandbox and DO_NOT_TRACK=1, and git runs in it with no network" {
+  local d="$BATS_TEST_TMPDIR/proj" base pkg
   for base in "$ROOT"/bases/*/Dockerfile; do
-    assert_file_contains "$base" 'bash'
-    assert_file_contains "$base" 'git'
-    assert_file_contains "$base" 'ca-certificates'
+    for pkg in bash git ca-certificates coreutils findutils grep sed gawk diffutils make curl jq ripgrep; do
+      assert_file_contains "$base" "$pkg"
+    done
     assert_file_matches "$base" '(useradd|adduser).*--uid 1000.*--shell /bin/bash'
     assert_file_matches "$base" '^ENV HOME=/sandbox$'
     assert_file_matches "$base" '^ENV DO_NOT_TRACK=1$'

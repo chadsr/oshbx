@@ -442,24 +442,26 @@ The policy of a sandbox has two halves.
 It has the rules of the file system and the rest, and no network rules.
 
 Each `network.yaml`, in the directory of a plugin, holds the network rules that its tool needs.
-Write them as the entries that go under `network_policies:` in a policy of OpenShell, two spaces in:
+Write them as the entries that go under `network_policies:` in a policy of OpenShell, each entry at column 0:
 
 ```yaml
-  mine_api:
-    name: API of the tool
-    endpoints:
-      - host: api.example.com
-        port: 443
-        protocol: rest
-        access: read-write
-        enforcement: enforce
-    binaries:
-      - path: /usr/local/bin/mine
+mine_api:
+  name: API of the tool
+  endpoints:
+    - host: api.example.com
+      port: 443
+      protocol: rest
+      access: read-write
+      enforcement: enforce
+  binaries:
+    - path: /usr/local/bin/mine
 ```
 
 oshbx assembles the policy before it makes a sandbox.
 It starts from the base and then adds the entries of every plugin that is on, in load order.
 The rules of a fragment:
+
+- Each entry starts at column 0 with its key. oshbx indents it under `network_policies:`.
 
 - Each key appears once, across all the fragments together.
 
@@ -468,7 +470,8 @@ The rules of a fragment:
 - The directories of the volumes that oshbx mounts readonly go into `read_only` of the base policy.
   The base policy writes that list on one line, and a fragment leaves it alone.
 
-oshbx checks the assembled policy, and lints it with `openshell policy lint`, before it builds anything.
+oshbx lints each fragment alone with `openshell policy lint` and gives the one that fails.
+It lints the assembled policy too, before it builds anything.
 
 ### Network rules of your own
 

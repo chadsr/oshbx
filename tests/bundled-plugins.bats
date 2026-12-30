@@ -208,7 +208,7 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   local d="$BATS_TEST_TMPDIR/proj" mine="$OSHBX_CFG/plugins/mise/network.yaml"
   bundled_plugins mise
   harness_binary a 'true'
-  printf '  mise_tools:\n    name: a mirror of our own\n    endpoints:\n      - host: packages.example.org\n' >"$mine"
+  printf 'mise_tools:\n  name: a mirror of our own\n  endpoints:\n    - host: packages.example.org\n' >"$mine"
   trust mise
   run oshbx "$d"
   assert_success
@@ -322,10 +322,10 @@ after_upload() {
   assert_success
   hosts="$(grep -E '^ *- host: ' "$f" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
   assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
-  keys="$(grep -c '^  [^ ]' "$f")"
+  keys="$(grep -c '^[a-z0-9_-]*:' "$f")"
   ((keys > 0))
-  assert_equal "$keys" "$(grep -c '^  uv_' "$f")"
-  assert_file_matches "$f" '^      - path: /usr/local/bin/uv$'
+  assert_equal "$keys" "$(grep -c '^uv_' "$f")"
+  assert_file_matches "$f" '^    - path: /usr/local/bin/uv$'
   assert_file_matches "$(assembled_policy)" '/usr/local/bin/uv$'
 }
 
@@ -386,10 +386,10 @@ after_upload() {
   assert_success
   hosts="$(grep -E '^ *- host: ' "$f" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
   assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
-  keys="$(grep -c '^  [^ ]' "$f")"
+  keys="$(grep -c '^[a-z0-9_-]*:' "$f")"
   ((keys > 0))
-  assert_equal "$keys" "$(grep -c '^  pnpm_' "$f")"
-  assert_file_matches "$f" '^      - path: /usr/local/bin/pnpm$'
+  assert_equal "$keys" "$(grep -c '^pnpm_' "$f")"
+  assert_file_matches "$f" '^    - path: /usr/local/bin/pnpm$'
   assert_file_matches "$(assembled_policy)" '/usr/local/bin/pnpm$'
 }
 
@@ -491,10 +491,10 @@ after_upload() {
   assert_success
   hosts="$(grep -E '^ *- host: ' "$f" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
   assert_equal "$hosts" "$(grep -E '^ *- host: ' "$(assembled_policy)" | sed -E 's/^ *- host: //' | LC_ALL=C sort)"
-  keys="$(grep -c '^  [^ ]' "$f")"
+  keys="$(grep -c '^[a-z0-9_-]*:' "$f")"
   ((keys > 0))
-  assert_equal "$keys" "$(grep -c '^  npm_' "$f")"
-  assert_file_matches "$f" '^      - path: /usr/local/bin/node$'
+  assert_equal "$keys" "$(grep -c '^npm_' "$f")"
+  assert_file_matches "$f" '^    - path: /usr/local/bin/node$'
   assert_file_matches "$(assembled_policy)" '/usr/local/bin/node$'
 }
 
