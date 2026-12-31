@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 ARG BASE
-# npm installs the platform package of the build here. The final stage copies its tree alone.
+# npm installs the platform package of the build here. The final stage copies only its tree.
 FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS package
 WORKDIR /package
 COPY package.json package-lock.json ./
@@ -11,26 +11,25 @@ USER root
 ENV CODEX_HOME=/sandbox/.local/share/codex
 # Codex keeps its state there and warns when it is missing.
 RUN mkdir -p "$CODEX_HOME" && chown 1000:1000 "$CODEX_HOME"
-# Codex looks for rg and other tools next to its binary, so the whole package tree is copied.
+# Codex looks for rg and other tools next to its binary, so this copies the whole package tree.
 COPY install.sh /tmp/install-codex.sh
-# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+# The mount isn't under /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
 RUN --mount=type=bind,from=package,source=/package/node_modules/@openai,target=/usr/local/src/codex-packages \
     sh /tmp/install-codex.sh && rm /tmp/install-codex.sh
-# Run on tmpfs, since Codex writes helper files at each start and would leave them root-owned.
+# Run on tmpfs, because Codex writes helper files at each start and would leave them root-owned.
 RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check /usr/local/lib/codex/bin/codex --version
 COPY --chmod=755 codex.sh /usr/local/bin/codex
 COPY profile.sh /etc/profile.d/codex.sh
 COPY managed_config.toml /etc/codex/
-# Codex doesn't read AGENTS.md from /etc/codex, so its admin file embeds sandbox.AGENTS.md as a TOML string,
-# with the instruction lines of the plugins that oshbx stages beside the files of the layer after it.
-# The string goes before the rest of the file: a top-level key can't come after a table.
+# Codex doesn't read AGENTS.md from /etc/codex, so the admin file embeds sandbox.AGENTS.md as a TOML string, with the
+# instruction lines that oshbx stages after it. The string comes first, because a top-level key can't come after a table.
 COPY requirements.toml sandbox.AGENTS.md oshbx-instructions.md /tmp/
 RUN { printf 'additional_developer_instructions = %s\n' "'''"; cat /tmp/sandbox.AGENTS.md; printf '\n'; cat /tmp/oshbx-instructions.md; printf "'''\n"; cat /tmp/requirements.toml; } >/etc/codex/requirements.toml \
     && rm /tmp/sandbox.AGENTS.md /tmp/oshbx-instructions.md /tmp/requirements.toml
 # The script writes the fixed list of MCP servers from the files of /etc/codex/mcp.
 COPY mcp-list /usr/local/lib/oshbx/mcp-list-codex
 RUN sh /usr/local/lib/oshbx/mcp-list-codex
-# Reading the configuration back makes a bad key or rule fail at the build, not at a session.
+# Reading the configuration back makes a bad key or rule fail at the build instead of at a session.
 RUN --mount=type=tmpfs,target=/check HOME=/check TMPDIR=/check CODEX_HOME=/check \
     codex app-server --print-startup-config --strict-config
 USER 1000

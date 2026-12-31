@@ -1,13 +1,13 @@
 #compdef oshbx
 
-# The configuration folder of oshbx and the directory of the entry point, which holds the bundled plugins.
-# Both are read at each completion, so a plugin turned on later is offered.
+# The configuration folder of oshbx, and the directory of the entry point, which holds the bundled plugins.
+# Both are read at each completion, so that a plugin turned on later is offered.
 _oshbx_places() {
   _oshbx_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
   _oshbx_root="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
 }
 
-# Every plugin, bundled or of the configuration folder, a name a line, in name order.
+# Print each plugin, bundled or in the configuration folder, one name per line, in name order.
 _oshbx_plugins() {
   local d
   local -a names=()
@@ -18,7 +18,7 @@ _oshbx_plugins() {
   return 0
 }
 
-# The plugins that are on, a name a line, as the plugins= line of config names them.
+# Print the plugins that are on, one name per line, as the plugins= line of config names them.
 _oshbx_on() {
   local name
   local -a names=(${=$(sed -n 's/^plugins=//p' "$_oshbx_cfg/config" 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//')})
@@ -31,15 +31,15 @@ _oshbx_on() {
 # True when plugin $1 is among those on, in the array on.
 _oshbx_is_on() { (( ${on[(Ie)$1]} )); }
 
-# The directory that loads for plugin $1: the copy of the configuration folder, or else the bundled one.
+# Print the directory that oshbx loads for plugin $1: the copy in the configuration folder, or the bundled one.
 _oshbx_plugin_dir() {
   local d="$_oshbx_cfg/plugins/$1"
   [[ -d "$d" ]] || d="$_oshbx_root/plugins/$1"
   print -r -- "$d"
 }
 
-# The plugins of the group $1 among the plugins ${@:2}: a harness has a harness line in its plugin.conf,
-# and a credential plugin defines the credential hook of its name in its plugin.sh.
+# Print the plugins of group $1 among the plugins ${@:2}. A plugin that starts sessions has a harness line in
+# its plugin.conf, and a credential plugin defines the credential hook with its name in its plugin.sh.
 _oshbx_group() {
   local group=$1 name d
   shift
@@ -116,7 +116,7 @@ _oshbx() {
   # A plugin that runs an agent comes with the description line of its plugin.conf.
   harness_names=(${(f)"$(_oshbx_group harness $all)"})
   credentials=(${(f)"$(_oshbx_group credential $all)"})
-  # A harness is a plugin that starts sessions and is on.
+  # These are the plugins that start sessions and are on.
   harnesses_on=(${harness_names:*on})
   harnesses=()
   for name in $harnesses_on; do
@@ -125,9 +125,9 @@ _oshbx() {
     harnesses+=("$name:$text")
   done
 
-  # The value of the with option is a path. Return, or a value that matches no file goes on to the next words.
+  # The value of the `with` flag is a path. Return here, or a value that matches no file goes on to the next words.
   [[ ${words[CURRENT - 1]} == (--with|-w) ]] && { _files; return }
-  # The words before the current one, without the pairs of the with option and their values.
+  # The words before the current one, without the pairs of the `with` flag and their values.
   for ((i = 2; i < CURRENT; i++)); do
     # unset leaves an empty word.
     if [[ ${before[-1]} == (--with|-w) ]]; then shift -p before; else before+=("$words[i]"); fi
@@ -135,8 +135,7 @@ _oshbx() {
   first="${before[1]:-}"
   sub="${before[2]:-}"
 
-  # The names after plugins enable, disable or wants. The yes option goes before the names of enable,
-  # at the first place.
+  # The names after plugins enable, disable or wants. The yes flag goes only before the names of enable.
   if [[ $first == plugins && $sub == (enable|disable|wants) ]]; then
     [[ $sub == enable && ${#before} == 2 ]] && compadd -- --yes
     typed=(${before[3,-1]:#--yes})

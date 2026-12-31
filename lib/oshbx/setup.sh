@@ -26,7 +26,7 @@ profile_vars() {
   ' "$1"
 }
 
-# Whether the credential of $2 in the profile $1 has `required: false`.
+# Return 0 when the credential $2 in the profile $1 has `required: false`.
 profile_optional() {
   awk -v v="$2" '
     function out(s) { gsub(/["\047 \t]/, "", s); return s }
@@ -72,7 +72,7 @@ profile_optional() {
   ' "$1"
 }
 
-# Fill PROFILE_FILES: the *.yaml of the profiles folder, sorted, then the profile of each enabled plugin.
+# Fill PROFILE_FILES with the *.yaml files of the profiles folder, sorted, and then the profile of each enabled plugin.
 profile_files() {
   local name profile
   PROFILE_FILES=()
@@ -84,7 +84,7 @@ profile_files() {
   done
 }
 
-# Print the enabled plugin whose profile is $1, if any.
+# Print the enabled plugin whose profile is $1, when there is one.
 profile_plugin() {
   local name
   for name in "${OSHBX_PLUGINS[@]}"; do
@@ -94,7 +94,7 @@ profile_plugin() {
   done
 }
 
-# The plugins that bring a profile and are off, bundled and of the configuration folder, in name order.
+# Print the plugins that bring a profile and are off, bundled and of the configuration folder, in name order.
 profile_plugins_off() {
   local LC_ALL=C d
   for d in "$OSHBX_ROOT/plugins"/* "$OSHBX_CFG/plugins"/*; do
@@ -103,10 +103,10 @@ profile_plugins_off() {
   done | LC_ALL=C sort -u
 }
 
-# What to do when no profile is there: turn on a plugin that brings one, or copy a profile.
+# Print what to do when there is no profile: turn on a plugin that brings one, or copy a profile.
 profile_hint() {
   local first
-  # The whole list is read before the first line is taken, so sort never writes into a closed pipe.
+  # The whole list is read before the first line is taken, so that sort never writes into a closed pipe.
   first="$(profile_plugins_off)"
   first="${first%%$'\n'*}"
   if [[ -n "$first" ]]; then
@@ -114,7 +114,7 @@ profile_hint() {
   else echo "copy a profile into ${PROFILES_DIR}"; fi
 }
 
-# The profiles that changed or arrived since the last setup, by id, and the ones that are gone by path.
+# Print the profiles that changed or arrived since the last setup by their id, and those that are gone by their path.
 profiles_stale() {
   local profile id sum file stamp="$STATE_DIR/profiles.sha256"
   while read -r sum file; do
@@ -153,15 +153,14 @@ profiles() {
   done
 }
 
-# Check the sums and the count, which catches an added profile. No quiet flag: GNU and busybox differ.
+# Check the sums and the count, which catches an added profile. There's no quiet flag, because GNU and busybox differ.
 profiles_current() {
   [[ -s "$STATE_DIR/profiles.sha256" ]] && sha256sum -c "$STATE_DIR/profiles.sha256" >/dev/null 2>&1 &&
     (($(wc -l <"$STATE_DIR/profiles.sha256") == ${#PROFILE_FILES[@]}))
 }
 
-# Returns 0 with the value, 1 when the plugin has none, 2 after the hook's own error, 3 on any other status.
-# Each status but 0 prints why first, and a credential line of the conf gives the value before the hook
-# is asked.
+# Return 0 with the value, 1 when the plugin has none, 2 after the hook's own error and 3 on any other status.
+# Each status but 0 prints why first, and a credential line of the conf gives the value before the hook is asked.
 credential() {
   local name v rc=0 given="" e file
   local -a lines=()
@@ -209,7 +208,7 @@ credential() {
     return 0
     ;;
   1)
-    # The message and the hint are one string, since the hint starts with a comma and echo joins its
+    # The message and the hint are one string, because the hint starts with a comma and echo joins its
     # arguments with blanks.
     msg="ERROR: the plugin ${name} gives no $1 for profile ${PROFILE_ID}: store it where ${name} reads it"
     msg+="$(credential_other_hint)"
@@ -228,10 +227,10 @@ credential() {
   esac
 }
 
-# When another credential plugin is off, how to switch to it.
+# Print how to switch to another credential plugin that is off.
 credential_other_hint() {
   local other
-  # The whole list is read before the first line is taken, so sort never writes into a closed pipe.
+  # The whole list is read before the first line is taken, so that sort never writes into a closed pipe.
   other="$(for d in "$OSHBX_ROOT/plugins"/* "$OSHBX_CFG/plugins"/*; do
     [[ "$(plugin_group "$d")" == credential ]] || continue
     is_on "${d##*/}" || echo "${d##*/}"
@@ -247,7 +246,7 @@ setup() {
   local profile id rv var val out name rc
   local -a vars=() create_env=() create_args=()
   work_dir
-  # Clear stamp upfront so a partial setup never looks current.
+  # Clear the stamp first, so that a partial setup never looks current.
   rm -f -- "$STATE_DIR/profiles.sha256"
   # Run before the providers. Plugins need to set up credentials first.
   run_hook setup_pre
@@ -259,7 +258,7 @@ setup() {
       log "profile import: ${id}"
       osx profile import -f "$profile" --global >/dev/null
     else
-      # profile update needs the stored resource_version, so add it to a temp copy.
+      # profile update needs the stored resource_version: add it to a temporary copy.
       rv="$(osx profile export "$id" --global | sed -n 's/^resource_version: *//p')"
       # BSD sed takes the text of the a command on the next line alone.
       grep -v '^resource_version:' "$profile" | sed "/^id:/a\\
@@ -283,15 +282,15 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
       create_env+=("$var=${val}")
       create_args+=(--credential "$var")
     done
-    # The credential flag reads from the environment so secret values never appear in argv.
+    # The credential flag reads from the environment, so that secret values never appear in argv.
     if osx provider get "$id" >/dev/null 2>&1; then
       log "provider update: ${id}"
       (
-        # Guard the export. A bare `export` prints the entire environment.
+        # Guard the export: a bare `export` prints the entire environment.
         if ((${#create_env[@]})); then export "${create_env[@]}"; fi
         cd / && exec openshell provider update "$id" "${create_args[@]}" </dev/null 7>&- 8>&- 9>&- >/dev/null
       ) || die "provider update ${id} failed"
-      # Wait on Ready sandboxes alone. Stopped ones apply updates on start and would time out.
+      # Wait for Ready sandboxes only. Stopped sandboxes apply the updates at their start and would time out.
       while read -r name; do
         if out="$(osx sandbox provider status "$name" "$id" --wait 2>&1)"; then
           log "${id}: applied in ${name}"
@@ -310,7 +309,7 @@ resource_version: ${rv}" >"$WORK/profile.yaml"
     fi
   done
   run_hook setup_post
-  # Write stamp last so hook failures still require re-running oshbx setup.
+  # Write the stamp last, so that a hook failure still needs a new run of oshbx setup.
   mkdir -p -- "$STATE_DIR"
   sha256sum "${PROFILE_FILES[@]}" >"$STATE_DIR/profiles.sha256"
   log "setup done: a changed profile takes effect when oshbx replaces a sandbox"

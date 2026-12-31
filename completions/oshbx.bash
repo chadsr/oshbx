@@ -1,20 +1,20 @@
 # shellcheck shell=bash
 
-# The configuration folder of oshbx and the directory of the entry point, which holds the bundled plugins.
-# Both are read at each completion, so a plugin turned on later is offered.
+# The configuration folder of oshbx, and the directory of the entry point, which holds the bundled plugins.
+# Both are read at each completion, so that a plugin turned on later is offered.
 _oshbx_places() {
   _OSHBX_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/oshbx"
   _OSHBX_ROOT="$(dirname "$(readlink -f "$(command -v oshbx)" 2>/dev/null)")"
 }
 
-# The directory that loads for plugin $1: the copy of the configuration folder, or the bundled one.
+# Print the directory that oshbx loads for plugin $1: the copy in the configuration folder, or the bundled one.
 _oshbx_plugin_dir() {
   local d="$_OSHBX_CFG/plugins/$1"
   [[ -d "$d" ]] || d="$_OSHBX_ROOT/plugins/$1"
   printf '%s\n' "$d"
 }
 
-# Every plugin, bundled or of the configuration folder, a name a line, in name order.
+# Print each plugin, bundled or in the configuration folder, one name per line, in name order.
 _oshbx_plugins() {
   local d
   for d in "$_OSHBX_CFG/plugins"/* "$_OSHBX_ROOT/plugins"/*; do
@@ -23,13 +23,13 @@ _oshbx_plugins() {
   done | LC_ALL=C sort -u
 }
 
-# The plugins that are on, a name a line, as the plugins= line of config names them.
+# Print the plugins that are on, one name per line, as the plugins= line of config names them.
 _oshbx_on() {
   sed -n 's/^plugins=//p' "$_OSHBX_CFG/config" 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//' |
     tr -s '[:space:]' '\n' | grep -E '^[a-z][a-z0-9-]*$' || true
 }
 
-# The plugins that are on in the group $1, a name a line.
+# Print the plugins that are on in the group $1, one name per line.
 _oshbx_on_in_group() {
   local name
   while IFS= read -r name; do _oshbx_is_on "$name" && printf '%s\n' "$name"; done < <(_oshbx_group "$1")
@@ -43,8 +43,8 @@ _oshbx_is_on() {
   return 1
 }
 
-# The plugins of the group $1, read with grep alone. A plugin that starts sessions says so in its plugin.conf,
-# and a credential plugin defines a hook of its name in its plugin.sh.
+# Print the plugins of group $1, read with grep alone. A plugin that starts sessions says so in its plugin.conf,
+# and a credential plugin defines a hook with its name in its plugin.sh.
 _oshbx_group() {
   local name d
   while IFS= read -r name; do
@@ -67,7 +67,7 @@ _oshbx_is_harness() {
   return 1
 }
 
-# The names to offer after plugins $1 (enable, disable or wants), minus those typed in ${@:2}.
+# Print the names to offer after plugins $1 (enable, disable or wants), minus those typed in ${@:2}.
 # enable takes the plugins that are off, disable those that are on, wants every plugin.
 _oshbx_plugins_after() {
   local name typed=" ${*:2} "
@@ -98,12 +98,12 @@ _oshbx() {
   COMPREPLY=()
   compopt -o filenames
   _oshbx_places
-  # The value of the with option or of -w gives a path, which the shell completes.
+  # The value of the `with` flag or of -w is a path, which the shell completes.
   case "${COMP_WORDS[COMP_CWORD - 1]:-}" in --with | -w)
     compopt -o default; return
     ;;
   esac
-  # The words before the current one, minus the with option or -w and the PATH after each.
+  # The words before the current one, without the `with` flag or -w and the PATH after each.
   for ((i = 1; i < COMP_CWORD; i++)); do
     case "${before[-1]:-}" in
     --with | -w) unset 'before[-1]' ;;
@@ -147,7 +147,7 @@ _oshbx() {
     "pull --force" | "discard --state") _oshbx_dirs "$cur" ;;
     "plugins harness" | "plugins credential") words=(default) ;;
     "plugins enable")
-      # The yes option goes before the names, at the first place alone.
+      # The yes flag goes before the names, and only at the first place.
       words=(--yes)
       while IFS= read -r name; do words+=("$name"); done < <(_oshbx_plugins_after enable)
       ;;
@@ -157,7 +157,7 @@ _oshbx() {
     esac
   elif [[ "$first" == plugins ]]; then
     case "$sub" in
-    # After a name, the plugins still to name. The yes option, typed first, doesn't count as one.
+    # After a name, offer the plugins that aren't typed yet. The yes flag, typed first, doesn't count as a name.
     enable | disable | wants)
       local -a typed=()
       for name in "${before[@]:2}"; do

@@ -1,4 +1,4 @@
-# A pattern is a list of tokens: Codex stops at its start on a bare string here.
+# A pattern is a list of tokens. Codex stops at the start of it on a bare string here.
 [[rules.prefix_rules]]
 pattern = [{ token = "git" }, { token = "push" }]
 decision = "prompt-user"

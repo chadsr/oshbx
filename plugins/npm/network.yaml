@@ -9,5 +9,5 @@ npm_packages:
       enforcement: enforce
       allow_encoded_slash: true
   binaries:
-    # npm downloads in node, so the rule is on the process and reaches every node.
+    # npm downloads in node, so the rule is on the process and reaches all node processes.
     - path: /usr/local/bin/node

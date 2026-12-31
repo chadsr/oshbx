@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Speaks MCP over streamable HTTP to a gateway, with bash alone: the base image has no curl.
+# This script speaks MCP over streamable HTTP to a gateway, with bash alone: the base image has no curl.
 
 # usage: <url> <token> list
 #        <url> <token> call <tool> [arguments]
@@ -24,7 +24,7 @@ finish() {
   exit 0
 }
 
-# Undoes the chunked encoding of a body on stdin, where each chunk follows a line with its length in hex.
+# This function undoes the chunked encoding of a body on stdin, where each chunk follows a line with its length in hex.
 # The read takes one byte at a time, because the head of busybox reads past the chunk on a pipe.
 dechunk() {
   local size
@@ -36,7 +36,7 @@ dechunk() {
   done
 }
 
-# Puts the body of a POST of $1 in BODY, as the data lines of an event stream or as the JSON itself.
+# Put the body of a POST to $1 in BODY, as the data lines of an event stream or as the JSON itself.
 post() {
   local body=$1 out="" headers=""
   exec 3<>"/dev/tcp/$host/$port" || return 1
@@ -52,7 +52,7 @@ post() {
   out="$(cat <&3)" || true
   exec 3>&- 3<&- || true
   STATUS="$(head -n 1 <<<"$out" | awk '{print $2}')"
-  # A notification gets a 202 with no session header: the session the probe has stays.
+  # A notification gets a 202 with no session header, and the probe keeps the one it has.
   session="$(grep -i '^mcp-session-id:' <<<"$out" | head -n 1 | sed 's/^[^:]*: *//' | tr -d '\r')" || true
   [[ -z "$session" ]] || SESSION="$session"
   # The status line and the headers end at the first blank line.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the tree of Codex that runs on the base. The stage of package contains the package of the build alone.
+# Install the Codex tree that runs on the base. The package stage contains only the package of the build.
 case "$(uname -m)" in
 aarch64 | arm64) set -- codex-linux-arm64 aarch64-unknown-linux-musl ;;
 *) set -- codex-linux-x64 x86_64-unknown-linux-musl ;;

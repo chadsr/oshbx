@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 ARG BASE
-# npm is JavaScript and the same on both; node is built for one libc.
+# npm is JavaScript and the same on both. node is built for one libc.
 FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS npm
 FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node-glibc
 
@@ -10,7 +10,7 @@ USER root
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc libatomic; fi
 COPY --from=npm /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
-# The links of the image, where npm and npx are links into the package.
+# Link npm and npx as the node image does.
 RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 RUN --mount=type=bind,from=npm,source=/usr/local/bin/node,target=/usr/local/src/node-musl \

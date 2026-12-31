@@ -12,7 +12,7 @@ credentials:
     header_name: authorization
     stable_placeholder: true
 endpoints:
-  # The host serves the coding plan too, so the key resolves under /api/paas/v4/ alone.
+  # The host serves the coding plan too, so the key resolves only under /api/paas/v4/.
   - host: api.z.ai
     port: 443
     path: /api/paas/v4/**

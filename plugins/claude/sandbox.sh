@@ -1,6 +1,6 @@
 #!/bin/sh
 # shellcheck shell=sh
-# Remove what the agent could have written before the host's config goes in.
+# Remove what the agent can have written before the config of the host goes in.
 oshbx_claude_clean() {
   rm -rf -- /sandbox/.claude /sandbox/.claude.json /sandbox/CLAUDE.md \
     /sandbox/.local/share/claude/CLAUDE.md /sandbox/.local/share/claude/rules \

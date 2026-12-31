@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-# Copy $2 from $1 into $3, following links but skipping dangling ones, which cp -rL aborts on.
-# One cp per directory, since only GNU cp can create parent directories.
+# Copy $2 from $1 into $3, follow links and skip the dangling ones, because cp -rL stops on them.
+# Run one cp per directory, because only GNU cp can create parent directories.
 cp_follow() {
   local d
   local -a files=()
@@ -18,7 +18,7 @@ cp_follow() {
 
 resolve_base() {
   local user_base="$OSHBX_CFG/bases/$BASE"
-  # A base of the configuration folder is built when base= names it alone.
+  # oshbx builds a base of the configuration folder only when base= names it.
   if [[ -n "$CFG_BASE" && -L "$user_base" && ! -e "$user_base" ]]; then
     die "bases/${BASE} is a link whose target is gone: ${user_base} -> $(readlink -- "$user_base")." \
       "Restore the directory it points to, or remove the link"
@@ -55,7 +55,7 @@ chain_stages() {
   done
 }
 
-# The bases oshbx can build on, in the configuration folder and bundled. A drop-in directory is no base.
+# Print the bases that oshbx can build on, in the configuration folder and bundled. A drop-in directory isn't a base.
 bases_there() {
   local d name there=""
   while IFS= read -r name; do
@@ -87,7 +87,7 @@ base_dropins_check() {
 stage_hash() {
   {
     printf '%s\n' "$2"
-    # sha256sum can come as a function of the entry point, which find -exec can't run.
+    # sha256sum can be a function of the entry point, and find -exec can't run a function.
     (cd -- "$1" && find -L . -type f -print0 | while IFS= read -r -d '' f; do sha256sum "$f" || exit; done) |
       LC_ALL=C sort | sha256sum
   } |
@@ -104,14 +104,14 @@ chain_inputs() {
         "make them readable, or remove the layer"
     printf '%s %s\n' "${CHAIN[$i]}" "${CHAIN_HASHES[$i]}" >>"$WORK/inputs"
   done
-  # chain_inputs hashes the instruction lines as well, because a layer writes them. A changed line builds a new image.
+  # chain_inputs hashes the instruction lines too, because a layer writes them. A changed line builds a new image.
   printf 'instructions %s\n' "$(instructions_file | sha256sum | cut -c1-12)" >>"$WORK/inputs"
   # shellcheck disable=SC2034  # read by driver plugins and image_built hooks
   INPUTS="$(sha256sum <"$WORK/inputs" | cut -c1-12)"
 }
 
-# The checks run in one container of the final image: git, then the check_image command of each conf, each with the
-# version flag. A command that fails says so, and oshbx stops with its message.
+# Run the checks in one container of the final image: git, and then the check_image command of each conf with the
+# version flag. A command that fails prints why, and oshbx stops with its message.
 check_image() {
   local cmd script="" out rc=0
   log "image check: ${IMAGE}"
@@ -153,13 +153,13 @@ create_sandbox() {
   if driver_has driver_create_args; then
     mapfile -d '' -t driver_args < <(driver_call driver_create_args)
   fi
-  # Write an empty state file before creating the sandbox so oshbx recognizes it as its own.
+  # Write an empty state file before the sandbox is created, so that oshbx recognizes it as its own.
   save_state "" "" "" || die "cannot write the state file ${STATE}: ${SANDBOX_NAME} is not created"
   synced="$(
     IFS=,
     printf '%s' "${OSHBX_SYNCED[*]}"
   )"
-  # Run it via step so a signal runs create_cut. The gateway keeps creating after an interrupted detach.
+  # Run it through step, so that a signal runs create_cut. The gateway continues to create after an interrupted detach.
   step create_cut openshell sandbox create --detach "${source_args[@]}" "${providers[@]}" --policy "$POLICY" \
     "${driver_args[@]}" --name "$SANDBOX_NAME" --annotation "oshbx-repo=$TOP" \
     --annotation "oshbx-sync=$synced" || {
@@ -176,7 +176,7 @@ create_sandbox() {
       return 1
     }
   SANDBOX_UP=1
-  # The marker is written once the state is in. A sandbox cut short before then is replaced at its next start.
+  # Write the marker after the state is in. A sandbox that was cut short before then is replaced at its next start.
   state_restore
   rsh marker "$MARKER"
 }
@@ -194,8 +194,8 @@ create_cut() {
       "If 'oshbx ls' names it, delete it with 'openshell sandbox delete ${SANDBOX_NAME}'" >&2
 }
 
-# True when the checkout has a tree or a head unlike the last sync, a stash or a branch not merged into HEAD.
-# Prints the stashes and those branches for the caller to put in UNSYNCED, since in_checkout runs in a subshell.
+# Return 0 when the checkout has a new tree or head since the last sync, a stash, or an unmerged branch.
+# Print the stashes and branches for the caller to put in UNSYNCED: in_checkout runs in a subshell.
 unsynced() {
   local have
   [[ -n "$(state base_tree)" ]] || return 1
@@ -204,13 +204,13 @@ unsynced() {
   [[ "$have" != "$(state base_tree)"$'\n'"$(state host_head)" ]]
 }
 
-# The end of a message that keeps a sandbox: what it holds that 'oshbx pull' doesn't bring.
+# Print the end of a message that keeps a sandbox: what it contains that 'oshbx pull' doesn't bring back.
 unsynced_note() {
   [[ -n "${UNSYNCED:-}" ]] || return 0
   echo " A stash or a branch not merged, which 'oshbx pull' doesn't bring: ${UNSYNCED//$'\n'/; }"
 }
 
-# True when the project checkout or an extra checkout has unsynced work or cannot be read.
+# Return 0 when the project checkout or an extra checkout has unsynced work or can't be read.
 holds_work() {
   local st dir sdir rc
   UNSYNCED="$(unsynced)" && return 0
@@ -233,14 +233,14 @@ recreate_sandbox() {
   if [[ ! -f "$STATE" ]]; then
     unknown_sandbox deleted
   elif UNSYNCED="$(unsynced)"; then
-    # A pull starts the sandbox too, so it can't be the way out of a sandbox that doesn't start.
+    # A pull also starts the sandbox, and then it can't help when a sandbox doesn't start.
     [[ "$1" != "sandbox does not start" ]] ||
       die "${SANDBOX_NAME} does not start: its work can't be read and nothing was deleted." \
         "Run 'oshbx diagnose' for why it doesn't start, or 'oshbx discard ${TOP}' to drop its work"
     die "${SANDBOX_NAME} holds unsynced work or is unreadable: nothing was deleted." \
       "Run 'oshbx pull ${TOP}', or 'oshbx discard ${TOP}' to drop it.$(unsynced_note)"
   fi
-  # Check all extra checkouts too, including ones no longer declared by plugins.
+  # Check all the extra checkouts too, including the ones that plugins no longer declare.
   for st in "$STATE_DIR/$SANDBOX_NAME."*.env; do
     [[ -f "$st" ]] || continue
     dir="$(state dir "$st")"
@@ -261,13 +261,13 @@ recreate_sandbox() {
   done
   log "$1: replacing ${SANDBOX_NAME}"
   osx sandbox delete "$SANDBOX_NAME" >/dev/null || return 1
-  # Clear SANDBOX_UP: on a failed create_sandbox, EXIT must not stop the deleted sandbox.
+  # Clear SANDBOX_UP: when create_sandbox fails, EXIT must not stop the sandbox that was deleted.
   SANDBOX_UP=""
   rm -f -- "$STATE_DIR/$SANDBOX_NAME."*.env
   create_sandbox
 }
 
-# Print sandbox info. Returns 2 if not found and 1 if unreadable.
+# Print the sandbox info. Return 2 when it is not found and 1 when it can't be read.
 sandbox_info() {
   local info
   if ! info="$(osx sandbox get "$SANDBOX_NAME" 2>"$WORK/stderr")"; then
@@ -282,7 +282,7 @@ sandbox_info() {
 stop_sandbox() {
   local rc=0
   [[ "$GONE" != sandbox ]] || return 0
-  # This run started nothing, so check that the sandbox still exists before stopping it.
+  # This run started nothing. Check that the sandbox still exists before oshbx stops it.
   if [[ -z "$SANDBOX_UP" ]]; then
     work_dir
     sandbox_info >/dev/null 2>&1 || rc=$?
@@ -294,7 +294,7 @@ stop_sandbox() {
     echo "WARNING: ${SANDBOX_NAME} is not stopped: run 'openshell sandbox stop ${SANDBOX_NAME}'" >&2
 }
 
-# List what runs in the sessions on this sandbox, except the session that holds lock $1.
+# List what runs in the sessions on this sandbox, without the session of lock $1.
 running_harnesses() {
   local lock harness
   local -A seen=()
@@ -328,7 +328,7 @@ harness_runs() {
 session_runs() { [[ -n "$(running_harnesses)" ]]; }
 others_run() { [[ -n "$(running_harnesses "$SESSION_LOCK")" ]]; }
 
-# OpenShell 0.1.14 doesn't remake $XDG_RUNTIME_DIR/os-s/s/<id> at a start. Drop this once a release does.
+# OpenShell 0.1.14 doesn't remake $XDG_RUNTIME_DIR/os-s/s/<id> at a start. Remove this when a release does.
 sandbox_runtime_dir() {
   local rt="${XDG_RUNTIME_DIR:-}/os-s" id
   [[ -d "$rt" ]] || return 0
@@ -337,14 +337,14 @@ sandbox_runtime_dir() {
   [[ -d "$rt/s/$id" ]] || { mkdir -p -- "$rt/s" && mkdir -m 0711 -- "$rt/s/$id"; } 2>/dev/null || true
 }
 
-# Start a sandbox unless it is Ready. Returns 2 if it is missing.
+# Start a sandbox unless it is Ready. Return 2 when it is missing.
 start_sandbox() {
   local info out phase
   info="$(sandbox_info)" || return $?
   SANDBOX_UP=1
   phase="$(awk '/Phase:/{print $NF; exit}' <<<"$info")"
   [[ "$phase" == Ready ]] && return 0
-  # OpenShell requires a stop first. A sandbox in Error can't start again.
+  # OpenShell needs a stop first. A sandbox in Error can't start again.
   [[ "$phase" != Error ]] || stop_sandbox
   sandbox_runtime_dir "$info"
   log "sandbox start: ${SANDBOX_NAME}"
@@ -355,7 +355,7 @@ start_sandbox() {
   fi
 }
 
-# The base's drop-in rules, then each plugin's network.yaml and its *.yaml drop-ins.
+# Print the drop-in rules of the base, and then the network.yaml of each plugin and its *.yaml drop-ins.
 network_fragments() {
   local name f
   while IFS= read -r f; do printf '%s\n' "$OSHBX_CFG/bases/$BASE.d/$f"; done \
@@ -368,7 +368,7 @@ network_fragments() {
   done
 }
 
-# The instruct lines of every plugin on, each under a heading with its name, or an empty output.
+# Print the instruct lines of each plugin that is on, each under a heading with its name, or nothing.
 instructions_file() {
   local e name text last=""
   for e in "${OSHBX_INSTRUCT[@]}"; do
@@ -384,7 +384,7 @@ instructions_file() {
   [[ -z "$last" ]] || printf '\n'
 }
 
-# Only the layer of a plugin that starts sessions writes the instruction lines. Say so when none is built.
+# Only the layer of a plugin that starts sessions writes the instruction lines. Say so when oshbx builds none.
 instructions_warn() {
   local name e layer="" skipped="" harness="" first="" names="" where=""
   ((${#OSHBX_INSTRUCT[@]})) || return 0
@@ -415,7 +415,7 @@ instructions_warn() {
     "To reach the agent, ${where}, or end them with a drop-in of each plugin that holds the lines, with" \
     "instruct alone (${first}.d/10-no-instruct.conf)" >&2
 }
-# The entries of a fragment start at column 0, and oshbx indents them. The form before was two spaces in.
+# The entries of a fragment start at column 0, and oshbx indents them. Before, they started after two spaces.
 fragment_check() {
   local f=$1 n=0 entry=0 line
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -446,7 +446,7 @@ assemble_policy() {
     ! grep -q '^network_middlewares:' "$f" || die "${f} declares network middlewares, which a fragment cannot do." \
       "Take its network_middlewares line out"
     fragment_check "$f"
-    # Reject a policy key that two fragments define. Check it before the merge of their YAML.
+    # Refuse a policy key that two fragments define. Check it before their YAML is merged.
     while IFS= read -r line; do
       [[ "$line" =~ ^([a-z0-9_-]+): ]] || continue
       key="${BASH_REMATCH[1]}"
@@ -454,7 +454,7 @@ assemble_policy() {
         "Rename it in one of them"
       seen["$key"]="$f"
     done <"$f"
-    # The one YAML parser on every host, on the fragment alone: a failure gives this file.
+    # The one YAML parser on every host runs on the fragment alone: a failure gives this file.
     {
       printf 'version: 1\nnetwork_policies:\n'
       sed 's/^./  &/' "$f"
@@ -512,7 +512,7 @@ policy_read_only() {
   ' "$POLICY" >"$POLICY.new" && mv -f -- "$POLICY.new" "$POLICY"
 }
 
-# MARKER leaves the synced checkouts out: one that appears is a plain directory, so the sandbox is kept.
+# MARKER leaves the synced checkouts out: one that appears is a plain directory, and then the sandbox is kept.
 compute_marker() {
   local source_id frag=""
   if [[ -n "$CFG_FROM" ]]; then
@@ -612,7 +612,7 @@ replacement_reason() {
   [[ "$1" == "$MARKER" ]] || echo "layout, image, mount or policy changed"
 }
 
-# Refuse joining if the image or sandbox would need a rebuild or replacement.
+# Refuse to join when the image or the sandbox needs a rebuild or a replacement.
 join_check() {
   local marker why
   preflight

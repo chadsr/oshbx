@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# tar for the sandbox of the tests: the real one, but with MOCK_TAR_CUT a pack stops at that many bytes, as a
-# tar that ends early in a sandbox does. The real one comes from the default PATH, so a wrapper a test puts
-# first never leads back here.
+# tar for the sandbox of the tests: the real one. With MOCK_TAR_CUT, a pack stops at that many bytes,
+# as a tar that ends early in a sandbox does.
 set -o pipefail
 
+# The real tar comes from the default PATH, so that a wrapper that a test puts first never leads back here.
 real="$(command -v -p tar)"
-# A pack alone is cut: the mock openshell uploads through a tar too, and busybox refuses a short archive.
+# Cut a pack only: the mock openshell uploads through a tar too, and busybox refuses a short archive.
 [[ -n "${MOCK_TAR_CUT:-}" && "${3:-}" == -cf && "${5:-}" == -- ]] || exec "$real" "$@"
 "$real" "$@" | head -c "$MOCK_TAR_CUT"

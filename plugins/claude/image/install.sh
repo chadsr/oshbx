@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the Claude Code binary that runs on the base. The stage of package contains all four packages.
+# Install the Claude Code binary that runs on the base. The package stage contains all four packages.
 case "$(uname -m)" in
 aarch64 | arm64) set -- arm64 x64 ;;
 *) set -- x64 arm64 ;;

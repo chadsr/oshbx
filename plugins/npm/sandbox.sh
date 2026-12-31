@@ -7,7 +7,7 @@ oshbx_npm() {
     {
       echo "the sandbox has no npm, so the dependencies of the repository are not installed" >&2; return 1
     }
-  # prepare cleans what git doesn't ignore, and the pull brings back what it doesn't ignore either.
+  # prepare cleans what git doesn't ignore, and the pull brings back what git doesn't ignore either.
   grep -qxF /node_modules .git/info/exclude 2>/dev/null || echo /node_modules >>.git/info/exclude
   npm ci && return 0
   echo "could not install the dependencies of the repository with npm; run 'npm ci' inside the sandbox" >&2

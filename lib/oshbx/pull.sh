@@ -6,8 +6,8 @@ pull_fail() {
   return 1
 }
 
-# Download snap output into $out and parse $now, $c, and $ff.
-# Returns 1 if the download failed, 2 on a non-plain file and 3 on a bad head.
+# Download the output of snap into $out, and parse $now, $c and $ff.
+# Return 1 when the download fails, 2 on a file that isn't plain and 3 on a bad head.
 fetch() {
   out="$WORK/out"
   rm -rf -- "$out"
@@ -19,7 +19,7 @@ fetch() {
   is_id "$now" && is_id "$c" || return 3
 }
 
-# Snapshot the working tree in a scratch index so the real index is untouched. Nested repos are flattened.
+# Snapshot the working tree in a scratch index and leave the real index alone. Nested repos are flattened.
 snap_tree() (
   local link tree gitdir
   local -a repos=() excl=()
@@ -27,7 +27,7 @@ snap_tree() (
   GIT_INDEX_FILE="$WORK/snap" git read-tree HEAD || return 1
   mapfile -d '' -t repos < <(git ls-files -z --cached --others --exclude-standard | own_repos .)
   for link in "${repos[@]}"; do excl+=(":(exclude,literal)$link"); done
-  # Remove gitlinks first because git add skips paths beneath them.
+  # Remove the gitlinks first, because git add skips the paths below them.
   for link in "${repos[@]}"; do
     GIT_INDEX_FILE="$WORK/snap" git --literal-pathspecs update-index --force-remove -- "$link" || return 1
   done
@@ -65,7 +65,7 @@ own_tree() (
   printf '%s\n' "$tree"
 )
 
-# Print the NUL-separated records on stdin whose first word is $1.
+# Print the NUL-separated records of stdin that start with the word $1.
 records_from() {
   local -a recs=() hits=()
   local rec
@@ -75,7 +75,7 @@ records_from() {
   printf '%s\0' "${hits[@]}"
 }
 
-# Print the path after the tab of each NUL-separated record whose first word is $1.
+# For each NUL-separated record of stdin that starts with the word $1, print the path after its tab.
 paths_from() {
   local -a recs=() hits=()
   local rec
@@ -85,7 +85,7 @@ paths_from() {
   printf '%s\0' "${hits[@]}"
 }
 
-# Print "mode object\tpath" records for tree $1, without ls-tree's format flag, which quotes tabs.
+# Print "mode object\tpath" records for tree $1. Don't use the format flag of ls-tree, which quotes tabs.
 entries() {
   local -a recs=() hits=()
   local rec
@@ -125,7 +125,7 @@ filtered_paths() {
   done < <(git check-attr --stdin -z filter)
 }
 
-# List the paths added from $1 to $2 that git ignores here, outside nested repos.
+# List the paths that were added from $1 to $2 and that git ignores here, outside nested repos.
 ignored_additions() {
   local path
   while IFS= read -r -d '' path; do
@@ -133,7 +133,8 @@ ignored_additions() {
   done < <(git diff --name-only -z --no-renames --diff-filter=A "$1" "$2") | git check-ignore -z --stdin || true
 }
 
-# Three-way merge of $2 and $3 on base $1 into $WORK/merge and $WORK/messages. Returns 1 on conflicts and 2 on error.
+# Make a three-way merge of $2 and $3 on base $1 into $WORK/merge and $WORK/messages.
+# Return 1 on conflicts and 2 on error.
 merge_tree() {
   local ours=$2 theirs=$3 c rc=0
   local -a opt=()
@@ -144,7 +145,7 @@ merge_tree() {
   if [[ "$(git merge-tree -h 2>&1)" == *"merge-base <tree-ish>"* ]]; then
     opt=("--merge-base=$1")
   else
-    # Git 2.38 and 2.39 lack the merge-base flag: fake it with temporary commits.
+    # Git 2.38 and 2.39 lack the merge-base flag. Replace it with temporary commits.
     c=$(git -c user.name=oshbx -c user.email=oshbx@invalid commit-tree "$1") &&
       ours=$(git -c user.name=oshbx -c user.email=oshbx@invalid commit-tree "$ours" -p "$c") &&
       theirs=$(git -c user.name=oshbx -c user.email=oshbx@invalid commit-tree "$theirs" -p "$c") || return 2
@@ -155,19 +156,19 @@ merge_tree() {
     clean <"$WORK/merge.err" >&2
     return 2
   }
-  # Use C locale so non-UTF-8 paths never make grep treat output as binary.
+  # Use the C locale, so that a non-UTF-8 path never makes grep treat the output as binary.
   git merge-tree --write-tree "${opt[@]}" "$ours" "$theirs" 2>/dev/null | sed -n '/^$/,$p' |
     LC_ALL=C grep -v '^Auto-merging' | clean >"$WORK/messages" || true
   return "$rc"
 }
 
-# Set BACK[path] to kept, filtered or undone where the pull must preserve the host version.
+# Set BACK[path] to kept, filtered or undone for each path where the pull must keep the host version.
 undone() {
   local base=$1 now=$2 path b h o n bm bo hm ho om oo nm no
   local -a changed=()
   local -A moved=() idx=()
   BACK=()
-  # Track renames, so that a path the sandbox moved does not count as a deletion to undo.
+  # Track renames, so that a path that the sandbox moved doesn't count as a deletion to undo.
   while IFS= read -r -d '' n; do
     [[ "$n" == [RC]* ]] || continue
     IFS= read -r -d '' path
@@ -187,12 +188,12 @@ undone() {
       ! repo_above "$path" >/dev/null; then
       BACK["$path"]=kept
     elif [[ -z "$n" ]]; then
-      # Sandbox deleted a path that held uncommitted host work.
+      # The sandbox deleted a path with uncommitted host work.
       [[ -n "$b" && -n "$o" && -z "${moved[$path]-}" ]] || continue
       if [[ -z "$h" || -z "${idx[$path]-}" ]] || [[ "$bm" != "$hm" && "$om" != "$hm" ]] ||
         [[ "$bo" != "$ho" && "$oo" != "$ho" ]]; then BACK["$path"]=undone; fi
     elif [[ -n "$b" && -n "${FILTERED[$path]-}" ]] && ! repo_above "$path" >/dev/null; then
-      # Keep the host version: the sandbox lacks the clean filter.
+      # Keep the host version, because the sandbox lacks the clean filter.
       BACK["$path"]=filtered
     elif [[ -n "${b}${h}" ]]; then
       # The sandbox reverted the work of the host that wasn't committed.
@@ -202,7 +203,7 @@ undone() {
   done
 }
 
-# Write index-info records to $1 for the conflicts and BACK entries, skipping the paths in $2.
+# Write index-info records for the conflicts and the BACK entries to $1, and skip the paths in $2.
 write_stages() {
   local -n skip=$2
   local rec path last="" e
@@ -329,7 +330,7 @@ quoted() {
   printf '%s' "${q% }"
 }
 
-# Print the commands that resolve the paths $@, each command only when it applies.
+# Print the commands that resolve the paths $@, and print a command only when it applies.
 resolve_hint() {
   local path rec s recorded
   local ref="refs/oshbx-sync/${SANDBOX_NAME}"
@@ -339,7 +340,7 @@ resolve_hint() {
     s="${rec%%$'\t'*}"
     stages["${rec#*$'\t'}"]+=" ${s##* }"
   done < <(git ls-files -u -z)
-  # A merge of the user's own also leaves paths unmerged, so trust the conflicts file alone.
+  # A merge of the user also leaves paths unmerged. Trust the conflicts file alone.
   recorded="$(sed -n 's/^r=//p' "$CONFLICTS")"
   mapfile -d '' -t all < <(tail -n +3 "$CONFLICTS")
   for path in "${all[@]:recorded}"; do late["$path"]=x; done
@@ -349,7 +350,7 @@ resolve_hint() {
     if [[ -z "$s" || -n "${late[$path]-}" ]]; then
       if repo_above "$path" >/dev/null; then own+=("$path"); else unindexed+=("$path"); fi
     else
-      # Stage 2 holds your version and stage 3 the sandbox's. A missing one means that side deleted the file.
+      # Stage 2 holds the host version and stage 3 the sandbox version. A missing stage means that side deleted it.
       if [[ "$s" == *" 2"* ]]; then keep+=("$path"); else host_gone+=("$path"); fi
       if [[ "$s" == *" 3"* ]]; then take+=("$path"); else sandbox_gone+=("$path"); fi
     fi
@@ -391,7 +392,7 @@ index_free() {
   [[ -z "$(git ls-files -u)" ]]
 }
 
-# True when a path has both staged and unstaged changes, which a mixed reset would lose.
+# Return 0 when a path has staged and unstaged changes, which a mixed reset would lose.
 half_staged() {
   local st
   st="$(git status --porcelain=v1)" || return 0
@@ -474,7 +475,7 @@ pull_tree() {
   }
   head0="$(state host_head)"
   branch0="$(state branch)"
-  # Check every step explicitly because set -e doesn't apply when pull runs under if or ||.
+  # Check each step by hand, because set -e doesn't apply when pull runs under if or ||.
   rsh snap "$TARGET" "$base" "$head0" "$branch0" "$(git rev-parse --show-object-format)" || pull_fail snap || return
   fetch || rc=$?
   case $rc in
@@ -506,9 +507,9 @@ pull_tree() {
       pull_fail fetch || return
     }
     [[ ! -s "$WORK/err" ]] || clean <"$WORK/err" >&2
-    # Read FETCH_HEAD rather than the bundle header list, which the sandbox controls.
+    # Read FETCH_HEAD instead of the bundle header list, which the sandbox controls.
     tip="$(git rev-parse FETCH_HEAD)" || pull_fail head || return
-    # The ref gets a suffix when the new tip doesn't include the commits parked there earlier.
+    # The ref gets a suffix when the new tip doesn't include the commits that an earlier pull parked there.
     ref="refs/oshbx-sync/$SANDBOX_NAME"
     if parked="$(git rev-parse -q --verify "$ref" 2>/dev/null)" &&
       ! git merge-base --is-ancestor "$parked" "$tip" 2>/dev/null; then
@@ -528,7 +529,7 @@ pull_tree() {
       "was applied" >&2
     return 1
   }
-  # Check before applying: a file edited during the pull would look half-staged.
+  # Check this before the apply, because a file that was edited during the pull would look half-staged.
   half_staged && half=1
   host="$cur"
   if [[ -n "$PULLING" ]]; then
@@ -583,7 +584,7 @@ pull_tree() {
     [[ -z "$bad" ]] || {
       rm -f -- "$CONFLICTS"
       echo "ERROR: cannot build the tree to apply; nothing was applied and the pull is offered again" >&2
-      # Explain why: a kept host path clashes with a file or directory of the merged tree.
+      # Print the reason: a kept host path clashes with a file or a directory of the merged tree.
       while IFS= read -r -d '' rec; do E_M["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$merged")
       for path in "${!BACK[@]}"; do
         p="$path"
@@ -605,7 +606,7 @@ pull_tree() {
       git cat-file -e "$prev^{tree}" 2>/dev/null || prev=""
   fi
   git update-ref --create-reflog "refs/oshbx-sync/$SANDBOX_NAME.merged" "$final" || pull_fail refs || return
-  # When resuming, apply only the paths the interrupted pull didn't get to write.
+  # When resuming, apply only the paths that the interrupted pull didn't write.
   from="$host"
   goal="$final"
   if [[ "$host" != "$cur" ]]; then
@@ -614,7 +615,7 @@ pull_tree() {
       while IFS= read -r -d '' rec; do E_P["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$prev")
       GIT_INDEX_FILE="$WORK/from" git read-tree "$host" || bad=x
       mapfile -d '' -t changed < <(git diff --name-only -z --no-renames "$host" "$prev")
-      # Remove deleted entries first, so a path can flip between file and directory.
+      # Remove the deleted entries first, so that a path can change between file and directory.
       for path in "${changed[@]}"; do
         [[ "${E_C[$path]-}" == "${E_P[$path]-}" && -z "${E_P[$path]-}" ]] || continue
         set_entry from "$path" "" || bad=x
@@ -652,14 +653,14 @@ pull_tree() {
       return 1
     }
   fi
-  # Leave out ignored additions that aren't committed. The committed ones arrive later, and get checked then.
+  # Leave out ignored additions that aren't committed. The committed ones arrive later, and oshbx checks them then.
   while IFS= read -r -d '' rec; do E_T["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "${c}^{tree}")
   GIT_INDEX_FILE="$WORK/goal" git read-tree "$goal" || bad=x
   while IFS= read -r -d '' path; do
     if [[ -n "${E_T[$path]-}" ]]; then
       IGNORED["$path"]=x
     else
-      # Dropping a rename onto an ignored path would lose merged host edits.
+      # A rename onto an ignored path would lose the merged host edits.
       [[ -z "${RENAMED[$path]-}" ]] || {
         rm -f -- "$CONFLICTS"
         {
@@ -692,7 +693,7 @@ pull_tree() {
   while IFS= read -r -d '' path; do SPARSE["${path:2}"]=x; done < <(git ls-files -t -z | records_from S)
   for path in "${paths[@]}"; do [[ -n "${E_F[$path]-}" ]] || DELETED["$path"]=x; done
   for path in "${paths[@]}"; do
-    # Block writes into .git, hooks included, or through existing host symlinks.
+    # Block writes into .git, hooks included, and writes through the symlinks of the host.
     if [[ "$path" == .git || "$path" == .git/* || "$path" == */.git || "$path" == */.git/* ]]; then
       rm -f -- "$CONFLICTS"
       echo "ERROR: nothing was applied: ${path} is under .git, which a pull never writes. 'oshbx discard ${TOP}'" \
@@ -733,7 +734,7 @@ pull_tree() {
     fi
   done
   if ((${#paths[@]})); then
-    # Back up the affected paths so a failed apply can be rolled back. Clear stale backups first.
+    # Back up the affected paths, so that oshbx can roll back a failed apply. Clear the old backups first.
     rm -rf -- "$WORK/before"
     for path in "${paths[@]}"; do
       if [[ -e "$path" || -L "$path" ]] &&
@@ -744,7 +745,7 @@ pull_tree() {
         return 1
       fi
     done
-    # Defer signals across apply and rollback so no file ends up partially written.
+    # Defer signals during the apply and the rollback, so that no file ends up half-written.
     traps="$(trap -p INT TERM HUP)"
     trap : INT TERM HUP
     if ! err="$(git -c core.autocrlf=false apply --check --whitespace=nowarn "$WORK/pull.patch" 2>&1)"; then
@@ -770,12 +771,12 @@ pull_tree() {
       done
       for path in "${paths[@]}"; do
         [[ -e "$WORK/before/$path" || -L "$WORK/before/$path" ]] || continue
-        # Skip intact paths so a full disk can't lose an untouched file during restore.
+        # Skip the paths that are intact, so that a full disk can't lose an untouched file during the restore.
         as_before "$path" "$WORK/before/$path" && continue
         { rm -f -- "$path" 2>/dev/null || rmdir -- "$path" 2>/dev/null; } &&
           mkdir -p -- "$(dirname -- "$path")" && cp -pRP -- "$WORK/before/$path" "$path" || true
       done
-      # Verify at the end, once all copies ran. A later restore can fill an earlier directory.
+      # Verify at the end, after all the copies ran. A later restore can fill an earlier directory.
       for path in "${paths[@]}"; do
         if [[ -e "$WORK/before/$path" || -L "$WORK/before/$path" ]] && ! as_before "$path" "$WORK/before/$path"; then
           lost+=("$path")
@@ -799,7 +800,7 @@ pull_tree() {
     fi
     trap - INT TERM HUP
     eval "$traps"
-    # Check the written files against the merged tree. Paths edited meanwhile only need to have changed.
+    # Check the written files against the merged tree. A path that was edited meanwhile only needs to have changed.
     if after="$(snap_tree)"; then
       while IFS= read -r -d '' rec; do E_A["${rec#*$'\t'}"]="${rec%%$'\t'*}"; done < <(entries "$after")
       for path in "${paths[@]}"; do
@@ -807,7 +808,7 @@ pull_tree() {
           have="${E_A[$path]-}"
           want="${E_F[$path]-}"
           if [[ -n "${IGNORED[$path]-}" || -n "${FILTERED[$path]-}" ]]; then
-            # snap_tree skips or transforms these paths, so hash what is on disk.
+            # snap_tree skips or transforms these paths. Hash what is on disk instead.
             if [[ -L "$path" ]]; then
               have="$(printf '%s' "$(readlink -- "$path")" | git hash-object --stdin)"
             elif [[ -n "${FILTERED[$path]-}" ]]; then
@@ -834,7 +835,7 @@ pull_tree() {
     return 1
   fi
   if [[ -f "$out/repo.bundle" ]]; then
-    # HEAD may already be at $tip when an interrupted pull fast-forwarded before stopping.
+    # HEAD can already be at $tip when an interrupted pull fast-forwarded before it stopped.
     if [[ -n "$ff" && ("$(git rev-parse HEAD)" == "$head0" || "$(git rev-parse HEAD)" == "$tip") &&
       "$(git rev-parse --abbrev-ref HEAD)" == "$branch0" ]] && ! git rev-parse -q --verify MERGE_HEAD >/dev/null &&
       ! git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && ! git rev-parse -q --verify REVERT_HEAD >/dev/null &&
@@ -863,7 +864,7 @@ pull_tree() {
         IDX["${rec#*$'\t'}"]="${e% *}"
       done < <(git ls-files -s -z)
     fi
-    # Leave out stages over a user's merge, nested repos, or unique staged versions. Keep them off the record.
+    # Leave out stages over a merge of the user, nested repos and unique staged versions. Keep them off the record.
     for path in "${!CONF[@]}"; do
       if [[ -z "$free" ]]; then
         SKIP["$path"]=x
@@ -874,7 +875,7 @@ pull_tree() {
         SKIP["$path"]=x
       fi
     done
-    # Run after fast-forward because git reset rebuilds the index.
+    # Run after the fast-forward, because git reset rebuilds the index.
     write_stages "$WORK/stages" SKIP
     if [[ -s "$WORK/stages" ]] && ! git update-index -z --index-info <"$WORK/stages" 2>"$WORK/err"; then
       clean <"$WORK/err" >&2
@@ -884,7 +885,7 @@ pull_tree() {
         "is gone: that pull goes on from where this one stopped" >&2
       return 1
     fi
-    # List the conflicts in the index first, then the unrecorded ones. BACK entries keep the host version.
+    # List the conflicts in the index first, and then the ones that aren't recorded. BACK entries keep the host version.
     pending=$((${#CONF[@]} - ${#SKIP[@]}))
     {
       printf 'final=%s\nr=%s\n' "$final" "$pending"
@@ -925,9 +926,9 @@ pull_tree() {
   fi
   [[ -z "$kept" ]] ||
     echo "  not in the index, and kept as yours, so there is nothing for you to resolve:${kept}" | clean >&2
-  # Record the sandbox tip as the next pull's base even when the pull parked commits.
+  # Record the tip of the sandbox as the base of the next pull, even when the pull parked commits.
   save_state "$branch0" "$tip" "$now" || {
-    # Mark interrupted so the next pull resumes from .host instead of re-applying over written files.
+    # Mark the pull as interrupted, so that the next pull resumes from .host and doesn't apply over written files.
     printf 'pulling=1\n' >"$CONFLICTS"
     echo "ERROR: cannot write the state file ${STATE}: the changes are applied, but the old state remains and offers" \
       "them again at the next pull. Keep the state file while the sandbox has newer work" >&2
@@ -939,7 +940,7 @@ pull_tree() {
   log "done: state file updated"
 }
 
-# Save the sandbox's worktree under a refs/oshbx-sync/*.discarded-* ref before discarding.
+# Before a discard, save the worktree of the sandbox under a ref refs/oshbx-sync/*.discarded-*.
 keep_tree() {
   local base head0 branch0 now="" c ff="" out="" ref fmt parent
   local empty
@@ -952,14 +953,14 @@ keep_tree() {
     head0="$(state host_head)"
     branch0="$(state branch)"
   fi
-  # Fall back to diffing against the empty tree if git gc pruned the saved base in the sandbox.
+  # Diff against the empty tree when git gc removed the saved base in the sandbox.
   fmt="$(git rev-parse --show-object-format)"
   rsh snap "$TARGET" "$base" "$head0" "$branch0" "$fmt" ||
     rsh snap "$TARGET" "$empty" "$empty" "" "$fmt" || return 1
   fetch || return 1
   [[ -s "$out/worktree.pack" ]] || return 0
   git index-pack --stdin <"$out/worktree.pack" >/dev/null 2>&1 || return 1
-  # On top of the checkout's last commit, so git log and git show reach the commits of the sandbox.
+  # Put it on top of the last commit of the checkout, so that git log and git show reach the commits of the sandbox.
   parent="$head0"
   if [[ -f "$out/repo.bundle" ]]; then
     git fetch -q "$out/repo.bundle" HEAD 2>/dev/null && parent="$(git rev-parse FETCH_HEAD)" || parent=""

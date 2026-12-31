@@ -16,9 +16,9 @@ USER root
 # Install under /usr/local because Landlock allows reading /usr but not /opt.
 # hadolint ignore=DL3018
 RUN if command -v apk >/dev/null; then apk add --no-cache libstdc++ libgcc libatomic; fi
-# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
-# The executable of pnpm is statically linked, and the one for the libc of the base goes in all the same:
-# the stage whose node runs on the base names the libc, and uname names the architecture.
+# The mount isn't under /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+# The executable of pnpm is statically linked, but the one for the libc of the base goes in all the same: the stage
+# whose node runs on the base names the libc, and uname names the architecture.
 RUN --mount=type=bind,from=package-musl,source=/package/node_modules/@pnpm,target=/usr/local/src/pnpm-musl \
     --mount=type=bind,from=package-glibc,source=/package/node_modules/@pnpm,target=/usr/local/src/pnpm-glibc \
     --mount=type=bind,from=package-musl,source=/usr/local/bin/node,target=/usr/local/src/node-musl \

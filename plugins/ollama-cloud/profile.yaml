@@ -12,7 +12,7 @@ credentials:
     header_name: authorization
     stable_placeholder: true
 endpoints:
-  # The host serves more than this API, so the key resolves under /v1/ alone.
+  # The host serves more than this API, so the key resolves only under /v1/.
   - host: ollama.com
     port: 443
     path: /v1/**
