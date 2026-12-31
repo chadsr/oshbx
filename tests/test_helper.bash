@@ -8,7 +8,7 @@ TESTS_DIR="$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)"
 ROOT="${TESTS_DIR%/*}"
 OSHBX="$ROOT/oshbx"
 
-# The same fallbacks as the entry point, for a suite that runs wherever oshbx does.
+# The same fallbacks as in the entry point, so that the suite runs wherever oshbx runs.
 command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 # shellcheck disable=SC2120  # the helper calls it on standard input alone
 command -v sha1sum >/dev/null || sha1sum() { shasum -a 1 "$@"; }
@@ -37,18 +37,18 @@ common_setup() {
   : >"$MOCK_LOG"
   export PATH="$TESTS_DIR/bin:$PATH"
   local mock
-  # podman stands for the docker mock linked under that name. It logs the name of each call.
+  # podman is the docker mock under a link with that name. It logs the name of each call.
   for mock in openshell docker podman pass openspec mise zstd tar; do
     [[ "$(command -v "$mock")" == "$TESTS_DIR/bin/$mock" ]] || fail "mock $mock is not first in PATH"
   done
   unset CLAUDE_CONFIG_DIR CODEX_HOME PASSWORD_STORE_DIR
-  # Leave the repo dir so tools like mise never pick up the repo's own config files.
+  # Leave the directory of the repository, so that tools such as mise never pick up its config files.
   cd -- "$BATS_TEST_TMPDIR" || fail "cannot enter $BATS_TEST_TMPDIR"
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test
 }
 
-# Put a basename first on PATH that answers the directory for dir/., as some coreutils do.
+# Put a basename first on PATH that prints the directory for dir/., as some coreutils do.
 basename_drops_trailing_dot() {
   local real
   real="$(command -v basename)"
@@ -80,7 +80,7 @@ wc_pads() {
 }
 
 oshbx() { (cd -- "$1" && bash "$OSHBX" "${@:2}"); }
-# The basename of $1 cleaned as oshbx does for the checkout, or 'repo' when nothing is left.
+# The basename of $1, cleaned as oshbx does for the checkout, or 'repo' when nothing is left.
 sb_base() {
   local base
   base="$(basename -- "$(real_path "$1")")"
@@ -107,7 +107,7 @@ made_sandbox() {
     "$(sb_base "$1")" >"$OSHBX_STATE_DIR/$name.env"
   printf 'oshbx-sync=/sandbox/%s\n' "$(sb_base "$1")" >"$OSHBX_TEST_SBOX/$name.annotations"
   printf '%s\n' "$MOCK_SANDBOX_ID" >"$OSHBX_TEST_SBOX/$name.id"
-  # Like the gateway, which keeps a directory per sandbox under $XDG_RUNTIME_DIR/os-s when it has one.
+  # Do as the gateway, which keeps a directory per sandbox under $XDG_RUNTIME_DIR/os-s when it has one.
   [[ ! -d "$XDG_RUNTIME_DIR/os-s" ]] || mkdir -p -- "$XDG_RUNTIME_DIR/os-s/s/$MOCK_SANDBOX_ID"
 }
 gone_checkout_state() {
@@ -148,7 +148,7 @@ use_bundled() {
   cp -R -- "$ROOT/${kind}s/$name" "$OSHBX_CFG/${kind}s/$name"
   [[ "$kind" != plugin ]] || plugins_on "$name"
 }
-# Rewrite the plugins line of the config, sorted on one line as oshbx writes it. A fixture not in it is off.
+# Rewrite the plugins line of the config, sorted on one line as oshbx writes it. A fixture that isn't in it is off.
 config_plugins() {
   local file="$OSHBX_CFG/config" name line
   local -a keep=() names=()
@@ -169,14 +169,14 @@ config_plugins() {
   mkdir -p -- "$OSHBX_CFG"
   mapfile -t names < <(printf '%s\n' "${!on[@]}" | LC_ALL=C sort)
   printf '%s\n' "${keep[@]}" "plugins=${names[*]-}" >"$file"
-  # A plugin turned on here is trusted as oshbx plugins enable would, its drop-ins too.
+  # A plugin turned on here is trusted, as oshbx plugins enable does, with its drop-ins.
   for name in "${names[@]}"; do
     [[ -n "$name" ]] || continue
     [[ ! -d "$OSHBX_CFG/plugins/$name" ]] || trust "$name" || true
     trust_dropins "$name"
   done
 }
-# The drop-ins of bundled plugin $1 while it is on, recorded as oshbx plugins enable NAME would.
+# The drop-ins of the bundled plugin $1 while it is on, recorded as oshbx plugins enable NAME does.
 trust_dropins() {
   local -a on=()
   [[ -d "$OSHBX_CFG/plugins/$1.d" && ! -d "$OSHBX_CFG/plugins/$1" && -f "$OSHBX_CFG/config" ]] || return 0
@@ -186,8 +186,8 @@ trust_dropins() {
 }
 plugins_on() { config_plugins "$@"; }
 plugins_off() { config_plugins "${@/#/-}"; }
-# Record the trust of plugin $1 of the configuration folder, from its files as they are now. A fixture that changes
-# such a plugin after turning it on calls this again, as a user runs oshbx plugins enable again.
+# Record the trust in plugin $1 of the configuration folder, from its files as they are now. A fixture that changes
+# such a plugin after it turns it on calls this again, as a user runs oshbx plugins enable again.
 trust() {
   # shellcheck source=../lib/oshbx/plugin.sh
   (
@@ -196,7 +196,7 @@ trust() {
     trust_record "$1"
   )
 }
-# A plugin the user wrote that starts sessions. Its conf alone gives the command, the words after the name.
+# A plugin that the user wrote and that starts sessions. Its conf alone gives the command, the words after the name.
 stub_harness() {
   local name="$1"
   shift
@@ -205,7 +205,7 @@ stub_harness() {
   printf 'harness %s\n' "$*" >"$OSHBX_CFG/plugins/$name/plugin.conf"
   plugins_on "$name"
 }
-# A plugin the user wrote, with the conf of stdin, on and trusted, as a turn-on without a question does.
+# A plugin that the user wrote, with the conf of stdin, on and trusted, as a turn-on without a question does.
 conf_plugin() {
   write_conf "$1"
   plugins_on "$1"
@@ -222,14 +222,14 @@ write_drop_in() {
   [[ ! -f "$OSHBX_STATE_DIR/trust/$1" ]] || trust "$1" || true
   trust_dropins "$1"
 }
-# The archive of directory $2 (mine's by default) for the project $1, where oshbx keeps what a plugin saves.
+# The archive of the directory $2 (mine's by default) for the project $1, where oshbx keeps what a plugin saves.
 archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}.tzst"; }
-# The content of member $2 of archive $1. Its members are under the directory the archive is named after.
+# The content of the member $2 of the archive $1. Its members are under the directory that the archive is named after.
 saved() {
   local base=${1##*/}
   tar -xOf "$1" "${base%%.*}/$2"
 }
-# A saved copy of directory $2 for the project $1, holding file $3 with $4, as a pull leaves it.
+# A saved copy of the directory $2 for the project $1, with the file $3 that holds $4, as a pull leaves it.
 saved_state() {
   local dir
   dir="$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}"
@@ -246,9 +246,8 @@ link_plugin() {
   ln -s -- "$2" "$OSHBX_CFG/plugins/$1"
 }
 # shellcheck disable=SC2034  # the tests read it
-# The bundled provider plugins, by name: another plugin may hold a profile.yaml next to a layer.
-# Rows hold name|variable|auth_style|header|host|path|binaries, and the path is empty where the host serves
-# that API alone.
+# The bundled provider plugins, by name: another plugin can hold a profile.yaml next to a layer. Rows hold
+# name|variable|auth_style|header|host|path|binaries, and the path is empty where the host serves that API alone.
 PROVIDER_PLUGINS=(
   'anthropic|ANTHROPIC_API_KEY|header|x-api-key|api.anthropic.com||/usr/local/bin/claude, /usr/local/bin/opencode'
   'zai-coding-plan|ZAI_CODING_PLAN_API_KEY|bearer|authorization|api.z.ai||/usr/local/bin/opencode'
@@ -273,7 +272,7 @@ harness_binary() {
   chmod +x "$BATS_TEST_TMPDIR/bin/$name"
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
-# Leave a Unix socket file at $1: git's own daemon makes it, killed before it can clean up.
+# Leave a Unix socket file at $1: git's own daemon makes it when it's killed before it can clean up.
 socket_file() {
   local dir pid i
   dir="$(mktemp -d "$BATS_TEST_TMPDIR/socket.XXXXXX")"
@@ -350,7 +349,7 @@ assert_not_called() {
   run grep "^$1" "$MOCK_LOG"
   assert_failure
 }
-# The checks of the image ran in one container of the final image, after the build. A hook may run a check of its own.
+# The checks of the image ran in one container of the final image, after the build. A hook can run a check of its own.
 checked_image() {
   local tool calls
   calls="$(grep '^docker run --rm --network none oshbx-sandbox sh -c ' "$MOCK_LOG" || true)"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mock Docker CLI storing image markers (label then id) and volume markers under $OSHBX_TEST_SBOX.
+# Mock of the Docker CLI. It stores image markers (label, then id) and volume markers under $OSHBX_TEST_SBOX.
 set -euo pipefail
 
 sbox="${OSHBX_TEST_SBOX:?}"
@@ -23,7 +23,7 @@ case "$1 ${2:-}" in
     esac
   done
   sed "s/^/${0##*/} build Dockerfile: /" "$ctx/Dockerfile" >>"$MOCK_LOG"
-  # The directory of each stage of the chain, in the order of the chain.
+  # Log the files of each stage of the chain, in chain order.
   while [[ -d "$ctx/layer-$n" ]]; do
     find "$ctx/layer-$n" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
       echo "${0##*/} build context: layer-$n/${f##*/}"
@@ -36,7 +36,7 @@ case "$1 ${2:-}" in
     sed "s/^/${0##*/} build instructions: /" "$f" >>"$MOCK_LOG"
   done
   if [[ -n "${MOCK_DOCKER_BUILD_FAIL:-}" ]]; then
-    # ls of two paths fails when one is missing, so each candidate is tested alone.
+    # Test each candidate on its own: an ls of two paths fails when one of them is missing.
     for f in "$ctx/$MOCK_DOCKER_BUILD_FAIL" "$ctx"/layer-*/"$MOCK_DOCKER_BUILD_FAIL"; do
       [[ -e "$f" ]] || continue
       echo "mock docker: the build of ${tag} fails" >&2
@@ -48,7 +48,7 @@ case "$1 ${2:-}" in
   n="$(cat "$images/.n" 2>/dev/null || echo 0)"
   n=$((n + 1))
   echo "$n" >"$images/.n"
-  # As in Docker, the image a labeled tag moves from is left without a tag.
+  # As in Docker, the image that a labeled tag moves from is left without a tag.
   if [[ -s "$images/$tag" && -n "$(sed -n 1p "$images/$tag")" ]]; then
     mkdir -p -- "$images/dangling"
     mv -- "$images/$tag" "$images/dangling/$(sed -n 2p "$images/$tag")"
@@ -60,7 +60,7 @@ case "$1 ${2:-}" in
     echo "mock docker: unsupported: $*" >&2
     exit 2
   }
-  # An index with linux/arm64 and an attestation, unless MOCK_DOCKER_NO_ARM64 is the digest of the image.
+  # Print an index with linux/arm64 and an attestation, unless MOCK_DOCKER_NO_ARM64 is the digest of the image.
   if [[ "${!#}" == *"@${MOCK_DOCKER_NO_ARM64:-}" ]]; then
     echo '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{},"layers":[]}'
   else
@@ -90,7 +90,8 @@ case "$1 ${2:-}" in
   fi
   ;;
 "image rm"*)
-  # As Docker refuses an image a container uses, a tag-less image is refused when MOCK_IMAGE_RM_FAIL is set.
+  # Docker refuses an image that a container uses. Refuse a tag-less image in the same way when
+  # MOCK_IMAGE_RM_FAIL is set.
   for arg in "${@:3}"; do
     if [[ -n "${MOCK_IMAGE_RM_FAIL:-}" && -e "$images/dangling/$arg" ]]; then
       echo "Error response from daemon: conflict: unable to delete $arg (cannot be forced) - image is in use" >&2
@@ -112,10 +113,10 @@ case "$1 ${2:-}" in
   esac
   ;;
 "run "*)
-  # MOCK_IMAGE_VERIFY_FAIL is a tool whose --version doesn't run. As the checks of the image do, the call says so.
+  # MOCK_IMAGE_VERIFY_FAIL is a tool whose --version doesn't run. Print an error as the checks of the image do.
   if [[ -n "${MOCK_IMAGE_VERIFY_FAIL:-}" ]]; then
     [[ "$MOCK_IMAGE_VERIFY_FAIL" != 1 ]] || exit 1
-    # The text of sh -c is split into words, as sh reads it.
+    # Split the text of sh -c into words, as sh reads it.
     read -r -a words <<<"$*"
     for arg in "${words[@]}"; do
       if [[ "$arg" == "$MOCK_IMAGE_VERIFY_FAIL" ]]; then
@@ -128,7 +129,8 @@ case "$1 ${2:-}" in
 "volume inspect") [[ -e "$volumes/${!#}" ]] || exit 1 ;;
 "volume create")
   mkdir -p -- "$volumes"
-  # As Podman refuses a volume that exists, MOCK_VOLUME_EXISTS names one another oshbx made between inspect and create.
+  # Podman refuses a volume that exists. MOCK_VOLUME_EXISTS names a volume that another oshbx made between
+  # inspect and create.
   if [[ "${!#}" == "${MOCK_VOLUME_EXISTS:-}" ]]; then
     : >"$volumes/${!#}"
     echo "Error: volume with name ${!#} already exists" >&2

@@ -1,6 +1,6 @@
 #!/bin/sh
 # shellcheck shell=sh
-# Codex reads these over the host's entries, so the agent could plant overrides.
+# Codex gives these priority over the entries of the host, and the agent can plant overrides here.
 oshbx_codex_clean() {
   rm -rf -- /sandbox/.local/share/codex/config.toml /sandbox/.local/share/codex/AGENTS.override.md \
     /sandbox/.local/share/codex/AGENTS.md /sandbox/.local/share/codex/skills \

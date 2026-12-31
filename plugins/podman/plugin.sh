@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Podman as the compute driver. The shared hooks come from lib/oshbx/compute_driver.sh.
+# Podman as the compute driver. lib/oshbx/compute_driver.sh supplies the shared hooks.
 
 # With no daemon to ask, run a container of the image, or podman info before the image exists.
 podman_diagnose() {

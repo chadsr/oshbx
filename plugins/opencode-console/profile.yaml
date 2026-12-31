@@ -12,7 +12,7 @@ credentials:
     header_name: authorization
     stable_placeholder: true
 endpoints:
-  # The host serves more than this API, so the key resolves under /inference/ alone.
+  # The host serves more than this API, so the key resolves only under /inference/.
   - host: opencode.ai
     port: 443
     path: /inference/**

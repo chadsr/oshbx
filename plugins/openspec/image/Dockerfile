@@ -17,7 +17,7 @@ COPY --from=package /package/node_modules /usr/local/lib/node_modules
 COPY --chmod=755 openspec.sh /usr/local/bin/openspec
 ENV OPENSPEC_TELEMETRY=0
 COPY profile.sh /etc/profile.d/openspec.sh
-# The mount stays out of /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
+# The mount isn't under /tmp: podman build 5.7 records /tmp as 0755 when a RUN mounts under it (buildah#6503).
 RUN --mount=type=bind,from=package,source=/usr/local/bin/node,target=/usr/local/src/node-musl \
     --mount=type=bind,from=node-glibc,source=/usr/local/bin/node,target=/usr/local/src/node-glibc \
     for candidate in /usr/local/src/node-musl /usr/local/src/node-glibc; do \

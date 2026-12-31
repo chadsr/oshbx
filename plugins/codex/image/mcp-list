@@ -1,6 +1,6 @@
 #!/bin/sh
-# Writes the fixed list of MCP servers of Codex out of /etc/codex/mcp: one file for each server.
-# Writes the rules of plugins that ask out of /etc/codex/ask at the end of requirements.toml.
+# Write the fixed list of MCP servers of Codex from /etc/codex/mcp, one file for each server.
+# Write the rules of the plugins that ask from /etc/codex/ask at the end of requirements.toml.
 set -eu
 defs=/etc/codex/managed_config.toml
 list=/etc/codex/requirements.toml
@@ -27,7 +27,7 @@ for f in /etc/codex/mcp/*.toml; do
     echo "ERROR: $f has neither a url nor a command" >&2
     exit 1
   fi
-  # The name is a quoted key, so that a dot in it stays in it.
+  # The name is a quoted key, so that a dot in it stays there.
   tables="$tables
 [mcp_servers.\"$name\"]
 $(cat "$f")

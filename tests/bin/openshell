@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Mock OpenShell CLI backed by $OSHBX_TEST_ROOT (sandbox fs) and $OSHBX_TEST_SBOX (state markers).
+# Mock of the OpenShell CLI, backed by $OSHBX_TEST_ROOT (the sandbox fs) and $OSHBX_TEST_SBOX (state markers).
 set -euo pipefail
 root="${OSHBX_TEST_ROOT:?}"
 sbox="${OSHBX_TEST_SBOX:?}"
-# The directory of sandbox $1 that the gateway keeps under $XDG_RUNTIME_DIR/os-s, named by the id of the sandbox.
+# Print the directory that the gateway keeps for the sandbox $1 under $XDG_RUNTIME_DIR/os-s. Its name is the id.
 runtime_dir() {
   printf '%s/os-s/s/%s\n' "${XDG_RUNTIME_DIR:-}" "$(cat "$sbox/$1.id" 2>/dev/null || echo "${MOCK_SANDBOX_ID:-}")"
 }
@@ -92,7 +92,7 @@ case "$cmd $sub" in
   }
   ;;
 "sandbox start")
-  # Like the gateway: the directory of the sandbox under $XDG_RUNTIME_DIR/os-s must exist.
+  # Fail as the gateway does when the sandbox directory under $XDG_RUNTIME_DIR/os-s doesn't exist.
   if [[ -n "${MOCK_SANDBOX_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR:-}/os-s" && ! -d "$(runtime_dir "$1")" ]]; then
     echo "Error: stage Docker sandbox bundle: Docker responded with status code 404:" \
       "Could not find the file / in container" >&2
@@ -138,7 +138,7 @@ case "$cmd $sub" in
   fi
   ;;
 "profile describe")
-  # With MOCK_PROFILES=import, OpenShell knows no profile: the setup imports each one.
+  # With MOCK_PROFILES=import, OpenShell doesn't know a profile. The setup must import each one.
   [[ "${MOCK_PROFILES:-}" != import ]] || exit 1
   [[ -e "$sbox/profile-import-$1.yaml" || -e "$sbox/profile-update-$1.yaml" ||
     -e "${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/$1.yaml" ]]
@@ -183,7 +183,7 @@ case "$cmd $sub" in
   else printf '%s\n' "${MOCK_SANDBOX_LIST:-}"; fi
   ;;
 "gateway info")
-  # One entry per blank-separated name in MOCK_GATEWAY_DRIVER.
+  # Print one entry per blank-separated name in MOCK_GATEWAY_DRIVER.
   [[ -z "${MOCK_GATEWAY_INFO_FAIL:-}" ]] || exit 1
   jq -n --arg names "${MOCK_GATEWAY_DRIVER:-docker}" '{compute_drivers: [$names | split(" ")[] | {name: .}]}'
   ;;
@@ -240,7 +240,7 @@ case "$cmd $sub" in
     echo "cannot $5" >&2
     exit 42
   }
-  # The channel ends the stream of a pack early, and says nothing: the host gets fewer bytes than were packed.
+  # The channel ends the stream of a pack early and says nothing. The host gets fewer bytes than were packed.
   if [[ -n "${MOCK_PACK_CUT:-}" && "${5:-}" == pack ]]; then
     run "$@" | head -c "$MOCK_PACK_CUT" || true
     exit 0

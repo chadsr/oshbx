@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command a call runs.
+# The driver hooks for a plugin whose oshbx_driver sets COMPUTE_DRIVER, the command that a call runs.
 
-# Build arguments the driver plugin adds to the build of the chain.
+# The build arguments that the driver plugin adds to the build of the chain.
 DRIVER_BUILD_ARGS=()
 DRIVER_IMAGE_UNCHECKED=""
 DRIVER_BUILD_CACHE=()
-# The hooks a driver plugin gets from this file when it defines none of its own.
+# The hooks that a driver plugin gets from this file when it defines no hooks of its own.
 # shellcheck disable=SC2034  # read by oshbx_driver in lib/oshbx/plugin.sh
 COMPUTE_DRIVER_HOOKS=(preflight image_cleanup image_prune image_stale image_id image_run image_build
   volumes_prepare marker_fragment create_args)
@@ -24,7 +24,7 @@ compute_driver_image_cleanup() {
   [[ -z "${CHAIN_HASHES:-}" ]] || compute_driver_images_prune >/dev/null
 }
 
-# Remove the images of former chains and print them. Never with -f: an image a sandbox runs on is kept.
+# Remove the images of former chains and print them. Never with -f: an image that a sandbox runs on is kept.
 compute_driver_images_prune() {
   local id
   while IFS= read -r id; do
@@ -48,7 +48,7 @@ dockerfile_refused() {
 }
 
 # Print the Dockerfile $2 as stage $1 of the one Dockerfile, which keeps the side stages of the layers apart.
-# A form that oshbx can't write that way stops before the build, at its line.
+# A form that oshbx can't write this way stops before the build, at its line.
 
 # shellcheck disable=SC2016  # ${BASE} is the text of a Dockerfile line
 stage_dockerfile() {
@@ -56,8 +56,8 @@ stage_dockerfile() {
   local -a lines=() from_lines=() side=() words=()
   local from_re=$'^[[:space:]]*FROM[[:space:]]+([^[:space:]]+)'
   from_re+=$'([[:space:]]+AS[[:space:]]+([^[:space:]]+))?[[:space:]]*$'
-  # Continuation lines join, and a comment among them goes, as a Dockerfile reads them.
-  # A line keeps the number of its first.
+  # Continuation lines join, and a comment between them is dropped, as a Dockerfile reads them.
+  # A joined line keeps the number of its first line.
   mapfile -t lines < <(awk '
     { l = $0; sub(/[ \t\r]+$/, "", l)
       if (!cont) start = NR
@@ -101,7 +101,7 @@ stage_dockerfile() {
       ref=${BASH_REMATCH[1]} name=${BASH_REMATCH[3]}
       if ((k == stage_k)); then
         if [[ -n "$name" ]]; then
-          # The stage keeps the name its line gives. The empty stage of the layer comes on top of it.
+          # The stage keeps the name that its line gives. The empty stage of the layer comes on top of it.
           named=$name
           ((i)) && text="FROM layer-$((i - 1)) AS $name"
         elif ((i)); then
@@ -152,7 +152,7 @@ stage_dockerfile() {
   [[ -z "$named" ]] || printf 'FROM %s AS layer-%d\n' "$named" "$i"
 }
 
-# Stage every stage of the chain into $WORK/build/layer-<i>/ and write the one Dockerfile of the chain beside them.
+# Copy every stage of the chain into $WORK/build/layer-<i>/, and write the one Dockerfile of the chain beside them.
 compute_driver_chain_stage() {
   local i
   work_dir
@@ -192,7 +192,7 @@ compute_driver_image_build() {
   built="$("$COMPUTE_DRIVER" image inspect -f '{{ index .Config.Labels "oshbx.inputs" }}' "$IMAGE" 2>/dev/null)" ||
     built=""
   if ((REBUILD)) || [[ "$built" != "$INPUTS" ]]; then
-    # Mark unchecked so cleanup removes the tag if build or check_image fails.
+    # Mark the image as unchecked, so that cleanup removes the tag when build or check_image fails.
     DRIVER_IMAGE_UNCHECKED=1
     ((REBUILD)) && DRIVER_BUILD_CACHE=(--no-cache)
     log "image build: ${IMAGE} (inputs ${INPUTS})"
@@ -210,20 +210,20 @@ compute_driver_volume_create() {
     --label openshell.ai/sandbox-attachable-workspace=default "$1" >/dev/null
 }
 
-# Create the volumes plugins mount. One that exists is left alone, with the owner it has.
+# Create the volumes that plugins mount. A volume that exists is left alone, with its owner.
 compute_driver_volumes_prepare() {
   local m v rest err
   for m in "${OSHBX_MOUNTS[@]}"; do
     read -r v rest <<<"$m"
     "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 && continue
-    # Podman refuses to create a volume that exists: another session may have made it since the inspect.
+    # Podman refuses to make a volume that exists: another session can have made it after the inspect.
     err="$(compute_driver_volume_create "$v" 2>&1)" ||
       "$COMPUTE_DRIVER" volume inspect "$v" >/dev/null 2>&1 ||
       die "cannot create the volume ${v} that a plugin mounts: ${err}"
   done
 }
 
-# The volumes the plugins mount, as the driver's own configuration for OpenShell. jq escapes every path.
+# Print the volumes that the plugins mount, as the configuration of the driver for OpenShell. jq escapes each path.
 compute_driver_mounts_json() {
   local m v t ro list=""
   for m in "${OSHBX_MOUNTS[@]}"; do
@@ -237,7 +237,7 @@ compute_driver_mounts_json() {
 
 compute_driver_marker_fragment() { compute_driver_mounts_json; }
 
-# The call passes a driver configuration only when a plugin mounts a volume.
+# Pass a driver configuration only when a plugin mounts a volume.
 compute_driver_create_args() {
   ((${#OSHBX_MOUNTS[@]})) || return 0
   printf '%s\0' --driver-config-json "$(compute_driver_mounts_json)"

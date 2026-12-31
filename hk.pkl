@@ -16,7 +16,7 @@ steps = new Mapping {
   ["check-symlinks"] = Builtins.check_symlinks
   ["destroyed-symlinks"] = Builtins.destroyed_symlinks
   ["detect-private-key"] = Builtins.detect_private_key
-  // Builds the site, so a sidebar page with no file fails the check, and so does a diagram missing from it.
+  // Build the site, so that a sidebar page with no file fails the check, and a missing diagram too.
   ["docs"] = new Step {
     glob = List("docs/**")
     check = new CommandSpec {
@@ -83,7 +83,7 @@ steps = new Mapping {
     glob = List("lib/oshbx/sandbox.sh", "plugins/*/sandbox.sh")
     check = "shellcheck --shell=busybox {{files}}"
   }
-  // Parses with the sh of the machine, which is dash on the runner of CI, as the spec asks.
+  // Parse with the sh of the machine, which is dash on the CI runner, as the spec asks.
   ["sh-parse"] = new Step {
     glob =
       List(

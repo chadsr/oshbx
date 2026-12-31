@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Mock zstd for the sandbox of the tests, where the host may lack it: a pack is the stream as it is, written to
-# the file of -o. -d prints that file and -t succeeds. The real packer runs in make test-image and
-# make test-integration.
+# Mock zstd for the sandbox of the tests, where the host can lack it. A pack writes the stream as it is to the file
+# of -o, -d prints that file, and -t succeeds.
 set -euo pipefail
 
 out=""

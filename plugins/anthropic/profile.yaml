@@ -1,4 +1,4 @@
-# Claude Code sends ANTHROPIC_API_KEY as x-api-key, not as a Bearer token.
+# Claude Code sends ANTHROPIC_API_KEY as x-api-key instead of a Bearer token.
 id: anthropic
 display_name: Anthropic
 description: Anthropic inference API

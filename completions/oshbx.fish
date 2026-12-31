@@ -1,7 +1,7 @@
 # Needs fish 3.5.
 
 # The configuration folder of oshbx, and the directory of the entry point, which holds the bundled plugins.
-# Both are read at each completion, so a plugin turned on later is offered.
+# Both are read at each completion, so that a plugin turned on later is offered.
 function __fish_oshbx_cfg
     set -q XDG_CONFIG_HOME; or set -l XDG_CONFIG_HOME ~/.config
     echo $XDG_CONFIG_HOME/oshbx
@@ -11,7 +11,7 @@ function __fish_oshbx_root
     dirname (readlink -f (command -v oshbx) 2>/dev/null) 2>/dev/null
 end
 
-# Every plugin, bundled or of the configuration folder, a name a line, in name order.
+# Print each plugin, bundled or in the configuration folder, one name per line, in name order.
 function __fish_oshbx_plugins
     set -l d n
     set -l names
@@ -24,22 +24,22 @@ function __fish_oshbx_plugins
     printf '%s\n' $names | sort -u
 end
 
-# The plugins that are on, a name a line, as the plugins= line of config names them.
+# Print the plugins that are on, one name per line, as the plugins= line of config names them.
 function __fish_oshbx_on
     sed -n 's/^plugins=//p' (__fish_oshbx_cfg)/config 2>/dev/null | sed -E 's/[[:space:]]+(#.*)?$//' |
         tr -s '[:space:]' '\n' | string match -r '^[a-z][a-z0-9-]*$'
     return 0
 end
 
-# The directory that loads for plugin $1: the copy of the configuration folder, or else the bundled one.
+# Print the directory that oshbx loads for plugin $1: the copy in the configuration folder, or the bundled one.
 function __fish_oshbx_plugin_dir
     set -l file (__fish_oshbx_cfg)/plugins/$argv[1]
     test -d "$file"; or set file (__fish_oshbx_root)/plugins/$argv[1]
     echo $file
 end
 
-# The plugins of the group $1, read with grep alone. A plugin that starts sessions says so in its plugin.conf,
-# and a credential plugin defines the credential hook of its name in its plugin.sh.
+# Print the plugins of group $1, read with grep alone. A plugin that starts sessions says so in its plugin.conf,
+# and a credential plugin defines the credential hook with its name in its plugin.sh.
 function __fish_oshbx_group
     set -l name file fn
     for name in (__fish_oshbx_plugins)
@@ -56,7 +56,7 @@ function __fish_oshbx_group
     return 0
 end
 
-# The plugins that start sessions and are on, each with the description line of its plugin.conf.
+# Print the plugins that start sessions and are on, each with the description line of its plugin.conf.
 function __fish_oshbx_on_harnesses
     set -l name
     for name in (__fish_oshbx_group harness)
@@ -80,9 +80,8 @@ function __fish_oshbx_in_names
     contains -- $rest[2] enable disable wants
 end
 
-# The names still to offer after plugins enable, disable or wants. enable takes the plugins that are off,
-# disable those that are on, wants every plugin. The yes option goes before the names of enable, at the first
-# place.
+# The names still to offer after plugins enable, disable or wants: the plugins that are off, those that are on, or
+# every plugin. The yes flag goes only before the names of enable.
 function __fish_oshbx_names
     set -l rest (__fish_oshbx_words)
     set -l sub $rest[2]
@@ -102,11 +101,11 @@ function __fish_oshbx_names
         contains -- $p $typed; and set offer 0
         test $offer = 1; and echo $p
     end
-    # The yes option goes before the names of enable, at the first place alone.
+    # The yes flag goes before the names of enable, and only at the first place.
     if test $sub = enable; and test (count $typed) = 0
         echo -- --yes
     end
-    # The status of the last test isn't that of the listing.
+    # The status of the last test isn't the status of the listing.
     return 0
 end
 
@@ -116,7 +115,7 @@ function __fish_oshbx_words
     set -l rest
     while set -q before[1]
         if contains -- $before[1] --with -w
-            # The word being completed is the value of the flag, not a word of oshbx.
+            # The word that is completed is the value of the flag and not a word of oshbx.
             set -q before[2]; or return 1
             set -e before[1 2]
         else
@@ -135,7 +134,7 @@ function __fish_oshbx_before
     test (count $rest) = (count $argv); and test "$rest" = "$argv"
 end
 
-# True right after --with or -w, where the word being completed is the value of the flag.
+# True right after --with or -w, where the word that is completed is the value of the flag.
 function __fish_oshbx_with_value
     set -l before (commandline -pxc)
     test "$before[-1]" = --with; or test "$before[-1]" = -w

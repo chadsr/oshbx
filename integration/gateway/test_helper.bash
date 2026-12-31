@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck source=../../tests/test_helper.bash
-# The suite's helper without common_setup, which puts the mocks first on PATH.
+# The helper of the suite, without common_setup, which puts the mocks first on PATH.
 source "$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)/../../tests/test_helper.bash"
-# The compute driver, as the CI job names it. The files call the driver through this alone.
+# The compute driver, as the CI job names it. The files call the driver through this variable alone.
 DRIVER="${OPENSHELL_COMPUTE_DRIVER:-docker}"
 # The tests inherit the config folder that the world of setup_file exports.
 export OPEN_CFG="${OPEN_CFG:-${XDG_CONFIG_HOME:-$HOME/.config}/openshell}"
@@ -17,7 +17,7 @@ real_tools() {
   "$DRIVER" info >/dev/null 2>&1 || fail "$DRIVER doesn't run"
 }
 
-# The image is built once per run, in a world that goes at once.
+# The image is built once per run, in a world that is removed at once.
 setup_file() {
   real_tools
   world || {
@@ -188,8 +188,7 @@ YAML
 }
 
 # The repository gets a package.json whose devEngines names Node 24, which pnpm fetches and pnpm run uses.
-# It also gets the lockfile pnpm writes for it, with the build of Node for linux-x64-musl alone:
-# the one the sandbox takes.
+# It also gets the lockfile pnpm writes, with only the build of Node for linux-x64-musl, the one that the sandbox takes.
 node_runtime_project() {
   cat >"$REPO/package.json" <<'JSON'
 {
@@ -344,7 +343,7 @@ leftovers() {
   return 0
 }
 
-# The world goes. A file that starts something of its own overrides teardown and calls this last.
+# This removes the world. A file that starts something of its own overrides teardown and calls this last.
 teardown_world() {
   local left="" del="" containers="" i
   [[ -n "${SCRATCH:-}" ]] || return 0

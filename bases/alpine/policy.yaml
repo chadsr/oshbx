@@ -1,6 +1,5 @@
-# Keep read_only on one line so oshbx can append read-only mount targets to it.
-# /sys/fs/cgroup stays closed, though the default policy of OpenShell opens it:
-# oshbx sets no container limits, so nothing in the sandbox has a limit to read there.
+# Keep read_only on one line: oshbx appends the targets of read-only mounts to it.
+# /sys/fs/cgroup is closed here, although OpenShell opens it by default. oshbx sets no container limits, and nothing reads it.
 filesystem_policy:
   include_workdir: true
   read_only: [/bin, /usr, /lib, /etc, /proc, /var/log, /dev/urandom]

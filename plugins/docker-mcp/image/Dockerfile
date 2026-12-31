@@ -2,7 +2,7 @@
 ARG BASE
 FROM ${BASE}
 USER root
-# One file per harness, in the directory its fixed MCP list is written from.
+# One file per plugin that starts sessions, in the directory that its fixed MCP list is written from.
 COPY MCP_GATEWAY.opencode.json /etc/opencode/mcp/MCP_GATEWAY.json
 COPY MCP_GATEWAY.claude.json /etc/claude-code/mcp/MCP_GATEWAY.json
 COPY MCP_GATEWAY.codex.toml /etc/codex/mcp/MCP_GATEWAY.toml

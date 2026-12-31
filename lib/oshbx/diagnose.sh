@@ -11,14 +11,14 @@ link() {
   fi
 }
 
-# The compute driver the gateway runs, or nothing when it does not say.
+# Print the compute driver that the gateway runs, or nothing when it doesn't say.
 gateway_driver() {
   local info
   info="$(osx gateway info -o json 2>/dev/null)" || return 0
   jq -r '[(.compute_drivers // [])[] | .name | strings] | select(length == 1) | .[0]' <<<"$info" 2>/dev/null || :
 }
 
-# Why the gateway and the plugin that is on do not go together, with the fix.
+# Print why the gateway and the plugin that is on don't go together, with the fix.
 gateway_driver_mismatch() {
   local dir="${OSHBX_DIR[$OSHBX_DRIVER]#"$OSHBX_CFG/"}"
   dir="${dir#"$OSHBX_ROOT/"}"
@@ -27,7 +27,7 @@ gateway_driver_mismatch() {
     "(run 'oshbx plugins disable ${OSHBX_DRIVER}', then 'oshbx plugins enable $(driver_hint)')"
 }
 
-# True when a profile that is on has a credential that isn't optional.
+# Return 0 when a profile that is on has a credential that isn't optional.
 credential_needed() {
   local profile var
   for profile in "${PROFILE_FILES[@]}"; do
@@ -41,7 +41,7 @@ credential_needed() {
 diagnose() {
   local profile id got e plugin src var
   DIAG_FAILED=0
-  # Skip profiles() here. Diagnose then keeps reporting all failures.
+  # Skip profiles() here. Diagnose then continues to report all failures.
   profile_files
   link "openshell CLI" "install the OpenShell CLI (the README of oshbx names what it needs on the host)" \
     command -v openshell || DIAG_FAILED=1
@@ -71,7 +71,7 @@ diagnose() {
     echo "FAIL  harness: ${got#ERROR: }"
     DIAG_FAILED=1
   fi
-  # The picks of a session, as a session makes them.
+  # Make the picks that a session makes, in the same way as a session.
   if got="$(pick credential 2>&1)"; then
     echo "ok    credential plugin: ${got}"
   elif credential_needed; then
@@ -89,7 +89,7 @@ diagnose() {
       "run 'oshbx plugins enable docker', or set from= or template= in ${OSHBX_CFG}/config"
     DIAG_FAILED=1
   fi
-  # A copy line whose source isn't on the machine: the agent runs without it, which is no failure.
+  # A copy line whose source isn't on this machine: the agent runs without it, and that is no failure.
   for e in "${OSHBX_COPY[@]}"; do
     IFS=$'\t' read -r plugin src _ <<<"$e"
     [[ -d "$src" ]] || echo "note  ${plugin}: no ${src/#$HOME/\~} on this machine, the agent runs without it"
@@ -105,7 +105,7 @@ diagnose() {
       DIAG_FAILED=1
     fi
   fi
-  # The policy as a session assembles it. The assembly runs in a subshell, so its die doesn't stop the checks after it.
+  # Show the policy as a session assembles it. The assembly runs in a subshell, and its die doesn't stop the checks.
   work_dir
   if got="$(resolve_base && assemble_policy 2>&1)"; then
     echo "ok    sandbox policy"
@@ -118,7 +118,7 @@ diagnose() {
   ((DIAG_FAILED == 0)) || echo "a check failed: fix it, then run oshbx diagnose again"
 }
 
-# A diagnose URL line of a conf: the URL must answer an HTTP request.
+# Check a diagnose URL line of a conf: the URL must answer an HTTP request.
 diagnose_url() {
   local url=${1%%$'\t'*} text=${1#*$'\t'}
   link "$OSHBX_PLUGIN" "${text}; or run 'oshbx plugins disable ${OSHBX_PLUGIN}' to turn the plugin off" \

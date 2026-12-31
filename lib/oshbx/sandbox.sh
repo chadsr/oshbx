@@ -1,6 +1,6 @@
 #!/bin/sh
 # shellcheck shell=sh
-# Dispatcher that runs in the sandbox. oshbx sends it as text, with $0 set to oshbx.
+# This script runs in the sandbox. oshbx sends it as text, with $0 set to oshbx.
 set -e
 # Turn off checkout hooks and fsmonitor so an agent can't run code during oshbx git calls.
 export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
@@ -8,7 +8,7 @@ export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/de
 cmd=$1
 shift
 
-# Filter stdin paths to real subdirectories under $1, as git lists nested repos by dir alone.
+# Keep only the stdin paths that are real directories under $1. git lists a nested repo by its directory alone.
 dirs_among() {
   while IFS= read -r p; do
     p=${p%/}
@@ -20,7 +20,7 @@ own_repos() { git -C "$1" ls-files --cached --others --exclude-standard | dirs_a
 
 gitlinks() { git -C "$1" -c core.quotePath=false ls-files --stage | grep "^160000" | cut -f2-; }
 
-# A save needs tar and zstd. The host reads the missing one in what the sandbox said.
+# A save needs tar and zstd. The error text tells the host which one is missing.
 need_tar_zstd() {
   for c in tar zstd; do
     command -v "$c" >/dev/null 2>&1 || {
@@ -29,13 +29,13 @@ need_tar_zstd() {
   done
 }
 
-# Snapshot nested repo $1 via a temp git dir $2 and pack its objects into $3 as pull.sh does.
+# Snapshot the nested repo $1 through the temporary git directory $2, and pack its objects into $3 as pull.sh does.
 own_tree() (
   dir=$1 gitdir=$2 parent=$3 n=0 p="" t=""
   rm -rf -- "${gitdir:?}"
   git --git-dir="$gitdir" init -q --object-format="$format"
   g() { env -u GIT_INDEX_FILE git --git-dir="$gitdir" --work-tree="$dir" -c advice.addEmbeddedRepo=false "$@"; }
-  # Read via temp file instead of a pipe so loop failures exit the shell under set -e.
+  # Read through a temporary file instead of a pipe, so that a failure in the loop exits the shell under set -e.
   g ls-files --others --exclude-standard | dirs_among "$dir" >"$gitdir/oshbx-dirs"
   set -- .
   while IFS= read -r p; do
@@ -57,14 +57,14 @@ own_tree() (
   echo "$t"
 )
 
-# Snapshot worktree $1 into a scratch index. Leave the agent's index alone, and flatten nested repos.
+# Snapshot the worktree $1 into a scratch index. Don't touch the index of the agent, and flatten nested repos.
 worktree_tree() {
   cd "$1"
   gitdir=$(git rev-parse --absolute-git-dir)
   format=$(git rev-parse --show-object-format)
   GIT_INDEX_FILE=$gitdir/oshbx-sync-index
   export GIT_INDEX_FILE
-  # Orphan branches have no HEAD commit yet.
+  # An orphan branch has no HEAD commit yet.
   if git rev-parse -q --verify HEAD >/dev/null 2>&1; then git read-tree HEAD; else git read-tree --empty; fi
   set -- .
   own_repos . >"$gitdir/oshbx-dirs"
@@ -94,12 +94,12 @@ case "$cmd" in
 # Args: workdir, branch, commit or FETCH_HEAD, object format, then ignored paths to exclude.
 prepare)
   t=$1
-  # Clear anything but a real directory, such as a link: the push puts the tree there.
+  # Remove a link or a file at $t here: the push puts the tree there, and it needs a real directory.
   { [ -d "$t" ] && [ ! -L "$t" ]; } || rm -rf -- "${t:?}"
   [ ! -L "$t/.git" ] || rm -rf -- "${t:?}/.git"
   if [ "$3" = FETCH_HEAD ]; then
     if [ -d "$t/.git" ]; then
-      # Reinit if an old checkout used a different object format.
+      # Start again when an old checkout used a different object format.
       have=$(git -C "$t" rev-parse --show-object-format 2>/dev/null || true)
       [ "$have" != "" ] && [ "$have" != "$4" ] && rm -rf -- "${t:?}/.git"
     fi
@@ -125,7 +125,7 @@ prepare)
   ;;
 tree)
   t=$(worktree_tree "$1")
-  # Protect the base tree from git gc without failing the push on a busy ref lock.
+  # Keep a ref on the base tree so that git gc doesn't delete it. A busy ref lock only warns, and the push goes on.
   git -C "$1" update-ref refs/oshbx-sync/base "$t" ||
     echo "WARNING: this push is not kept under a ref: a git gc in the checkout can make the next pull fail" >&2
   echo "$t"
@@ -136,7 +136,7 @@ anchor)
 unsynced)
   worktree_tree "$1"
   git -C "$1" rev-parse HEAD
-  # A pull brings back neither a stash nor an unmerged branch, so both count as work.
+  # A pull brings back neither a stash nor an unmerged branch. Both count as unsynced work.
   git -C "$1" stash list
   git -C "$1" for-each-ref --no-merged HEAD --format='%(refname:short)' refs/heads
   ;;
@@ -152,7 +152,7 @@ snap)
   now=$(worktree_tree .)
   git update-ref refs/oshbx-sync/next "$now" ||
     echo "WARNING: this pull is not kept under a ref while it runs: a git gc in the checkout can make it fail" >&2
-  # Report an orphan branch at $3 so its files return uncommitted without fast-forwarding.
+  # Report an orphan branch as $3. Its files then return uncommitted, without a fast-forward.
   if git rev-parse -q --verify HEAD >/dev/null 2>&1; then c=$(git rev-parse HEAD); else c=$3; fi
   rm -rf .oshbx-sync-out
   mkdir .oshbx-sync-out
@@ -180,15 +180,15 @@ marker-read)
   cat /sandbox/.oshbx-layout 2>/dev/null || echo none
   ;;
 has-checkout)
-  # A link at the path or at its .git counts as gone: it could lead out of the checkout.
+  # Treat a link at the path or at its .git as gone, because it can lead out of the checkout.
   if [ -L "$1" ] || [ -L "$1/.git" ]; then
     echo no
   elif [ -d "$1/.git" ]; then
     echo yes
   else echo no; fi
   ;;
-# For each directory given, "<kind> <entries> <sockets> <hash>," one line each. kind is dir, empty, link or
-# gone, entries counts everything under it with find, itself included, and sockets is what tar leaves out.
+# For each directory, print "<kind> <entries> <sockets> <hash>" on one line. kind is dir, empty, link or gone,
+# entries counts what is under it with find, and sockets is what tar leaves out.
 
 # shortcut: a change of mode alone is not a change, add the mode to the listing when a plugin needs it.
 # cksum and readlink alone feed the hash, so an install that makes every alias link again saves nothing.
@@ -227,11 +227,8 @@ probe)
     echo "$k $n $s $h"
   done
   ;;
-# The directory as one archive on stdout, which the sandbox checks first because the host can't read it.
-# Under a sh without pipefail, a tar that stops early says nothing.
-
-# The archive must list every entry of the directory but its sockets, or the sandbox doesn't send it.
-# What it packed goes to stderr, as the one line the host reads.
+# Print the directory as one archive on stdout, because the host cannot read it.
+# The sandbox checks it first and prints `<members> <bytes>` before it.
 pack)
   need_tar_zstd pack
   d=$1
@@ -241,20 +238,21 @@ pack)
   n=$(find "$d" 2>/dev/null | wc -l | tr -d '[:space:]')
   s=$(find "$d" -type s 2>/dev/null | wc -l | tr -d '[:space:]')
   members=$(zstd -dc -- "$tmp" | tar -tf - | wc -l | tr -d '[:space:]')
+  # A sh without pipefail hides a tar that stops early.
+  # Send the archive only if its entry count equals the directory's, minus sockets.
   if [ "$members" != "$((n - s))" ]; then
     echo "oshbx: the archive of $d lists $members members where the directory holds $((n - s))" >&2
     rm -f -- "$tmp"
     exit 1
   fi
   bytes=$(wc -c <"$tmp" | tr -d '[:space:]')
-  echo "oshbx: packed $members members, $bytes bytes" >&2
+  echo "$members $bytes"
   cat "$tmp"
   rm -f -- "$tmp"
   ;;
-# Extract the archive $1 into $2 with the modes the archive stored. tar would apply the umask of this
-# user, and umask 0 undoes that.
+# Extract archive $1 into $2 with the stored modes: tar would apply the umask of this user, and umask 0 prevents that.
 
-# zstd tests the frame first, since a pipe can't say that zstd failed under a sh without pipefail.
+# Test the zstd frame first, because under a sh without pipefail the pipe can't report that zstd failed.
 # The listing counts the members, for the count of the directory after the extraction.
 unpack)
   need_tar_zstd unpack
@@ -272,7 +270,7 @@ unpack)
     exit 1
   fi
   ;;
-# The platform of the sandbox, as x86_64-musl: what a cache is saved for.
+# Print the platform of the sandbox, such as x86_64-musl. A cache is saved for it.
 platform)
   case "$(uname -m)" in
   x86_64 | aarch64) arch=$(uname -m) ;;
@@ -288,7 +286,7 @@ platform)
   echo "$arch-$libc"
   ;;
 *)
-  # Dispatch plugin commands defined in sandbox.sh fragments as oshbx_<cmd>.
+  # Run the plugin commands that the sandbox.sh fragments define, as oshbx_<cmd>.
   type "oshbx_$cmd" >/dev/null 2>&1 || {
     echo "unknown command: $cmd" >&2
     exit 1
