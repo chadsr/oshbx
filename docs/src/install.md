@@ -27,7 +27,7 @@
   [gateway configuration file](https://docs.nvidia.com/openshell/latest/how-it-works/gateways/configuration), and
   [Volumes](configuration.md#volumes) says when oshbx needs it.
 
-A plugin that persists or caches a directory needs `tar` and `gzip` in the sandbox.
+A plugin that persists or caches a directory needs `tar` and `zstd` in the sandbox.
 The bundled `alpine` base brings both.
 An image of your own that lacks one saves nothing of these directories, and says so.
 Add it to the image, as a layer of a plugin does with `apk add`.
@@ -129,4 +129,5 @@ The command takes the Fedora package and the `.tar.gz` tarball the same way.
 | The tree of oshbx | `/usr/share/oshbx` from a package, or `~/.local/share/oshbx` from a tarball |
 | Your settings and your plugins | `~/.config/oshbx/`, see [Configuration](configuration.md) |
 
-oshbx builds the sandbox image from the bundled `alpine` base, unless `~/.config/oshbx/bases/` holds a base of your own.
+oshbx builds the sandbox image from the bundled `alpine` base,
+unless `base=` in `config` names a base in `~/.config/oshbx/bases/`.

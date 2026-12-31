@@ -18,11 +18,12 @@ cp_follow() {
 
 resolve_base() {
   local user_base="$OSHBX_CFG/bases/$BASE"
-  if [[ -L "$user_base" && ! -e "$user_base" ]]; then
+  # A base of the configuration folder is built when base= names it alone.
+  if [[ -n "$CFG_BASE" && -L "$user_base" && ! -e "$user_base" ]]; then
     die "bases/${BASE} is a link whose target is gone: ${user_base} -> $(readlink -- "$user_base")." \
       "Restore the directory it points to, or remove the link"
   fi
-  if [[ -d "$user_base" ]]; then
+  if [[ -n "$CFG_BASE" && -d "$user_base" ]]; then
     BASE_DIR="$user_base"
   elif [[ -d "$OSHBX_ROOT/bases/$BASE" ]]; then
     BASE_DIR="$OSHBX_ROOT/bases/$BASE"
@@ -30,6 +31,7 @@ resolve_base() {
     die "the base ${BASE} is not in ${OSHBX_CFG}/bases or ${OSHBX_ROOT}/bases: the bases there are$(bases_there)." \
       "Copy one into ${OSHBX_CFG}/bases, or set base= in ${OSHBX_CFG}/config to one of them"
   fi
+  base_dropins_check
 }
 
 # Add the layer in directory $1 to the chain, with a stage named after its directory.
@@ -68,6 +70,20 @@ bases_there() {
   [[ -n "$there" ]] && printf '%s' "$there" || printf ' none'
 }
 
+# Stop unless each drop-in of the base's drop-in directory is a *.yaml file or the image directory.
+base_dropins_check() {
+  local f p
+  local -a drops=()
+  mapfile -t drops < <(dropins_of "$OSHBX_CFG/bases/$BASE.d" all)
+  for f in "${drops[@]}"; do
+    p="$OSHBX_CFG/bases/$BASE.d/$f"
+    [[ "$f" != image || ! -d "$p" ]] || continue
+    case "$f" in *.yaml) [[ -f "$p" ]] && continue ;; esac
+    die "the base ${BASE}: ${p} is no drop-in: a drop-in of the base is a regular file that ends in .yaml," \
+      "or a directory image (rename it to end in .yaml, or remove it)"
+  done
+}
+
 stage_hash() {
   {
     printf '%s\n' "$2"
@@ -94,16 +110,22 @@ chain_inputs() {
   INPUTS="$(sha256sum <"$WORK/inputs" | cut -c1-12)"
 }
 
+# The checks run in one container of the final image: git, then the check_image command of each conf, each with the
+# version flag. A command that fails says so, and oshbx stops with its message.
 check_image() {
+  local cmd script="" out rc=0
   log "image check: ${IMAGE}"
-  driver_call driver_image_run git --version >/dev/null ||
-    image_check_failed "git --version does not run in ${IMAGE}, with no network"
+  for cmd in git "${OSHBX_CHECK_IMAGE[@]#*$'\t'}"; do
+    script+="${script:+; }${cmd} --version >/dev/null || { echo \"oshbx: ${cmd} --version does not run\" >&2; exit 1; }"
+  done
+  out="$(driver_call driver_image_run sh -c "$script" 2>&1)" || rc=$?
+  if ((rc)); then
+    grep -v '^oshbx: .* --version does not run$' <<<"$out" >&2 || true
+    cmd="$(sed -n 's/^oshbx: \(.* --version\) does not run$/\1/p' <<<"$out" | head -n 1)"
+    image_check_failed "${cmd:-git --version} does not run in ${IMAGE}, with no network"
+  fi
   run_hook image_built
-  plugin_phase - OSHBX_CHECK_IMAGE:check_image_line
 }
-
-# A check_image line of a conf runs the command with the version flag in the final image, without a network.
-check_image_line() { oshbx_runs "$1"; }
 
 image_check_failed() {
   die "$*. The tag is removed, and the next oshbx builds the image again"
@@ -437,7 +459,8 @@ assemble_policy() {
       printf 'version: 1\nnetwork_policies:\n'
       sed 's/^./  &/' "$f"
     } >"$WORK/fragment.yaml"
-    osx policy lint "$WORK/fragment.yaml" || die "${f} does not pass 'openshell policy lint'"
+    # The lint prints two lines on stdout when it passes.
+    osx policy lint "$WORK/fragment.yaml" >/dev/null || die "${f} does not pass 'openshell policy lint'"
   done < <(network_fragments)
   {
     cat -- "$base_policy"
@@ -454,7 +477,7 @@ assemble_policy() {
     [[ "$mode" != ro ]] || add+=" $t"
   done
   [[ -z "$add" ]] || policy_read_only "$add" "$base_policy"
-  osx policy lint "$POLICY" ||
+  osx policy lint "$POLICY" >/dev/null ||
     die "the assembled policy does not pass 'openshell policy lint'"
 }
 

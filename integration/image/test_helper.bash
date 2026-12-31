@@ -3,9 +3,12 @@
 # The suite's helper without common_setup, which puts the mocks first on PATH.
 source "$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)/../../tests/test_helper.bash"
 DRIVER="${OPENSHELL_COMPUTE_DRIVER:-docker}"
-# For plugin_group.
+# For plugin_group, and for stage_dockerfile, which writes the one Dockerfile as oshbx does.
 # shellcheck source=../../lib/oshbx/plugin.sh
 . "$ROOT/lib/oshbx/plugin.sh"
+# shellcheck source=../../lib/oshbx/compute_driver.sh
+. "$ROOT/lib/oshbx/compute_driver.sh"
+die() { fail "$*"; }
 
 # It fails rather than skips, since a file that is skipped passes without running.
 real_tools() {
@@ -58,19 +61,40 @@ sandbox_text() {
   cat "$ROOT/lib/oshbx/sandbox.sh"
 }
 
-build() {
-  local -a arg=()
-  local stage="$STAGES/$3"
+# Build the layer in $2 on the image $1, as the chain of that image and the layer in one Dockerfile, and tag it $3.
+layer_on_image() {
+  local layer="$STAGES/$3/layer-1"
+  mkdir -p -- "$STAGES/$3/layer-0" "$layer"
+  echo "FROM $1" >"$STAGES/$3/layer-0/Dockerfile"
   # Follow links as cp_follow does in the build of oshbx.
-  mkdir -- "$stage" && cp -RL "$1/." "$stage/"
-  [[ -z "${2:-}" ]] || arg=(--build-arg "BASE=$2")
-  # The layer of a plugin that starts sessions gets the instruction lines, as compute_driver_stage_build writes them.
-  if [[ "$(plugin_group "${1%/image}")" == harness ]]; then
-    local -a with_lines=()
-    read -r -a with_lines <<<"${ON-}"
-    instructions_text "${with_lines[@]}" >"$stage/oshbx-instructions.md"
-  fi
-  "$DRIVER" build "${arg[@]}" -t "$3" "$stage"
+  cp -RL "$2/." "$layer/"
+  {
+    stage_dockerfile 0 "$STAGES/$3/layer-0/Dockerfile"
+    stage_dockerfile 1 "$2/Dockerfile"
+  } >"$STAGES/$3/Dockerfile"
+  "$DRIVER" build -t "$3" "$STAGES/$3"
+}
+
+# Build the chain that `stages` names, base $2 then each layer of group $3 alone, in one Dockerfile and one build.
+# CHAIN_TAG is its tag.
+chain() {
+  local dir n=0 with_lines=()
+  # Each layer that starts sessions takes the lines of every plugin of the chain, as instructions_file gives them.
+  mapfile -t with_lines < <(stages "$2" "${3:-}" | sed -n 's#/image$##; s#.*/##p')
+  mkdir -p -- "$STAGES/$1"
+  while IFS= read -r dir; do
+    echo "==> ${dir#"$ROOT"/}"
+    mkdir -- "$STAGES/$1/layer-$n"
+    # Follow links as cp_follow does in the build of oshbx.
+    cp -RL "$dir/." "$STAGES/$1/layer-$n/"
+    if [[ "$(plugin_group "${dir%/image}")" == harness ]]; then
+      instructions_text "${with_lines[@]}" >"$STAGES/$1/layer-$n/oshbx-instructions.md"
+    fi
+    stage_dockerfile "$n" "$dir/Dockerfile" >>"$STAGES/$1/Dockerfile"
+    n=$((n + 1))
+  done < <(stages "$2" "${3:-}")
+  "$DRIVER" build -t "$1" "$STAGES/$1"
+  export CHAIN_TAG=$1
 }
 
 # The instruction lines of the plugins named, under a heading each, as instructions_file of oshbx writes them.
@@ -85,23 +109,6 @@ instructions_text() {
       t = 1
     } END { if (t) printf "\n" }' "$ROOT/plugins/$name/plugin.conf"
   done
-}
-
-# Build the chain that `stages` names: base $2, then each layer on the one before.
-# CHAIN_TAG is the tag of the last and CHAIN_TAGS every tag, as one line.
-chain() {
-  local dir n=0 prev='' tags=() with_lines=()
-  # Each layer that starts sessions takes the lines of every plugin of the chain, as instructions_file gives them.
-  mapfile -t with_lines < <(stages "$2" "${3:-}" | sed -n 's#/image$##; s#.*/##p')
-  while IFS= read -r dir; do
-    n=$((n + 1))
-    echo "==> ${dir#"$ROOT"/}"
-    ON="${with_lines[*]-}" build "$dir" "$prev" "$1-$n"
-    tags+=("$1-$n")
-    prev="$1-$n"
-  done < <(stages "$2" "${3:-}")
-  export CHAIN_TAG=$prev
-  export CHAIN_TAGS="${tags[*]}"
 }
 
 # Where the fixed list of MCP servers of each plugin is, and the command that lists it.
@@ -205,7 +212,7 @@ mcp_extra() {
     echo "$line"
     echo 'USER 1000'
   } >"$STAGES/mcp-extra/image/Dockerfile"
-  build "$STAGES/mcp-extra/image" "$TAG" "$PREFIX-extra"
+  layer_on_image "$TAG" "$STAGES/mcp-extra/image" "$PREFIX-extra"
   export EXTRA="$PREFIX-extra"
 }
 

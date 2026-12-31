@@ -150,15 +150,59 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   assert_success
   assert_file_matches "$OSHBX_CFG/plugins/mise/image/Dockerfile" '^COPY .* /usr/local/bin/mise$'
   assert_file_matches "$OSHBX_CFG/plugins/mise/image/Dockerfile" '^COPY mise.sh /etc/profile.d/mise.sh$'
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox mise --version$'
-  awk '/^docker build .* -t oshbx-sandbox /{b = 1} /^docker run --rm --network none oshbx-sandbox mise --version$/{ok = b}
-      END{exit !ok}' "$MOCK_LOG"
+  checked_image git mise
 }
 
 @test "bundled-plugins: The tools of a repository (A repository with a config): mise trust && mise install ran in the sandbox" {
   local d="$BATS_TEST_TMPDIR/proj"
   ready proj a mise.toml
   use_bundled plugin mise
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^mise trust$'
+  assert_file_contains "$MOCK_LOG" '^mise install$'
+}
+
+@test "bundled-plugins: The tools of a repository (Nothing changed): the second push runs mise trust and no mise install" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a mise.toml
+  use_bundled plugin mise
+  oshbx "$d" push
+  assert_file_exists "$OSHBX_TEST_ROOT/.local/share/mise/.oshbx-inputs"
+  forget_calls
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^mise trust$'
+  assert_not_called '^mise install$'
+}
+
+@test "bundled-plugins: The tools of a repository (A config changed): a changed mise.toml or mise.lock runs mise trust && mise install" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a mise.toml
+  use_bundled plugin mise
+  oshbx "$d" push
+  printf '[tools]\nnode = "22"\n' >>"$d/mise.toml"
+  forget_calls
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^mise trust$'
+  assert_file_contains "$MOCK_LOG" '^mise install$'
+  : >"$d/mise.lock"
+  forget_calls
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^mise trust$'
+  assert_file_contains "$MOCK_LOG" '^mise install$'
+}
+
+@test "bundled-plugins: The tools of a repository (A replacement sandbox): the first push into a new sandbox runs mise trust && mise install" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj a mise.toml
+  use_bundled plugin mise
+  oshbx "$d" push
+  # A sandbox that oshbx replaced is a new one: it brings the cache back, without the record of an install.
+  rm -- "$OSHBX_TEST_ROOT/.local/share/mise/.oshbx-inputs"
+  forget_calls
   run oshbx "$d" push
   assert_success
   assert_file_contains "$MOCK_LOG" '^mise trust$'
@@ -182,8 +226,8 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   done
 }
 
-@test "bundled-plugins: The tools of a repository (It fails): oshbx warns, says to run mise install inside the sandbox, and the push goes on" {
-  local d="$BATS_TEST_TMPDIR/proj"
+@test "bundled-plugins: The tools of a repository (It fails): a failed install leaves no record, oshbx warns, says to run mise install inside the sandbox, and the push goes on" {
+  local d="$BATS_TEST_TMPDIR/proj" record="$OSHBX_TEST_ROOT/.local/share/mise/.oshbx-inputs"
   ready proj a mise.toml
   use_bundled plugin mise
   export MOCK_MISE_FAIL=1
@@ -192,6 +236,14 @@ sorted() { printf '%s\n' "$@" | LC_ALL=C sort; }
   assert_output --partial "could not install the tools of the repository with mise; run 'mise install' inside the sandbox"
   assert_output --partial 'WARNING: the after_push line mise of mise failed in the sandbox; the push goes on'
   assert_output --partial 'pushed: main at '
+  assert_file_not_exists "$record"
+  unset MOCK_MISE_FAIL
+  forget_calls
+  run oshbx "$d" push
+  assert_success
+  assert_file_contains "$MOCK_LOG" '^mise trust$'
+  assert_file_contains "$MOCK_LOG" '^mise install$'
+  assert_file_exists "$record"
 }
 
 @test "bundled-plugins: The download hosts (The hosts): every host of the plugin's network.yaml is in the policy of the sandbox" {
@@ -236,7 +288,7 @@ cache_comes_back() {
   cached_session "$@"
   assert_success
   for dir in "${@:2}"; do
-    archives=("$OSHBX_STATE_DIR/$(sb_name "$d").state/sandbox/$dir."*.tgz)
+    archives=("$OSHBX_STATE_DIR/$(sb_name "$d").state/sandbox/$dir."*.tzst)
     # One archive, for the platform of the sandbox.
     assert_equal 1 "${#archives[@]}"
     assert_equal kept "$(saved "${archives[0]}" notes)"
@@ -250,13 +302,6 @@ cache_comes_back() {
   for dir in "${@:2}"; do assert_file_contains "$OSHBX_TEST_ROOT/$dir/notes" kept; done
   # The session wrote the files the cache brought back, so there was nothing to save.
   assert_not_called 'oshbx pack'
-}
-# The check_image of $1 ran in the final image, with no network, after its build.
-checked_after_build() {
-  assert_file_contains "$MOCK_LOG" "^docker run --rm --network none oshbx-sandbox $1 --version\$"
-  awk -v tool="$1" '/^docker build .* -t oshbx-sandbox /{b = 1}
-    $0 == "docker run --rm --network none oshbx-sandbox " tool " --version"{ok = b}
-    END{exit !ok}' "$MOCK_LOG"
 }
 # The upload of the checkout comes in the log before the after_push call of the plugin $1.
 after_upload() {
@@ -399,7 +444,7 @@ after_upload() {
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
-  checked_after_build uv
+  checked_image git uv
   # One image for each libc, and the one for the libc of the base gives the executable.
   assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+-alpine(@sha256:[0-9a-f]{64})? AS uv-musl$'
   assert_file_matches "$layer" '^FROM ghcr[.]io/astral-sh/uv:[0-9.]+(@sha256:[0-9a-f]{64})? AS uv-glibc$'
@@ -412,7 +457,7 @@ after_upload() {
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
-  checked_after_build pnpm
+  checked_image git pnpm
   # One install for each libc, and the stage whose node runs on the base gives the executable.
   assert_equal 2 "$(grep -c '^COPY package.json package-lock.json \.npmrc \./$' "$layer")"
   assert_equal 2 "$(grep -c '^RUN npm ci --ignore-scripts$' "$layer")"
@@ -504,7 +549,7 @@ after_upload() {
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
-  checked_after_build npm
+  checked_image git npm
   # The files of npm come from one stage, and node from the one that runs on the base.
   assert_file_matches "$layer" '^COPY --from=npm /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm$'
   assert_file_matches "$layer" '^RUN ln -sf \.\./lib/node_modules/npm/bin/npm-cli\.js /usr/local/bin/npm \\$'
@@ -549,6 +594,7 @@ after_upload() {
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
+  checked_image git
   assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox openspec --version$'
   assert_file_matches "$OSHBX_CFG/plugins/openspec/image/Dockerfile" '^ENV OPENSPEC_TELEMETRY=0$'
   assert_file_matches "$OSHBX_CFG/plugins/openspec/image/Dockerfile" '^COPY profile.sh /etc/profile.d/openspec.sh$'
@@ -829,9 +875,7 @@ after_upload() {
   harness_binary a 'true'
   run oshbx "$d"
   assert_success
-  assert_file_contains "$MOCK_LOG" '^docker run --rm --network none oshbx-sandbox gh --version$'
-  awk '/^docker build .* -t oshbx-sandbox /{b = 1} /^docker run --rm --network none oshbx-sandbox gh --version$/{ok = b}
-      END{exit !ok}' "$MOCK_LOG"
+  checked_image git gh
   assert_file_matches "$layer/Dockerfile" '^ENV GH_NO_UPDATE_NOTIFIER=1$'
   assert_file_matches "$layer/Dockerfile" '^COPY profile.sh /etc/profile.d/github.sh$'
   assert_file_contains "$layer/profile.sh" '^readonly GH_NO_UPDATE_NOTIFIER=1$'

@@ -14,22 +14,20 @@ setup_file() {
   # Every image the tests read is built here, once.
   chain "$PREFIX-all" alpine
   TAG=$CHAIN_TAG
-  STAGE_TAGS=$CHAIN_TAGS
   chain "$PREFIX-alone" alpine harness
   ALONE=$CHAIN_TAG
+  # A chain without a layer gives the base alone, since no plugin is of the group none.
+  chain "$PREFIX-base" alpine none
+  BASE_TAG=$CHAIN_TAG
   mcp_extra
-  export TAG ALONE EXTRA STAGE_TAGS
+  export TAG ALONE BASE_TAG EXTRA
 }
 
 @test "sandbox-image: An image a sandbox still runs from it: the driver refuses to remove the image of a stopped container" {
   local tag n=0
-  local -a tags
   # oshbx removes images without -f and relies on this refusal, which only Docker gives.
   [[ "$DRIVER" == docker ]] || skip "Podman removes without -f the image of a container that never ran"
-  read -ra tags <<<"$STAGE_TAGS"
-  for tag in "${tags[@]}"; do
-    # setup_file builds the base once per chain, so one image has two tags. Docker untags an image that keeps a tag.
-    [[ "$("$DRIVER" image inspect -f '{{len .RepoTags}}' "$tag")" == 1 ]] || continue
+  for tag in "$TAG" "$ALONE"; do
     n=$((n + 1))
     "$DRIVER" create --name "$CONTAINERS$n" "$tag" true >/dev/null
     run "$DRIVER" image rm "$tag"
@@ -138,22 +136,22 @@ setup_file() {
 
 @test "sandbox-image: A layer builds on every base: the binary of each tool runs in the image" {
   local tool
-  for tool in git opencode claude codex mise openspec uv pnpm npm; do
+  for tool in git opencode claude codex mise openspec uv pnpm npm zstd; do
     run "$DRIVER" run --rm --network none "$TAG" "$tool" --version
     [[ "$status" == 0 ]] || fail "$tool --version fails in the image"
   done
 }
 
-@test "sandbox-image: Contents of a base (A command of an agent): the GNU tools answer, and make, curl, jq and rg are on the PATH of the base alone" {
-  # The first tag of the chain is the base alone. The package ripgrep installs rg alone.
-  run "$DRIVER" run --rm --network none "${STAGE_TAGS%% *}" sh -c '
+@test "sandbox-image: Contents of a base (A command of an agent): the GNU tools answer, and make, curl, jq, rg and zstd are on the PATH of the base alone" {
+  # The base alone is a chain of its own. The package ripgrep installs rg alone.
+  run "$DRIVER" run --rm --network none "$BASE_TAG" sh -c '
     check() { echo "ERROR: $1" >&2; exit 1; }
     [ "$(printf "ab\n" | grep -Po "(?<=a)b")" = b ] || check "grep -P gives no lookbehind"
     [ "$(printf "a\nb\n" | sed -n "0,/b/p" | tr "\n" " ")" = "a b " ] || check "sed -n 0,/b/p prints nothing"
     yesterday="$(date -d yesterday +%F)" && [ "$yesterday" = "$(date -d "1 day ago" +%F)" ] ||
       check "date -d yesterday gives ${yesterday-}"
     awk "BEGIN{a[1][2]=1}" || check "awk has no array in an array"
-    for t in make curl jq rg; do command -v "$t" >/dev/null || check "$t is not on the PATH"; done'
+    for t in make curl jq rg zstd; do command -v "$t" >/dev/null || check "$t is not on the PATH"; done'
   assert_success
 }
 
@@ -166,7 +164,8 @@ setup_file() {
     # The two of JavaScript bring node of their own.
     case $p in uv) tools=uv ;; *) tools="$p node" ;; esac
     # teardown_file removes the image with the others of this file.
-    build "$ROOT/plugins/$p/image" "$glibc" "$PREFIX-glibc-$p" || fail "the layer of $p doesn't build on trixie-slim"
+    layer_on_image "$glibc" "$ROOT/plugins/$p/image" "$PREFIX-glibc-$p" ||
+      fail "the layer of $p doesn't build on trixie-slim"
     for tool in $tools; do
       run "$DRIVER" run --rm --network none "$PREFIX-glibc-$p" "$tool" --version
       [[ "$status" == 0 ]] || fail "$tool --version fails in the layer of $p on trixie-slim"

@@ -387,6 +387,22 @@ FROM ${BASE}
 
 Then it adds the tool and nothing else.
 
+oshbx builds the whole chain as one `Dockerfile` and one build.
+It replaces `FROM ${BASE}` with the stage of the layer before it.
+The other stages of a layer get the prefix `layer-<i>-`, and so does what refers to them.
+The files of its `COPY` lines are read from the directory of the layer.
+Layers can share the names of stages and of files.
+
+oshbx stops before the build on each of these forms, with the file, the line and what to write instead:
+
+- `ADD`
+
+- a `COPY` in JSON form
+
+- `${BASE}` outside its `FROM ${BASE}` line
+
+- no `FROM ${BASE}` line
+
 - Pin every image by its digest, in `FROM` and in `COPY --from=`.
   The lint of the repository refuses one without.
 
@@ -406,7 +422,9 @@ Then it adds the tool and nothing else.
 The layers stack in load order.
 The bundled plugins come first and those of the configuration folder after, in name order within each group.
 Before it uses the final image, oshbx checks it.
-Its user must have a fixed uid, `git --version` must run without network access, and the `image_built` hooks must pass.
+Its user must have a fixed uid.
+`git --version` and the `check_image` lines run in one container of the image, without network access,
+and then the `image_built` hooks.
 When a check fails, oshbx removes the tag, and the next `oshbx` builds the image again.
 
 A plugin can add a rule that makes a plugin that starts sessions ask you before the agent runs a command.
@@ -494,7 +512,7 @@ with a warning.
 [Saved state](configuration.md#saved-state) says where the archives are, what becomes of links,
 what a failed save or restore does, and which command removes them.
 
-The sandbox needs `tar` and `gzip` to save a directory.
+The sandbox needs `tar` and `zstd` to save a directory.
 Without one, the save fails with a message that says so and gives two ways out.
 Add it to the image of the sandbox, or end what the plugin keeps with a drop-in that holds `persist` alone.
 
@@ -561,7 +579,8 @@ What it saved for the plugin stays, and comes back when the plugin is turned on 
 
 ## Trust
 
-A base of your own, `bases/<name>/`, and its drop-in directory build without a question: oshbx asks for a plugin alone.
+A base of your own, `bases/<name>/`, builds without a question when `base=` names it.
+Its drop-in directory builds without one too: oshbx asks for a plugin alone.
 
 A bundled plugin is trusted with oshbx: it came with it.
 Its drop-in directory isn't.

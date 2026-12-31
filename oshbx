@@ -343,15 +343,18 @@ down() {
 }
 # Run a command in the sandbox and write what it prints to file $1 as it is: the stream of a save. A pipe
 # keeps the cap on stderr in the subshell away from the stream, and stderr is cleaned as rsh does.
+
+# The line that says what a pack contains is left out, since state_archive reads it in the file.
 sx_to() {
   local file=$1 rc=0
   shift
   [[ -n "$WORK" ]] || work_dir
   (
-    ulimit -f 2048
+    # The soft limit alone. The gateway runs the sandbox outside it, and the mock gateway lifts it for a pack.
+    ulimit -S -f 2048
     sx -- sh -c "$SANDBOX_TEXT" oshbx "$@" 2>"$WORK/sandbox.err"
   ) | cat >"$file" || rc=1
-  clean <"$WORK/sandbox.err" >&2
+  sed '/^oshbx: packed [0-9]* members, [0-9]* bytes$/d' "$WORK/sandbox.err" | clean >&2
   return "$rc"
 }
 # shortcut: assumes jq reads stdin alone. Relative file args would fail from /.

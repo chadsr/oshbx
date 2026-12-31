@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Mock zstd for the sandbox of the tests, where the host may lack it: a pack is the stream as it is, written to
+# the file of -o. -d prints that file and -t succeeds. The real packer runs in make test-image and
+# make test-integration.
+set -euo pipefail
+
+out=""
+for a in "$@"; do
+  case "$a" in
+  -t*) exit 0 ;;
+  -d*) exec cat -- "${@: -1}" ;;
+  -o) out=1 ;;
+  *) [[ -z "$out" ]] || {
+    cat >"$a"; exit 0
+  } ;;
+  esac
+done
+echo "mock zstd: unsupported: $*" >&2
+exit 2

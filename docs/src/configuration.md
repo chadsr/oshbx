@@ -21,7 +21,7 @@ base=alpine
 | `plugins=` | The plugins that are on, separated by blanks. `oshbx plugins enable` and `oshbx plugins disable` edit this line |
 | `harness=` | The default harness, which a session runs when it names none |
 | `credential=` | The default credential plugin, which `oshbx setup` asks for a credential |
-| `base=` | The base, `alpine` by default, resolved from `bases/` in the configuration folder, then from the bundled `bases/` |
+| `base=` | The base, the bundled `alpine` by default. With this line, resolved from `bases/` in the configuration folder, then from the bundled `bases/` |
 | `from=` | An image or a rootfs, which skips local builds for driverless use |
 | `template=` | An OpenShell template, which skips local builds the same way |
 
@@ -96,7 +96,7 @@ The bundled plugins `claude`, `codex` and `opencode` keep their sessions and con
 and `mise` caches the tools it installs.
 
 oshbx saves each directory as an archive on the machine,
-under `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.state<DIR>.tgz`.
+under `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/<sandbox>.state<DIR>.tzst`.
 A sandbox that oshbx creates gets its saved state back before its first session starts.
 
 The save runs when the last session of a sandbox ends and at the end of a pull that started the sandbox.
@@ -116,7 +116,7 @@ and of every sandbox of oshbx that OpenShell no longer lists.
 | What | Where |
 | --- | --- |
 | What a push recorded, the conflicts, and the locks | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
-| The archives of the directories the plugins persist and cache, `<sandbox>.state<DIR>.tgz` | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
+| The archives of the directories the plugins persist and cache, `<sandbox>.state<DIR>.tzst` | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
 | The trust records of the plugins of the configuration folder, in `trust/<name>` | `${XDG_STATE_HOME:-$HOME/.local/state}/oshbx-sync/` |
 | The profiles of OpenShell that `oshbx setup` reads, with the `profile.yaml` of each enabled plugin | `${XDG_CONFIG_HOME:-$HOME/.config}/openshell/profiles/` |
 | Scratch files, removed when the command ends | `${TMPDIR:-/tmp}/oshbx/` |
@@ -126,11 +126,14 @@ and of every sandbox of oshbx that OpenShell no longer lists.
 
 ### The archives of the saved state
 
-The archive is plain data. oshbx packs the directory with `tar` and `gzip` as it stands,
-with its links and its file modes, and it leaves sockets out.
+The archive is plain data.
+The sandbox packs the directory with `tar` and `zstd` as it stands, with its links and its file modes,
+and it leaves sockets out.
+The sandbox checks the archive itself, since the host has no `zstd`:
+it lists the archive to its end and counts the members.
 Beside each archive, `<entry>.hash` holds the hash of the last save.
 
-The archive of a cache ends in `.<platform>.tgz`, with the architecture and the libc of the sandbox.
+The archive of a cache ends in `.<platform>.tzst`, with the architecture and the libc of the sandbox.
 Tools built for one of the two don't run on the other.
 An agent finds the directories again after oshbx replaces the sandbox, and a cache on the same platform alone.
 
@@ -163,7 +166,8 @@ The [page for plugin authors](writing-a-plugin.md#a-layer) covers the rules of a
 `bases/<name>/` holds a `Dockerfile` and `policy.yaml`.
 They form the half of the policy of a sandbox that doesn't depend on the enabled plugins.
 The base ends as a user with a fixed number, given by `USER 1000`, with `git` in it and `HOME=/sandbox`.
-`base=` in `config` selects the base.
+`base=` in `config` selects the base. oshbx builds on a base of your own when the line names it,
+and on the bundled `alpine` without the line.
 
 `bases/<name>.d/` extends a base as a [drop-in directory](writing-a-plugin.md#drop-ins) extends a plugin.
 An `image/` directory with a `Dockerfile` builds right after the base.

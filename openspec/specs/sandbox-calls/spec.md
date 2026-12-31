@@ -34,8 +34,8 @@ An archive SHALL leave the sandbox that way and no other.
 
 #### Scenario: A stream to a file
 
-- **WHEN** `sx_to state.tgz pack /sandbox/.local/share/mise/installs` runs and the sandbox prints 3 MiB on stdout
-- **THEN** `state.tgz` holds those 3 MiB as the sandbox wrote them, and the step doesn't fail
+- **WHEN** `sx_to state.tzst pack /sandbox/.local/share/mise/installs` runs and the sandbox prints 3 MiB on stdout
+- **THEN** `state.tzst` holds those 3 MiB as the sandbox wrote them, and the step doesn't fail
 
 ### Requirement: No code of the checkout runs for oshbx
 

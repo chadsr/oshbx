@@ -38,7 +38,7 @@ common_setup() {
   export PATH="$TESTS_DIR/bin:$PATH"
   local mock
   # podman stands for the docker mock linked under that name. It logs the name of each call.
-  for mock in openshell docker podman pass openspec mise; do
+  for mock in openshell docker podman pass openspec mise zstd tar; do
     [[ "$(command -v "$mock")" == "$TESTS_DIR/bin/$mock" ]] || fail "mock $mock is not first in PATH"
   done
   unset CLAUDE_CONFIG_DIR CODEX_HOME PASSWORD_STORE_DIR
@@ -223,11 +223,11 @@ write_drop_in() {
   trust_dropins "$1"
 }
 # The archive of directory $2 (mine's by default) for the project $1, where oshbx keeps what a plugin saves.
-archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}.tgz"; }
+archive_of() { echo "$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}.tzst"; }
 # The content of member $2 of archive $1. Its members are under the directory the archive is named after.
 saved() {
   local base=${1##*/}
-  tar -xzOf "$1" "${base%%.*}/$2"
+  tar -xOf "$1" "${base%%.*}/$2"
 }
 # A saved copy of directory $2 for the project $1, holding file $3 with $4, as a pull leaves it.
 saved_state() {
@@ -235,7 +235,8 @@ saved_state() {
   dir="$OSHBX_STATE_DIR/$(sb_name "$BATS_TEST_TMPDIR/$1").state${2:-/sandbox/.local/share/mine}"
   mkdir -p -- "${dir%/*}/stage/${dir##*/}"
   printf '%s\n' "${4:-a session}" >"${dir%/*}/stage/${dir##*/}/${3:-notes}"
-  tar -C "${dir%/*}/stage" -czf "$dir.tgz" "${dir##*/}"
+  # A plain tar, which the mock zstd of the sandbox hands on as it is.
+  tar -C "${dir%/*}/stage" -cf "$dir.tzst" "${dir##*/}"
   rm -rf -- "${dir%/*}/stage"
   printf 'x\n' >"$dir.hash"
 }
@@ -348,6 +349,19 @@ mount_entry() { printf '{"type":"volume","source":"%s","target":"%s","read_only"
 assert_not_called() {
   run grep "^$1" "$MOCK_LOG"
   assert_failure
+}
+# The checks of the image ran in one container of the final image, after the build. A hook may run a check of its own.
+checked_image() {
+  local tool calls
+  calls="$(grep '^docker run --rm --network none oshbx-sandbox sh -c ' "$MOCK_LOG" || true)"
+  [[ "$(grep -c '^docker run --rm --network none oshbx-sandbox sh -c ' "$MOCK_LOG")" == 1 ]] ||
+    fail "the checks of the image are not one call: ${calls:-none}"
+  awk '/^docker build .* -t oshbx-sandbox /{b = 1}
+    /^docker run --rm --network none oshbx-sandbox sh -c /{exit !b}' "$MOCK_LOG" ||
+    fail "the checks of the image ran before the build"
+  for tool in "$@"; do
+    [[ "$calls" == *"$tool --version"* ]] || fail "${tool} --version is not among the checks of the image"
+  done
 }
 forget_calls() { : >"$MOCK_LOG"; }
 
@@ -512,5 +526,19 @@ tar_fails_pack() {
   # shellcheck disable=SC2016  # the stub runs this
   printf 'exec "%s" "$@"\n' "$real" >>"$bin/tar"
   chmod +x "$bin/tar"
+  export PATH="$bin:$PATH"
+}
+# A zstd first on PATH that fails when it packs, with what zstd says: the sandbox has no working zstd.
+zstd_fails_pack() {
+  local bin="$BATS_TEST_TMPDIR/bin" real
+  mkdir -p -- "$bin"
+  real="$(command -v zstd)"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf '#!/usr/bin/env bash\n' >"$bin/zstd"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf '[[ "$1" != -T0 ]] || { echo "zstd: cannot pack" >&2; exit 2; }\n' >>"$bin/zstd"
+  # shellcheck disable=SC2016  # the stub runs this
+  printf 'exec "%s" "$@"\n' "$real" >>"$bin/zstd"
+  chmod +x "$bin/zstd"
   export PATH="$bin:$PATH"
 }

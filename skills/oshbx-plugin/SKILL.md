@@ -14,8 +14,7 @@ Prefix every function and global with `<name>_`, since plugins share one shell w
 
 oshbx tells the group of a plugin from two lines alone, read with `grep` and never sourced.
 A `harness CMD` line of `plugin.conf` makes it a plugin that starts sessions.
-A function `<name>_credential()` in `plugin.sh` makes it a credential plugin.
-Every other plugin is of no group.
+A function `<name>_credential()` in `plugin.sh` makes it a credential plugin, and every other plugin is of no group.
 Write `_` for each `-` of the name in a function, as `my_tool_setup_pre` for `my-tool`.
 
 | File | What it holds |
@@ -23,7 +22,7 @@ Write `_` for each `-` of the name in a function, as `my_tool_setup_pre` for `my
 | `plugin.conf` | The declarations, one `KEY VALUE...` a line. Data that oshbx reads and never sources |
 | `plugin.sh` | The hooks, in bash. A plugin without it doesn't run code of its own on the host |
 | `sandbox.sh` | Functions that run in the sandbox, in POSIX sh |
-| `image/Dockerfile` | A layer on the base image |
+| `image/Dockerfile` | A layer on the base image, which oshbx joins with the others into one `Dockerfile` and one build. A layer keeps its own stages and files |
 | `network.yaml` | The network rules the tool needs. A drop-in line `network` alone leaves it out |
 | `profile.yaml` | A provider profile of OpenShell, with an `id:` and its variables under `env_vars:`, which `oshbx setup` reads. Keep `stable_placeholder: true` on each credential |
 | `README.md` | What the plugin adds. oshbx reads it nowhere |
@@ -86,7 +85,7 @@ the bundled plugins first and those of the configuration folder after.
 | `push_post` | For every plugin after every `push_clean`. Its `copy` lines and then its `after_push` lines follow it |
 | `push_all_post` | At the end, after the upload of the project and of every extra checkout |
 | `checkouts` | Before a push, a rebuild and a session. It lists the extra checkouts of the plugin |
-| `image_built` | Once for each build of the image, on the final image. Its `check_image` lines follow it |
+| `image_built` | Once for each build of the image, on the final image, after `git --version` and the `check_image` lines ran in it, in one container |
 
 A hook that fails ends the command, and the error says which plugin and which hook.
 A failing `checkouts` hook warns, and its checkouts are not synced.
@@ -130,13 +129,13 @@ When `after_push` fails, oshbx warns and goes on.
 ### A layer
 
 `image/Dockerfile` starts with `ARG BASE` and `FROM ${BASE}`, then adds the tool and nothing else.
+`ADD`, a `COPY` in JSON form, `${BASE}` outside its `FROM ${BASE}` line, or no such line stops oshbx before the build.
 
 - Pin every image by its digest, in `FROM` and in `COPY --from=`.
 - A layer that runs commands starts with `USER root` and ends with `USER 1000`.
 - Choose a binary for the libc of the base, which `/etc/os-release` says.
 - Keep the files of the layer under `/usr`, `/etc` or `/sandbox`, which a sandbox may read.
 
-oshbx checks the final image before it uses it: `git --version`, the `image_built` hooks, and the `check_image` lines.
 The layer of each bundled plugin that starts sessions delivers the `instruct` lines to its agent.
 When every plugin that starts sessions lacks a layer, the agent never sees the lines.
 

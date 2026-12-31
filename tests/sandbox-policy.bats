@@ -18,6 +18,7 @@ linted_policy_is_created() {
 @test "sandbox-policy: The policy is assembled at each start (Plugins with rules): the assembled policy holds the base's static half, then the entries of aaa, mise, opencode and zz, in name order" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
   run oshbx "$d" rebuild
   assert_success
   assert_equal "$(cat -- "$base")" "$(cat "$(assembled_policy)")"
@@ -49,6 +50,7 @@ linted_policy_is_created() {
 @test "sandbox-policy: The policy is assembled at each start (Rules of the base's drop-ins): the *.yaml drop-ins of the base come after its static half and before those of every plugin" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
   plugins_on mise
   mkdir -p -- "$OSHBX_CFG/bases/alpine.d"
   rule alpine_d_tools >"$OSHBX_CFG/bases/alpine.d/10-tools.yaml"
@@ -145,6 +147,7 @@ YAML
 @test "sandbox-policy: The static half alone in the base (Rules in the base): oshbx stops and names the file" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
   printf 'network_policies:\n  mine:\n    name: rules in the base\n' >>"$base"
   run oshbx "$d" rebuild
   assert_failure
@@ -185,6 +188,7 @@ YAML
 @test "sandbox-policy: Read-only mounts join the policy (A list that cannot be extended): oshbx stops and names the file" {
   local d="$BATS_TEST_TMPDIR/proj" base="$OSHBX_CFG/bases/alpine/policy.yaml"
   ready proj
+  printf 'base=alpine\n' >>"$OSHBX_CFG/config"
   cat >"$base" <<'YAML'
 filesystem_policy:
   include_workdir: true
@@ -242,6 +246,23 @@ YAML
   run grep -c 'openshell policy lint' "$MOCK_LOG"
   assert_output 1
   assert_not_called 'openshell sandbox create'
+}
+
+@test "sandbox-policy: Linted before creation (A passing lint): oshbx doesn't print the output of the lint" {
+  local d="$BATS_TEST_TMPDIR/proj"
+  ready proj
+  write_plugin mine </dev/null
+  write_drop_in mine 10-api.yaml <<'YAML'
+mine_api:
+  endpoints:
+    - hosts: example.com
+YAML
+  run oshbx "$d" rebuild
+  assert_success
+  refute_output --partial 'Policy is valid'
+  refute_output --partial 'Gateway checks'
+  run grep -c '^openshell policy lint' "$MOCK_LOG"
+  assert_output 2
 }
 
 @test "sandbox-policy: The policy is part of the marker (A rule added): the sandbox is replaced at its next start, after its pull" {
